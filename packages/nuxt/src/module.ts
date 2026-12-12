@@ -42,6 +42,7 @@ export default defineNuxtModule<VueFireNuxtModuleOptions>({
   defaults: {
     optionsApiPlugin: false,
     emulators: { enabled: true },
+    useRole: false,
   },
 
   async setup(_options, nuxt) {
@@ -107,31 +108,23 @@ export default defineNuxtModule<VueFireNuxtModuleOptions>({
     nuxt.options.build.transpile.push(runtimeDir)
     nuxt.options.build.transpile.push(templatesDir)
 
-    // This one is set by servers, we set the GOOGLE_APPLICATION_CREDENTIALS env variable instead that has a lower priority and can be both a path or a JSON string
-    // process.env.FIREBASE_CONFIG ||= JSON.stringify(options.config)
-    const hasServiceAccount =
-      typeof process.env.GOOGLE_APPLICATION_CREDENTIALS === 'string' &&
-      process.env.GOOGLE_APPLICATION_CREDENTIALS.length > 0
+    const credentials = process.env.GOOGLE_APPLICATION_CREDENTIALS
+    const hasServiceAccount = options.useRole || !!credentials
 
-    // resolve the credentials in case of monorepos and other projects started from a different folder
-    if (
-      typeof process.env.GOOGLE_APPLICATION_CREDENTIALS === 'string' &&
-      process.env.GOOGLE_APPLICATION_CREDENTIALS?.[0] !== '{'
-    ) {
-      const resolvedCredentials = resolve(
+    if (credentials && !credentials.startsWith('{')) {
+      process.env.GOOGLE_APPLICATION_CREDENTIALS = resolve(
         nuxt.options.rootDir,
-        process.env.GOOGLE_APPLICATION_CREDENTIALS
+        credentials
       )
-      process.env.GOOGLE_APPLICATION_CREDENTIALS = resolvedCredentials
     }
 
     // NOTE: the order of the plugins is reversed, so we end by adding the app plugin which is used by all other
     // plugins
 
     if (options.appCheck) {
-      if (!process.env.GOOGLE_APPLICATION_CREDENTIALS && emulatorsConfig) {
+      if (!hasServiceAccount && emulatorsConfig) {
         logger.info(
-          'Disabling App Check in the context of emulators as no "GOOGLE_APPLICATION_CREDENTIALS" env variable was defined.'
+          'Disabling App Check in the emulators because no Admin SDK credentials are configured.'
         )
       } else {
         if (
