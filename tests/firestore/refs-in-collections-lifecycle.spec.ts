@@ -131,6 +131,29 @@ describe('Firestore nested reference lifecycle', () => {
     snapshots.documents.clear()
   })
 
+  it('rejects the binding when a nested document converter throws', async () => {
+    const { promise, stop, target } = bindMessages()
+    const sender = documentReference('agents/a1')
+    const error = new Error('Invalid sender')
+
+    try {
+      emitCollection([messageChange('added', { sender })])
+      const listeners = snapshots.documents.get(sender.path)
+      expect(listeners).toHaveLength(1)
+      listeners![0]({
+        exists: () => true,
+        data() {
+          throw error
+        },
+      })
+
+      await expect(promise).rejects.toBe(error)
+      expect(target.value).toEqual([])
+    } finally {
+      stop()
+    }
+  })
+
   it('waits for a replacement key before publishing the initial row', async () => {
     const { promise, stop, resolvedWith } = bindMessages()
     emitCollection([
