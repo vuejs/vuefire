@@ -12,8 +12,8 @@
     "nuxt": "^3.21.11"
   },
   "dependencies": {
-    "@firebase/app-types": "^0.9.3",
-    "firebase": "^13.0.0",
+    "@firebase/app-types": "^0.9.6",
+    "firebase": "^13.5.0",
     "nuxt-vuefire": "workspace:*",
     "vuefire": "workspace:*"
   }
