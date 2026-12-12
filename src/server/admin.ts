@@ -1,3 +1,4 @@
+import { readFileSync } from 'node:fs'
 import {
   initializeApp as initializeAdminApp,
   cert,
@@ -38,17 +39,12 @@ export function ensureAdminApp(
       GOOGLE_APPLICATION_CREDENTIALS,
     } = process.env
 
-    logger.debug('Detected environment variables', {
-      FIREBASE_PROJECT_ID,
-      FIREBASE_CLIENT_EMAIL,
-      FIREBASE_PRIVATE_KEY: FIREBASE_PRIVATE_KEY && '****',
-      FIREBASE_CONFIG,
-      FUNCTION_NAME,
-      GOOGLE_APPLICATION_CREDENTIALS,
-    })
-
-    if (FIREBASE_CONFIG || FUNCTION_NAME) {
-      // TODO: last time I tried this one fails on the server
+    // Application Default Credentials can read a credential file, but not
+    // inline JSON or VueFire's individual service account variables.
+    const inlineCredentials = GOOGLE_APPLICATION_CREDENTIALS
+      ? GOOGLE_APPLICATION_CREDENTIALS.startsWith('{')
+      : !!FIREBASE_PRIVATE_KEY
+    if ((FIREBASE_CONFIG || FUNCTION_NAME) && !inlineCredentials) {
       logger.debug(`Using FIREBASE_CONFIG env variable for ${FUNCTION_NAME}`)
       initializeAdminApp(undefined, name)
     } else {
@@ -104,13 +100,18 @@ export function ensureAdminApp(
       //         )
       //         throw new Error('admin-app/missing-credentials')
 
-      logger.debug(
-        `Initializing Admin App "${name}" with options:`,
-        firebaseAdminOptions
-      )
+      // Passing options disables the Admin SDK's automatic FIREBASE_CONFIG
+      // handling. Preserve its defaults for both inline and file-based config.
+      const platformOptions = FIREBASE_CONFIG
+        ? JSON.parse(
+            FIREBASE_CONFIG.startsWith('{')
+              ? FIREBASE_CONFIG
+              : readFileSync(FIREBASE_CONFIG, 'utf8')
+          )
+        : {}
       initializeAdminApp(
         {
-          // TODO: is this really going to be used?
+          ...platformOptions,
           ...firebaseAdminOptions,
           credential,
         },

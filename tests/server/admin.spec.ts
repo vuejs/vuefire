@@ -1,0 +1,91 @@
+// @vitest-environment node
+import { fileURLToPath } from 'node:url'
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
+import { cert, initializeApp } from 'firebase-admin/app'
+import { ensureAdminApp } from '../../src/server/admin'
+
+vi.mock('firebase-admin/app', () => ({
+  getApps: () => [],
+  initializeApp: vi.fn(),
+  cert: vi.fn(() => 'explicit'),
+  applicationDefault: vi.fn(() => 'default'),
+}))
+
+describe('Admin credentials on managed deployments', () => {
+  beforeEach(() => {
+    vi.stubEnv('FUNCTION_NAME', undefined)
+    vi.stubEnv('GOOGLE_APPLICATION_CREDENTIALS', undefined)
+    vi.stubEnv('FIREBASE_PRIVATE_KEY', undefined)
+    vi.stubEnv(
+      'FIREBASE_CONFIG',
+      JSON.stringify({
+        projectId: 'platform',
+        storageBucket: 'demo.appspot.com',
+      })
+    )
+  })
+
+  afterEach(() => {
+    vi.unstubAllEnvs()
+    vi.clearAllMocks()
+  })
+
+  it('uses inline credentials while retaining platform defaults and explicit options', () => {
+    vi.stubEnv(
+      'GOOGLE_APPLICATION_CREDENTIALS',
+      JSON.stringify({
+        private_key: 'test\\nkey',
+      })
+    )
+    ensureAdminApp({ projectId: 'override' }, 'test')
+    expect(cert).toHaveBeenCalledWith({ private_key: 'test\nkey' })
+    expect(initializeApp).toHaveBeenCalledWith(
+      {
+        projectId: 'override',
+        storageBucket: 'demo.appspot.com',
+        credential: 'explicit',
+      },
+      'test'
+    )
+  })
+
+  it('honors explicit credentials in a function without FIREBASE_CONFIG', () => {
+    vi.stubEnv('FUNCTION_NAME', 'demo')
+    vi.stubEnv('FIREBASE_CONFIG', undefined)
+    vi.stubEnv('FIREBASE_PRIVATE_KEY', 'test-key')
+    vi.stubEnv('FIREBASE_PROJECT_ID', 'demo')
+    vi.stubEnv('FIREBASE_CLIENT_EMAIL', 'test@example.com')
+    ensureAdminApp({}, 'test')
+    expect(cert).toHaveBeenCalledWith({
+      projectId: 'demo',
+      clientEmail: 'test@example.com',
+      privateKey: 'test-key',
+    })
+    expect(initializeApp).toHaveBeenCalledWith(
+      { credential: 'explicit' },
+      'test'
+    )
+  })
+
+  it('reads platform defaults from a config file for inline credentials', () => {
+    vi.stubEnv(
+      'FIREBASE_CONFIG',
+      fileURLToPath(new URL('./firebase-config.json', import.meta.url))
+    )
+    vi.stubEnv('GOOGLE_APPLICATION_CREDENTIALS', '{"private_key":"test"}')
+    ensureAdminApp({}, 'test')
+    expect(initializeApp).toHaveBeenCalledWith(
+      {
+        projectId: 'demo-vuefire',
+        credential: 'explicit',
+      },
+      'test'
+    )
+  })
+
+  it('keeps automatic initialization for managed credentials', () => {
+    ensureAdminApp({}, 'test')
+    expect(cert).not.toHaveBeenCalled()
+    expect(initializeApp).toHaveBeenCalledWith(undefined, 'test')
+  })
+})
