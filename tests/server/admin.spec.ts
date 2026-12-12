@@ -83,6 +83,33 @@ describe('Admin credentials on managed deployments', () => {
     )
   })
 
+  it.each([undefined, 'identity.json'])(
+    'merges explicit options with platform defaults using ADC (credential file: %s)',
+    (file) => {
+      vi.stubEnv('GOOGLE_APPLICATION_CREDENTIALS', file)
+      ensureAdminApp({ projectId: 'target' }, 'test')
+      expect(cert).not.toHaveBeenCalled()
+      expect(initializeApp).toHaveBeenCalledWith(
+        {
+          projectId: 'target',
+          storageBucket: 'demo.appspot.com',
+          credential: 'default',
+        },
+        'test'
+      )
+    }
+  )
+
+  it('honors explicit options in a function without FIREBASE_CONFIG', () => {
+    vi.stubEnv('FUNCTION_NAME', 'demo')
+    vi.stubEnv('FIREBASE_CONFIG', undefined)
+    ensureAdminApp({ projectId: 'target' }, 'test')
+    expect(initializeApp).toHaveBeenCalledWith(
+      { projectId: 'target', credential: 'default' },
+      'test'
+    )
+  })
+
   it('keeps automatic initialization for managed credentials', () => {
     ensureAdminApp({}, 'test')
     expect(cert).not.toHaveBeenCalled()

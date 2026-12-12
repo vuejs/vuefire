@@ -44,13 +44,20 @@ export function ensureAdminApp(
     const inlineCredentials = GOOGLE_APPLICATION_CREDENTIALS
       ? GOOGLE_APPLICATION_CREDENTIALS.startsWith('{')
       : !!FIREBASE_PRIVATE_KEY
-    if ((FIREBASE_CONFIG || FUNCTION_NAME) && !inlineCredentials) {
+    const usePlatformCredentials =
+      (FIREBASE_CONFIG || FUNCTION_NAME) && !inlineCredentials
+    const hasOptions =
+      firebaseAdminOptions && Object.keys(firebaseAdminOptions).length > 0
+    if (usePlatformCredentials && !hasOptions) {
       logger.debug(`Using FIREBASE_CONFIG env variable for ${FUNCTION_NAME}`)
       initializeAdminApp(undefined, name)
     } else {
       let credential: FirebaseAdminCredential
 
-      if (GOOGLE_APPLICATION_CREDENTIALS) {
+      if (usePlatformCredentials) {
+        // A managed credential file may describe a workload identity, not a certificate.
+        credential = applicationDefault()
+      } else if (GOOGLE_APPLICATION_CREDENTIALS) {
         if (
           typeof GOOGLE_APPLICATION_CREDENTIALS === 'string' &&
           // ensure it's an object
