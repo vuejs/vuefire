@@ -2,6 +2,7 @@ import { createApp, nextTick } from 'vue'
 import { createPinia } from 'pinia'
 import {
   VueFire,
+  VueFireAuthWithDependencies,
   VueFireAppCheck,
   VueFireFirestoreOptionsAPI,
   VueFireDatabaseOptionsAPI,
@@ -12,7 +13,6 @@ import { createFirebaseApp } from './firebase'
 import { createWebHistory, createRouter } from 'vue-router/auto'
 import { createStore } from 'vuex'
 import { ReCaptchaV3Provider } from 'firebase/app-check'
-import { VueFireAuthWithDependencies } from '../../src/auth'
 import {
   browserLocalPersistence,
   browserPopupRedirectResolver,

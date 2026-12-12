@@ -1,14 +1,11 @@
 {
   "extends": "@vue/tsconfig/tsconfig.json",
-  "include": [
-    "vite.config.*",
-    "vitest.config.*",
-    "cypress.config.*"
-  ],
+  "include": ["vite.config.*", "vitest.config.*", "cypress.config.*"],
   "compilerOptions": {
     "composite": true,
-    "types": [
-      "node"
-    ]
+    "noEmit": false,
+    "emitDeclarationOnly": true,
+    "outDir": "./node_modules/.cache/vite-config",
+    "types": ["node"]
   }
 }
