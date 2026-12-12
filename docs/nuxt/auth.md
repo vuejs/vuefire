@@ -145,3 +145,5 @@ export default defineNuxtConfig({
 ```
 
 This is useful in projects that render pages with different permissions based on the user. Otherwise, it's not worth enabling.
+
+By default, the session cookie lasts five days and can be customized by passing cookie options (such as `maxAge` or `path`) to `sessionCookie`. Invalid ID tokens clear the cookie at its configured path and return HTTP `401`, sign-out clears it with HTTP `204`, and unexpected token-verification failures preserve the existing session. On Firebase App Hosting, you can enable the server plugins with the runtime service account via [`vuefire.useRole`](/nuxt/getting-started.html#configuring-the-admin-sdk).
