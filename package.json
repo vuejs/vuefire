@@ -102,7 +102,7 @@
     "esbuild": "^0.25.1",
     "firebase": "^13.0.0",
     "firebase-admin": "^13.0.1",
-    "firebase-tools": "^13.29.1",
+    "firebase-tools": "^15.38.1",
     "focus-visible": "^5.2.1",
     "globby": "^14.0.0",
     "happy-dom": "^20.14.6",
