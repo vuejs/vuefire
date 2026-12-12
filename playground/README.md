@@ -35,6 +35,9 @@ pnpm dev
 
 ### Type-Check, Compile and Minify for Production
 
+The type check builds VueFire from the workspace root first so it uses the
+same public type declarations as an installed package.
+
 ```sh
 pnpm build
 ```
