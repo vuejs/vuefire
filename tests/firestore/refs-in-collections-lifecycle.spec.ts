@@ -64,7 +64,11 @@ function emitCollection(
     type: string
     oldIndex: number
     newIndex: number
-    doc: { id: string; data: () => Record<string, unknown> }
+    doc: {
+      id: string
+      ref: { path: string }
+      data: () => Record<string, unknown>
+    }
   }>
 ) {
   const snapshot = {
@@ -85,13 +89,13 @@ function emitDocument(path: string, data: Record<string, unknown>) {
 function messageChange(
   type: string,
   data: Record<string, unknown>,
-  { id = 'message-1', oldIndex = 0, newIndex = 0 } = {}
+  { id = 'message-1', parent = 'messages', oldIndex = 0, newIndex = 0 } = {}
 ) {
   return {
     type,
     oldIndex: type === 'added' ? -1 : oldIndex,
     newIndex,
-    doc: { id, data: () => data },
+    doc: { id, ref: { path: `${parent}/${id}` }, data: () => data },
   }
 }
 
@@ -129,6 +133,31 @@ describe('Firestore nested reference lifecycle', () => {
   beforeEach(() => {
     snapshots.collections.length = 0
     snapshots.documents.clear()
+  })
+
+  it('waits for distinct collection group documents with the same ID', async () => {
+    const { promise, stop, resolvedWith } = bindMessages()
+    emitCollection([
+      messageChange(
+        'added',
+        { name: 'A' },
+        { parent: 'orders/a/items', id: '1' }
+      ),
+      messageChange(
+        'added',
+        { sender: documentReference('agents/a1') },
+        {
+          parent: 'orders/b/items',
+          id: '1',
+          newIndex: 1,
+        }
+      ),
+    ])
+    expect(resolvedWith()).toBeUndefined()
+    emitDocument('agents/a1', { name: 'B' })
+    expect(resolvedWith()).toEqual([{ name: 'A' }, { sender: { name: 'B' } }])
+    await promise
+    stop()
   })
 
   it('rejects the binding when a nested document converter throws', async () => {

@@ -354,9 +354,23 @@ export function bindCollection<T = unknown>(
   // with wait we delay changes to the target until all values are resolved
   let arrayRef = wait ? ref<unknown[]>([]) : target
   if (!wait) ops.set(target, key, [])
-  const originalResolve = resolve
-  let isResolved: boolean
+  let pendingPaths: Set<string> | undefined
   let stopOnSnapshot = noop
+
+  function publishInitialSnapshot() {
+    if (wait) {
+      ops.set(target, key, toValue(arrayRef))
+      arrayRef = target
+    }
+    resolve(toValue(arrayRef))
+  }
+
+  function resolveDocument(path: string) {
+    // A row can finish through its nested references or its removal. Count it once.
+    if (pendingPaths?.delete(path) && !pendingPaths.size) {
+      publishInitialSnapshot()
+    }
+  }
 
   // contain ref subscriptions of objects
   // arraySubs is a mirror of array: each row keeps its own index so the nested
@@ -396,7 +410,7 @@ export function bindCollection<T = unknown>(
         refs,
         ops,
         0,
-        resolve.bind(null, doc),
+        () => resolveDocument(doc.ref.path),
         reject
       )
     },
@@ -427,7 +441,7 @@ export function bindCollection<T = unknown>(
         refs,
         ops,
         0,
-        resolve.bind(null, doc),
+        () => resolveDocument(doc.ref.path),
         reject
       )
     },
@@ -436,63 +450,24 @@ export function bindCollection<T = unknown>(
       ops.remove(array, oldIndex)
       unsubscribeAll(arraySubs.splice(oldIndex, 1)[0].subs)
       reindexFrom(oldIndex)
-      resolve(doc)
+      resolveDocument(doc.ref.path)
     },
   }
 
   // callback to get all the data at once and know when it's ready
   function onSnapshotCallback(snapshot: QuerySnapshot<T>) {
-    // console.log('pending', metadata.hasPendingWrites)
-    // docs.forEach(d => console.log('doc', d, '\n', 'data', d.data()))
-    // NOTE: this will only be triggered once and it will be with all the documents
-    // from the query appearing as added
-    // (https://firebase.google.com/docs/firestore/query-data/listen#view_changes_between_snapshots)
-
     const docChanges = snapshot.docChanges(snapshotListenOptions)
 
-    if (!isResolved && docChanges.length) {
-      // isResolved is only meant to make sure we do the check only once
-      isResolved = true
-      let count = 0
-      const expectedItems = docChanges.length
-      const validDocs = Object.create(null)
-      for (let i = 0; i < expectedItems; i++) {
-        validDocs[docChanges[i].doc.id] = true
-      }
-
-      resolve = (data) => {
-        if (data && (data as any).id in validDocs) {
-          // a document can be resolved by its refs and by its removal
-          delete validDocs[(data as any).id]
-          if (++count >= expectedItems) {
-            // if wait is true, finally set the array
-            if (wait) {
-              ops.set(target, key, toValue(arrayRef))
-              arrayRef = target
-            }
-            originalResolve(toValue(arrayRef))
-            // reset resolve to noop
-            resolve = noop
-          }
-        }
-      }
+    if (!pendingPaths) {
+      // Collection group queries can have the same document ID under different parents.
+      pendingPaths = new Set(docChanges.map(({ doc }) => doc.ref.path))
+      if (!pendingPaths.size) publishInitialSnapshot()
     }
 
     // call each change individually
     docChanges.forEach((c) => {
       change[c.type](c)
     })
-
-    // resolves when array is empty
-    // since this can only happen once, there is no need to guard against it
-    // being called multiple times
-    if (!docChanges.length) {
-      if (wait) {
-        ops.set(target, key, toValue(arrayRef))
-        arrayRef = target
-      }
-      resolve(toValue(arrayRef))
-    }
   }
 
   if (once) {
