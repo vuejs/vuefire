@@ -105,11 +105,14 @@ export function useStorageFileMetadata(
 ) {
   const initialSourceValue = toValue(storageRef)
   const metadata = shallowRef<FullMetadata | null>()
+  // The URL and metadata share a storage reference but hydrate separately.
+  const ssrKey = initialSourceValue
+    ? 'm ' + initialSourceValue.toString()
+    : undefined
   if (initialSourceValue) {
     metadata.value = getInitialValue(
       initialSourceValue,
-      // 'm ' is a prefix to differentiate from urls since both are stored in the same object
-      'm ' + initialSourceValue.toString(),
+      ssrKey,
       metadata.value,
       useFirebaseApp()
     ) as FullMetadata
@@ -153,7 +156,11 @@ export function useStorageFileMetadata(
 
   // SSR
   if (initialSourceValue) {
-    removePendingPromise = addPendingPromise(promise.value, initialSourceValue)
+    removePendingPromise = addPendingPromise(
+      promise.value,
+      initialSourceValue,
+      ssrKey
+    )
   }
 
   if (getCurrentScope()) {
