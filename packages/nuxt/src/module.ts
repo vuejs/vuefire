@@ -12,6 +12,7 @@ import {
   addServerHandler,
   createResolver,
   defineNuxtModule,
+  extendViteConfig,
 } from '@nuxt/kit'
 // cannot import from firebase/app because the build fails, maybe a nuxt bug?
 import type { FirebaseApp, FirebaseOptions } from 'firebase/app'
@@ -320,11 +321,8 @@ export default defineNuxtModule<VueFireNuxtModuleOptions>({
       { from: 'vuefire', name: 'useStorageFileUrl' },
       { from: 'vuefire', name: 'useStorageFileMetadata' },
     ])
-  },
 
-  // workaround for vite
-  hooks: {
-    'vite:extendConfig': (viteInlineConfig, env) => {
+    extendViteConfig((viteInlineConfig) => {
       viteInlineConfig.resolve ??= {}
       viteInlineConfig.resolve.dedupe ??= []
       const deps = [
@@ -353,7 +351,7 @@ export default defineNuxtModule<VueFireNuxtModuleOptions>({
 
       viteInlineConfig.plugins ??= []
       viteInlineConfig.plugins.push(firebaseAdminCjsPlugin())
-    },
+    })
   },
 })
 

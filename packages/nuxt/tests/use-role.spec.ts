@@ -1,4 +1,4 @@
-import { addPlugin, addServerHandler } from '@nuxt/kit'
+import { addPlugin, addServerHandler, extendViteConfig } from '@nuxt/kit'
 import type { Nuxt } from '@nuxt/schema'
 import { afterEach, describe, expect, it, vi } from 'vitest'
 import setup from '../src/module'
@@ -10,6 +10,7 @@ vi.mock('@nuxt/kit', () => ({
   addPlugin: vi.fn(),
   addPluginTemplate: vi.fn(),
   addServerHandler: vi.fn(),
+  extendViteConfig: vi.fn(),
 }))
 
 afterEach(() => {
@@ -46,6 +47,19 @@ describe('App Hosting credentials', () => {
           },
         } as unknown as Nuxt
       )
+
+      const configure = vi.mocked(extendViteConfig).mock.calls[0][0]
+      const config = {}
+      await configure(config)
+      expect(config).toMatchObject({
+        resolve: { dedupe: expect.arrayContaining(['firebase/app']) },
+        optimizeDeps: {
+          exclude: expect.arrayContaining(['firebase-admin/app']),
+        },
+        plugins: [
+          expect.objectContaining({ name: 'nuxt-vuefire:firebase-admin-cjs' }),
+        ],
+      })
 
       const plugins = vi
         .mocked(addPlugin)
