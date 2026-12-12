@@ -8,8 +8,8 @@
     "prepare": "nuxi prepare"
   },
   "devDependencies": {
-    "@nuxt/devtools": "^1.0.8",
-    "nuxt": "^3.12.4"
+    "@nuxt/devtools": "^2.7.0",
+    "nuxt": "^3.21.11"
   },
   "dependencies": {
     "@firebase/app-types": "^0.9.3",
