@@ -36,14 +36,14 @@ function addTodo() {
   }
 }
 
-function updateTodoText(todo: Todo, newText: string) {
-  update(dbRef(db, 'todos/' + todo.id), {
-    text: newText,
-  })
+function updateTodoText(id: string, event: Event) {
+  if (event.target instanceof HTMLInputElement) {
+    return update(dbRef(db, 'todos/' + id), { text: event.target.value })
+  }
 }
 
-function removeTodo(todo: Todo) {
-  remove(dbRef(db, 'todos/' + todo.id))
+function removeTodo(id: string) {
+  return remove(dbRef(db, 'todos/' + id))
 }
 
 function toggleTodos() {
@@ -58,12 +58,12 @@ function toggleTodos() {
     <button>Add Todo</button>
   </form>
   <ul>
-    <li v-for="todo in todos">
+    <li v-for="todo in todos" :key="todo.id">
       <input
         :value="todo.text"
-        @input="updateTodoText(todo, $event.target.value)"
+        @input="updateTodoText(todo.id, $event)"
       />
-      <button @click="removeTodo(todo)">X</button>
+      <button @click="removeTodo(todo.id)">X</button>
     </li>
   </ul>
 </template>
