@@ -5,10 +5,18 @@ import {
   type Query,
 } from 'firebase/firestore'
 import { flushPromises } from '@vue/test-utils'
-import { ref } from 'vue'
-import { describe, expect, it, vi } from 'vitest'
+import { deleteApp, initializeApp } from 'firebase/app'
+import { createApp, nextTick, ref, shallowRef } from 'vue'
+import { afterAll, beforeEach, describe, expect, it, vi } from 'vitest'
+import { useDocument, useCollection } from '../../src/firestore'
+import { clearPendingPromises, usePendingPromises } from '../../src/ssr/plugin'
+import {
+  _initialStatesMap,
+  useSSRInitialState,
+} from '../../src/ssr/initialState'
 import { bindCollection, bindDocument } from '../../src/firestore/bind'
 import { ops } from '../../src/firestore/useFirestoreRef'
+import { mockWarn } from '../vitest-mock-warn'
 
 vi.mock('firebase/firestore', async (importOriginal) => ({
   ...(await importOriginal<typeof import('firebase/firestore')>()),
@@ -23,6 +31,116 @@ const document = {
 } as DocumentReference
 const query = {} as Query
 const options = { once: true }
+
+describe('one-time Firestore bindings', () => {
+  mockWarn()
+  const app = createApp({})
+  const firebase = initializeApp({ projectId: 'demo-vuefire' })
+  beforeEach(() => {
+    clearPendingPromises(firebase)
+    _initialStatesMap.delete(firebase)
+  })
+  afterAll(() => deleteApp(firebase))
+
+  it('settles a stopped document without caching a cancelled read', async () => {
+    vi.mocked(getDoc).mockRejectedValueOnce(new Error('late failure'))
+    const binding = app.runWithContext(() => useDocument(document, options))
+    const promise = binding.promise.value
+    const pending = usePendingPromises(firebase)
+    binding.stop(true)
+    expect(binding.pending.value).toBe(false)
+    await expect(promise).resolves.toBeNull()
+    await expect(pending).resolves.toEqual([[document.path, null]])
+    await flushPromises()
+    expect(binding.error.value).toBeUndefined()
+    expect(binding.value).toBeNull()
+    expect(useSSRInitialState(undefined, firebase).f).not.toHaveProperty(
+      document.path
+    )
+  })
+
+  it.each(['messages', undefined])(
+    'settles a stopped collection with SSR key %s',
+    async (ssrKey) => {
+      vi.mocked(getDocs).mockResolvedValueOnce({
+        docChanges: () => [],
+      } as unknown as Awaited<ReturnType<typeof getDocs>>)
+      const source = { type: 'query', converter: {} } as Query
+      const binding = app.runWithContext(() =>
+        useCollection(source, { ...options, ssrKey })
+      )
+      if (!ssrKey) expect(/Could not get the path/).toHaveBeenWarned()
+      binding.stop()
+      expect(binding.pending.value).toBe(false)
+      await expect(binding.promise.value).resolves.toEqual([])
+      await expect(usePendingPromises(firebase)).resolves.toEqual([])
+      expect(useSSRInitialState(undefined, firebase).f).toEqual({})
+    }
+  )
+
+  it('keeps a newer read registered when an older binding with the same key stops', async () => {
+    const snapshot = {
+      exists: () => true,
+      data: () => ({ name: 'current' }),
+    } as unknown as Awaited<ReturnType<typeof getDoc>>
+    vi.mocked(getDoc)
+      .mockResolvedValueOnce(snapshot)
+      .mockResolvedValueOnce(snapshot)
+    const bind = () => app.runWithContext(() => useDocument(document, options))
+    const older = bind()
+    const current = bind()
+    older.stop()
+    await expect(usePendingPromises(firebase)).resolves.toEqual([
+      [document.path, { name: 'current' }],
+    ])
+    expect(useSSRInitialState(undefined, firebase).f[document.path]).toEqual({
+      name: 'current',
+    })
+    current.stop()
+  })
+
+  it('tracks the replacement read and ignores the old result', async () => {
+    type Snapshot = Awaited<ReturnType<typeof getDoc>>
+    let finishFirst!: (snapshot: Snapshot) => void
+    let finishSecond!: (snapshot: Snapshot) => void
+    vi.mocked(getDoc)
+      .mockReturnValueOnce(
+        new Promise((resolve) => {
+          finishFirst = resolve
+        })
+      )
+      .mockReturnValueOnce(
+        new Promise((resolve) => {
+          finishSecond = resolve
+        })
+      )
+    const source = shallowRef(document)
+    const binding = app.runWithContext(() => useDocument(source, options))
+    const first = binding.promise.value
+    source.value = { ...document, path: 'users/two' } as DocumentReference
+    await nextTick()
+    const pending = usePendingPromises(firebase)
+    finishFirst({
+      exists: () => true,
+      data: () => ({ name: 'old' }),
+    } as unknown as Snapshot)
+    await flushPromises()
+    expect(binding.pending.value).toBe(true)
+    expect(binding.value).toBeUndefined()
+    finishSecond({
+      exists: () => true,
+      data: () => ({ name: 'new' }),
+    } as unknown as Snapshot)
+    await expect(binding.promise.value).resolves.toEqual({ name: 'new' })
+    await expect(first).resolves.toBeNull()
+    await expect(pending).resolves.toEqual([['users/two', { name: 'new' }]])
+    expect(binding.pending.value).toBe(false)
+    expect(useSSRInitialState(undefined, firebase).f).toEqual({
+      'users/two': { name: 'new' },
+    })
+    binding.stop()
+  })
+})
 
 describe('stopping one-time Firestore reads', () => {
   it.each(['success', 'failure'])(

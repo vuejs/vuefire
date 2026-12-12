@@ -87,11 +87,12 @@ export function _useFirestoreRef(
   }
 
   // set the initial value from SSR even if the ref comes from outside
+  const firebaseApp = useFirebaseApp()
   const initialValue = getInitialValue(
     initialSourceValue,
     options.ssrKey,
     NO_INITIAL_VALUE,
-    useFirebaseApp()
+    firebaseApp
   )
 
   const hasInitialValue = initialValue !== NO_INITIAL_VALUE
@@ -110,17 +111,19 @@ export function _useFirestoreRef(
   let removePendingPromise = noop
 
   function bindFirestoreRef() {
-    let docRefValue = toValue(docOrCollectionRef)
+    const source = toValue(docOrCollectionRef)
+    const register = options.once || !promise.value
+    if (options.once) removePendingPromise()
 
     const newPromise = new Promise<unknown | null>((resolve, reject) => {
       // stop the previous subscription
       unbind(options.reset)
+      let docRefValue = source
       // skip if the ref is null or undefined
       // we still want to create the new promise
       if (!docRefValue) {
         unbind = noop
-        // TODO: should we set pending to false here? probably not since it starts as false
-        // resolve to avoid an ever pending promise
+        pending.value = false
         return resolve(null)
       }
 
@@ -136,7 +139,8 @@ export function _useFirestoreRef(
         )
       }
 
-      unbind = (isDocumentRef(docRefValue) ? bindDocument : bindCollection)(
+      const isDocument = isDocumentRef(docRefValue)
+      const unsubscribe = (isDocument ? bindDocument : bindCollection)(
         // @ts-expect-error: cannot type with the ternary
         data,
         docRefValue,
@@ -145,6 +149,12 @@ export function _useFirestoreRef(
         reject,
         options
       )
+      unbind = (reset) => {
+        unsubscribe(reset)
+        // The SDK read continues, but its callbacks are now ignored. Release
+        // callers awaiting the old promise without publishing stale data.
+        if (options.once) resolve(isDocument ? null : [])
+      }
     })
       .catch((reason) => {
         if (promise.value === newPromise) {
@@ -161,6 +171,14 @@ export function _useFirestoreRef(
 
     // we set the promise here to ensure that pending is set right after if the user awaits the promise
     promise.value = newPromise
+    if (register && source) {
+      removePendingPromise = addPendingPromise(
+        newPromise,
+        source,
+        options.ssrKey,
+        firebaseApp
+      )
+    }
   }
 
   let stopWatcher = noop
@@ -170,14 +188,6 @@ export function _useFirestoreRef(
 
   bindFirestoreRef()
 
-  // only add the first promise to the pending ones
-  if (initialSourceValue) {
-    removePendingPromise = addPendingPromise(
-      promise.value,
-      initialSourceValue,
-      options.ssrKey
-    )
-  }
   if (getCurrentInstance()) {
     // wait for the promise during SSR
     // TODO: configurable ssrKey: false to disable this
@@ -192,6 +202,7 @@ export function _useFirestoreRef(
     stopWatcher()
     removePendingPromise()
     unbind(reset)
+    pending.value = false
   }
 
   // allow to destructure the returned value

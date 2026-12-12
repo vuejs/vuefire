@@ -78,7 +78,8 @@ export function deferInitialValueSetup(
   >,
   ssrKey: string | undefined | null,
   promise: Promise<unknown>,
-  firebaseApp: FirebaseApp
+  firebaseApp: FirebaseApp,
+  isCurrent: (key: string) => boolean
 ) {
   if (!dataSource) return
 
@@ -94,7 +95,8 @@ export function deferInitialValueSetup(
   if (key) {
     promise
       .then((value) => {
-        initialState[key] = value
+        // A stopped or superseded read can settle after it was unregistered.
+        if (isCurrent(key)) initialState[key] = value
       })
       // avoid permission errors in tests and others
       .catch(noop)

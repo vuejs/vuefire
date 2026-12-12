@@ -27,16 +27,22 @@ export function addPendingPromise(
     | CollectionReference<unknown>
     | DatabaseQuery
     | StorageReference,
-  ssrKey?: string | null | undefined
+  ssrKey?: string | null | undefined,
+  app = useFirebaseApp()
 ) {
-  const app = useFirebaseApp()
   if (!appPendingPromises.has(app)) {
     appPendingPromises.set(app, new Map())
   }
   const pendingPromises = appPendingPromises.get(app)!
 
   // TODO: skip this outside of SSR
-  const key = deferInitialValueSetup(dataSource, ssrKey, promise, app)
+  const key = deferInitialValueSetup(
+    dataSource,
+    ssrKey,
+    promise,
+    app,
+    (key) => pendingPromises.get(key) === promise
+  )
   if (key) {
     pendingPromises.set(key, promise)
   } else {
@@ -46,7 +52,11 @@ export function addPendingPromise(
     }
   }
 
-  return key ? () => pendingPromises.delete(key!) : noop
+  return key
+    ? () => {
+        if (pendingPromises.get(key) === promise) pendingPromises.delete(key)
+      }
+    : noop
 }
 
 /**
