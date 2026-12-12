@@ -30,7 +30,22 @@ export default defineEventHandler(async (event) => {
   const adminAuth = getAdminAuth(adminApp)
 
   logger.debug(token ? 'Verifying the token' : 'Deleting the session cookie')
-  const verifiedIdToken = token ? await adminAuth.verifyIdToken(token) : null
+  let verifiedIdToken
+  try {
+    verifiedIdToken = token ? await adminAuth.verifyIdToken(token) : null
+  } catch (error) {
+    if (
+      !error ||
+      typeof error !== 'object' ||
+      !('code' in error) ||
+      !INVALID_TOKEN_CODES.has(String(error.code))
+    ) {
+      throw error
+    }
+    deleteCookie(event, AUTH_COOKIE_NAME)
+    setResponseStatus(event, 401)
+    return ''
+  }
 
   if (verifiedIdToken) {
     if (new Date().getTime() / 1_000 - verifiedIdToken.iat > ID_TOKEN_MAX_AGE) {
@@ -73,6 +88,12 @@ export default defineEventHandler(async (event) => {
 
 // these must be within this file because the handler gets inlined in dev mode
 const ID_TOKEN_MAX_AGE = 5 * 60
+const INVALID_TOKEN_CODES = new Set([
+  'auth/argument-error',
+  'auth/invalid-id-token',
+  'auth/id-token-expired',
+  'auth/id-token-revoked',
+])
 // in seconds, like the cookie's maxAge; createSessionCookie() takes milliseconds
 const AUTH_COOKIE_MAX_AGE = 60 * 60 * 24 * 5
 // MUST be named session to be kept
