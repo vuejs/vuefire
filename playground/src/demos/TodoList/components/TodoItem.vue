@@ -64,6 +64,6 @@ async function lostFocus() {
         >{{ todo.text }}</span
       >
     </template>
-    <button @click="$emit('delete', todo.id)">Delete</button>
+    <button @click="emit('remove', todo.id)">Delete</button>
   </li>
 </template>
