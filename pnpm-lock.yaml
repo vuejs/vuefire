@@ -33,6 +33,9 @@ importers:
       conventional-changelog-cli:
         specifier: ~4.1.0
         version: 4.1.0
+      devalue:
+        specifier: ^5.9.4
+        version: 5.9.4
       enquirer:
         specifier: ^2.4.1
         version: 2.4.1

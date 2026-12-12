@@ -98,6 +98,7 @@
     "@vue/test-utils": "^2.6.0",
     "consola": "^3.2.3",
     "conventional-changelog-cli": "~4.1.0",
+    "devalue": "^5.9.4",
     "enquirer": "^2.4.1",
     "esbuild": "^0.25.1",
     "firebase": "^13.0.0",

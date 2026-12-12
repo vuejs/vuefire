@@ -1,5 +1,6 @@
 import { Timestamp, GeoPoint } from 'firebase/firestore'
 import { markRaw } from 'vue'
+import { devalueCustomParsers, devalueCustomStringifiers } from 'vuefire'
 import {
   definePayloadPlugin,
   definePayloadReducer,
@@ -10,6 +11,19 @@ import {
  * Handles Firestore Timestamps, GeoPoint, and other types that needs special handling for serialization.
  */
 export default definePayloadPlugin(() => {
+  // Earlier VueFire versions only provide Timestamp and GeoPoint handlers.
+  if (devalueCustomStringifiers.FirestoreValue) {
+    definePayloadReducer(
+      'FirestoreValue',
+      devalueCustomStringifiers.FirestoreValue
+    )
+    definePayloadReviver(
+      'FirestoreValue',
+      (data: Parameters<typeof devalueCustomParsers.FirestoreValue>[0]) =>
+        markRaw(devalueCustomParsers.FirestoreValue(data))
+    )
+  }
+
   definePayloadReducer(
     'FirebaseTimestamp',
     (data: unknown) => data instanceof Timestamp && data.toJSON()

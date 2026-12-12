@@ -8,6 +8,7 @@ import {
   Timestamp,
 } from 'firebase/firestore'
 import { isDocumentRef, TODO, isPOJO } from '../shared'
+import { serializeFirestoreValue, parseFirestoreValue } from './ssr'
 import { VueFirestoreDocumentData } from '.'
 import type { _UseFirestoreRefOptions } from './useFirestoreRef'
 import { _FirestoreRefOptionsWithDefaults } from './bind'
@@ -135,6 +136,7 @@ export function extractRefs(
  * on SSR.
  */
 export const devalueCustomStringifiers = {
+  FirestoreValue: serializeFirestoreValue,
   TimeStamp: (data: unknown) => data instanceof Timestamp && data.toJSON(),
   GeoPoint: (data: unknown) => data instanceof GeoPoint && data.toJSON(),
 }
@@ -144,6 +146,7 @@ export const devalueCustomStringifiers = {
  * SSR.
  */
 export const devalueCustomParsers = {
+  FirestoreValue: parseFirestoreValue,
   TimeStamp: (data: ReturnType<Timestamp['toJSON']>) =>
     new Timestamp(data.seconds, data.nanoseconds),
 

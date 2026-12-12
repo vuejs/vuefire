@@ -15,6 +15,8 @@ describe('ssr', async () => {
   it('renders the configured Firebase app on the server', async () => {
     const html = await $fetch<string>('/')
     expect(html).toContain('<div>demo-vuefire</div>')
+    expect(html).toContain('FirestoreValue')
+    expect(html).toContain('AQID')
   })
 
   it('mints a session from the Auth emulator and clears it on rejection and logout', async () => {
