@@ -11,7 +11,7 @@ npx nuxi@latest module add vuefire
 If Nuxt reports `Missing firebase config` while adding the module, set
 [`vuefire.config`](#configuration) in `nuxt.config.ts` and run the second command again.
 
-Additionally, if you are using [SSR](https://nuxt.com/docs/api/configuration/nuxt-config/#ssr), you need to install `firebase-admin` and its peer dependencies:
+Additionally, if you are using [SSR](https://nuxt.com/docs/api/configuration/nuxt-config/#ssr), you need to install `firebase-admin` and its peer dependencies (`nuxt-vuefire` requires Node.js >= 22 and supports `firebase` `^9.0.0 || ^10.0.0 || ^11.1.0 || ^12.0.0 || ^13.0.0` and `firebase-admin` `^11.3.0 || ^12.2.0 || ^13.0.1 || ^14.0.0`):
 
 ::: code-group
 

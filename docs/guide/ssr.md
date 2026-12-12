@@ -41,7 +41,7 @@ Add a `src/modules/vuefire.ts` (or `.js`) file:
 ```ts
 // src/modules/vuefire.ts
 import { initializeApp } from 'firebase/app'
-import { VueFire useSSRInitialState } from 'vuefire'
+import { VueFire, useSSRInitialState } from 'vuefire'
 import type { UserModule } from '~/types'
 
 export const install: UserModule = ({ isClient, initialState, app }) => {
@@ -66,7 +66,7 @@ export const install: UserModule = ({ isClient, initialState, app }) => {
 }
 ```
 
-Note that by default, vite-ssg (used by Vitesse) uses `JSON.stringify()` to serialize the state, which is faster but doesn't support some values like `TimeStamp` and `GeoPoint` objects and also exposes your application to some attacks **if your data comes from the user**. You can use a custom `transformState` function to handle this:
+Note that by default, vite-ssg (used by Vitesse) uses `JSON.stringify()` to serialize the state, which is faster but doesn't support Firestore value types like `Timestamp`, `GeoPoint`, `Bytes`, `VectorValue`, and Firebase 13 BSON values, and also exposes your application to some attacks **if your data comes from the user**. You can use a custom `transformState` function to handle this:
 
 ```ts{6-9,18-22}
 // src/main.ts

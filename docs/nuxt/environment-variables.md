@@ -13,7 +13,7 @@ During development, if you are doing SSR, you must provide the `GOOGLE_APPLICATI
 GOOGLE_APPLICATION_CREDENTIALS=service-account.json
 ```
 
-Ensure **to exclude the `.env` and `service-account.json` files from your version control system**. This variable will be automatically set on Firebase and Google Cloud deployments.
+Ensure **to exclude the `.env` and `service-account.json` files from your version control system**. On Firebase App Hosting, set [`vuefire.useRole: true`](/nuxt/getting-started.html#configuring-the-admin-sdk) and leave `GOOGLE_APPLICATION_CREDENTIALS` unset to use the runtime service account via Application Default Credentials. Explicit inline JSON credentials still take precedence when provided.
 
 ::: tip
 
