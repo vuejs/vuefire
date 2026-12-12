@@ -6,7 +6,7 @@ import {
 } from 'firebase/firestore'
 import { flushPromises } from '@vue/test-utils'
 import { deleteApp, initializeApp } from 'firebase/app'
-import { createApp, nextTick, ref, shallowRef } from 'vue'
+import { createApp, nextTick, ref, shallowRef, watch } from 'vue'
 import { afterAll, beforeEach, describe, expect, it, vi } from 'vitest'
 import { useDocument, useCollection } from '../../src/firestore'
 import { clearPendingPromises, usePendingPromises } from '../../src/ssr/plugin'
@@ -97,6 +97,33 @@ describe('one-time Firestore bindings', () => {
       name: 'current',
     })
     current.stop()
+  })
+
+  it('unregisters a replacement stopped by a synchronous promise watcher', async () => {
+    const snapshot = {
+      exists: () => false,
+    } as unknown as Awaited<ReturnType<typeof getDoc>>
+    vi.mocked(getDoc)
+      .mockResolvedValueOnce(snapshot)
+      .mockResolvedValueOnce(snapshot)
+    const source = shallowRef(document)
+    const binding = app.runWithContext(() => useDocument(source, options))
+    const stopWatching = watch(binding.promise, () => binding.stop(), {
+      flush: 'sync',
+    })
+    const replacement = {
+      ...document,
+      path: 'users/replacement',
+    } as DocumentReference
+    source.value = replacement
+    await nextTick()
+    stopWatching()
+
+    await expect(binding.promise.value).resolves.toBeNull()
+    await expect(usePendingPromises(firebase)).resolves.toEqual([])
+    expect(useSSRInitialState(undefined, firebase).f).not.toHaveProperty(
+      replacement.path
+    )
   })
 
   it('tracks the replacement read and ignores the old result', async () => {

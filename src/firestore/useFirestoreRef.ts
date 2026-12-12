@@ -169,8 +169,6 @@ export function _useFirestoreRef(
         }
       })
 
-    // we set the promise here to ensure that pending is set right after if the user awaits the promise
-    promise.value = newPromise
     if (register && source) {
       removePendingPromise = addPendingPromise(
         newPromise,
@@ -179,6 +177,9 @@ export function _useFirestoreRef(
         firebaseApp
       )
     }
+
+    // A synchronous watcher can stop the binding as soon as it sees the promise.
+    promise.value = newPromise
   }
 
   let stopWatcher = noop
