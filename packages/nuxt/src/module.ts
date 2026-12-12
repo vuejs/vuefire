@@ -123,7 +123,8 @@ export default defineNuxtModule<VueFireNuxtModuleOptions>({
     // plugins
 
     if (options.appCheck) {
-      if (!hasServiceAccount && emulatorsConfig) {
+      // App Hosting's runtime role cannot sign App Check tokens locally.
+      if (!credentials && emulatorsConfig) {
         logger.info(
           'Disabling App Check in the emulators because no Admin SDK credentials are configured.'
         )

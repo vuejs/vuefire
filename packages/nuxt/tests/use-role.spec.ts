@@ -15,10 +15,57 @@ vi.mock('@nuxt/kit', () => ({
 
 afterEach(() => {
   vi.unstubAllEnvs()
+  vi.unstubAllGlobals()
   vi.clearAllMocks()
 })
 
 describe('App Hosting credentials', () => {
+  it.each([undefined, 'account.json'])(
+    'requires explicit credentials for App Check on emulators (%s)',
+    async (credentials) => {
+      vi.stubEnv('GOOGLE_APPLICATION_CREDENTIALS', credentials)
+      vi.stubEnv('FIREBASE_APPCHECK_DEBUG_TOKEN', undefined)
+      vi.stubEnv('FIRESTORE_EMULATOR_HOST', undefined)
+      vi.stubGlobal(
+        'fetch',
+        vi.fn(async () =>
+          Response.json({
+            firestore: { host: '127.0.0.1', port: 8080 },
+          })
+        )
+      )
+      await setup(
+        {
+          config: { projectId: 'demo-vuefire' },
+          auth: { sessionCookie: true },
+          appCheck: { provider: 'ReCaptchaV3', key: 'demo' },
+          emulators: true,
+          useRole: true,
+        },
+        {
+          options: {
+            ssr: true,
+            runtimeConfig: { public: {} },
+            rootDir: '/app',
+            build: { transpile: [] },
+          },
+        } as unknown as Nuxt
+      )
+      const plugins = vi
+        .mocked(addPlugin)
+        .mock.calls.map(([plugin]) => String(plugin))
+      expect(
+        plugins.some((p) => p.endsWith('emulators/firestore.plugin'))
+      ).toBe(true)
+      expect(plugins.some((p) => p.endsWith('admin/plugin.server'))).toBe(true)
+      for (const side of ['client', 'server']) {
+        expect(
+          plugins.some((p) => p.endsWith('app-check/plugin.' + side))
+        ).toBe(!!credentials)
+      }
+    }
+  )
+
   it.each([
     { useRole: true, credentials: undefined, enabled: true },
     { useRole: false, credentials: 'account.json', enabled: true },
