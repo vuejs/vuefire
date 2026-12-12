@@ -1,6 +1,7 @@
 import { initializeApp } from 'firebase/app'
 import {
   connectDatabaseEmulator,
+  child,
   getDatabase,
   ref as _databaseRef,
   query as databaseQuery,
@@ -35,7 +36,7 @@ import {
   deleteObject,
   listAll,
 } from 'firebase/storage'
-import { afterAll, beforeAll } from 'vitest'
+import { afterAll } from 'vitest'
 import { nextTick } from 'vue'
 import { isCollectionRef, isDocumentRef } from '../src/shared'
 
@@ -224,15 +225,16 @@ async function recursiveDeleteDoc(doc: QueryDocumentSnapshot<any>) {
 
 // Database
 export function setupDatabaseRefs() {
-  const testId = _id++
-  const testsCollection = _databaseRef(database, `__tests/${testId}`)
+  // Each Vitest worker starts its own counter. Use a unique Firebase key so
+  // one suite cannot remove another suite's data during a parallel run.
+  const testsCollection = databasePush(_databaseRef(database, '__tests')).ref
+  const testId = testsCollection.key!
 
-  const itemRef = _databaseRef(database, testsCollection.key + `/item`)
-  const listRef = _databaseRef(database, testsCollection.key + `/items`)
+  const itemRef = child(testsCollection, 'item')
+  const listRef = child(testsCollection, 'items')
   const orderedListRef = databaseQuery(listRef, orderByChild('name'))
 
-  beforeAll(async () => {
-    // clean up the tests data
+  afterAll(async () => {
     await databaseRemove(testsCollection)
   })
 
