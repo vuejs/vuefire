@@ -183,6 +183,52 @@ describe('Firestore nested reference lifecycle', () => {
     }
   })
 
+  it('counts repeated snapshots only once while other references are pending', async () => {
+    const { promise, stop, resolvedWith } = bindMessages()
+    const members = Array.from({ length: 100 }, (_, i) =>
+      documentReference(`members/${i}`)
+    )
+    emitCollection([messageChange('added', { members })])
+    for (let i = 99; i > 0; i--) {
+      emitDocument(`members/${i}`, { id: i })
+    }
+    emitDocument('members/1', { id: 1, updated: true })
+    expect(resolvedWith()).toBeUndefined()
+    emitDocument('members/0', { id: 0 })
+    await promise
+    expect(resolvedWith()).toEqual([
+      {
+        members: members.map((_, id) =>
+          id === 1 ? { id, updated: true } : { id }
+        ),
+      },
+    ])
+    stop()
+  })
+
+  it('waits for a new reference after replacing an already resolved one', async () => {
+    const { promise, stop, resolvedWith } = bindMessages()
+    const owner = documentReference('members/owner')
+    emitCollection([
+      messageChange('added', { owner, sender: documentReference('agents/a1') }),
+    ])
+    emitDocument('agents/a1', { name: 'Ada' })
+    emitCollection([
+      messageChange('modified', {
+        owner,
+        sender: documentReference('agents/a2'),
+      }),
+    ])
+    emitDocument('members/owner', { name: 'Alice' })
+    expect(resolvedWith()).toBeUndefined()
+    emitDocument('agents/a2', { name: 'Bob' })
+    await promise
+    expect(resolvedWith()).toEqual([
+      { owner: { name: 'Alice' }, sender: { name: 'Bob' } },
+    ])
+    stop()
+  })
+
   it('waits for a replacement key before publishing the initial row', async () => {
     const { promise, stop, resolvedWith } = bindMessages()
     emitCollection([

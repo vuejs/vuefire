@@ -100,8 +100,16 @@ interface FirestoreSubscription {
   path: string
   data: () => DocumentData | null
   resolved: boolean
-  // // path inside the object to access the data items.3
-  // key: string
+}
+
+// Kept across parent snapshots so existing listeners share the same count.
+interface DocumentSubscriptions {
+  byKey: Record<string, FirestoreSubscription>
+  pending: number
+}
+
+function createSubscriptions(): DocumentSubscriptions {
+  return { byKey: Object.create(null), pending: 0 }
 }
 
 /**
@@ -110,15 +118,19 @@ interface FirestoreSubscription {
  * @internal
  */
 interface _CollectionRow {
-  subs: Record<string, FirestoreSubscription>
+  subs: DocumentSubscriptions
   index: number
 }
 
-function unsubscribeAll(subs: Record<string, FirestoreSubscription>) {
-  for (const sub in subs) {
-    subs[sub].unsub()
-    delete subs[sub]
-  }
+function unsubscribe(subs: DocumentSubscriptions, key: string) {
+  const entry = subs.byKey[key]
+  if (!entry.resolved) subs.pending--
+  entry.unsub()
+  delete subs.byKey[key]
+}
+
+function unsubscribeAll(subs: DocumentSubscriptions) {
+  for (const key in subs.byKey) unsubscribe(subs, key)
 }
 
 /**
@@ -139,7 +151,7 @@ function updateDataFromDocumentSnapshot<T>(
   target: Ref<T>,
   path: _PathSource,
   snapshot: DocumentSnapshot<T>,
-  subs: Record<string, FirestoreSubscription>,
+  subs: DocumentSubscriptions,
   ops: OperationsType,
   depth: number,
   resolve: _ResolveRejectFn,
@@ -151,7 +163,7 @@ function updateDataFromDocumentSnapshot<T>(
     // @ts-expect-error: FIXME: use better types
     snapshot.data(options.snapshotOptions),
     walkGet(target, currentPath),
-    subs,
+    subs.byKey,
     options
   )
   ops.set(target, currentPath, data)
@@ -190,7 +202,7 @@ function subscribeToDocument(
   }: SubscribeToDocumentParameter,
   options: _FirestoreRefOptionsWithDefaults
 ) {
-  const subs = Object.create(null)
+  const subs = createSubscriptions()
   let active = true
   function onData(snapshot: DocumentSnapshot) {
     if (!active) return
@@ -251,7 +263,7 @@ function subscribeToRefs(
   options: _FirestoreRefOptionsWithDefaults,
   target: Ref<unknown>,
   path: _PathSource,
-  subs: Record<string, FirestoreSubscription>,
+  subs: DocumentSubscriptions,
   refs: Record<string, DocumentReference>,
   ops: OperationsType,
   depth: number,
@@ -259,28 +271,19 @@ function subscribeToRefs(
   reject: _ResolveRejectFn
 ) {
   const refKeys = Object.keys(refs)
-  const missingKeys = Object.keys(subs).filter(
-    (refKey) => refKeys.indexOf(refKey) < 0
-  )
-  // unbind keys that are no longer there
-  missingKeys.forEach((refKey) => {
-    subs[refKey].unsub()
-    delete subs[refKey]
-  })
+  for (const key in subs.byKey) {
+    if (!Object.prototype.hasOwnProperty.call(refs, key)) unsubscribe(subs, key)
+  }
 
   if (!refKeys.length || ++depth > options.maxRefDepth)
     return resolve(resolvePath(path))
 
-  // An earlier listener may finish after a field was renamed or removed.
-  // Check the row's current subscriptions instead of the original keys.
   function resolveIfReady() {
-    if (Object.values(subs).every((sub) => sub.resolved)) {
-      resolve(resolvePath(path))
-    }
+    if (subs.pending === 0) resolve(resolvePath(path))
   }
 
   refKeys.forEach((refKey) => {
-    const sub = subs[refKey]
+    const sub = subs.byKey[refKey]
     const ref = refs[refKey]
     // read lazily: the row this ref belongs to can be shifted by a sibling
     // while the document is still pending
@@ -289,11 +292,12 @@ function subscribeToRefs(
     // unsubscribe if bound to a different ref
     if (sub) {
       if (sub.path === ref.path) return
-      sub.unsub()
+      unsubscribe(subs, refKey)
     }
 
     let cachedData: DocumentData | null | undefined
-    const entry: FirestoreSubscription = (subs[refKey] = {
+    subs.pending++
+    const entry: FirestoreSubscription = (subs.byKey[refKey] = {
       data: () => cachedData ?? walkGet(target, docPath()),
       path: ref.path,
       resolved: false,
@@ -324,7 +328,9 @@ function subscribeToRefs(
         depth,
         ops: entryOps,
         resolve: () => {
+          if (entry.resolved) return
           entry.resolved = true
+          subs.pending--
           resolveIfReady()
         },
         reject,
@@ -390,7 +396,10 @@ export function bindCollection<T = unknown>(
 
   const change = {
     added: ({ newIndex, doc }: DocumentChange<T>) => {
-      const row: _CollectionRow = { subs: Object.create(null), index: newIndex }
+      const row: _CollectionRow = {
+        subs: createSubscriptions(),
+        index: newIndex,
+      }
       arraySubs.splice(newIndex, 0, row)
       reindexFrom(newIndex)
       const subs = row.subs
@@ -398,7 +407,7 @@ export function bindCollection<T = unknown>(
         // @ts-expect-error: FIXME: wrong cast, needs better types
         doc.data(snapshotOptions),
         undefined,
-        subs,
+        subs.byKey,
         options
       )
       ops.add(toValue(arrayRef), newIndex, data)
@@ -423,7 +432,7 @@ export function bindCollection<T = unknown>(
         // @ts-expect-error: FIXME: Better types
         doc.data(snapshotOptions),
         oldData,
-        subs,
+        subs.byKey,
         options
       )
       if (oldIndex !== newIndex) {
@@ -507,7 +516,7 @@ export function bindDocument<T>(
   const options = Object.assign({}, DEFAULT_OPTIONS, extraOptions) // fill default values
   const key = 'value'
 
-  const subs: Record<string, FirestoreSubscription> = Object.create(null)
+  const subs = createSubscriptions()
   // bind here the function so it can be resolved anywhere
   // this is specially useful for refs
   resolve = callOnceWithArg(resolve, () => walkGet(target, key))
