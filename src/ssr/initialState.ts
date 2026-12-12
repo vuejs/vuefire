@@ -79,7 +79,7 @@ export function deferInitialValueSetup(
   ssrKey: string | undefined | null,
   promise: Promise<unknown>,
   firebaseApp: FirebaseApp,
-  isCurrent: (key: string) => boolean
+  isCurrent: (id: string) => boolean
 ) {
   if (!dataSource) return
 
@@ -93,14 +93,16 @@ export function deferInitialValueSetup(
   const key = ssrKey || path
 
   if (key) {
+    // Match the separate Firestore, RTDB and Storage hydration stores.
+    const id = `${sourceType}:${key}`
     promise
       .then((value) => {
         // A stopped or superseded read can settle after it was unregistered.
-        if (isCurrent(key)) initialState[key] = value
+        if (isCurrent(id)) initialState[key] = value
       })
       // avoid permission errors in tests and others
       .catch(noop)
-    return key
+    return { id, key }
   }
 }
 

@@ -12,7 +12,7 @@ import { deferInitialValueSetup } from './initialState'
 
 export const appPendingPromises = new WeakMap<
   FirebaseApp,
-  Map<string, Promise<unknown>>
+  Map<string, { key: string; promise: Promise<unknown> }>
 >()
 
 export function clearPendingPromises(app: FirebaseApp) {
@@ -36,27 +36,26 @@ export function addPendingPromise(
   const pendingPromises = appPendingPromises.get(app)!
 
   // TODO: skip this outside of SSR
-  const key = deferInitialValueSetup(
+  const registration = deferInitialValueSetup(
     dataSource,
     ssrKey,
     promise,
     app,
-    (key) => pendingPromises.get(key) === promise
+    (id) => pendingPromises.get(id)?.promise === promise
   )
-  if (key) {
-    pendingPromises.set(key, promise)
-  } else {
+  if (!registration) {
     // TODO: warn if in SSR context in other contexts than vite
     if (process.env.NODE_ENV !== 'production' /* && import.meta.env?.SSR */) {
       console.warn('[VueFire SSR]: Could not get the path of the data source')
     }
+    return noop
   }
 
-  return key
-    ? () => {
-        if (pendingPromises.get(key) === promise) pendingPromises.delete(key)
-      }
-    : noop
+  const { id, key } = registration
+  pendingPromises.set(id, { key, promise })
+  return () => {
+    if (pendingPromises.get(id)?.promise === promise) pendingPromises.delete(id)
+  }
 }
 
 /**
@@ -70,7 +69,7 @@ export function usePendingPromises(app?: FirebaseApp) {
   const pendingPromises = appPendingPromises.get(app)
   const p = pendingPromises
     ? Promise.all(
-        Array.from(pendingPromises).map(([key, promise]) =>
+        Array.from(pendingPromises.values(), ({ key, promise }) =>
           promise.then((data) => [key, data] as const)
         )
       )

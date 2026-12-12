@@ -1,0 +1,49 @@
+import { deleteApp, initializeApp } from 'firebase/app'
+import { getDatabase, ref as databaseRef } from 'firebase/database'
+import { doc, getFirestore } from 'firebase/firestore'
+import { getStorage, ref as storageRef } from 'firebase/storage'
+import { afterAll, describe, expect, it } from 'vitest'
+import { getInitialValue } from '../../src/ssr/initialState'
+import { addPendingPromise, usePendingPromises } from '../../src/ssr/plugin'
+
+describe('SSR pending promises', () => {
+  const app = initializeApp(
+    {
+      projectId: 'demo-vuefire',
+      storageBucket: 'demo-vuefire.appspot.com',
+    },
+    'pending-promises'
+  )
+  const document = doc(getFirestore(app), 'users/one')
+  const user = databaseRef(getDatabase(app), 'users/one')
+  const avatar = storageRef(getStorage(app), 'users/one')
+  afterAll(() => deleteApp(app))
+
+  it('hydrates each Firebase product independently with the same SSR key', async () => {
+    const key = 'shared'
+    addPendingPromise(Promise.resolve('profile'), document, key, app)
+    addPendingPromise(Promise.resolve('status'), user, key, app)
+    addPendingPromise(Promise.resolve('avatar'), avatar, key, app)
+
+    const pending = await usePendingPromises(app)
+    expect(getInitialValue(document, key, null, app)).toBe('profile')
+    expect(getInitialValue(user, key, null, app)).toBe('status')
+    expect(getInitialValue(avatar, key, null, app)).toBe('avatar')
+    expect(pending).toEqual([
+      [key, 'profile'],
+      [key, 'status'],
+      [key, 'avatar'],
+    ])
+  })
+
+  it('only unregisters the stopped product for a shared key', async () => {
+    const key = 'another'
+    addPendingPromise(Promise.resolve('profile'), document, key, app)
+    const stop = addPendingPromise(Promise.resolve('status'), user, key, app)
+    stop()
+
+    await expect(usePendingPromises(app)).resolves.toEqual([[key, 'profile']])
+    expect(getInitialValue(document, key, null, app)).toBe('profile')
+    expect(getInitialValue(user, key, null, app)).toBeNull()
+  })
+})
