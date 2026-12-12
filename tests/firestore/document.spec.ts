@@ -198,8 +198,10 @@ describe(
         ref: originalDoc(firestore, 'no/rights'),
       })
 
-      await expect(promise.value).rejects.toThrow()
-      expect(error.value).toBeTruthy()
+      await expect(promise.value).rejects.toMatchObject({
+        code: 'permission-denied',
+      })
+      expect(error.value?.code).toBe('permission-denied')
     })
 
     it('resolves when the ref is populated', async () => {

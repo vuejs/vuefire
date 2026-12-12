@@ -39,9 +39,10 @@ import { afterAll, beforeAll } from 'vitest'
 import { nextTick } from 'vue'
 import { isCollectionRef, isDocumentRef } from '../src/shared'
 
+const projectId = process.env.GCLOUD_PROJECT || 'vue-fire-store'
 export const firebaseApp = initializeApp({
-  projectId: 'vue-fire-store',
-  storageBucket: 'vue-fire-store.appspot.com',
+  projectId,
+  storageBucket: `${projectId}.appspot.com`,
 })
 export const firestore = getFirestore(firebaseApp)
 export const database = getDatabase(firebaseApp)
