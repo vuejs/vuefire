@@ -18,6 +18,10 @@ export default defineEventHandler(async (event) => {
   assertMethod(event, 'POST')
   const { token } = await readBody<{ token?: string }>(event)
   const runtimeConfig = useRuntimeConfig()
+  const sessionCookie = runtimeConfig.vuefire?.auth?.sessionCookie
+  const cookieOptions =
+    typeof sessionCookie === 'object' ? sessionCookie : undefined
+  const path = cookieOptions?.path ?? '/'
 
   const adminApp = ensureAdminApp(
     {
@@ -42,7 +46,7 @@ export default defineEventHandler(async (event) => {
     ) {
       throw error
     }
-    deleteCookie(event, AUTH_COOKIE_NAME)
+    deleteCookie(event, AUTH_COOKIE_NAME, { path })
     setResponseStatus(event, 401)
     return ''
   }
@@ -62,12 +66,9 @@ export default defineEventHandler(async (event) => {
           maxAge: AUTH_COOKIE_MAX_AGE,
           secure: true,
           httpOnly: true,
-          path: '/',
           sameSite: 'lax',
-          // add user overrides
-          ...(typeof runtimeConfig.vuefire?.auth?.sessionCookie === 'object'
-            ? runtimeConfig.vuefire?.auth?.sessionCookie
-            : {}),
+          ...cookieOptions,
+          path,
         })
         setResponseStatus(event, 201)
         return ''
@@ -78,7 +79,7 @@ export default defineEventHandler(async (event) => {
     }
   } else {
     // logger.debug('deleting the session cookie')
-    deleteCookie(event, AUTH_COOKIE_NAME)
+    deleteCookie(event, AUTH_COOKIE_NAME, { path })
     setResponseStatus(event, 204)
   }
 

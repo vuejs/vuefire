@@ -1,12 +1,20 @@
 import { createServer } from 'node:http'
 import { createApp, toNodeListener } from 'h3'
-import { afterAll, beforeAll, describe, expect, it, vi } from 'vitest'
+import {
+  afterAll,
+  beforeAll,
+  beforeEach,
+  describe,
+  expect,
+  it,
+  vi,
+} from 'vitest'
 import handler from '../src/runtime/auth/api.session-verification'
 
 const { mint, auth, verify } = vi.hoisted(() => ({
   verify: vi.fn(async () => ({ iat: Math.floor(Date.now() / 1000) })),
   mint: vi.fn().mockResolvedValue('test-session'),
-  auth: { sessionCookie: true as boolean | { maxAge: number } },
+  auth: { sessionCookie: true as boolean | { maxAge?: number; path?: string } },
 }))
 
 vi.mock('nitropack/runtime', () => ({
@@ -24,6 +32,10 @@ vi.mock('firebase-admin/auth', () => ({
 }))
 
 describe('session verification', () => {
+  beforeEach(() => {
+    auth.sessionCookie = true
+  })
+
   const server = createServer(toNodeListener(createApp().use(handler)))
   beforeAll(
     () =>
@@ -85,6 +97,23 @@ describe('session verification', () => {
     expect(response.headers.get('set-cookie')).toContain('Max-Age=0')
     expect(mint).not.toHaveBeenCalled()
   })
+
+  it.each([
+    [401, 'invalid'],
+    [204, undefined],
+  ] as const)(
+    'clears the cookie at its configured path on HTTP %i',
+    async (status, token) => {
+      auth.sessionCookie = { path: '/app' }
+      const created = await post('valid')
+      expect(created.headers.get('set-cookie')).toContain('Path=/app')
+      if (token) verify.mockRejectedValueOnce({ code: 'auth/invalid-id-token' })
+      const response = await post(token)
+      expect(response.status).toBe(status)
+      const cookie = response.headers.get('set-cookie')!.split('; ')
+      expect(cookie).toEqual(expect.arrayContaining(['Max-Age=0', 'Path=/app']))
+    }
+  )
 
   it('does not sign out the user on an Admin SDK outage', async () => {
     verify.mockRejectedValueOnce({ code: 'auth/internal-error' })
