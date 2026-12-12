@@ -19,12 +19,10 @@ export function createRecordFromDatabaseSnapshot(
         // allow destructuring without interfering without using the `id` property
         value: snapshot.key,
       }) as VueDatabaseDocumentData<unknown>)
-    : {
-        // if the value is a primitive we can just return a regular object, it's easier to debug
-        // @ts-expect-error: $value doesn't exist
+    : ({
         $value: value,
         id: snapshot.key,
-      }
+      } as VueDatabaseDocumentData<unknown>)
 }
 
 export interface DatabaseSnapshotSerializer<T = unknown> {
