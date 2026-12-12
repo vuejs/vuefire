@@ -16,12 +16,18 @@ import { logger } from '../logging'
  */
 export default defineEventHandler(async (event) => {
   assertMethod(event, 'POST')
-  const { token } = await readBody<{ token?: string }>(event)
+  const { token } = await readBody<{ token?: unknown }>(event)
   const runtimeConfig = useRuntimeConfig()
   const sessionCookie = runtimeConfig.vuefire?.auth?.sessionCookie
   const cookieOptions =
     typeof sessionCookie === 'object' ? sessionCookie : undefined
   const path = cookieOptions?.path ?? '/'
+
+  if (token !== undefined && (typeof token !== 'string' || !token)) {
+    deleteCookie(event, AUTH_COOKIE_NAME, { path })
+    setResponseStatus(event, 401)
+    return ''
+  }
 
   const adminApp = ensureAdminApp(
     {
@@ -38,12 +44,7 @@ export default defineEventHandler(async (event) => {
   try {
     verifiedIdToken = token ? await adminAuth.verifyIdToken(token) : null
   } catch (error) {
-    if (
-      !error ||
-      typeof error !== 'object' ||
-      !('code' in error) ||
-      !INVALID_TOKEN_CODES.has(String(error.code))
-    ) {
+    if (!isInvalidIdTokenError(error)) {
       throw error
     }
     deleteCookie(event, AUTH_COOKIE_NAME, { path })
@@ -90,11 +91,27 @@ export default defineEventHandler(async (event) => {
 // these must be within this file because the handler gets inlined in dev mode
 const ID_TOKEN_MAX_AGE = 5 * 60
 const INVALID_TOKEN_CODES = new Set([
-  'auth/argument-error',
   'auth/invalid-id-token',
   'auth/id-token-expired',
   'auth/id-token-revoked',
 ])
+// The Admin SDK uses auth/argument-error for both invalid tokens and key-fetch failures.
+// Only its token validation messages are safe to treat as a rejected token.
+const INVALID_TOKEN_ARGUMENT_MESSAGE =
+  /^(?:Decoding Firebase ID token failed\.|Firebase ID token has |verifyIdToken\(\) expects an ID token, but was given )/
+
+function isInvalidIdTokenError(error: unknown): boolean {
+  if (!error || typeof error !== 'object' || !('code' in error)) return false
+
+  return (
+    INVALID_TOKEN_CODES.has(String(error.code)) ||
+    (error.code === 'auth/argument-error' &&
+      'message' in error &&
+      typeof error.message === 'string' &&
+      INVALID_TOKEN_ARGUMENT_MESSAGE.test(error.message))
+  )
+}
+
 // in seconds, like the cookie's maxAge; createSessionCookie() takes milliseconds
 const AUTH_COOKIE_MAX_AGE = 60 * 60 * 24 * 5
 // MUST be named session to be kept

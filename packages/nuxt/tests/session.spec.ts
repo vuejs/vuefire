@@ -50,7 +50,7 @@ describe('session verification', () => {
       })
   )
 
-  async function post(token?: string) {
+  async function post(token?: unknown) {
     const address = server.address()
     if (!address || typeof address === 'string') throw new Error('Missing port')
     const response = await fetch(`http://127.0.0.1:${address.port}/`, {
@@ -85,7 +85,6 @@ describe('session verification', () => {
   )
 
   it.each([
-    'auth/argument-error',
     'auth/invalid-id-token',
     'auth/id-token-expired',
     'auth/id-token-revoked',
@@ -97,6 +96,33 @@ describe('session verification', () => {
     expect(response.headers.get('set-cookie')).toContain('Max-Age=0')
     expect(mint).not.toHaveBeenCalled()
   })
+
+  it.each([
+    'Decoding Firebase ID token failed. Make sure you passed the entire string JWT which represents an ID token.',
+    'Firebase ID token has invalid signature.',
+    'Firebase ID token has incorrect "aud" (audience) claim.',
+  ])(
+    'clears the cookie when verification rejects the token with %j',
+    async (message) => {
+      mint.mockClear()
+      verify.mockRejectedValueOnce({ code: 'auth/argument-error', message })
+      const response = await post('invalid')
+      expect(response.status).toBe(401)
+      expect(response.headers.get('set-cookie')).toContain('Max-Age=0')
+      expect(mint).not.toHaveBeenCalled()
+    }
+  )
+
+  it.each(['', null, 0, false, {}])(
+    'rejects malformed input %j before verification',
+    async (token) => {
+      verify.mockClear()
+      const response = await post(token)
+      expect(response.status).toBe(401)
+      expect(response.headers.get('set-cookie')).toContain('Max-Age=0')
+      expect(verify).not.toHaveBeenCalled()
+    }
+  )
 
   it.each([
     [401, 'invalid'],
@@ -115,8 +141,16 @@ describe('session verification', () => {
     }
   )
 
-  it('does not sign out the user on an Admin SDK outage', async () => {
-    verify.mockRejectedValueOnce({ code: 'auth/internal-error' })
+  it.each([
+    { code: 'auth/internal-error' },
+    {
+      code: 'auth/argument-error',
+      message:
+        'Error fetching public keys: Error while making request: read ECONNRESET',
+    },
+    { code: 'auth/argument-error' },
+  ])('keeps the session when verification fails with %j', async (error) => {
+    verify.mockRejectedValueOnce(error)
     const response = await post('test-token')
     expect(response.status).toBe(500)
     expect(response.headers.has('set-cookie')).toBe(false)
