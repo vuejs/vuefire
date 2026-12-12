@@ -358,15 +358,16 @@ describe('Database lists', () => {
     ])
   })
 
-  // TODO:
-  it.todo('rejects on error', async () => {
+  it('rejects reads denied by database rules', async () => {
     const { error, promise } = factory({
       ref: _databaseRef(database, 'forbidden'),
     })
 
     expect(error.value).toBeUndefined()
-    await expect(toValue(promise)).rejects.toThrow()
-    expect(error.value).toBeTruthy()
+    await expect(toValue(promise)).rejects.toMatchObject({
+      code: 'PERMISSION_DENIED',
+    })
+    expect(error.value).toMatchObject({ code: 'PERMISSION_DENIED' })
   })
 
   it('resolves when the ref is populated', async () => {

@@ -1,17 +1,15 @@
 import { mount } from '@vue/test-utils'
 import { it, describe, expect } from 'vitest'
 import { uploadString } from 'firebase/storage'
-import { defineComponent, nextTick, ref } from 'vue'
+import { defineComponent, nextTick } from 'vue'
 import {
-  useFirebaseStorage,
   useStorageFileMetadata,
   useStorageFile,
   useStorageFileUrl,
 } from '../../src'
 import { setupStorageRefs } from '../utils'
 
-// FIXME: receiving empty errors from the firebase emulators when doing `uploadString()`
-describe.skip('Storage', () => {
+describe('Storage', () => {
   const { storageRef } = setupStorageRefs()
 
   it('generates a URL', async () => {
@@ -31,7 +29,10 @@ describe.skip('Storage', () => {
     await wrapper.vm.promise
 
     expect(wrapper.vm.url).toBeTypeOf('string')
-    expect(wrapper.vm.url).toMatch(/my-url\.jpg/)
+    expect(new URL(wrapper.vm.url!).host).toBe('127.0.0.1:9199')
+    expect(decodeURIComponent(new URL(wrapper.vm.url!).pathname)).toContain(
+      objectRef.fullPath
+    )
   })
 
   it('generates the metadata', async () => {
