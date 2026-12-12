@@ -6,7 +6,6 @@ import {
   isFirestoreDataReference,
   isFirestoreQuery,
   isStorageReference,
-  noop,
   _FirestoreDataSource,
   _Nullable,
 } from '../shared'
@@ -72,14 +71,12 @@ export function getInitialValue(
   return key && key in initialState ? initialState[key] : fallbackValue
 }
 
-export function deferInitialValueSetup(
+export function getInitialValueTarget(
   dataSource: _Nullable<
     _FirestoreDataSource | DatabaseReference | DatabaseQuery | StorageReference
   >,
   ssrKey: string | undefined | null,
-  promise: Promise<unknown>,
-  firebaseApp: FirebaseApp,
-  isCurrent: (id: string) => boolean
+  firebaseApp: FirebaseApp
 ) {
   if (!dataSource) return
 
@@ -95,14 +92,7 @@ export function deferInitialValueSetup(
   if (key) {
     // Match the separate Firestore, RTDB and Storage hydration stores.
     const id = `${sourceType}:${key}`
-    promise
-      .then((value) => {
-        // A stopped or superseded read can settle after it was unregistered.
-        if (isCurrent(id)) initialState[key] = value
-      })
-      // avoid permission errors in tests and others
-      .catch(noop)
-    return { id, key }
+    return { id, key, initialState }
   }
 }
 

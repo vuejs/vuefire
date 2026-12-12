@@ -99,6 +99,32 @@ describe('one-time Firestore bindings', () => {
     current.stop()
   })
 
+  it.each(['before', 'after'])(
+    'hydrates the surviving read when the newer binding stops %s SSR collects promises',
+    async (timing) => {
+      const snapshot = {
+        exists: () => true,
+        data: () => ({ name: 'survivor' }),
+      } as unknown as Awaited<ReturnType<typeof getDoc>>
+      vi.mocked(getDoc)
+        .mockResolvedValueOnce(snapshot)
+        .mockResolvedValueOnce(snapshot)
+      const bind = () =>
+        app.runWithContext(() => useDocument(document, options))
+      const older = bind()
+      const newer = bind()
+      const pending = timing === 'after' ? usePendingPromises(firebase) : null
+      newer.stop()
+      await expect(pending ?? usePendingPromises(firebase)).resolves.toEqual([
+        [document.path, { name: 'survivor' }],
+      ])
+      expect(useSSRInitialState(undefined, firebase).f[document.path]).toEqual({
+        name: 'survivor',
+      })
+      older.stop()
+    }
+  )
+
   it('unregisters a replacement stopped by a synchronous promise watcher', async () => {
     const snapshot = {
       exists: () => false,

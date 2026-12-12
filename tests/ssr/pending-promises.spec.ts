@@ -36,6 +36,37 @@ describe('SSR pending promises', () => {
     ])
   })
 
+  it('restores an already resolved read when the newer read is cancelled', async () => {
+    const key = 'restored'
+    addPendingPromise(Promise.resolve('first'), document, key, app)
+    const later = Promise.resolve().then(() => null)
+    const stop = addPendingPromise(later, document, key, app)
+    await Promise.resolve()
+    stop()
+    await expect(usePendingPromises(app)).resolves.toEqual([[key, 'first']])
+    expect(getInitialValue(document, key, null, app)).toBe('first')
+  })
+
+  it('does not replace a successful newer read when its binding stops', async () => {
+    const key = 'latest'
+    const stopFirst = addPendingPromise(
+      Promise.resolve('first'),
+      document,
+      key,
+      app
+    )
+    const stopLast = addPendingPromise(
+      Promise.resolve('last'),
+      document,
+      key,
+      app
+    )
+    await expect(usePendingPromises(app)).resolves.toEqual([[key, 'last']])
+    stopLast()
+    stopFirst()
+    expect(getInitialValue(document, key, null, app)).toBe('last')
+  })
+
   it('only unregisters the stopped product for a shared key', async () => {
     const key = 'another'
     addPendingPromise(Promise.resolve('profile'), document, key, app)
