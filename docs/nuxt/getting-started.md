@@ -8,6 +8,9 @@ npm install firebase
 npx nuxi@latest module add vuefire
 ```
 
+If Nuxt reports `Missing firebase config` while adding the module, set
+[`vuefire.config`](#configuration) in `nuxt.config.ts` and run the second command again.
+
 Additionally, if you are using [SSR](https://nuxt.com/docs/api/configuration/nuxt-config/#ssr), you need to install `firebase-admin` and its peer dependencies:
 
 ::: code-group
@@ -60,7 +63,20 @@ export default defineNuxtConfig({
 
 ### Configuring the Admin SDK
 
-If you are using SSR with any auth related feature, you will need to create a [service account](https://firebase.google.com/support/guides/service-accounts) and provide its content as an _environment variable_ named `GOOGLE_APPLICATION_CREDENTIALS` in the `.env` file.
+Server-side authentication needs Admin SDK credentials. On Firebase App Hosting,
+set `vuefire.useRole` to `true` to enable the server plugins with the runtime service
+account. Leave `GOOGLE_APPLICATION_CREDENTIALS` unset to use application default
+credentials. This option does not grant permissions to the account.
+
+```ts
+export default defineNuxtConfig({
+  vuefire: {
+    useRole: true,
+    auth: { enabled: true, sessionCookie: true },
+    // Keep your Firebase config here.
+  },
+})
+```
 
 In local development it's more convenient to put the `service-account.json` file alongside other files and refer to its path in the environment variable:
 

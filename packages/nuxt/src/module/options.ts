@@ -46,6 +46,13 @@ export interface VueFireNuxtModuleOptions {
   }
 
   /**
+   * Enable the Admin SDK plugins with the runtime service account on Firebase App Hosting.
+   * Explicit credentials still take precedence.
+   * @defaultValue `false`
+   */
+  useRole?: boolean
+
+  /**
    * Enables AppCheck on the client and server. Note you only need to pass the options for the client, on the server,
    * the configuration will be handled automatically.
    */

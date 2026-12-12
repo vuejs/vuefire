@@ -99,36 +99,74 @@ interface FirestoreSubscription {
   // Firestore unique key eg: items/12
   path: string
   data: () => DocumentData | null
-  // // path inside the object to access the data items.3
-  // key: string
+  resolved: boolean
 }
 
-function unsubscribeAll(subs: Record<string, FirestoreSubscription>) {
-  for (const sub in subs) {
-    subs[sub].unsub()
-  }
+// Kept across parent snapshots so existing listeners share the same count.
+interface DocumentSubscriptions {
+  byKey: Record<string, FirestoreSubscription>
+  pending: number
+}
+
+function createSubscriptions(): DocumentSubscriptions {
+  return { byKey: Object.create(null), pending: 0 }
+}
+
+/**
+ * A row of a bound collection with its current index in the array. The index is
+ * kept up to date so the indexed paths of its nested refs follow the row.
+ * @internal
+ */
+interface _CollectionRow {
+  subs: DocumentSubscriptions
+  index: number
+}
+
+function unsubscribe(subs: DocumentSubscriptions, key: string) {
+  const entry = subs.byKey[key]
+  if (!entry.resolved) subs.pending--
+  entry.unsub()
+  delete subs.byKey[key]
+}
+
+function unsubscribeAll(subs: DocumentSubscriptions) {
+  for (const key in subs.byKey) unsubscribe(subs, key)
+}
+
+/**
+ * A path within the target object. Indexed paths of collection rows shift
+ * whenever a sibling is added, removed or moved, so they are passed around as a
+ * getter and read right before each write instead of being frozen when the
+ * subscription is created.
+ * @internal
+ */
+type _PathSource = string | (() => string)
+
+function resolvePath(path: _PathSource): string {
+  return typeof path === 'function' ? path() : path
 }
 
 function updateDataFromDocumentSnapshot<T>(
   options: _FirestoreRefOptionsWithDefaults,
   target: Ref<T>,
-  path: string,
+  path: _PathSource,
   snapshot: DocumentSnapshot<T>,
-  subs: Record<string, FirestoreSubscription>,
+  subs: DocumentSubscriptions,
   ops: OperationsType,
   depth: number,
   resolve: _ResolveRejectFn,
   reject: _ResolveRejectFn
 ) {
+  const currentPath = resolvePath(path)
   const [data, refs] = extractRefs(
     // Pass snapshot options
     // @ts-expect-error: FIXME: use better types
     snapshot.data(options.snapshotOptions),
-    walkGet(target, path),
-    subs,
+    walkGet(target, currentPath),
+    subs.byKey,
     options
   )
-  ops.set(target, path, data)
+  ops.set(target, currentPath, data)
   subscribeToRefs(
     options,
     target,
@@ -144,7 +182,7 @@ function updateDataFromDocumentSnapshot<T>(
 
 interface SubscribeToDocumentParameter {
   target: Ref<unknown>
-  path: string
+  path: _PathSource
   depth: number
   resolve: () => void
   reject: _ResolveRejectFn
@@ -164,69 +202,68 @@ function subscribeToDocument(
   }: SubscribeToDocumentParameter,
   options: _FirestoreRefOptionsWithDefaults
 ) {
-  const subs = Object.create(null)
-  let unbind = noop
-
-  if (options.once) {
-    getDoc(ref)
-      .then((snapshot) => {
-        if (snapshot.exists()) {
-          updateDataFromDocumentSnapshot(
-            options,
-            target,
-            path,
-            snapshot,
-            subs,
-            ops,
-            depth,
-            resolve,
-            reject
-          )
-        } else {
-          ops.set(target, path, null)
-          resolve()
-        }
-      })
-      .catch(reject)
-  } else {
-    unbind = onSnapshot(
-      ref,
-      (snapshot) => {
-        if (snapshot.exists()) {
-          updateDataFromDocumentSnapshot(
-            options,
-            target,
-            path,
-            snapshot,
-            subs,
-            ops,
-            depth,
-            resolve,
-            reject
-          )
-        } else {
-          ops.set(target, path, null)
-          resolve()
-        }
-      },
-      reject
-    )
+  const subs = createSubscriptions()
+  let active = true
+  function onData(snapshot: DocumentSnapshot) {
+    if (!active) return
+    try {
+      if (snapshot.exists()) {
+        updateDataFromDocumentSnapshot(
+          options,
+          target,
+          path,
+          snapshot,
+          subs,
+          ops,
+          depth,
+          resolve,
+          reject
+        )
+      } else {
+        unsubscribeAll(subs)
+        ops.set(target, resolvePath(path), null)
+        resolve()
+      }
+    } catch (error) {
+      reject(error)
+    }
   }
 
+  const unbind = options.once
+    ? subscribeOnce(getDoc(ref), onData, reject)
+    : onSnapshot(ref, onData, reject)
+
   return () => {
+    active = false
     unbind()
     unsubscribeAll(subs)
   }
 }
 
-// NOTE: not convinced by the naming of subscribeToRefs and subscribeToDocument
-// first one is calling the other on every ref and subscribeToDocument may call
-// updateDataFromDocumentSnapshot which may call subscribeToRefs as well
+// The SDK cannot cancel getDoc/getDocs. A stopped binding must ignore both outcomes.
+function subscribeOnce<T>(
+  read: Promise<T>,
+  onData: (snapshot: T) => void,
+  reject: _ResolveRejectFn
+) {
+  let active = true
+  void read
+    .then((snapshot) => {
+      if (active) onData(snapshot)
+    })
+    .catch((error) => {
+      if (active) reject(error)
+    })
+  return () => {
+    active = false
+  }
+}
+
 function subscribeToRefs(
   options: _FirestoreRefOptionsWithDefaults,
   target: Ref<unknown>,
-  path: string | number,
-  subs: Record<string, FirestoreSubscription>,
+  path: _PathSource,
+  subs: DocumentSubscriptions,
   refs: Record<string, DocumentReference>,
   ops: OperationsType,
   depth: number,
@@ -234,56 +271,75 @@ function subscribeToRefs(
   reject: _ResolveRejectFn
 ) {
   const refKeys = Object.keys(refs)
-  const missingKeys = Object.keys(subs).filter(
-    (refKey) => refKeys.indexOf(refKey) < 0
-  )
-  // unbind keys that are no longer there
-  missingKeys.forEach((refKey) => {
-    subs[refKey].unsub()
-    delete subs[refKey]
-  })
-  if (!refKeys.length || ++depth > options.maxRefDepth) return resolve(path)
+  for (const key in subs.byKey) {
+    if (!Object.prototype.hasOwnProperty.call(refs, key)) unsubscribe(subs, key)
+  }
 
-  let resolvedCount = 0
-  const totalToResolve = refKeys.length
-  const validResolves: Record<string, boolean> = Object.create(null)
-  function deepResolve(key: string) {
-    if (key in validResolves) {
-      if (++resolvedCount >= totalToResolve) resolve(path)
-    }
+  if (!refKeys.length || ++depth > options.maxRefDepth)
+    return resolve(resolvePath(path))
+
+  function resolveIfReady() {
+    if (subs.pending === 0) resolve(resolvePath(path))
   }
 
   refKeys.forEach((refKey) => {
-    const sub = subs[refKey]
+    const sub = subs.byKey[refKey]
     const ref = refs[refKey]
-    const docPath = `${path}.${refKey}`
-
-    validResolves[docPath] = true
+    // read lazily: the row this ref belongs to can be shifted by a sibling
+    // while the document is still pending
+    const docPath = () => `${resolvePath(path)}.${refKey}`
 
     // unsubscribe if bound to a different ref
     if (sub) {
-      if (sub.path !== ref.path) sub.unsub()
-      // if has already be bound and as we always walk the objects, it will work
-      else return
+      if (sub.path === ref.path) return
+      unsubscribe(subs, refKey)
     }
 
-    subs[refKey] = {
-      data: () => walkGet(target, docPath),
-      unsub: subscribeToDocument(
-        {
-          ref,
-          target,
-          path: docPath,
-          depth,
-          ops,
-          resolve: deepResolve.bind(null, docPath),
-          reject,
-        },
-        options
-      ),
+    let cachedData: DocumentData | null | undefined
+    subs.pending++
+    const entry: FirestoreSubscription = (subs.byKey[refKey] = {
+      data: () => cachedData ?? walkGet(target, docPath()),
       path: ref.path,
+      resolved: false,
+      unsub: noop,
+    })
+    const entryOps: OperationsType = {
+      ...ops,
+      set(target, key, value) {
+        const currentDocPath = docPath()
+        if (key === currentDocPath) {
+          cachedData = value as DocumentData | null
+        } else if (
+          cachedData != null &&
+          typeof cachedData === 'object' &&
+          typeof walkGet(target, currentDocPath) === 'string'
+        ) {
+          ops.set(target, currentDocPath, cachedData)
+        }
+        return ops.set(target, key, value)
+      },
     }
+
+    entry.unsub = subscribeToDocument(
+      {
+        ref,
+        target,
+        path: docPath,
+        depth,
+        ops: entryOps,
+        resolve: () => {
+          if (entry.resolved) return
+          entry.resolved = true
+          subs.pending--
+          resolveIfReady()
+        },
+        reject,
+      },
+      options
+    )
   })
+
+  resolveIfReady()
 }
 
 // TODO: Remove ops and use just a getter function to be able to retrieve the current target ref and make things work with wait as well
@@ -302,130 +358,137 @@ export function bindCollection<T = unknown>(
 
   const key = 'value'
   // with wait we delay changes to the target until all values are resolved
-  let arrayRef = ref(wait ? [] : target.value)
+  let arrayRef = wait ? ref<unknown[]>([]) : target
   if (!wait) ops.set(target, key, [])
-  const originalResolve = resolve
-  let isResolved: boolean
+  let pendingRows: Set<_CollectionRow> | undefined = new Set()
+  let processingChanges = false
   let stopOnSnapshot = noop
 
+  function publishInitialSnapshotIfReady() {
+    if (processingChanges || !pendingRows || pendingRows.size) return
+
+    pendingRows = undefined
+    if (wait) {
+      ops.set(target, key, toValue(arrayRef))
+      arrayRef = target
+    }
+    resolve(toValue(arrayRef))
+  }
+
+  function resolveRow(row: _CollectionRow) {
+    if (pendingRows?.delete(row)) publishInitialSnapshotIfReady()
+  }
+
   // contain ref subscriptions of objects
-  // arraySubs is a mirror of array
-  const arraySubs: Record<string, FirestoreSubscription>[] = []
+  // arraySubs is a mirror of array: each row keeps its own index so the nested
+  // refs it is waiting on always write back into it, even when a sibling is
+  // added, removed or moved while they are still pending
+  const arraySubs: _CollectionRow[] = []
+
+  function reindexFrom(start: number) {
+    for (let i = start; i < arraySubs.length; i++) {
+      arraySubs[i].index = i
+    }
+  }
+
+  function rowPath(row: _CollectionRow): () => string {
+    return () => `${key}.${row.index}`
+  }
 
   const change = {
     added: ({ newIndex, doc }: DocumentChange<T>) => {
-      arraySubs.splice(newIndex, 0, Object.create(null))
-      const subs = arraySubs[newIndex]
+      const row: _CollectionRow = {
+        subs: createSubscriptions(),
+        index: newIndex,
+      }
+      pendingRows?.add(row)
+      arraySubs.splice(newIndex, 0, row)
+      reindexFrom(newIndex)
+      const subs = row.subs
       const [data, refs] = extractRefs(
         // @ts-expect-error: FIXME: wrong cast, needs better types
         doc.data(snapshotOptions),
         undefined,
-        subs,
+        subs.byKey,
         options
       )
       ops.add(toValue(arrayRef), newIndex, data)
       subscribeToRefs(
         options,
         arrayRef,
-        `${key}.${newIndex}`,
+        rowPath(row),
         subs,
         refs,
         ops,
         0,
-        resolve.bind(null, doc),
+        () => resolveRow(row),
         reject
       )
     },
     modified: ({ oldIndex, newIndex, doc }: DocumentChange<T>) => {
       const array = toValue(arrayRef)
-      const subs = arraySubs[oldIndex]
+      const row = arraySubs[oldIndex]
+      pendingRows?.add(row)
+      const subs = row.subs
       const oldData = array[oldIndex]
       const [data, refs] = extractRefs(
         // @ts-expect-error: FIXME: Better types
         doc.data(snapshotOptions),
         oldData,
-        subs,
+        subs.byKey,
         options
       )
-      // only move things around after extracting refs
-      // only move things around after extracting refs
-      arraySubs.splice(newIndex, 0, subs)
+      if (oldIndex !== newIndex) {
+        arraySubs.splice(oldIndex, 1)
+        arraySubs.splice(newIndex, 0, row)
+        reindexFrom(Math.min(oldIndex, newIndex))
+      }
       ops.remove(array, oldIndex)
       ops.add(array, newIndex, data)
       subscribeToRefs(
         options,
         arrayRef,
-        `${key}.${newIndex}`,
+        rowPath(row),
         subs,
         refs,
         ops,
         0,
-        resolve,
+        () => resolveRow(row),
         reject
       )
     },
     removed: ({ oldIndex }: DocumentChange<T>) => {
       const array = toValue(arrayRef)
       ops.remove(array, oldIndex)
-      unsubscribeAll(arraySubs.splice(oldIndex, 1)[0])
+      const [row] = arraySubs.splice(oldIndex, 1)
+      unsubscribeAll(row.subs)
+      reindexFrom(oldIndex)
+      resolveRow(row)
     },
   }
 
   // callback to get all the data at once and know when it's ready
   function onSnapshotCallback(snapshot: QuerySnapshot<T>) {
-    // console.log('pending', metadata.hasPendingWrites)
-    // docs.forEach(d => console.log('doc', d, '\n', 'data', d.data()))
-    // NOTE: this will only be triggered once and it will be with all the documents
-    // from the query appearing as added
-    // (https://firebase.google.com/docs/firestore/query-data/listen#view_changes_between_snapshots)
-
     const docChanges = snapshot.docChanges(snapshotListenOptions)
 
-    if (!isResolved && docChanges.length) {
-      // isResolved is only meant to make sure we do the check only once
-      isResolved = true
-      let count = 0
-      const expectedItems = docChanges.length
-      const validDocs = Object.create(null)
-      for (let i = 0; i < expectedItems; i++) {
-        validDocs[docChanges[i].doc.id] = true
-      }
-
-      resolve = (data) => {
-        if (data && (data as any).id in validDocs) {
-          if (++count >= expectedItems) {
-            // if wait is true, finally set the array
-            if (wait) {
-              ops.set(target, key, toValue(arrayRef))
-              arrayRef = target
-            }
-            originalResolve(toValue(arrayRef))
-            // reset resolve to noop
-            resolve = noop
-          }
-        }
-      }
+    // A snapshot can remove a pending row and add its replacement in the same batch.
+    processingChanges = true
+    try {
+      docChanges.forEach((c) => {
+        change[c.type](c)
+      })
+    } finally {
+      processingChanges = false
     }
-
-    // call each change individually
-    docChanges.forEach((c) => {
-      change[c.type](c)
-    })
-
-    // resolves when array is empty
-    // since this can only happen once, there is no need to guard against it
-    // being called multiple times
-    if (!docChanges.length) {
-      if (wait) {
-        ops.set(target, key, toValue(arrayRef))
-        arrayRef = target
-      }
-      resolve(toValue(arrayRef))
-    }
+    publishInitialSnapshotIfReady()
   }
 
   if (once) {
-    getDocs(collection).then(onSnapshotCallback).catch(reject)
+    stopOnSnapshot = subscribeOnce(
+      getDocs(collection),
+      onSnapshotCallback,
+      reject
+    )
   } else {
     // we need a way to detect when the data is fully loaded
     stopOnSnapshot = onSnapshot(collection, onSnapshotCallback, reject)
@@ -437,7 +500,7 @@ export function bindCollection<T = unknown>(
       const value = typeof reset === 'function' ? reset() : []
       ops.set(target, key, value)
     }
-    arraySubs.forEach(unsubscribeAll)
+    arraySubs.forEach((row) => unsubscribeAll(row.subs))
   }
 }
 
@@ -457,7 +520,7 @@ export function bindDocument<T>(
   const options = Object.assign({}, DEFAULT_OPTIONS, extraOptions) // fill default values
   const key = 'value'
 
-  const subs: Record<string, FirestoreSubscription> = Object.create(null)
+  const subs = createSubscriptions()
   // bind here the function so it can be resolved anywhere
   // this is specially useful for refs
   resolve = callOnceWithArg(resolve, () => walkGet(target, key))
@@ -477,13 +540,14 @@ export function bindDocument<T>(
         reject
       )
     } else {
+      unsubscribeAll(subs)
       ops.set(target, key, null)
       resolve(null)
     }
   }
 
   if (options.once) {
-    getDoc(document).then(onSnapshotCallback).catch(reject)
+    stopOnSnapshot = subscribeOnce(getDoc(document), onSnapshotCallback, reject)
   } else {
     stopOnSnapshot = onSnapshot(document, onSnapshotCallback, reject)
   }

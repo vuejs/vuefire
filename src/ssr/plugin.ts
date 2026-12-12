@@ -8,11 +8,17 @@ import {
 import { StorageReference } from 'firebase/storage'
 import { useFirebaseApp, _FirebaseAppInjectionKey } from '../app'
 import { noop } from '../shared'
-import { deferInitialValueSetup } from './initialState'
+import { getInitialValueTarget } from './initialState'
+
+interface PendingRead {
+  key: string
+  promise: Promise<unknown>
+  value?: unknown
+}
 
 export const appPendingPromises = new WeakMap<
   FirebaseApp,
-  Map<string, Promise<unknown>>
+  Map<string, PendingRead[]>
 >()
 
 export function clearPendingPromises(app: FirebaseApp) {
@@ -27,26 +33,64 @@ export function addPendingPromise(
     | CollectionReference<unknown>
     | DatabaseQuery
     | StorageReference,
-  ssrKey?: string | null | undefined
+  ssrKey?: string | null | undefined,
+  app = useFirebaseApp()
 ) {
-  const app = useFirebaseApp()
   if (!appPendingPromises.has(app)) {
     appPendingPromises.set(app, new Map())
   }
   const pendingPromises = appPendingPromises.get(app)!
 
   // TODO: skip this outside of SSR
-  const key = deferInitialValueSetup(dataSource, ssrKey, promise, app)
-  if (key) {
-    pendingPromises.set(key, promise)
-  } else {
+  const registration = getInitialValueTarget(dataSource, ssrKey, app)
+  if (!registration) {
     // TODO: warn if in SSR context in other contexts than vite
     if (process.env.NODE_ENV !== 'production' /* && import.meta.env?.SSR */) {
       console.warn('[VueFire SSR]: Could not get the path of the data source')
     }
+    return noop
   }
 
-  return key ? () => pendingPromises.delete(key!) : noop
+  const { id, key, initialState } = registration
+  const reads = pendingPromises.get(id) || []
+  const read: PendingRead = { key, promise }
+  reads.push(read)
+  pendingPromises.set(id, reads)
+
+  // Keep earlier reads as fallbacks until the newest active read succeeds.
+  function publishLatest() {
+    const latest = reads[reads.length - 1]
+    if (latest && 'value' in latest) {
+      initialState[key] = latest.value
+      reads.splice(0, reads.length - 1)
+    }
+  }
+
+  promise
+    .then((value) => {
+      read.value = value
+      if (reads[reads.length - 1] === read) publishLatest()
+    })
+    .catch(noop)
+
+  return () => {
+    const index = reads.indexOf(read)
+    if (index < 0) return
+    reads.splice(index, 1)
+    if (!reads.length) pendingPromises.delete(id)
+    else if (index === reads.length) publishLatest()
+  }
+}
+
+async function resolvePendingRead(reads: PendingRead[]) {
+  // A once binding can stop while SSR is already waiting on its promise.
+  let read: PendingRead
+  let value: unknown
+  do {
+    read = reads[reads.length - 1]
+    value = await read.promise
+  } while (reads.length && reads[reads.length - 1] !== read)
+  return [read.key, value] as const
 }
 
 /**
@@ -59,11 +103,7 @@ export function usePendingPromises(app?: FirebaseApp) {
   app = app || useFirebaseApp()
   const pendingPromises = appPendingPromises.get(app)
   const p = pendingPromises
-    ? Promise.all(
-        Array.from(pendingPromises).map(([key, promise]) =>
-          promise.then((data) => [key, data] as const)
-        )
-      )
+    ? Promise.all(Array.from(pendingPromises.values(), resolvePendingRead))
     : Promise.resolve([])
 
   // consume the promises

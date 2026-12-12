@@ -12,6 +12,7 @@ import {
   addServerHandler,
   createResolver,
   defineNuxtModule,
+  extendViteConfig,
 } from '@nuxt/kit'
 // cannot import from firebase/app because the build fails, maybe a nuxt bug?
 import type { FirebaseApp, FirebaseOptions } from 'firebase/app'
@@ -26,6 +27,7 @@ import {
   type FirebaseEmulatorsToEnable,
   autodetectEmulators,
 } from './module/emulators'
+import { firebaseAdminCjsPlugin } from './module/firebase-admin-cjs'
 
 const logger = consola.withTag('nuxt-vuefire module')
 
@@ -41,6 +43,7 @@ export default defineNuxtModule<VueFireNuxtModuleOptions>({
   defaults: {
     optionsApiPlugin: false,
     emulators: { enabled: true },
+    useRole: false,
   },
 
   async setup(_options, nuxt) {
@@ -106,31 +109,24 @@ export default defineNuxtModule<VueFireNuxtModuleOptions>({
     nuxt.options.build.transpile.push(runtimeDir)
     nuxt.options.build.transpile.push(templatesDir)
 
-    // This one is set by servers, we set the GOOGLE_APPLICATION_CREDENTIALS env variable instead that has a lower priority and can be both a path or a JSON string
-    // process.env.FIREBASE_CONFIG ||= JSON.stringify(options.config)
-    const hasServiceAccount =
-      typeof process.env.GOOGLE_APPLICATION_CREDENTIALS === 'string' &&
-      process.env.GOOGLE_APPLICATION_CREDENTIALS.length > 0
+    const credentials = process.env.GOOGLE_APPLICATION_CREDENTIALS
+    const hasServiceAccount = options.useRole || !!credentials
 
-    // resolve the credentials in case of monorepos and other projects started from a different folder
-    if (
-      typeof process.env.GOOGLE_APPLICATION_CREDENTIALS === 'string' &&
-      process.env.GOOGLE_APPLICATION_CREDENTIALS?.[0] !== '{'
-    ) {
-      const resolvedCredentials = resolve(
+    if (credentials && !credentials.startsWith('{')) {
+      process.env.GOOGLE_APPLICATION_CREDENTIALS = resolve(
         nuxt.options.rootDir,
-        process.env.GOOGLE_APPLICATION_CREDENTIALS
+        credentials
       )
-      process.env.GOOGLE_APPLICATION_CREDENTIALS = resolvedCredentials
     }
 
     // NOTE: the order of the plugins is reversed, so we end by adding the app plugin which is used by all other
     // plugins
 
     if (options.appCheck) {
-      if (!process.env.GOOGLE_APPLICATION_CREDENTIALS && emulatorsConfig) {
+      // App Hosting's runtime role cannot sign App Check tokens locally.
+      if (!credentials && emulatorsConfig) {
         logger.info(
-          'Disabling App Check in the context of emulators as no "GOOGLE_APPLICATION_CREDENTIALS" env variable was defined.'
+          'Disabling App Check in the emulators because no Admin SDK credentials are configured.'
         )
       } else {
         if (
@@ -326,11 +322,8 @@ export default defineNuxtModule<VueFireNuxtModuleOptions>({
       { from: 'vuefire', name: 'useStorageFileUrl' },
       { from: 'vuefire', name: 'useStorageFileMetadata' },
     ])
-  },
 
-  // workaround for vite
-  hooks: {
-    'vite:extendConfig': (viteInlineConfig, env) => {
+    extendViteConfig((viteInlineConfig) => {
       viteInlineConfig.resolve ??= {}
       viteInlineConfig.resolve.dedupe ??= []
       const deps = [
@@ -356,7 +349,10 @@ export default defineNuxtModule<VueFireNuxtModuleOptions>({
       viteInlineConfig.optimizeDeps ??= {}
       viteInlineConfig.optimizeDeps.exclude ??= []
       viteInlineConfig.optimizeDeps.exclude.push(...deps)
-    },
+
+      viteInlineConfig.plugins ??= []
+      viteInlineConfig.plugins.push(firebaseAdminCjsPlugin())
+    })
   },
 })
 

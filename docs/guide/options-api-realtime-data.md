@@ -235,20 +235,20 @@ this.$databaseUnbind('user', () => ({ name: 'unregistered' }))
 ```
 
 ```js
-// default behavior
+// By default the property keeps its current value.
 this.$firestoreUnbind('user')
 this.$firestoreUnbind('user', false)
 // this.user === { name: 'Eduardo' }
 
-// using a boolean value for reset to keep current value
+// Pass true to reset a document to null.
 this.$firestoreUnbind('user', true)
 // this.user === null
 
 // using the function syntax to customize the value
-this.$firestoreUnbind('user', () => ({ name: 'unregistered' })
+this.$firestoreUnbind('user', () => ({ name: 'unregistered' }))
 // this.user === { name: 'unregistered' }
 
-// for collections, they are reset to an empty array by default instead of `null`
+// Pass true to reset a collection to an empty array.
 this.$firestoreUnbind('documents', true)
 // this.documents === []
 ```

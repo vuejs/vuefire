@@ -7,7 +7,8 @@ import {
   FirestoreDataConverter,
   Timestamp,
 } from 'firebase/firestore'
-import { isObject, isDocumentRef, TODO, isPOJO } from '../shared'
+import { isDocumentRef, TODO, isPOJO } from '../shared'
+import { serializeFirestoreValue, parseFirestoreValue } from './ssr'
 import { VueFirestoreDocumentData } from '.'
 import type { _UseFirestoreRefOptions } from './useFirestoreRef'
 import { _FirestoreRefOptionsWithDefaults } from './bind'
@@ -82,15 +83,7 @@ export function extractRefs(
     // recursively traverse doc to copy values and extract references
     for (const key in doc) {
       const ref: unknown = doc[key]
-      if (
-        // primitives
-        ref == null ||
-        // TODO: check and remove
-        // Firestore < 4.13
-        ref instanceof Date ||
-        ref instanceof Timestamp ||
-        ref instanceof GeoPoint
-      ) {
+      if (ref == null) {
         data[key] = ref
       } else if (isDocumentRef(ref)) {
         // key for the subscription
@@ -102,7 +95,7 @@ export function extractRefs(
           // otherwise set the path as a string so it can be bound later
           // https://github.com/vuejs/vuefire/issues/831
           // https://github.com/vuejs/vuefire/pull/1223
-          refSubKey in subs ? oldDoc[key] : ref.path
+          refSubKey in subs ? subs[refSubKey].data() : ref.path
         // TODO: handle subpathes?
         refs[refSubKey] = ref.converter
           ? ref
@@ -123,8 +116,8 @@ export function extractRefs(
           data[key],
           refs,
         ])
-      } else if (isObject(ref)) {
-        // dive into nested refs
+      } else if (isPOJO(ref)) {
+        // dive into nested refs, class instances (Timestamp, Bytes, BSON types...) are values
         data[key] = {}
         recursiveExtract(ref, oldDoc[key], path + key + '.', [data[key], refs])
       } else {
@@ -143,6 +136,7 @@ export function extractRefs(
  * on SSR.
  */
 export const devalueCustomStringifiers = {
+  FirestoreValue: serializeFirestoreValue,
   TimeStamp: (data: unknown) => data instanceof Timestamp && data.toJSON(),
   GeoPoint: (data: unknown) => data instanceof GeoPoint && data.toJSON(),
 }
@@ -152,6 +146,7 @@ export const devalueCustomStringifiers = {
  * SSR.
  */
 export const devalueCustomParsers = {
+  FirestoreValue: parseFirestoreValue,
   TimeStamp: (data: ReturnType<Timestamp['toJSON']>) =>
     new Timestamp(data.seconds, data.nanoseconds),
 

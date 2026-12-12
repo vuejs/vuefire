@@ -24,7 +24,7 @@ import {
   defineComponent,
   type MaybeRefOrGetter,
 } from 'vue'
-import { DatabaseReference, get, ref as _databaseRef } from 'firebase/database'
+import { DatabaseReference, ref as _databaseRef } from 'firebase/database'
 import { _Nullable } from '../../src/shared'
 import { mockWarn } from '../vitest-mock-warn'
 import { _initialStatesMap } from '../../src/ssr/initialState'
@@ -206,24 +206,15 @@ describe('Database objects', () => {
     expect(wrapper.vm.item).toEqual(undefined)
   })
 
-  // TODO: is it possible to make the forbidden path actually forbidden?
-  it.todo('rejects when error', async () => {
+  it('rejects reads denied by database rules', async () => {
     const { promise, error } = factory({
       ref: _databaseRef(database, 'forbidden'),
     })
 
-    // this should output an error but it doesn't
-    // figure out what needs to be changed in database.rules.json
-    await get(_databaseRef(database, 'forbidden'))
-      .then((data) => {
-        console.log('resolved', data.val())
-      })
-      .catch((err) => {
-        console.log('catch', err)
-      })
-
-    await expect(promise.value).rejects.toThrow()
-    expect(error.value).toBeTruthy()
+    await expect(promise.value).rejects.toMatchObject({
+      code: 'PERMISSION_DENIED',
+    })
+    expect(error.value).toMatchObject({ code: 'PERMISSION_DENIED' })
   })
 
   it('resolves when ready', async () => {

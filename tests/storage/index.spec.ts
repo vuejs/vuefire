@@ -1,18 +1,43 @@
 import { mount } from '@vue/test-utils'
 import { it, describe, expect } from 'vitest'
 import { uploadString } from 'firebase/storage'
-import { defineComponent, nextTick, ref } from 'vue'
+import { createApp, defineComponent, nextTick } from 'vue'
 import {
-  useFirebaseStorage,
+  usePendingPromises,
+  useSSRInitialState,
   useStorageFileMetadata,
   useStorageFile,
   useStorageFileUrl,
 } from '../../src'
-import { setupStorageRefs } from '../utils'
+import { firebaseApp, setupStorageRefs } from '../utils'
 
-// FIXME: receiving empty errors from the firebase emulators when doing `uploadString()`
-describe.skip('Storage', () => {
+describe('Storage', () => {
   const { storageRef } = setupStorageRefs()
+
+  it('resolves empty metadata when no file is selected', async () => {
+    const binding = createApp({}).runWithContext(() =>
+      useStorageFileMetadata(null)
+    )
+    await expect(binding.promise.value).resolves.toBeNull()
+    expect(binding.metadata.value).toBeNull()
+  })
+
+  it('hydrates the URL and metadata of the same file independently', async () => {
+    const file = storageRef('avatar.jpg')
+    await uploadString(file, 'test', 'raw')
+    const app = createApp({})
+    const binding = app.runWithContext(() => useStorageFile(file))
+    await usePendingPromises(firebaseApp)
+
+    const state = useSSRInitialState(undefined, firebaseApp).s
+    expect(state[file.toString()]).toBe(binding.url.value)
+    expect(state['m ' + file.toString()]).toMatchObject({ name: 'avatar.jpg' })
+
+    const hydrated = app.runWithContext(() => useStorageFile(file))
+    expect(hydrated.url.value).toBe(binding.url.value)
+    expect(hydrated.metadata.value).toMatchObject({ name: 'avatar.jpg' })
+    await usePendingPromises(firebaseApp)
+  })
 
   it('generates a URL', async () => {
     const objectRef = storageRef('my-text')
@@ -31,7 +56,10 @@ describe.skip('Storage', () => {
     await wrapper.vm.promise
 
     expect(wrapper.vm.url).toBeTypeOf('string')
-    expect(wrapper.vm.url).toMatch(/my-url\.jpg/)
+    expect(new URL(wrapper.vm.url!).host).toBe('127.0.0.1:9199')
+    expect(decodeURIComponent(new URL(wrapper.vm.url!).pathname)).toContain(
+      objectRef.fullPath
+    )
   })
 
   it('generates the metadata', async () => {

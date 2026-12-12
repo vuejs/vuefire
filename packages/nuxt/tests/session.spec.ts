@@ -1,0 +1,164 @@
+import { createServer } from 'node:http'
+import { createApp, toNodeListener } from 'h3'
+import {
+  afterAll,
+  beforeAll,
+  beforeEach,
+  describe,
+  expect,
+  it,
+  vi,
+} from 'vitest'
+import handler from '../src/runtime/auth/api.session-verification'
+
+const { mint, auth, verify } = vi.hoisted(() => ({
+  verify: vi.fn(async () => ({ iat: Math.floor(Date.now() / 1000) })),
+  mint: vi.fn().mockResolvedValue('test-session'),
+  auth: { sessionCookie: true as boolean | { maxAge?: number; path?: string } },
+}))
+
+vi.mock('nitropack/runtime', () => ({
+  useRuntimeConfig: () => ({
+    public: { vuefire: { config: { projectId: 'demo-vuefire' } } },
+    vuefire: { auth },
+  }),
+}))
+vi.mock('vuefire/server', () => ({ ensureAdminApp: vi.fn() }))
+vi.mock('firebase-admin/auth', () => ({
+  getAuth: () => ({
+    verifyIdToken: verify,
+    createSessionCookie: mint,
+  }),
+}))
+
+describe('session verification', () => {
+  beforeEach(() => {
+    auth.sessionCookie = true
+  })
+
+  const server = createServer(toNodeListener(createApp().use(handler)))
+  beforeAll(
+    () =>
+      new Promise<void>((resolve) => {
+        server.listen(0, '127.0.0.1', resolve)
+      })
+  )
+  afterAll(
+    () =>
+      new Promise<void>((resolve, reject) => {
+        server.close((error) => (error ? reject(error) : resolve()))
+      })
+  )
+
+  async function post(token?: unknown) {
+    const address = server.address()
+    if (!address || typeof address === 'string') throw new Error('Missing port')
+    const response = await fetch(`http://127.0.0.1:${address.port}/`, {
+      method: 'POST',
+      headers: { 'content-type': 'application/json' },
+      body: JSON.stringify({ token }),
+    })
+    await response.text()
+    return response
+  }
+
+  it.each([
+    [true, 432000],
+    [{ maxAge: 600 }, 600],
+  ] as const)(
+    'uses seconds for the browser with %j',
+    async (options, seconds) => {
+      auth.sessionCookie = options
+      const response = await post('test-token')
+      expect(response.status).toBe(201)
+      expect(mint).toHaveBeenCalledWith('test-token', { expiresIn: 432000000 })
+      const cookie = response.headers.get('set-cookie')!.split('; ')
+      expect(cookie).toEqual(
+        expect.arrayContaining([
+          '__session=test-session',
+          `Max-Age=${seconds}`,
+          'HttpOnly',
+          'Secure',
+        ])
+      )
+    }
+  )
+
+  it.each([
+    'auth/invalid-id-token',
+    'auth/id-token-expired',
+    'auth/id-token-revoked',
+  ])('clears the cookie and rejects %s', async (code) => {
+    mint.mockClear()
+    verify.mockRejectedValueOnce({ code })
+    const response = await post('invalid')
+    expect(response.status).toBe(401)
+    expect(response.headers.get('set-cookie')).toContain('Max-Age=0')
+    expect(mint).not.toHaveBeenCalled()
+  })
+
+  it.each([
+    'Decoding Firebase ID token failed. Make sure you passed the entire string JWT which represents an ID token.',
+    'Firebase ID token has invalid signature.',
+    'Firebase ID token has incorrect "aud" (audience) claim.',
+  ])(
+    'clears the cookie when verification rejects the token with %j',
+    async (message) => {
+      mint.mockClear()
+      verify.mockRejectedValueOnce({ code: 'auth/argument-error', message })
+      const response = await post('invalid')
+      expect(response.status).toBe(401)
+      expect(response.headers.get('set-cookie')).toContain('Max-Age=0')
+      expect(mint).not.toHaveBeenCalled()
+    }
+  )
+
+  it.each(['', null, 0, false, {}])(
+    'rejects malformed input %j before verification',
+    async (token) => {
+      verify.mockClear()
+      const response = await post(token)
+      expect(response.status).toBe(401)
+      expect(response.headers.get('set-cookie')).toContain('Max-Age=0')
+      expect(verify).not.toHaveBeenCalled()
+    }
+  )
+
+  it.each([
+    [401, 'invalid'],
+    [204, undefined],
+  ] as const)(
+    'clears the cookie at its configured path on HTTP %i',
+    async (status, token) => {
+      auth.sessionCookie = { path: '/app' }
+      const created = await post('valid')
+      expect(created.headers.get('set-cookie')).toContain('Path=/app')
+      if (token) verify.mockRejectedValueOnce({ code: 'auth/invalid-id-token' })
+      const response = await post(token)
+      expect(response.status).toBe(status)
+      const cookie = response.headers.get('set-cookie')!.split('; ')
+      expect(cookie).toEqual(expect.arrayContaining(['Max-Age=0', 'Path=/app']))
+    }
+  )
+
+  it.each([
+    { code: 'auth/internal-error' },
+    {
+      code: 'auth/argument-error',
+      message:
+        'Error fetching public keys: Error while making request: read ECONNRESET',
+    },
+    { code: 'auth/argument-error' },
+  ])('keeps the session when verification fails with %j', async (error) => {
+    verify.mockRejectedValueOnce(error)
+    const response = await post('test-token')
+    expect(response.status).toBe(500)
+    expect(response.headers.has('set-cookie')).toBe(false)
+  })
+
+  it('clears the cookie on sign-out', async () => {
+    const response = await post()
+    expect(response.status).toBe(204)
+    expect(response.headers.get('set-cookie')).toContain('Max-Age=0')
+  })
+})
