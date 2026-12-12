@@ -82,7 +82,7 @@
     "firebase": "^13.5.0",
     "firebase-admin": "^14.6.0",
     "firebase-functions": "^7.4.0",
-    "nuxt": "^3.21.11",
+    "nuxt": "^4.6.4",
     "vuefire": "workspace:*"
   }
 }

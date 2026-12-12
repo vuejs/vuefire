@@ -9,7 +9,7 @@
   },
   "devDependencies": {
     "@nuxt/devtools": "^2.7.0",
-    "nuxt": "^3.21.11"
+    "nuxt": "^4.6.4"
   },
   "dependencies": {
     "@firebase/app-types": "^0.9.6",
