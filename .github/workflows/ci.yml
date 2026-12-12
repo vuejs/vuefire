@@ -25,7 +25,7 @@ jobs:
       - uses: pnpm/action-setup@v4
       - uses: actions/setup-node@v4
         with:
-          node-version: '>=20'
+          node-version: '24'
           cache: 'pnpm'
 
       - name: Setup Java 21
@@ -37,17 +37,11 @@ jobs:
       - name: Install
         run: pnpm install --frozen-lockfile
 
-      - name: Install firebase-tools
-        run: pnpm add -g firebase-tools
-
       - name: Lint
         run: pnpm run lint
 
       - name: Types
         run: pnpm run test:types
-
-      - name: Test
-        run: firebase emulators:exec 'pnpm run test:unit'
 
       - name: Build
         run: pnpm run build
@@ -55,6 +49,9 @@ jobs:
       - name: Nuxt module build
         working-directory: ./packages/nuxt
         run: pnpm run build
+
+      - name: Test with Firebase emulators
+        run: pnpm exec firebase emulators:exec --project demo-vuefire --only auth,firestore,database,storage 'pnpm run test:unit run'
 
       - uses: codecov/codecov-action@v4
         with:
