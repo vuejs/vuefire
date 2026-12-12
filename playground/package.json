@@ -19,7 +19,7 @@
     "vuex": "^4.1.0"
   },
   "devDependencies": {
-    "@firebase/app-types": "^0.9.3",
+    "@firebase/app-types": "^0.9.6",
     "@types/node": "^20.11.20",
     "@vitejs/plugin-vue": "^5.2.4",
     "@vue/tsconfig": "^0.5.1",

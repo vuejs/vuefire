@@ -42,8 +42,8 @@
   "dependencies": {
     "@nuxt/kit": "^3.14.1592",
     "@posva/lru-cache": "^10.0.1",
-    "lodash-es": "^4.17.21",
-    "strip-json-comments": "^5.0.1"
+    "lodash-es": "^4.18.1",
+    "strip-json-comments": "^5.1.0"
   },
   "repository": {
     "type": "git",
@@ -72,15 +72,15 @@
     }
   },
   "devDependencies": {
-    "@firebase/app-types": "^0.9.3",
+    "@firebase/app-types": "^0.9.6",
     "@nuxt/eslint-config": "^0.7.3",
     "@nuxt/module-builder": "^0.8.4",
     "@nuxt/schema": "^3.21.11",
     "@nuxt/test-utils": "^3.15.1",
     "@types/lodash-es": "^4.17.12",
     "eslint": "^9.17.0",
-    "firebase": "^13.0.0",
-    "firebase-admin": "^14.5.0",
+    "firebase": "^13.5.0",
+    "firebase-admin": "^14.6.0",
     "firebase-functions": "^7.4.0",
     "nuxt": "^3.21.11",
     "vuefire": "workspace:*"
