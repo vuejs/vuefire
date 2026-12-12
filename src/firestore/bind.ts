@@ -360,10 +360,14 @@ export function bindCollection<T = unknown>(
   // with wait we delay changes to the target until all values are resolved
   let arrayRef = wait ? ref<unknown[]>([]) : target
   if (!wait) ops.set(target, key, [])
-  let pendingPaths: Set<string> | undefined
+  let pendingRows: Set<_CollectionRow> | undefined = new Set()
+  let processingChanges = false
   let stopOnSnapshot = noop
 
-  function publishInitialSnapshot() {
+  function publishInitialSnapshotIfReady() {
+    if (processingChanges || !pendingRows || pendingRows.size) return
+
+    pendingRows = undefined
     if (wait) {
       ops.set(target, key, toValue(arrayRef))
       arrayRef = target
@@ -371,11 +375,8 @@ export function bindCollection<T = unknown>(
     resolve(toValue(arrayRef))
   }
 
-  function resolveDocument(path: string) {
-    // A row can finish through its nested references or its removal. Count it once.
-    if (pendingPaths?.delete(path) && !pendingPaths.size) {
-      publishInitialSnapshot()
-    }
+  function resolveRow(row: _CollectionRow) {
+    if (pendingRows?.delete(row)) publishInitialSnapshotIfReady()
   }
 
   // contain ref subscriptions of objects
@@ -400,6 +401,7 @@ export function bindCollection<T = unknown>(
         subs: createSubscriptions(),
         index: newIndex,
       }
+      pendingRows?.add(row)
       arraySubs.splice(newIndex, 0, row)
       reindexFrom(newIndex)
       const subs = row.subs
@@ -419,13 +421,14 @@ export function bindCollection<T = unknown>(
         refs,
         ops,
         0,
-        () => resolveDocument(doc.ref.path),
+        () => resolveRow(row),
         reject
       )
     },
     modified: ({ oldIndex, newIndex, doc }: DocumentChange<T>) => {
       const array = toValue(arrayRef)
       const row = arraySubs[oldIndex]
+      pendingRows?.add(row)
       const subs = row.subs
       const oldData = array[oldIndex]
       const [data, refs] = extractRefs(
@@ -450,16 +453,17 @@ export function bindCollection<T = unknown>(
         refs,
         ops,
         0,
-        () => resolveDocument(doc.ref.path),
+        () => resolveRow(row),
         reject
       )
     },
-    removed: ({ oldIndex, doc }: DocumentChange<T>) => {
+    removed: ({ oldIndex }: DocumentChange<T>) => {
       const array = toValue(arrayRef)
       ops.remove(array, oldIndex)
-      unsubscribeAll(arraySubs.splice(oldIndex, 1)[0].subs)
+      const [row] = arraySubs.splice(oldIndex, 1)
+      unsubscribeAll(row.subs)
       reindexFrom(oldIndex)
-      resolveDocument(doc.ref.path)
+      resolveRow(row)
     },
   }
 
@@ -467,16 +471,16 @@ export function bindCollection<T = unknown>(
   function onSnapshotCallback(snapshot: QuerySnapshot<T>) {
     const docChanges = snapshot.docChanges(snapshotListenOptions)
 
-    if (!pendingPaths) {
-      // Collection group queries can have the same document ID under different parents.
-      pendingPaths = new Set(docChanges.map(({ doc }) => doc.ref.path))
-      if (!pendingPaths.size) publishInitialSnapshot()
+    // A snapshot can remove a pending row and add its replacement in the same batch.
+    processingChanges = true
+    try {
+      docChanges.forEach((c) => {
+        change[c.type](c)
+      })
+    } finally {
+      processingChanges = false
     }
-
-    // call each change individually
-    docChanges.forEach((c) => {
-      change[c.type](c)
-    })
+    publishInitialSnapshotIfReady()
   }
 
   if (once) {

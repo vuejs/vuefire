@@ -280,6 +280,78 @@ describe('Firestore nested reference lifecycle', () => {
     stop()
   })
 
+  it('waits for a replacement row added in the same snapshot as a removal', async () => {
+    const { promise, stop, target, resolvedWith } = bindMessages()
+    const firstRow = { sender: documentReference('agents/a1') }
+    const replacement = { sender: documentReference('agents/a2') }
+
+    emitCollection([messageChange('added', firstRow)])
+    emitCollection([
+      messageChange('removed', firstRow),
+      messageChange('added', replacement, { id: 'message-2' }),
+    ])
+
+    expect(resolvedWith()).toBeUndefined()
+    expect(target.value).toEqual([])
+
+    emitDocument('agents/a2', { name: 'Bob' })
+    await promise
+    expect(resolvedWith()).toEqual([{ sender: { name: 'Bob' } }])
+    stop()
+  })
+
+  it('waits for rows added before the first publication', async () => {
+    const { promise, stop, resolvedWith } = bindMessages()
+
+    emitCollection([
+      messageChange('added', { sender: documentReference('agents/a1') }),
+    ])
+    emitCollection([
+      messageChange(
+        'added',
+        { sender: documentReference('agents/a2') },
+        { id: 'message-2', newIndex: 1 }
+      ),
+    ])
+    emitDocument('agents/a1', { name: 'Ada' })
+    expect(resolvedWith()).toBeUndefined()
+
+    emitDocument('agents/a2', { name: 'Bob' })
+    await promise
+    expect(resolvedWith()).toEqual([
+      { sender: { name: 'Ada' } },
+      { sender: { name: 'Bob' } },
+    ])
+    stop()
+  })
+
+  it('waits again when a resolved row receives a new reference before publication', async () => {
+    const { promise, stop, resolvedWith } = bindMessages()
+
+    emitCollection([
+      messageChange('added', { sender: documentReference('agents/a1') }),
+      messageChange(
+        'added',
+        { sender: documentReference('agents/a2') },
+        { id: 'message-2', newIndex: 1 }
+      ),
+    ])
+    emitDocument('agents/a1', { name: 'Ada' })
+    emitCollection([
+      messageChange('modified', { sender: documentReference('agents/a3') }),
+    ])
+    emitDocument('agents/a2', { name: 'Bob' })
+    expect(resolvedWith()).toBeUndefined()
+
+    emitDocument('agents/a3', { name: 'Charlie' })
+    await promise
+    expect(resolvedWith()).toEqual([
+      { sender: { name: 'Charlie' } },
+      { sender: { name: 'Bob' } },
+    ])
+    stop()
+  })
+
   it('resolves when a reference disappears during the initial snapshot', async () => {
     const { promise, stop, target } = bindMessages()
 
