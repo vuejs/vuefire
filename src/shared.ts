@@ -49,13 +49,24 @@ export type _Nullable<T> = T | null | undefined
 
 export type TODO = any
 /**
+ * Checks whether a property key can traverse or mutate Object.prototype.
+ * @internal
+ */
+export function isUnsafeKey(key: PropertyKey): boolean {
+  return key === '__proto__' || key === 'constructor' || key === 'prototype'
+}
+
+/**
  * Walks a path inside an object
  * walkGet({ a: { b: true }}), 'a.b') -> true
  * @param obj
  * @param path
  */
 export function walkGet(obj: Record<string, TODO>, path: string): TODO {
-  return path.split('.').reduce((target, key) => target && target[key], obj)
+  return path.split('.').reduce((target, key) => {
+    if (target == null || isUnsafeKey(key)) return undefined
+    return target[key]
+  }, obj)
 }
 
 /**
@@ -73,7 +84,8 @@ export function walkSet<T extends object = Record<any, unknown>>(
 ): T[any] | T[any][] {
   // path can be a number
   const keys = ('' + path).split('.') as Array<keyof T>
-  // slipt produces at least one element
+  if (keys.some(isUnsafeKey)) return
+  // split produces at least one element
   const key = keys.pop()!
   const target = keys.reduce(
     (target, key) =>

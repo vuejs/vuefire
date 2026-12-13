@@ -1,0 +1,138 @@
+import { deleteApp, initializeApp } from 'firebase/app'
+import { doc, getFirestore } from 'firebase/firestore'
+import { afterAll, describe, expect, it, vi } from 'vitest'
+import { createSSRApp } from 'vue'
+import { walkGet, walkSet } from '../src/shared'
+import { extractRefs, firestoreDefaultConverter } from '../src/firestore/utils'
+import { getInitialValue, getInitialValueTarget } from '../src/ssr/initialState'
+import { decodeSessionCookie } from '../src/server/auth'
+import { VueFireAppCheckServer } from '../src/server/app-check'
+
+const { verifySessionCookie, createToken, capturedProvider } = vi.hoisted(
+  () => ({
+    verifySessionCookie: vi.fn(async () => ({ uid: 'u1' })),
+    createToken: vi.fn(async () => ({
+      token: 'app-check-tok',
+      ttlMillis: 5000,
+    })),
+    capturedProvider: {
+      current: null as null | {
+        getToken: () => Promise<{ token: string; expireTimeMillis: number }>
+      },
+    },
+  })
+)
+
+vi.mock('firebase-admin/auth', () => ({
+  getAuth: () => ({ verifySessionCookie }),
+}))
+
+vi.mock('firebase-admin/app-check', () => ({
+  getAppCheck: () => ({ createToken }),
+}))
+
+vi.mock('firebase/app-check', () => ({
+  CustomProvider: class {
+    getToken: () => Promise<{ token: string; expireTimeMillis: number }>
+    constructor(opts: {
+      getToken: () => Promise<{ token: string; expireTimeMillis: number }>
+    }) {
+      this.getToken = opts.getToken
+      capturedProvider.current = opts
+    }
+  },
+  initializeAppCheck: vi.fn((_app, opts) => ({ opts })),
+}))
+
+describe('security hardening', () => {
+  const fbApp = initializeApp(
+    { projectId: 'demo-vuefire', appId: '1:123:web:hardening' },
+    'security-hardening'
+  )
+  const db = getFirestore(fbApp)
+  afterAll(() => deleteApp(fbApp))
+
+  it('blocks prototype pollution in walkSet, walkGet, and extractRefs', () => {
+    const obj: Record<string, any> = { safe: { value: 1 } }
+    walkSet(obj, '__proto__.polluted', 'yes')
+    walkSet(obj, 'constructor.prototype.polluted', 'yes')
+    walkSet(obj, 'safe.prototype.polluted', 'yes')
+
+    expect(({} as Record<string, unknown>).polluted).toBeUndefined()
+    expect(walkGet(obj, '__proto__')).toBeUndefined()
+    expect(walkGet(obj, 'constructor.prototype')).toBeUndefined()
+    expect(walkGet(obj, 'safe.value')).toBe(1)
+
+    const ref = doc(db, 'items/1')
+    const malicious = JSON.parse(
+      '{"__proto__":{"polluted":"yes"},"constructor":{"prototype":{"nested":true}},"safe":"ok"}'
+    )
+    malicious.constructor.prototype.ref = ref
+    const [data, refs] = extractRefs(
+      malicious,
+      undefined,
+      {},
+      {
+        maxRefDepth: 2,
+        converter: firestoreDefaultConverter,
+        reset: true,
+        wait: false,
+        once: false,
+        snapshotOptions: {},
+      }
+    )
+
+    expect(data).toEqual({ safe: 'ok' })
+    expect(refs).toEqual({})
+    expect(({} as Record<string, unknown>).polluted).toBeUndefined()
+  })
+
+  it('ignores prototype keys in SSR initial state lookup and target registration', () => {
+    const ref = doc(db, 'items/1')
+    expect(getInitialValue(ref, 'toString', 'fallback', fbApp)).toBe('fallback')
+    expect(getInitialValue(ref, '__proto__', 'fallback', fbApp)).toBe(
+      'fallback'
+    )
+    expect(getInitialValueTarget(ref, '__proto__', fbApp)).toBeUndefined()
+    expect(getInitialValueTarget(ref, 'constructor', fbApp)).toBeUndefined()
+  })
+
+  it('forwards checkRevoked in decodeSessionCookie (default false)', async () => {
+    verifySessionCookie.mockClear()
+    await decodeSessionCookie('cookie-1', {} as any)
+    expect(verifySessionCookie).toHaveBeenLastCalledWith('cookie-1', false)
+
+    await decodeSessionCookie('cookie-2', {} as any, true)
+    expect(verifySessionCookie).toHaveBeenLastCalledWith('cookie-2', true)
+  })
+
+  it('computes epoch expireTimeMillis in VueFireAppCheckServer and refreshes after expiry without setTimeout', async () => {
+    const setTimeoutSpy = vi.spyOn(globalThis, 'setTimeout')
+    const vueApp = createSSRApp({ render: () => null })
+    const before = Date.now()
+    VueFireAppCheckServer(vueApp, {} as any, fbApp, { ttlMillis: 5000 })
+
+    expect(capturedProvider.current).not.toBeNull()
+    const first = await capturedProvider.current!.getToken()
+    expect(first.token).toBe('app-check-tok')
+    expect(first.expireTimeMillis).toBeGreaterThanOrEqual(before + 5000)
+    expect(setTimeoutSpy).not.toHaveBeenCalledWith(expect.any(Function), 5000)
+
+    // Cached while not expired
+    createToken.mockClear()
+    const cached = await capturedProvider.current!.getToken()
+    expect(cached).toBe(first)
+    expect(createToken).not.toHaveBeenCalled()
+
+    // Refreshes once expired
+    first.expireTimeMillis = Date.now() - 1
+    createToken.mockResolvedValueOnce({
+      token: 'app-check-tok-2',
+      ttlMillis: 5000,
+    })
+    const refreshed = await capturedProvider.current!.getToken()
+    expect(refreshed.token).toBe('app-check-tok-2')
+    expect(createToken).toHaveBeenCalledTimes(1)
+    setTimeoutSpy.mockRestore()
+  })
+})

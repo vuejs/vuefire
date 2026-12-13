@@ -7,7 +7,7 @@ import {
   FirestoreDataConverter,
   Timestamp,
 } from 'firebase/firestore'
-import { isDocumentRef, TODO, isPOJO } from '../shared'
+import { isDocumentRef, TODO, isPOJO, isUnsafeKey } from '../shared'
 import { serializeFirestoreValue, parseFirestoreValue } from './ssr'
 import { VueFirestoreDocumentData } from '.'
 import type { _UseFirestoreRefOptions } from './useFirestoreRef'
@@ -82,6 +82,9 @@ export function extractRefs(
 
     // recursively traverse doc to copy values and extract references
     for (const key in doc) {
+      if (!Object.prototype.hasOwnProperty.call(doc, key) || isUnsafeKey(key)) {
+        continue
+      }
       const ref: unknown = doc[key]
       if (ref == null) {
         data[key] = ref

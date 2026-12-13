@@ -8,6 +8,7 @@ import {
   isFirestoreDataReference,
   isFirestoreQuery,
   isStorageReference,
+  isUnsafeKey,
   _FirestoreDataSource,
   _Nullable,
 } from '../shared'
@@ -72,7 +73,11 @@ export function getInitialValue(
   // TODO: warn for queries on the client if there are other keys and this is during hydration
 
   // returns the fallback value if no key, otherwise initial state
-  return key && key in initialState ? initialState[key] : fallbackValue
+  return key &&
+    !isUnsafeKey(key) &&
+    Object.prototype.hasOwnProperty.call(initialState, key)
+    ? initialState[key]
+    : fallbackValue
 }
 
 export function getInitialValueTarget(
@@ -95,7 +100,7 @@ export function getInitialValueTarget(
   )[sourceType]
   const key = ssrKey || path
 
-  if (key) {
+  if (key && !isUnsafeKey(key)) {
     // Match the separate Firestore, RTDB and Storage hydration stores.
     const id = `${sourceType}:${key}`
     return { id, key, initialState }
