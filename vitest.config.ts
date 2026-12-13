@@ -5,12 +5,21 @@ export default defineConfig({
     exclude: ['vue-demi'],
   },
   test: {
-    environment: 'happy-dom',
-    include: ['tests/**/*.spec.ts'],
     coverage: {
       include: ['src/**/*.ts'],
       reporter: ['text', 'json', 'html'],
       exclude: ['src/**/*.spec.ts', 'src/index.ts'],
     },
+    projects: [
+      {
+        extends: true,
+        test: {
+          name: 'vuefire',
+          environment: 'happy-dom',
+          include: ['tests/**/*.spec.ts'],
+        },
+      },
+      './packages/nuxt',
+    ],
   },
 })

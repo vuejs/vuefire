@@ -2,7 +2,8 @@
 import fs from 'node:fs/promises'
 import path from 'node:path'
 import { fileURLToPath } from 'node:url'
-import { Application, TSConfigReader, PageEvent } from 'typedoc'
+import { Application, TSConfigReader } from 'typedoc'
+import { MarkdownPageEvent } from 'typedoc-plugin-markdown'
 
 const __dirname = path.dirname(fileURLToPath(import.meta.url))
 
@@ -11,11 +12,10 @@ const DEFAULT_OPTIONS = {
   cleanOutputDir: true,
   excludeInternal: true,
   readme: 'none',
-  out: path.resolve(__dirname, '../docs/api'),
-  entryDocument: 'index.md',
+  out: path.resolve(__dirname, '../docs/api').replace(/\\/g, '/'),
+  entryFileName: 'index.md',
   hideBreadcrumbs: false,
-  hideInPageTOC: true,
-  preserveAnchorCasing: true,
+  sluggerConfiguration: { lowercase: false },
 }
 
 /**
@@ -34,10 +34,10 @@ export async function createTypeDocApp(config = {}) {
   app.options.addReader(new TSConfigReader())
 
   app.renderer.on(
-    PageEvent.END,
+    MarkdownPageEvent.END,
     /**
      *
-     * @param {import('typedoc').PageEvent} page
+     * @param {import('typedoc-plugin-markdown').MarkdownPageEvent} page
      */
     (page) => {
       if (!page.contents) {
@@ -73,7 +73,7 @@ export async function createTypeDocApp(config = {}) {
     if (project) {
       // Rendered docs
       try {
-        await app.generateDocs(project, options.out)
+        await app.generateOutputs(project)
         app.logger.info(`generated at ${options.out}.`)
       } catch (error) {
         app.logger.error(error)
