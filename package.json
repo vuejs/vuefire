@@ -106,7 +106,7 @@
     "firebase-tools": "^15.39.0",
     "focus-visible": "^5.2.1",
     "globby": "^14.0.0",
-    "happy-dom": "^20.14.6",
+    "happy-dom": "^21.0.4",
     "lint-staged": "^15.2.10",
     "prettier": "^3.3.3",
     "semver": "^7.8.6",
