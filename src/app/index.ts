@@ -1,9 +1,26 @@
 import { FirebaseApp, getApp } from 'firebase/app'
-import { getCurrentInstance, inject, InjectionKey } from 'vue-demi'
+import { type App, getCurrentInstance, inject, InjectionKey } from 'vue-demi'
 
 // @internal
 export const _FirebaseAppInjectionKey: InjectionKey<FirebaseApp> =
   Symbol('firebaseApp')
+
+// @internal
+export const _VueAppInjectionKey: InjectionKey<App> = Symbol('vuefireVueApp')
+
+// @internal
+export function _getCurrentVueApp(app?: App): App | undefined {
+  return (
+    app ||
+    (getCurrentInstance() &&
+      inject(
+        _VueAppInjectionKey,
+        // avoid the inject not found warning
+        null
+      )) ||
+    undefined
+  )
+}
 
 /**
  * Gets the firebase app instance.

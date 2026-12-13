@@ -26,7 +26,7 @@ import {
   watch,
   MaybeRefOrGetter,
 } from 'vue-demi'
-import { useFirebaseApp } from '../app'
+import { useFirebaseApp, _getCurrentVueApp } from '../app'
 import { noop, _Nullable } from '../shared'
 import { getInitialValue } from '../ssr/initialState'
 import { addPendingPromise } from '../ssr/plugin'
@@ -50,12 +50,15 @@ export function useStorageFileUrl(
   storageRef: MaybeRefOrGetter<_Nullable<StorageReference>>
 ) {
   const initialSourceValue = toValue(storageRef)
+  const firebaseApp = useFirebaseApp()
+  const vueApp = _getCurrentVueApp()
   const url = ref<string | null>()
   url.value = getInitialValue(
     initialSourceValue,
     undefined,
     url.value,
-    useFirebaseApp()
+    firebaseApp,
+    vueApp
   ) as string
   const promise = shallowRef<Promise<string | null>>(Promise.resolve(null))
   // TODO: pending and error states?
@@ -81,7 +84,13 @@ export function useStorageFileUrl(
 
   // SSR
   if (initialSourceValue) {
-    removePendingPromise = addPendingPromise(promise.value, initialSourceValue)
+    removePendingPromise = addPendingPromise(
+      promise.value,
+      initialSourceValue,
+      undefined,
+      firebaseApp,
+      vueApp
+    )
   }
 
   if (getCurrentScope()) {
@@ -104,6 +113,8 @@ export function useStorageFileMetadata(
   storageRef: MaybeRefOrGetter<_Nullable<StorageReference>>
 ) {
   const initialSourceValue = toValue(storageRef)
+  const firebaseApp = useFirebaseApp()
+  const vueApp = _getCurrentVueApp()
   const metadata = shallowRef<FullMetadata | null>()
   // The URL and metadata share a storage reference but hydrate separately.
   const ssrKey = initialSourceValue
@@ -114,7 +125,8 @@ export function useStorageFileMetadata(
       initialSourceValue,
       ssrKey,
       metadata.value,
-      useFirebaseApp()
+      firebaseApp,
+      vueApp
     ) as FullMetadata
   }
   const promise = shallowRef<Promise<FullMetadata | null>>(
@@ -159,7 +171,9 @@ export function useStorageFileMetadata(
     removePendingPromise = addPendingPromise(
       promise.value,
       initialSourceValue,
-      ssrKey
+      ssrKey,
+      firebaseApp,
+      vueApp
     )
   }
 

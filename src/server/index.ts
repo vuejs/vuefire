@@ -13,3 +13,4 @@ export { ensureAdminApp } from './admin'
  */
 export const getAdminApp = ensureAdminApp
 export { isFirebaseError } from './utils'
+export { _stopGlobalScope } from '../globals'

@@ -27,8 +27,8 @@ export function VueFireAuthServer(
   const user = getGlobalScope(firebaseApp, app).run(() =>
     ref<_Nullable<User>>(initialUser)
   )!
-  authUserMap.set(firebaseApp, user)
-  _setInitialUser(firebaseApp, user)
+  authUserMap.set(app, user)
+  _setInitialUser(app, user)
 }
 
 /**

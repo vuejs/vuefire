@@ -8,32 +8,35 @@ import {
   type AuthCredential,
   type Auth,
 } from 'firebase/auth'
-import { computed, Ref } from 'vue-demi'
-import { useFirebaseApp } from '../app'
+import { type App, computed, Ref } from 'vue-demi'
+import { useFirebaseApp, _getCurrentVueApp } from '../app'
 import type { _Nullable } from '../shared'
 
 /**
  * Maps an application to a user
  * @internal
  */
-export const authUserMap = new WeakMap<FirebaseApp, Ref<_Nullable<User>>>()
+export const authUserMap = new WeakMap<
+  App | FirebaseApp,
+  Ref<_Nullable<User>>
+>()
 
 /**
  * Returns a reactive variable of the currently authenticated user in the firebase app. The ref is null if no user is
  * authenticated or when the user logs out. The ref is undefined until the user is initially loaded.
  * @param name - name of the application
+ * @param app - optional Vue app instance to isolate auth state per request
  */
-export function useCurrentUser(name?: string) {
+export function useCurrentUser(name?: string, app?: App) {
+  const vueApp = !name ? _getCurrentVueApp(app) : undefined
+  const key = vueApp && authUserMap.has(vueApp) ? vueApp : useFirebaseApp(name)
   // TODO: write a test
-  if (
-    process.env.NODE_ENV !== 'production' &&
-    !authUserMap.has(useFirebaseApp(name))
-  ) {
+  if (process.env.NODE_ENV !== 'production' && !authUserMap.has(key)) {
     throw new Error(
       `[VueFire] useCurrentUser() called before the VueFireAuth module was added to the VueFire plugin. This will fail in production.`
     )
   }
-  return authUserMap.get(useFirebaseApp(name))!
+  return authUserMap.get(key)!
 }
 
 /**
@@ -107,7 +110,7 @@ type _UserState =
  * the current user.
  * @internal
  */
-export const initialUserMap = new WeakMap<FirebaseApp, _UserState>()
+export const initialUserMap = new WeakMap<App | FirebaseApp, _UserState>()
 
 /**
  * Forcibly sets the initial user state. This is used by the server auth module to set the initial user state and make
@@ -115,23 +118,28 @@ export const initialUserMap = new WeakMap<FirebaseApp, _UserState>()
  *
  * @internal
  *
- * @param firebaseApp - the firebase application
+ * @param key - the Vue or Firebase application
  * @param user - the user to set
  */
 export function _setInitialUser(
-  firebaseApp: FirebaseApp,
+  key: App | FirebaseApp,
   user: Ref<_Nullable<User>>
 ) {
-  initialUserMap.set(firebaseApp, user)
+  initialUserMap.set(key, user)
 }
 
 /**
  * @internal
  * @param name - name of the application
+ * @param app - optional Vue app instance
  */
-function _getCurrentUserState(name?: string) {
-  const firebaseApp = useFirebaseApp(name)
-  if (!initialUserMap.has(firebaseApp)) {
+function _getCurrentUserState(name?: string, app?: App) {
+  const vueApp = !name ? _getCurrentVueApp(app) : undefined
+  const key =
+    vueApp && (initialUserMap.has(vueApp) || authUserMap.has(vueApp))
+      ? vueApp
+      : useFirebaseApp(name)
+  if (!initialUserMap.has(key)) {
     let resolve!: (resolvedUser: _Nullable<User>) => void
     const promise = new Promise<_Nullable<User>>((_resolve) => {
       resolve = _resolve
@@ -140,25 +148,29 @@ function _getCurrentUserState(name?: string) {
     const userState: _UserState = [
       promise,
       (user: Ref<_Nullable<User>>) => {
-        initialUserMap.set(firebaseApp, user)
+        initialUserMap.set(key, user)
         // resolve the actual promise
         resolve(user.value)
       },
     ]
 
-    initialUserMap.set(firebaseApp, userState)
+    initialUserMap.set(key, userState)
   }
 
-  return initialUserMap.get(firebaseApp)!
+  return initialUserMap.get(key)!
 }
 
 /**
  * Returns a promise that resolves the current user once the user is loaded. Must be called after the firebase app is
  * initialized.
  * @param name - name of the firebase application
+ * @param app - optional Vue app instance to isolate auth state per request
  */
-export function getCurrentUser(name?: string): Promise<_Nullable<User>> {
-  const userOrPromise = _getCurrentUserState(name)
+export function getCurrentUser(
+  name?: string,
+  app?: App
+): Promise<_Nullable<User>> {
+  const userOrPromise = _getCurrentUserState(name, app)
 
   return Array.isArray(userOrPromise)
     ? userOrPromise[0]
@@ -167,13 +179,14 @@ export function getCurrentUser(name?: string): Promise<_Nullable<User>> {
 
 export function setupOnAuthStateChanged(
   user: Ref<_Nullable<User>>,
-  auth: Auth
+  auth: Auth,
+  app?: App
 ) {
   // onAuthStateChanged doesn't trigger in all scenarios like when the user goes links an existing account and their
   // data is updated
   // https://github.com/firebase/firebase-js-sdk/issues/4227
   onIdTokenChanged(auth, (userData) => {
-    const userOrPromise = _getCurrentUserState()
+    const userOrPromise = _getCurrentUserState(undefined, app)
     user.value = userData
     // setup the initial user
     // afterwards, this will never be an array

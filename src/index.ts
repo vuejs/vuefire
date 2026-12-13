@@ -3,7 +3,7 @@
  */
 import type { FirebaseApp } from 'firebase/app'
 import type { App } from 'vue-demi'
-import { _FirebaseAppInjectionKey } from './app'
+import { _FirebaseAppInjectionKey, _VueAppInjectionKey } from './app'
 
 /**
  * Database
@@ -156,6 +156,7 @@ export function VueFire(
   { firebaseApp, modules = [] }: VueFireOptions
 ) {
   app.provide(_FirebaseAppInjectionKey, firebaseApp)
+  app.provide(_VueAppInjectionKey, app)
 
   for (const firebaseModule of modules) {
     firebaseModule(firebaseApp, app)

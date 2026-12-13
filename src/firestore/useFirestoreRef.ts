@@ -19,7 +19,7 @@ import {
   onServerPrefetch,
   onScopeDispose,
 } from 'vue-demi'
-import { useFirebaseApp } from '../app'
+import { useFirebaseApp, _getCurrentVueApp } from '../app'
 import {
   _Nullable,
   UnbindWithReset,
@@ -88,11 +88,13 @@ export function _useFirestoreRef(
 
   // set the initial value from SSR even if the ref comes from outside
   const firebaseApp = useFirebaseApp()
+  const vueApp = _getCurrentVueApp()
   const initialValue = getInitialValue(
     initialSourceValue,
     options.ssrKey,
     NO_INITIAL_VALUE,
-    firebaseApp
+    firebaseApp,
+    vueApp
   )
 
   const hasInitialValue = initialValue !== NO_INITIAL_VALUE
@@ -174,7 +176,8 @@ export function _useFirestoreRef(
         newPromise,
         source,
         options.ssrKey,
-        firebaseApp
+        firebaseApp,
+        vueApp
       )
     }
 

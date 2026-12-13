@@ -110,7 +110,7 @@ export function VueFireAuthOptionsFromAuth({
       undefined,
       auth
     )
-    setupOnAuthStateChanged(user, _auth)
+    setupOnAuthStateChanged(user, _auth, app)
   }
 }
 
@@ -131,7 +131,7 @@ export function VueFireAuthWithDependencies({
       initialUser,
       dependencies
     )
-    setupOnAuthStateChanged(user, auth)
+    setupOnAuthStateChanged(user, auth, app)
   }
 }
 
@@ -149,8 +149,10 @@ export function _VueFireAuthInit(
   const user = getGlobalScope(firebaseApp, app).run(() =>
     ref<_Nullable<User>>(initialUser)
   )!
-  // TODO: Is it okay to have it both server and client?
-  authUserMap.set(firebaseApp, user)
+  authUserMap.set(app, user)
+  if (isClient) {
+    authUserMap.set(firebaseApp, user)
+  }
   app.provide(_VueFireAuthKey, auth)
 
   return [user, auth] as const

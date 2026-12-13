@@ -13,7 +13,7 @@ import {
   getCurrentInstance,
   onServerPrefetch,
 } from 'vue-demi'
-import { useFirebaseApp } from '../app'
+import { useFirebaseApp, _getCurrentVueApp } from '../app'
 import {
   _Nullable,
   UnbindWithReset,
@@ -66,11 +66,14 @@ export function _useDatabaseRef(
   }
 
   // set the initial value from SSR even if the ref comes from outside
+  const firebaseApp = useFirebaseApp()
+  const vueApp = _getCurrentVueApp()
   const initialValue = getInitialValue(
     initialSourceValue,
     options.ssrKey,
     data.value,
-    useFirebaseApp()
+    firebaseApp,
+    vueApp
   )
   data.value = initialValue
 
@@ -144,7 +147,9 @@ export function _useDatabaseRef(
     removePendingPromise = addPendingPromise(
       promise.value,
       initialSourceValue,
-      options.ssrKey
+      options.ssrKey,
+      firebaseApp,
+      vueApp
     )
   }
 

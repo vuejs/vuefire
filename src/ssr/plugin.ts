@@ -6,7 +6,8 @@ import {
   Query as FirestoreQuery,
 } from 'firebase/firestore'
 import { StorageReference } from 'firebase/storage'
-import { useFirebaseApp, _FirebaseAppInjectionKey } from '../app'
+import type { App } from 'vue-demi'
+import { useFirebaseApp, _getCurrentVueApp } from '../app'
 import { noop } from '../shared'
 import { getInitialValueTarget } from './initialState'
 
@@ -17,11 +18,11 @@ interface PendingRead {
 }
 
 export const appPendingPromises = new WeakMap<
-  FirebaseApp,
+  App | FirebaseApp,
   Map<string, PendingRead[]>
 >()
 
-export function clearPendingPromises(app: FirebaseApp) {
+export function clearPendingPromises(app: App | FirebaseApp) {
   appPendingPromises.delete(app)
 }
 
@@ -34,15 +35,17 @@ export function addPendingPromise(
     | DatabaseQuery
     | StorageReference,
   ssrKey?: string | null | undefined,
-  app = useFirebaseApp()
+  app = useFirebaseApp(),
+  vueApp?: App
 ) {
-  if (!appPendingPromises.has(app)) {
-    appPendingPromises.set(app, new Map())
+  const scopeKey = _getCurrentVueApp(vueApp) || app
+  if (!appPendingPromises.has(scopeKey)) {
+    appPendingPromises.set(scopeKey, new Map())
   }
-  const pendingPromises = appPendingPromises.get(app)!
+  const pendingPromises = appPendingPromises.get(scopeKey)!
 
   // TODO: skip this outside of SSR
-  const registration = getInitialValueTarget(dataSource, ssrKey, app)
+  const registration = getInitialValueTarget(dataSource, ssrKey, app, vueApp)
   if (!registration) {
     // TODO: warn if in SSR context in other contexts than vite
     if (process.env.NODE_ENV !== 'production' /* && import.meta.env?.SSR */) {
@@ -97,17 +100,18 @@ async function resolvePendingRead(reads: PendingRead[]) {
  * Allows awaiting for all pending data sources. Useful to wait for SSR
  *
  * @param app - the firebase app
+ * @param vueApp - optional Vue app instance to isolate pending reads per request
  * @returns - a Promise that resolves with an array of all the resolved pending promises
  */
-export function usePendingPromises(app?: FirebaseApp) {
-  app = app || useFirebaseApp()
-  const pendingPromises = appPendingPromises.get(app)
+export function usePendingPromises(app?: FirebaseApp, vueApp?: App) {
+  const scopeKey = _getCurrentVueApp(vueApp) || app || useFirebaseApp()
+  const pendingPromises = appPendingPromises.get(scopeKey)
   const p = pendingPromises
     ? Promise.all(Array.from(pendingPromises.values(), resolvePendingRead))
     : Promise.resolve([])
 
   // consume the promises
-  appPendingPromises.delete(app)
+  appPendingPromises.delete(scopeKey)
 
   return p
 }

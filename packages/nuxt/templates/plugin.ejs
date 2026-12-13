@@ -12,10 +12,10 @@ export default defineNuxtPlugin((nuxtApp) => {
   <% if(options.ssr) { %>
   if (import.meta.server) {
     // collect the initial state
-    nuxtApp.payload.vuefire = useSSRInitialState(undefined, firebaseApp)
+    nuxtApp.payload.vuefire = useSSRInitialState(undefined, firebaseApp, nuxtApp.vueApp)
   } else if (nuxtApp.payload?.vuefire) {
     // hydrate the plugin state from nuxtApp.payload.vuefire
-    useSSRInitialState(nuxtApp.payload.vuefire, firebaseApp)
+    useSSRInitialState(nuxtApp.payload.vuefire, firebaseApp, nuxtApp.vueApp)
   }
   <% } %>
 })
