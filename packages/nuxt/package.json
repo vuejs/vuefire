@@ -34,7 +34,7 @@
   "scripts": {
     "build": "nuxt-module-build build",
     "lint": "eslint src",
-    "changelog": "conventional-changelog -p angular -i CHANGELOG.md -s --commit-path . -l nuxt-vuefire -r 1",
+    "changelog": "conventional-changelog -p angular -i CHANGELOG.md --commit-path . -l nuxt-vuefire -r 1",
     "test": "vitest",
     "dev": "nuxi dev playground",
     "dev:build": "nuxi build playground"
@@ -73,12 +73,12 @@
   },
   "devDependencies": {
     "@firebase/app-types": "^0.9.6",
-    "@nuxt/eslint-config": "^0.7.3",
+    "@nuxt/eslint-config": "^1.17.0",
     "@nuxt/module-builder": "^0.8.4",
     "@nuxt/schema": "^3.21.11",
-    "@nuxt/test-utils": "^3.15.1",
+    "@nuxt/test-utils": "^4.5.0",
     "@types/lodash-es": "^4.17.12",
-    "eslint": "^9.17.0",
+    "eslint": "^10.17.0",
     "firebase": "^13.5.0",
     "firebase-admin": "^14.6.0",
     "firebase-functions": "^7.4.0",

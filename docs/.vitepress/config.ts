@@ -282,9 +282,9 @@ function sidebarApi(): SidebarGroup {
       { text: 'Package List', link: '/api/' },
       {
         text: 'nuxt-vuefire',
-        link: '/api/modules/packages_nuxt_src_module.html',
+        link: '/api/packages/nuxt/src/module/',
       },
-      { text: 'vuefire', link: '/api/modules/vuefire.html' },
+      { text: 'vuefire', link: '/api/vuefire/' },
     ],
   }
 }
