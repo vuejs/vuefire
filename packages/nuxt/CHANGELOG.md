@@ -1,3 +1,31 @@
+# [1.2.0-beta.0](https://github.com/vuejs/vuefire/compare/nuxt-vuefire@1.1.2...nuxt-vuefire@1.2.0-beta.0) (2026-12-13)
+
+
+### Bug Fixes
+
+* **nuxt:** clear session cookies at their configured path ([8644161](https://github.com/vuejs/vuefire/commit/86441615a679b0440f0089a2d322fb3ae1978658))
+* **nuxt:** load Admin SDK exports in Vite SSR ([e63c0ba](https://github.com/vuejs/vuefire/commit/e63c0ba33fb88cd7d620c857d2a1effb29ce79b5)), closes [vuejs/vuefire#1659](https://github.com/vuejs/vuefire/issues/1659)
+* **nuxt:** preserve sessions when token verification is unavailable ([07cc9e0](https://github.com/vuejs/vuefire/commit/07cc9e05713e0a615b5c9f2af9e197d53a6aa962))
+* **nuxt:** register Vite settings through Nuxt Kit ([c7cb52a](https://github.com/vuejs/vuefire/commit/c7cb52aff3b12c8998ed11a0a4ea4d364a372434))
+* **nuxt:** reject invalid session tokens explicitly ([4c5cc5a](https://github.com/vuejs/vuefire/commit/4c5cc5a1cc0a018fdebb74519e25320887b2d8e9)), closes [vuejs/vuefire#1571](https://github.com/vuejs/vuefire/issues/1571)
+* **nuxt:** set the session cookie lifetime in seconds ([f1d2084](https://github.com/vuejs/vuefire/commit/f1d2084c9418fd283a8b80278d76dc00f219229b)), closes [vuejs/vuefire#1660](https://github.com/vuejs/vuefire/issues/1660)
+* **nuxt:** skip emulator App Check without explicit credentials ([a55eda7](https://github.com/vuejs/vuefire/commit/a55eda7e166e8994fa9fc4c3c54f865da7b46052))
+* **ssr:** round-trip Firestore binary, vector and BSON values ([2f875ad](https://github.com/vuejs/vuefire/commit/2f875adc9ed55d87e4923a28a2114d94190bdba8))
+
+
+### Features
+
+* **firebase:** support Firebase 13 and preserve SDK values ([7b756b9](https://github.com/vuejs/vuefire/commit/7b756b94d3c7e8170e797c9705f9982993712379)), closes [vuejs/vuefire#1658](https://github.com/vuejs/vuefire/issues/1658)
+* **nuxt:** enable App Hosting runtime credentials ([bda5471](https://github.com/vuejs/vuefire/commit/bda5471cfca80d15a043f3dcdc94e90753a8f8eb)), closes [vuejs/vuefire#1651](https://github.com/vuejs/vuefire/issues/1651)
+* **nuxt:** support Firebase Admin 14 on Node 22+ (`engines.node: ">=22"`) ([e4e947b](https://github.com/vuejs/vuefire/commit/e4e947b1bd903f67d1bcd27aa530ddd438004e80)), closes [vuejs/vuefire#1654](https://github.com/vuejs/vuefire/issues/1654)
+
+
+### Dependencies
+
+* **nuxt:** raise `lodash-es` (`^4.18.1`) and `strip-json-comments` (`^5.1.0`) runtime floors ([88c87ed](https://github.com/vuejs/vuefire/commit/88c87eda029c7d0cdbb79cda917f95f9992474d5)) ([#1664](https://github.com/vuejs/vuefire/pull/1664))
+
+
+
 ## [1.1.2](https://github.com/vuejs/vuefire/compare/nuxt-vuefire@1.1.1...nuxt-vuefire@1.1.2) (2026-04-15)
 
 

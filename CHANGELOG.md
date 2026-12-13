@@ -1,3 +1,33 @@
+# [3.3.0-beta.0](https://github.com/vuejs/vuefire/compare/v3.2.3...v3.3.0-beta.0) (2026-12-13)
+
+
+### Bug Fixes
+
+* **admin:** honor inline credentials on managed deployments ([d009ccc](https://github.com/vuejs/vuefire/commit/d009ccc85c5c2eadb058000958b04d1b7d36957a))
+* **admin:** preserve explicit options with runtime credentials ([5f6570d](https://github.com/vuejs/vuefire/commit/5f6570d6053113e48e79f7fcdb38338334e15f7b))
+* **firestore:** register reads before notifying promise watchers ([20f5887](https://github.com/vuejs/vuefire/commit/20f588713edfc2d864239fc0fa1e8e8b9221a047))
+* **firestore:** settle cancelled one-time reads and track replacements ([6dab6f6](https://github.com/vuejs/vuefire/commit/6dab6f63b618c60d39ca40e3956b0c08f99074c8))
+* **firestore:** track collection group documents by full path ([8516727](https://github.com/vuejs/vuefire/commit/85167278f7516b8669e12af6d419ea1840693f1d))
+* **firestore:** track nested refs and stop stale reads ([b71a159](https://github.com/vuejs/vuefire/commit/b71a159f87883e00fe819897036d071b1574dbcb)), closes [vuejs/vuefire#1655](https://github.com/vuejs/vuefire/issues/1655)
+* **firestore:** wait for replacement rows before publishing a snapshot ([51e638c](https://github.com/vuejs/vuefire/commit/51e638c7094abe350a8a0a2d593f46bb6e160863))
+* **ssr:** isolate pending reads by Firebase product and key ([417737a](https://github.com/vuejs/vuefire/commit/417737a74ccd4e640c102f472fff1153a04797b8))
+* **ssr:** retain active reads when a newer binding stops ([5cb0e97](https://github.com/vuejs/vuefire/commit/5cb0e9776d8fcd85cf28bf53213febbd11808cf7))
+* **ssr:** round-trip Firestore binary, vector and BSON values ([2f875ad](https://github.com/vuejs/vuefire/commit/2f875adc9ed55d87e4923a28a2114d94190bdba8))
+* **storage:** hydrate file URLs and metadata under separate keys ([c870e52](https://github.com/vuejs/vuefire/commit/c870e524eaf435ca486e8e98786d0a4dfaefff02))
+
+
+### Features
+
+* **firebase:** support Firebase 13 and preserve SDK values ([7b756b9](https://github.com/vuejs/vuefire/commit/7b756b94d3c7e8170e797c9705f9982993712379)), closes [vuejs/vuefire#1658](https://github.com/vuejs/vuefire/issues/1658)
+
+
+### Performance Improvements
+
+* **firestore:** track pending references per document ([9505ede](https://github.com/vuejs/vuefire/commit/9505ede48aa8d96f9bdd0d65ed9cb5c228a86002))
+* **vuefire:** split ESM output by Firebase product for better tree shaking ([bf71859](https://github.com/vuejs/vuefire/commit/bf71859b48f909d82d999664a1fed25bdde253d6)) ([#1656](https://github.com/vuejs/vuefire/pull/1656))
+
+
+
 ## [3.2.3](https://github.com/vuejs/vuefire/compare/v3.2.2...v3.2.3) (2026-04-15)
 
 - Support firebase-functions 7
