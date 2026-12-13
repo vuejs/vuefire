@@ -19,6 +19,76 @@ describe('ssr', async () => {
     expect(html).toContain('AQID')
   })
 
+  it('isolates anonymous SSR payloads across requests', async () => {
+    const first = await $fetch<string>('/?leak=visitor-a-only-token')
+    expect(first).toContain('visitor-a-only-token')
+
+    const second = await $fetch<string>('/')
+    expect(second).not.toContain('visitor-a-only-token')
+  })
+
+  it('rejects cross-site and non-JSON CSRF attempts on POST /api/__session', async () => {
+    const formPost = await fetch(url('/api/__session'), {
+      method: 'POST',
+      headers: { 'content-type': 'application/x-www-form-urlencoded' },
+      body: 'token=attacker-token',
+    })
+    expect(formPost.status).toBe(403)
+    expect(formPost.headers.get('set-cookie')).toBeNull()
+
+    const textPost = await fetch(url('/api/__session'), {
+      method: 'POST',
+      headers: { 'content-type': 'text/plain' },
+      body: JSON.stringify({ token: 'attacker-token' }),
+    })
+    expect(textPost.status).toBe(403)
+    expect(textPost.headers.get('set-cookie')).toBeNull()
+
+    const crossOrigin = await fetch(url('/api/__session'), {
+      method: 'POST',
+      headers: {
+        'content-type': 'application/json',
+        origin: 'https://evil.example',
+      },
+      body: JSON.stringify({ token: 'attacker-token' }),
+    })
+    expect(crossOrigin.status).toBe(403)
+    expect(crossOrigin.headers.get('set-cookie')).toBeNull()
+
+    const nullOrigin = await fetch(url('/api/__session'), {
+      method: 'POST',
+      headers: {
+        'content-type': 'application/json',
+        origin: 'null',
+      },
+      body: JSON.stringify({ token: 'attacker-token' }),
+    })
+    expect(nullOrigin.status).toBe(403)
+    expect(nullOrigin.headers.get('set-cookie')).toBeNull()
+
+    const crossSiteFetch = await fetch(url('/api/__session'), {
+      method: 'POST',
+      headers: {
+        'content-type': 'application/json',
+        'sec-fetch-site': 'cross-site',
+      },
+      body: JSON.stringify({ token: 'attacker-token' }),
+    })
+    expect(crossSiteFetch.status).toBe(403)
+    expect(crossSiteFetch.headers.get('set-cookie')).toBeNull()
+
+    const crossReferer = await fetch(url('/api/__session'), {
+      method: 'POST',
+      headers: {
+        'content-type': 'application/json',
+        referer: 'https://evil.example/page',
+      },
+      body: JSON.stringify({ token: 'attacker-token' }),
+    })
+    expect(crossReferer.status).toBe(403)
+    expect(crossReferer.headers.get('set-cookie')).toBeNull()
+  })
+
   it('mints a session from the Auth emulator and clears it on rejection and logout', async () => {
     const signup = await fetch(
       'http://127.0.0.1:9099/identitytoolkit.googleapis.com/v1/accounts:signUp?key=demo-key',
@@ -32,10 +102,16 @@ describe('ssr', async () => {
     const { idToken } = await signup.json()
     expect(idToken).toBeTypeOf('string')
 
+    const origin = new URL(url('/')).origin
     const post = (token?: string) =>
       fetch(url('/api/__session'), {
         method: 'POST',
-        headers: { 'content-type': 'application/json' },
+        headers: {
+          'content-type': 'application/json',
+          origin,
+          'sec-fetch-site': 'same-origin',
+          'x-requested-with': 'XMLHttpRequest',
+        },
         body: JSON.stringify({ token }),
       })
     const session = await post(idToken)

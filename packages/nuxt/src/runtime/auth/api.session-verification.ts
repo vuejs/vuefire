@@ -5,7 +5,10 @@ import {
   assertMethod,
   defineEventHandler,
   deleteCookie,
+  getHeader,
+  getRequestURL,
   setResponseStatus,
+  type H3Event,
 } from 'h3'
 import { useRuntimeConfig } from 'nitropack/runtime'
 import { ensureAdminApp } from 'vuefire/server'
@@ -16,7 +19,15 @@ import { logger } from '../logging'
  */
 export default defineEventHandler(async (event) => {
   assertMethod(event, 'POST')
-  const { token } = await readBody<{ token?: unknown }>(event)
+  if (!isSameOriginJsonPost(event)) {
+    setResponseStatus(event, 403)
+    return ''
+  }
+  const body = await readBody<{ token?: unknown } | undefined>(event)
+  const token =
+    body && typeof body === 'object' && !Array.isArray(body)
+      ? body.token
+      : undefined
   const runtimeConfig = useRuntimeConfig()
   const sessionCookie = runtimeConfig.vuefire?.auth?.sessionCookie
   const cookieOptions =
@@ -89,6 +100,47 @@ export default defineEventHandler(async (event) => {
 })
 
 // these must be within this file because the handler gets inlined in dev mode
+function isSameOriginJsonPost(event: H3Event): boolean {
+  const contentType = getHeader(event, 'content-type') || ''
+  const mediaType = contentType.toLowerCase().split(';')[0]?.trim()
+  if (mediaType !== 'application/json') {
+    return false
+  }
+
+  const secFetchSite = getHeader(event, 'sec-fetch-site')?.toLowerCase().trim()
+  if (secFetchSite && secFetchSite !== 'same-origin') {
+    return false
+  }
+
+  const origin = getHeader(event, 'origin')?.trim()
+  const referer = getHeader(event, 'referer')?.trim()
+  if (origin || referer) {
+    const expectedOrigin = getRequestURL(event, {
+      xForwardedHost: true,
+      xForwardedProto: true,
+    }).origin
+    if (origin) {
+      try {
+        if (new URL(origin).origin !== expectedOrigin) {
+          return false
+        }
+      } catch {
+        return false
+      }
+    } else if (referer) {
+      try {
+        if (new URL(referer).origin !== expectedOrigin) {
+          return false
+        }
+      } catch {
+        return false
+      }
+    }
+  }
+
+  return true
+}
+
 const ID_TOKEN_MAX_AGE = 5 * 60
 const INVALID_TOKEN_CODES = new Set([
   'auth/invalid-id-token',

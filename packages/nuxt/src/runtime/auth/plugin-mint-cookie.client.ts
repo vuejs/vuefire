@@ -43,6 +43,9 @@ async function mintCookie(user: User | null) {
     '/api/__session',
     {
       method: 'POST',
+      headers: {
+        'x-requested-with': 'XMLHttpRequest',
+      },
       // if the token is undefined, the server will delete the cookie
       body: { token: jwtToken },
     }

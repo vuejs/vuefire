@@ -161,4 +161,79 @@ describe('session verification', () => {
     expect(response.status).toBe(204)
     expect(response.headers.get('set-cookie')).toContain('Max-Age=0')
   })
+
+  it.each([
+    [
+      'form-encoded body',
+      { 'content-type': 'application/x-www-form-urlencoded' },
+      'token=test-token',
+    ],
+    [
+      'text/plain body',
+      { 'content-type': 'text/plain' },
+      JSON.stringify({ token: 'test-token' }),
+    ],
+    [
+      'cross-origin Origin header',
+      { 'content-type': 'application/json', origin: 'https://evil.example' },
+      JSON.stringify({ token: 'test-token' }),
+    ],
+    [
+      'null Origin header',
+      { 'content-type': 'application/json', origin: 'null' },
+      JSON.stringify({ token: 'test-token' }),
+    ],
+    [
+      'cross-site Sec-Fetch-Site header',
+      { 'content-type': 'application/json', 'sec-fetch-site': 'cross-site' },
+      JSON.stringify({ token: 'test-token' }),
+    ],
+    [
+      'cross-origin Referer header',
+      {
+        'content-type': 'application/json',
+        referer: 'https://evil.example/login',
+      },
+      JSON.stringify({ token: 'test-token' }),
+    ],
+  ])(
+    'rejects CSRF attempt (%s) without mutating cookies',
+    async (_label, headers, body) => {
+      verify.mockClear()
+      const address = server.address()
+      if (!address || typeof address === 'string')
+        throw new Error('Missing port')
+      const response = await fetch(`http://127.0.0.1:${address.port}/`, {
+        method: 'POST',
+        headers,
+        body,
+      })
+      await response.text()
+      expect(response.status).toBe(403)
+      expect(response.headers.has('set-cookie')).toBe(false)
+      expect(verify).not.toHaveBeenCalled()
+    }
+  )
+
+  it('accepts same-origin JSON requests behind a forwarding proxy', async () => {
+    const address = server.address()
+    if (!address || typeof address === 'string') throw new Error('Missing port')
+    const response = await fetch(`http://127.0.0.1:${address.port}/`, {
+      method: 'POST',
+      headers: {
+        'content-type': 'application/json',
+        origin: 'https://app.example.com',
+        'sec-fetch-site': 'same-origin',
+        'x-forwarded-host': 'app.example.com',
+        'x-forwarded-proto': 'https',
+        'x-requested-with': 'XMLHttpRequest',
+      },
+      body: JSON.stringify({ token: 'test-token' }),
+    })
+    await response.text()
+    expect(response.status).toBe(201)
+    expect(response.headers.get('set-cookie')).toContain(
+      '__session=test-session'
+    )
+  })
 })
