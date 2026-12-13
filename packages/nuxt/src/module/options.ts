@@ -100,7 +100,12 @@ export interface VueFireNuxtModuleOptions {
               /**
                * The sameSite property of the cookie. Defaults to `lax`.
                */
-              sameSite: 'lax' | 'strict' | 'none'
+              sameSite?: 'lax' | 'strict' | 'none'
+              /**
+               * Whether to check if the session cookie was revoked or the user was disabled on every SSR request.
+               * Defaults to `false`.
+               */
+              checkRevoked?: boolean
             }
       } & VueFireNuxtAuthDependencies)
 

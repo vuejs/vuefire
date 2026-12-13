@@ -30,9 +30,9 @@ export default defineEventHandler(async (event) => {
       : undefined
   const runtimeConfig = useRuntimeConfig()
   const sessionCookie = runtimeConfig.vuefire?.auth?.sessionCookie
-  const cookieOptions =
-    typeof sessionCookie === 'object' ? sessionCookie : undefined
-  const path = cookieOptions?.path ?? '/'
+  const { checkRevoked: _checkRevoked, ...cookieOptions } =
+    typeof sessionCookie === 'object' ? sessionCookie : {}
+  const path = cookieOptions.path ?? '/'
 
   if (token !== undefined && (typeof token !== 'string' || !token)) {
     deleteCookie(event, AUTH_COOKIE_NAME, { path })
@@ -53,7 +53,7 @@ export default defineEventHandler(async (event) => {
   logger.debug(token ? 'Verifying the token' : 'Deleting the session cookie')
   let verifiedIdToken
   try {
-    verifiedIdToken = token ? await adminAuth.verifyIdToken(token) : null
+    verifiedIdToken = token ? await adminAuth.verifyIdToken(token, true) : null
   } catch (error) {
     if (!isInvalidIdTokenError(error)) {
       throw error
@@ -65,7 +65,9 @@ export default defineEventHandler(async (event) => {
 
   if (verifiedIdToken) {
     if (new Date().getTime() / 1_000 - verifiedIdToken.iat > ID_TOKEN_MAX_AGE) {
-      setResponseStatus(event, 301)
+      deleteCookie(event, AUTH_COOKIE_NAME, { path })
+      setResponseStatus(event, 401)
+      return ''
     } else {
       const cookie = await adminAuth
         .createSessionCookie(token!, { expiresIn: AUTH_COOKIE_MAX_AGE * 1_000 })
@@ -146,6 +148,7 @@ const INVALID_TOKEN_CODES = new Set([
   'auth/invalid-id-token',
   'auth/id-token-expired',
   'auth/id-token-revoked',
+  'auth/user-disabled',
 ])
 // The Admin SDK uses auth/argument-error for both invalid tokens and key-fetch failures.
 // Only its token validation messages are safe to treat as a rejected token.

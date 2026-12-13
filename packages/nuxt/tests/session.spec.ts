@@ -14,7 +14,11 @@ import handler from '../src/runtime/auth/api.session-verification'
 const { mint, auth, verify } = vi.hoisted(() => ({
   verify: vi.fn(async () => ({ iat: Math.floor(Date.now() / 1000) })),
   mint: vi.fn().mockResolvedValue('test-session'),
-  auth: { sessionCookie: true as boolean | { maxAge?: number; path?: string } },
+  auth: {
+    sessionCookie: true as
+      | boolean
+      | { maxAge?: number; path?: string; checkRevoked?: boolean },
+  },
 }))
 
 vi.mock('nitropack/runtime', () => ({
@@ -88,6 +92,7 @@ describe('session verification', () => {
     'auth/invalid-id-token',
     'auth/id-token-expired',
     'auth/id-token-revoked',
+    'auth/user-disabled',
   ])('clears the cookie and rejects %s', async (code) => {
     mint.mockClear()
     verify.mockRejectedValueOnce({ code })
@@ -95,6 +100,24 @@ describe('session verification', () => {
     expect(response.status).toBe(401)
     expect(response.headers.get('set-cookie')).toContain('Max-Age=0')
     expect(mint).not.toHaveBeenCalled()
+  })
+
+  it('checks revocation on verifyIdToken and rejects stale ID tokens with 401 and cookie removal', async () => {
+    verify.mockClear()
+    mint.mockClear()
+    auth.sessionCookie = { path: '/app', checkRevoked: true }
+    const ok = await post('fresh-token')
+    expect(ok.status).toBe(201)
+    expect(verify).toHaveBeenLastCalledWith('fresh-token', true)
+    expect(ok.headers.get('set-cookie')).not.toContain('checkRevoked')
+
+    verify.mockResolvedValueOnce({
+      iat: Math.floor(Date.now() / 1000) - 600,
+    })
+    const stale = await post('stale-token')
+    expect(stale.status).toBe(401)
+    const cookie = stale.headers.get('set-cookie')!.split('; ')
+    expect(cookie).toEqual(expect.arrayContaining(['Max-Age=0', 'Path=/app']))
   })
 
   it.each([

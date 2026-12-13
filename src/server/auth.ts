@@ -106,23 +106,20 @@ function warnInvalidServerGetter<T>(name: string, value: T) {
  *
  * @param sessionCookie - token parsed from the cookie
  * @param adminApp - Firebase Admin App
+ * @param checkRevoked - whether to check if the session cookie was revoked or the user was disabled
  */
 export async function decodeSessionCookie(
   sessionCookie: string | undefined,
-  adminApp: AdminApp
+  adminApp: AdminApp,
+  checkRevoked = false
 ): Promise<DecodedIdToken | null> {
   if (sessionCookie) {
     const adminAuth = getAdminAuth(adminApp)
 
     try {
-      // TODO: should we check for the revoked status of the token here?
       // we await to try/catch
-      // return await adminAuth.verifyIdToken(token /*, checkRevoked */)
       logger.debug('Verifying session cookie')
-      return await adminAuth.verifySessionCookie(
-        sessionCookie
-        /** checkRevoked */
-      )
+      return await adminAuth.verifySessionCookie(sessionCookie, checkRevoked)
     } catch (err) {
       // TODO: some errors should probably go higher
       // ignore the error and consider the user as not logged in
