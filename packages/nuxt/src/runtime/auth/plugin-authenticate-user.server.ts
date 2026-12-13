@@ -1,10 +1,11 @@
-import { signInWithCustomToken, getAuth, type Auth } from 'firebase/auth'
+import { signInWithCustomToken, type Auth, type User } from 'firebase/auth'
 import {
   type DecodedIdToken,
   getAuth as getAdminAuth,
 } from 'firebase-admin/auth'
 import type { FirebaseApp } from 'firebase/app'
 import type { App as AdminApp } from 'firebase-admin/app'
+import { setResponseHeader } from 'h3'
 import { VueFireAuthServer } from 'vuefire/server'
 import { DECODED_ID_TOKEN_SYMBOL, UserSymbol } from '../constants'
 import { logger } from '../logging'
@@ -58,12 +59,45 @@ export default defineNuxtPlugin(async (nuxtApp) => {
     // FIXME: should be doable in nitro server routes too
     // use addServerPlugin
     event.context.user = user
-    // Hydrates the user
-    nuxtApp.payload.vuefireUser = user?.toJSON()
+    // Hydrates only non-secret user profile fields (never stsTokenManager / apiKey)
+    nuxtApp.payload.vuefireUser = serializeUserForSSR(user)
+    // Prevent shared caches from storing authenticated SSR HTML
+    setResponseHeader(event, 'cache-control', 'private, no-store')
   }
 
   // logger.debug('setting up user for app', firebaseApp.name, user?.uid)
 
   // provide the user data to the app during ssr
-  VueFireAuthServer(firebaseApp, nuxtApp.vueApp, auth.currentUser)
+  VueFireAuthServer(firebaseApp, nuxtApp.vueApp, uid ? auth.currentUser : null)
 })
+
+function serializeUserForSSR(user: User | null) {
+  if (!user) return undefined
+  return {
+    uid: user.uid,
+    email: user.email,
+    emailVerified: user.emailVerified,
+    displayName: user.displayName,
+    isAnonymous: user.isAnonymous,
+    photoURL: user.photoURL,
+    phoneNumber: user.phoneNumber,
+    tenantId: user.tenantId,
+    providerId: user.providerId,
+    providerData: Array.isArray(user.providerData)
+      ? user.providerData.map((info) => ({
+          uid: info.uid,
+          displayName: info.displayName,
+          email: info.email,
+          phoneNumber: info.phoneNumber,
+          photoURL: info.photoURL,
+          providerId: info.providerId,
+        }))
+      : [],
+    metadata: user.metadata
+      ? {
+          creationTime: user.metadata.creationTime,
+          lastSignInTime: user.metadata.lastSignInTime,
+        }
+      : {},
+  }
+}
