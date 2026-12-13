@@ -15,7 +15,7 @@ const DEFAULT_OPTIONS = {
   out: path.resolve(__dirname, '../docs/api').replace(/\\/g, '/'),
   entryFileName: 'index.md',
   hideBreadcrumbs: false,
-  preserveAnchorCasing: true,
+  sluggerConfiguration: { lowercase: false },
 }
 
 /**
