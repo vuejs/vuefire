@@ -28,6 +28,9 @@ export default defineNuxtPlugin((nuxtApp) => {
   onIdTokenChanged(auth, mintCookie)
 })
 
+let latestUid: string | undefined
+let lastRequest: Promise<unknown> = Promise.resolve()
+
 // TODO: should this be throttled to avoid multiple calls
 /**
  * Sends a post request to the server to mint a cookie based auth session. The name of the cookie is defined in the
@@ -36,18 +39,26 @@ export default defineNuxtPlugin((nuxtApp) => {
  * @param user - the user to mint a cookie for
  */
 async function mintCookie(user: User | null) {
+  const uid = (latestUid = user?.uid)
   const jwtToken = await user?.getIdToken(/* forceRefresh */ true)
+  // The last response sets the cookie, so a mint still in flight would restore the session after logging out.
+  const request = lastRequest.then(() => {
+    // the user changed while waiting
+    if (uid !== latestUid) return
+    return $fetch(
+      // '/api/__session-server',
+      '/api/__session',
+      {
+        method: 'POST',
+        headers: {
+          'x-requested-with': 'XMLHttpRequest',
+        },
+        // if the token is undefined, the server will delete the cookie
+        body: { token: jwtToken },
+      }
+    )
+  })
+  lastRequest = request.catch(() => {})
   // throws if the server returns an error so that beforeAuthStateChanged can catch it to cancel
-  await $fetch(
-    // '/api/__session-server',
-    '/api/__session',
-    {
-      method: 'POST',
-      headers: {
-        'x-requested-with': 'XMLHttpRequest',
-      },
-      // if the token is undefined, the server will delete the cookie
-      body: { token: jwtToken },
-    }
-  )
+  await request
 }
