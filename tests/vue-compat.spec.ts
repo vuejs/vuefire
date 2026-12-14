@@ -3,6 +3,8 @@ import { createApp, h, ref } from 'vue-demi'
 import { expect, it, vi } from 'vitest'
 import {
   VueFire,
+  useFirebaseApp,
+  useSSRInitialState,
   useDatabaseList,
   useDocument,
   useStorageFileUrl,
@@ -34,5 +36,31 @@ it('accepts plain, ref and getter sources without Vue 3.3 helpers', async () => 
   } finally {
     app.unmount()
     await deleteApp(firebaseApp)
+  }
+})
+
+it('keeps a named Firebase app and its state on each directly installed root', async () => {
+  const roots = ['first', 'second'].map((name) => {
+    const firebaseApp = initializeApp({ projectId: 'demo-vuefire' }, name)
+    const child = {
+      setup() {
+        const current = useFirebaseApp()
+        const state = useSSRInitialState(undefined, current)
+        state.f.owner ??= current.name
+        return () => h('div', String(state.f.owner))
+      },
+    }
+    const app = createApp({ render: () => h(child) })
+    VueFire(app, { firebaseApp })
+    return { app, firebaseApp, el: document.createElement('div') }
+  })
+  try {
+    for (const { app, el } of roots) app.mount(el)
+    expect(roots.map(({ el }) => el.textContent)).toEqual(['first', 'second'])
+  } finally {
+    for (const { app, firebaseApp } of roots) {
+      app.unmount()
+      await deleteApp(firebaseApp)
+    }
   }
 })
