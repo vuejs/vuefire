@@ -28,7 +28,7 @@ import {
 } from 'vue-demi'
 import { useFirebaseApp, _getCurrentVueApp } from '../app'
 import { noop, _Nullable } from '../shared'
-import { getInitialValue } from '../ssr/initialState'
+import { getInitialValue, getInitialValueTarget } from '../ssr/initialState'
 import { addPendingPromise } from '../ssr/plugin'
 
 /**
@@ -39,6 +39,16 @@ import { addPendingPromise } from '../ssr/plugin'
  */
 export function useFirebaseStorage(name?: string) {
   return getStorage(useFirebaseApp(name))
+}
+
+function isAccessDenied(error: unknown) {
+  return (
+    error != null &&
+    typeof error === 'object' &&
+    'code' in error &&
+    (error.code === 'storage/unauthorized' ||
+      error.code === 'storage/unauthenticated')
+  )
 }
 
 /**
@@ -61,16 +71,32 @@ export function useStorageFileUrl(
     vueApp
   ) as string
   const promise = shallowRef<Promise<string | null>>(Promise.resolve(null))
+  let disposed = false
   // TODO: pending and error states?
   let removePendingPromise = noop
 
   function refresh() {
     const storageSource = toValue(storageRef)
     if (storageSource) {
-      promise.value = getDownloadURL(storageSource)
-        .then((downloadUrl) => (url.value = downloadUrl))
-        // TODO: refactor with error states
-        .catch(() => null)
+      const request = getDownloadURL(storageSource)
+        .then((downloadUrl) => {
+          if (disposed || promise.value !== request) return null
+          return (url.value = downloadUrl)
+        })
+        .catch((error) => {
+          if (!disposed && promise.value === request && isAccessDenied(error)) {
+            url.value = null
+            const target = getInitialValueTarget(
+              storageSource,
+              undefined,
+              firebaseApp,
+              vueApp
+            )
+            if (target) delete target.initialState[target.key]
+          }
+          return null
+        })
+      promise.value = request
     } else {
       promise.value = Promise.resolve((url.value = null))
     }
@@ -94,7 +120,10 @@ export function useStorageFileUrl(
   }
 
   if (getCurrentScope()) {
-    onScopeDispose(removePendingPromise)
+    onScopeDispose(() => {
+      disposed = true
+      removePendingPromise()
+    })
   }
   if (getCurrentInstance()) {
     onServerPrefetch(() => promise.value)
@@ -132,15 +161,31 @@ export function useStorageFileMetadata(
   const promise = shallowRef<Promise<FullMetadata | null>>(
     Promise.resolve(null)
   )
+  let disposed = false
   let removePendingPromise = noop
 
   function refresh() {
     const storageSource = toValue(storageRef)
     if (storageSource) {
-      promise.value = getMetadata(storageSource)
-        .then((data) => (metadata.value = data))
-        // TODO: refactor with error states
-        .catch(() => null)
+      const request = getMetadata(storageSource)
+        .then((data) => {
+          if (disposed || promise.value !== request) return null
+          return (metadata.value = data)
+        })
+        .catch((error) => {
+          if (!disposed && promise.value === request && isAccessDenied(error)) {
+            metadata.value = null
+            const target = getInitialValueTarget(
+              storageSource,
+              'm ' + storageSource.toString(),
+              firebaseApp,
+              vueApp
+            )
+            if (target) delete target.initialState[target.key]
+          }
+          return null
+        })
+      promise.value = request
     } else {
       promise.value = Promise.resolve((metadata.value = null))
     }
@@ -162,7 +207,7 @@ export function useStorageFileMetadata(
   }
 
   refresh()
-  if (isRef(storageRef)) {
+  if (isRef(storageRef) || typeof storageRef === 'function') {
     watch(storageRef, refresh)
   }
 
@@ -178,7 +223,10 @@ export function useStorageFileMetadata(
   }
 
   if (getCurrentScope()) {
-    onScopeDispose(removePendingPromise)
+    onScopeDispose(() => {
+      disposed = true
+      removePendingPromise()
+    })
   }
   if (getCurrentInstance()) {
     onServerPrefetch(() => promise.value)
@@ -292,7 +340,7 @@ export function useStorageFile(
 
   // remove the task subscription
   if (getCurrentScope()) {
-    onScopeDispose(unsub)
+    onScopeDispose(() => unsub())
   }
 
   return {
