@@ -12,7 +12,11 @@ import {
 import { type App, ref, inject } from 'vue-demi'
 import { getGlobalScope } from '../globals'
 import { isClient, _Nullable } from '../shared'
-import { authUserMap, setupOnAuthStateChanged } from './user'
+import {
+  authFirebaseAppMap,
+  authUserMap,
+  setupOnAuthStateChanged,
+} from './user'
 import { type VueFireModule } from '..'
 
 export {
@@ -150,6 +154,7 @@ export function _VueFireAuthInit(
     ref<_Nullable<User>>(initialUser)
   )!
   authUserMap.set(app, user)
+  authFirebaseAppMap.set(app, firebaseApp)
   if (isClient) {
     authUserMap.set(firebaseApp, user)
   }

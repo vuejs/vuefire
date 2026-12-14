@@ -22,14 +22,35 @@ export const authUserMap = new WeakMap<
 >()
 
 /**
+ * Maps a Vue app instance to the FirebaseApp it was initialized with for auth.
+ * @internal
+ */
+export const authFirebaseAppMap = new WeakMap<App, FirebaseApp>()
+
+function _resolveAuthKey(
+  name: string | undefined,
+  app: App | undefined,
+  hasKey: (vueApp: App) => boolean
+): App | FirebaseApp {
+  const vueApp = _getCurrentVueApp(app)
+  if (
+    vueApp &&
+    hasKey(vueApp) &&
+    (!name || authFirebaseAppMap.get(vueApp)?.name === name)
+  ) {
+    return vueApp
+  }
+  return useFirebaseApp(name)
+}
+
+/**
  * Returns a reactive variable of the currently authenticated user in the firebase app. The ref is null if no user is
  * authenticated or when the user logs out. The ref is undefined until the user is initially loaded.
  * @param name - name of the application
  * @param app - optional Vue app instance to isolate auth state per request
  */
 export function useCurrentUser(name?: string, app?: App) {
-  const vueApp = !name ? _getCurrentVueApp(app) : undefined
-  const key = vueApp && authUserMap.has(vueApp) ? vueApp : useFirebaseApp(name)
+  const key = _resolveAuthKey(name, app, (vueApp) => authUserMap.has(vueApp))
   // TODO: write a test
   if (process.env.NODE_ENV !== 'production' && !authUserMap.has(key)) {
     throw new Error(
@@ -134,11 +155,11 @@ export function _setInitialUser(
  * @param app - optional Vue app instance
  */
 function _getCurrentUserState(name?: string, app?: App) {
-  const vueApp = !name ? _getCurrentVueApp(app) : undefined
-  const key =
-    vueApp && (initialUserMap.has(vueApp) || authUserMap.has(vueApp))
-      ? vueApp
-      : useFirebaseApp(name)
+  const key = _resolveAuthKey(
+    name,
+    app,
+    (vueApp) => initialUserMap.has(vueApp) || authUserMap.has(vueApp)
+  )
   if (!initialUserMap.has(key)) {
     let resolve!: (resolvedUser: _Nullable<User>) => void
     const promise = new Promise<_Nullable<User>>((_resolve) => {

@@ -2,7 +2,7 @@ import type { FirebaseApp } from 'firebase/app'
 import { type User } from 'firebase/auth'
 import type { DecodedIdToken, UserRecord } from 'firebase-admin/auth'
 import { App, ref } from 'vue'
-import { authUserMap, _setInitialUser } from '../auth/user'
+import { authFirebaseAppMap, authUserMap, _setInitialUser } from '../auth/user'
 import { getGlobalScope } from '../globals'
 import { type _Nullable } from '../shared'
 import type { App as AdminApp } from 'firebase-admin/app'
@@ -28,6 +28,7 @@ export function VueFireAuthServer(
     ref<_Nullable<User>>(initialUser)
   )!
   authUserMap.set(app, user)
+  authFirebaseAppMap.set(app, firebaseApp)
   _setInitialUser(app, user)
 }
 

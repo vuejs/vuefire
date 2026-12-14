@@ -5,7 +5,9 @@ import { createSSRApp } from 'vue'
 import { walkGet, walkSet } from '../src/shared'
 import { extractRefs, firestoreDefaultConverter } from '../src/firestore/utils'
 import { getInitialValue, getInitialValueTarget } from '../src/ssr/initialState'
-import { decodeSessionCookie } from '../src/server/auth'
+import { decodeSessionCookie, VueFireAuthServer } from '../src/server/auth'
+import { getCurrentUser, useCurrentUser } from '../src/auth/user'
+import { VueFire } from '../src'
 import { VueFireAppCheckServer } from '../src/server/app-check'
 
 const { verifySessionCookie, createToken, capturedProvider } = vi.hoisted(
@@ -134,5 +136,21 @@ describe('security hardening', () => {
     expect(refreshed.token).toBe('app-check-tok-2')
     expect(createToken).toHaveBeenCalledTimes(1)
     setTimeoutSpy.mockRestore()
+  })
+
+  it('isolates SSR auth state per Vue app even when explicit firebase app name is passed', async () => {
+    const appA = createSSRApp({ render: () => null })
+    const appB = createSSRApp({ render: () => null })
+    appA.use(VueFire, { firebaseApp: fbApp })
+    appB.use(VueFire, { firebaseApp: fbApp })
+
+    const userA = { uid: 'user-a' } as any
+    VueFireAuthServer(fbApp, appA, userA)
+    VueFireAuthServer(fbApp, appB, null)
+
+    expect(useCurrentUser(fbApp.name, appA).value?.uid).toBe('user-a')
+    expect(useCurrentUser(fbApp.name, appB).value).toBeNull()
+    await expect(getCurrentUser(fbApp.name, appA)).resolves.toEqual(userA)
+    await expect(getCurrentUser(fbApp.name, appB)).resolves.toBeNull()
   })
 })
