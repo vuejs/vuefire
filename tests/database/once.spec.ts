@@ -42,6 +42,39 @@ describe('one-time Database bindings', () => {
     await flushPromises()
   }
 
+  it('discards earlier SSR results if a replacement read loses access', async () => {
+    const app = createApp({}).use(VueFire, { firebaseApp })
+    const source = shallowRef<typeof first | null>(null)
+    const settings = { once: true, ssrKey: 'profile' }
+    const [earlier, replacement] = app.runWithContext(
+      () =>
+        [
+          useDatabaseObject(first, settings),
+          useDatabaseObject(source, settings),
+        ] as const
+    )
+    const error = Object.assign(new Error('Denied'), {
+      code: 'PERMISSION_DENIED',
+    })
+    let reject!: (reason: Error) => void
+    vi.mocked(get).mockImplementationOnce(
+      () =>
+        new Promise((_resolve, fail) => {
+          reject = fail
+        })
+    )
+    source.value = second
+    await nextTick()
+    await finish('first')
+    await earlier.promise.value
+    reject(error)
+    await expect(replacement.promise.value).rejects.toBe(error)
+    expect(
+      useSSRInitialState(undefined, firebaseApp, app).r
+    ).not.toHaveProperty('profile')
+    await expect(usePendingPromises(firebaseApp, app)).resolves.toEqual([])
+  })
+
   it.each(['object', 'list'])(
     'ignores an older %s read that finishes last',
     async (kind) => {

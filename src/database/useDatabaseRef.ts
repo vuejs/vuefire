@@ -89,7 +89,7 @@ export function _useDatabaseRef(
   // force the type since its value is set right after and undefined isn't possible
   const promise = shallowRef() as ShallowRef<Promise<unknown | null>>
   const hasCurrentScope = getCurrentScope()
-  let removePendingPromise = noop
+  let removePendingPromise: ReturnType<typeof addPendingPromise> = noop
 
   function bindDatabaseRef() {
     const referenceValue = toValue(reference)
@@ -130,7 +130,7 @@ export function _useDatabaseRef(
           vueApp
         )
         if (target) delete target.initialState[target.key]
-        removePendingPromise()
+        removePendingPromise('denied')
         // A synchronous cancellation can run before the SDK returns its unsubscribe handle.
         queueMicrotask(() => {
           if (active) {

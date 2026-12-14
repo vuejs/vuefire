@@ -91,6 +91,23 @@ describe('Firestore access loss', () => {
     scope.stop()
   })
 
+  it('does not restore an earlier read under the same SSR key after denial', async () => {
+    const { app, scope, state, binding } = bind(() => useDocument(source))
+    try {
+      const first = binding()
+      const firstListener = listeners.get(source.path)!
+      const second = binding()
+      firstListener.next(snapshot({ label: 'previous' }))
+      await first.promise.value
+      listeners.get(source.path)!.deny()
+      await expect(second.promise.value).rejects.toBe(denied)
+      expect(state.f).not.toHaveProperty(source.path)
+      await expect(usePendingPromises(firebaseApp, app)).resolves.toEqual([])
+    } finally {
+      scope.stop()
+    }
+  })
+
   it('clears a hydrated document when the first read is denied', async () => {
     const { app, scope, state, binding } = bind(() => useDocument(source))
     state.f[source.path] = { label: 'previous' }

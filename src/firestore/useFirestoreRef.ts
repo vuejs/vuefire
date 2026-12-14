@@ -111,7 +111,7 @@ export function _useFirestoreRef(
   // force the type since its value is set right after and undefined isn't possible
   const promise = shallowRef() as ShallowRef<Promise<unknown | null>>
   const hasCurrentScope = getCurrentScope()
-  let removePendingPromise = noop
+  let removePendingPromise: ReturnType<typeof addPendingPromise> = noop
 
   function bindFirestoreRef() {
     const source = toValue(docOrCollectionRef)
@@ -155,7 +155,7 @@ export function _useFirestoreRef(
           vueApp
         )
         if (target) delete target.initialState[target.key]
-        removePendingPromise()
+        removePendingPromise('denied')
       }
 
       const isDocument = isDocumentRef(docRefValue)

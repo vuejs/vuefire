@@ -38,7 +38,7 @@ export function addPendingPromise(
   ssrKey?: string | null | undefined,
   app = useFirebaseApp(),
   vueApp?: App
-) {
+): (reason?: 'denied') => void {
   const scopeKey = getSSRScope(app, vueApp)
   if (!appPendingPromises.has(scopeKey)) {
     appPendingPromises.set(scopeKey, new Map())
@@ -77,12 +77,15 @@ export function addPendingPromise(
     })
     .catch(noop)
 
-  return () => {
+  return (reason) => {
     const index = reads.indexOf(read)
     if (index < 0) return
-    reads.splice(index, 1)
+    // Stopping a binding may restore the previous result. An access denial
+    // invalidates that fallback, including older reads still in flight.
+    if (reason === 'denied') reads.splice(0, index + 1)
+    else reads.splice(index, 1)
     if (!reads.length) pendingPromises.delete(id)
-    else if (index === reads.length) publishLatest()
+    else if (!reason && index === reads.length) publishLatest()
   }
 }
 
