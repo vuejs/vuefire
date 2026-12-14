@@ -74,6 +74,7 @@ export function extractRefs(
     // Add all properties that are not enumerable (not visible in the for loop)
     // getOwnPropertyDescriptors does not exist on IE
     Object.getOwnPropertyNames(doc).forEach((propertyName) => {
+      if (isUnsafeKey(propertyName)) return
       const descriptor = Object.getOwnPropertyDescriptor(doc, propertyName)
       if (descriptor && !descriptor.enumerable) {
         Object.defineProperty(data, propertyName, descriptor)
