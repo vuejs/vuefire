@@ -8,8 +8,9 @@ import {
   type AuthCredential,
   type Auth,
 } from 'firebase/auth'
-import { type App, computed, Ref } from 'vue-demi'
+import { type App, computed, onScopeDispose, Ref } from 'vue-demi'
 import { useFirebaseApp, _getCurrentVueApp } from '../app'
+import { getGlobalScope } from '../globals'
 import type { _Nullable } from '../shared'
 
 /**
@@ -208,7 +209,7 @@ export function setupOnAuthStateChanged(
   // onAuthStateChanged doesn't trigger in all scenarios like when the user goes links an existing account and their
   // data is updated
   // https://github.com/firebase/firebase-js-sdk/issues/4227
-  onIdTokenChanged(auth, (userData) => {
+  const unsubscribe = onIdTokenChanged(auth, (userData) => {
     user.value = userData
     _setInitialUser(app, user)
     // Only the client registers a FirebaseApp alias for context-free callers.
@@ -217,5 +218,15 @@ export function setupOnAuthStateChanged(
     if (firebaseApp && authUserMap.get(firebaseApp) === user) {
       _setInitialUser(firebaseApp, user)
     }
+  })
+  getGlobalScope(auth.app, app).run(() => {
+    onScopeDispose(() => {
+      unsubscribe()
+      const firebaseApp = authFirebaseAppMap.get(app)
+      if (firebaseApp && authUserMap.get(firebaseApp) === user) {
+        authUserMap.delete(firebaseApp)
+        initialUserMap.delete(firebaseApp)
+      }
+    })
   })
 }
