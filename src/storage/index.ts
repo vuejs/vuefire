@@ -71,7 +71,7 @@ export function useStorageFileUrl(
   const promise = shallowRef<Promise<string | null>>(Promise.resolve(null))
   let disposed = false
   // TODO: pending and error states?
-  let removePendingPromise = noop
+  let removePendingPromise: ReturnType<typeof addPendingPromise> = noop
 
   function refresh() {
     const storageSource = toValue(storageRef)
@@ -83,7 +83,9 @@ export function useStorageFileUrl(
         })
         .catch((error) => {
           if (!disposed && promise.value === request && isAccessDenied(error)) {
-            url.value = null
+            // Clearing the value can synchronously stop this binding, which
+            // would restore an earlier read. Discard those first.
+            removePendingPromise('denied')
             const target = getInitialValueTarget(
               storageSource,
               undefined,
@@ -91,6 +93,7 @@ export function useStorageFileUrl(
               vueApp
             )
             if (target) delete target.initialState[target.key]
+            url.value = null
           }
           return null
         })
@@ -160,7 +163,7 @@ export function useStorageFileMetadata(
     Promise.resolve(null)
   )
   let disposed = false
-  let removePendingPromise = noop
+  let removePendingPromise: ReturnType<typeof addPendingPromise> = noop
 
   function refresh() {
     const storageSource = toValue(storageRef)
@@ -172,7 +175,9 @@ export function useStorageFileMetadata(
         })
         .catch((error) => {
           if (!disposed && promise.value === request && isAccessDenied(error)) {
-            metadata.value = null
+            // Clearing the value can synchronously stop this binding, which
+            // would restore an earlier read. Discard those first.
+            removePendingPromise('denied')
             const target = getInitialValueTarget(
               storageSource,
               'm ' + storageSource.toString(),
@@ -180,6 +185,7 @@ export function useStorageFileMetadata(
               vueApp
             )
             if (target) delete target.initialState[target.key]
+            metadata.value = null
           }
           return null
         })
