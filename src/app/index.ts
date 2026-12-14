@@ -36,6 +36,7 @@ export function _getCurrentVueApp(app?: App): App | undefined {
  * @returns the firebase app
  */
 export function useFirebaseApp(name?: string): FirebaseApp {
+  if (name) return getApp(name)
   return (
     (canInject() &&
       inject(
@@ -43,6 +44,6 @@ export function useFirebaseApp(name?: string): FirebaseApp {
         // avoid the inject not found warning
         null
       )) ||
-    getApp(name)
+    getApp()
   )
 }
