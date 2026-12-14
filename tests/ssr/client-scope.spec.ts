@@ -25,10 +25,16 @@ it('uses the latest app outside of components after a remount', async () => {
   const state = useSSRInitialState(undefined, firebaseApp)
   expect(state).toBe(useSSRInitialState(undefined, firebaseApp, app))
   await expect(usePendingPromises(firebaseApp)).resolves.toEqual([])
+  app.unmount()
 })
 
-it('works outside of components without WeakRef', () => {
+it('shares the latest mounted app state without WeakRef and releases it on unmount', () => {
   vi.stubGlobal('WeakRef', undefined)
-  mount()
-  expect(() => useSSRInitialState(undefined, firebaseApp)).not.toThrow()
+  const previous = mount()
+  const app = mount()
+  previous.unmount()
+  const state = useSSRInitialState(undefined, firebaseApp)
+  expect(state).toBe(useSSRInitialState(undefined, firebaseApp, app))
+  app.unmount()
+  expect(useSSRInitialState(undefined, firebaseApp)).not.toBe(state)
 })
