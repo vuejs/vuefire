@@ -1,0 +1,109 @@
+import {
+  getDownloadURL,
+  getMetadata,
+  ref as storageRef,
+  updateMetadata,
+} from 'firebase/storage'
+import { createApp, effectScope, nextTick, shallowRef } from 'vue'
+import { expect, it, vi } from 'vitest'
+import {
+  VueFire,
+  usePendingPromises,
+  useSSRInitialState,
+  useStorageFileMetadata,
+  useStorageFileUrl,
+} from '../../src'
+import { firebaseApp, storage } from '../utils'
+
+vi.mock('firebase/storage', async (importOriginal) => ({
+  ...(await importOriginal<typeof import('firebase/storage')>()),
+  getDownloadURL: vi.fn(),
+  getMetadata: vi.fn(),
+  updateMetadata: vi.fn(),
+}))
+
+const source = storageRef(storage, 'ssr/profile.png')
+const url = vi.mocked(getDownloadURL)
+const metadata = vi.mocked(getMetadata) as ReturnType<typeof vi.fn>
+const updated = vi.mocked(updateMetadata) as ReturnType<typeof vi.fn>
+
+function setup<T>(use: () => T) {
+  const app = createApp({}).use(VueFire, { firebaseApp })
+  const scope = effectScope()
+  return {
+    scope,
+    binding: app.runWithContext(() => scope.run(use)!),
+    state: useSSRInitialState(undefined, firebaseApp, app).s,
+    pending: () => usePendingPromises(firebaseApp, app),
+  }
+}
+
+it('hydrates the latest URL when a refresh replaces the first request', async () => {
+  url.mockResolvedValueOnce('first').mockResolvedValueOnce('second')
+  const { binding, state, pending } = setup(() => useStorageFileUrl(source))
+  binding.refresh()
+  const key = source.toString()
+  await expect(pending()).resolves.toEqual([[key, 'second']])
+  expect(state[key]).toBe('second')
+})
+
+it('hydrates the new file when the selected file changes', async () => {
+  const next = storageRef(storage, 'ssr/next.png')
+  const selected = shallowRef(source)
+  url.mockResolvedValueOnce('first').mockResolvedValueOnce('next')
+  const { state, pending } = setup(() =>
+    useStorageFileUrl(() => selected.value)
+  )
+  selected.value = next
+  await nextTick()
+  await expect(pending()).resolves.toEqual([[next.toString(), 'next']])
+  expect(state).not.toHaveProperty([source.toString()])
+})
+
+it('keeps the loaded URL when a refresh fails', async () => {
+  url.mockResolvedValueOnce('first').mockRejectedValueOnce(new Error('offline'))
+  const { binding, state } = setup(() => useStorageFileUrl(source))
+  await binding.promise.value
+  await binding.refresh()
+  await nextTick()
+  expect(binding.url.value).toBe('first')
+  expect(state[source.toString()]).toBe('first')
+})
+
+it('does not register a refresh after disposal', async () => {
+  url.mockResolvedValue('late')
+  const { binding, scope, state, pending } = setup(() =>
+    useStorageFileUrl(source)
+  )
+  scope.stop()
+  await binding.refresh()
+  await expect(pending()).resolves.toEqual([])
+  expect(state).toEqual({})
+})
+
+it.each([
+  ['refresh', { name: 'second' }],
+  ['update', { name: 'updated' }],
+  ['failed update', null],
+])(
+  'hydrates the latest metadata after a %s replaces the first request',
+  async (action, expected) => {
+    metadata
+      .mockReset()
+      .mockResolvedValueOnce({ name: 'first' })
+      .mockResolvedValueOnce({ name: 'second' })
+    updated.mockReset()
+    if (action === 'failed update') {
+      updated.mockRejectedValueOnce(new Error('denied'))
+    } else updated.mockResolvedValueOnce({ name: 'updated' })
+
+    const { binding, state, pending } = setup(() =>
+      useStorageFileMetadata(source)
+    )
+    if (action === 'refresh') binding.refresh()
+    else binding.update({}).catch(() => {})
+    const key = 'm ' + source.toString()
+    await expect(pending()).resolves.toEqual([[key, expected]])
+    expect(state[key]).toEqual(expected)
+  }
+)

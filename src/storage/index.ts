@@ -73,6 +73,19 @@ export function useStorageFileUrl(
   // TODO: pending and error states?
   let removePendingPromise: ReturnType<typeof addPendingPromise> = noop
 
+  // A superseded request resolves to null, so SSR must follow the latest one.
+  function registerRequest(source: StorageReference) {
+    if (disposed) return
+    removePendingPromise()
+    removePendingPromise = addPendingPromise(
+      promise.value.then(() => url.value ?? null),
+      source,
+      undefined,
+      firebaseApp,
+      vueApp
+    )
+  }
+
   function refresh() {
     const storageSource = toValue(storageRef)
     if (storageSource) {
@@ -98,6 +111,7 @@ export function useStorageFileUrl(
           return null
         })
       promise.value = request
+      registerRequest(storageSource)
     } else {
       promise.value = Promise.resolve((url.value = null))
     }
@@ -107,17 +121,6 @@ export function useStorageFileUrl(
   refresh()
   if (isRef(storageRef) || typeof storageRef === 'function') {
     watch(storageRef, refresh)
-  }
-
-  // SSR
-  if (initialSourceValue) {
-    removePendingPromise = addPendingPromise(
-      promise.value,
-      initialSourceValue,
-      undefined,
-      firebaseApp,
-      vueApp
-    )
   }
 
   if (getCurrentScope()) {
@@ -165,6 +168,21 @@ export function useStorageFileMetadata(
   let disposed = false
   let removePendingPromise: ReturnType<typeof addPendingPromise> = noop
 
+  // A superseded request resolves to null, so SSR must follow the latest one.
+  function registerRequest(source: StorageReference) {
+    if (disposed) return
+    removePendingPromise()
+    const currentValue = () => metadata.value ?? null
+    removePendingPromise = addPendingPromise(
+      // a failed update must not fail the render
+      promise.value.then(currentValue, currentValue),
+      source,
+      'm ' + source.toString(),
+      firebaseApp,
+      vueApp
+    )
+  }
+
   function refresh() {
     const storageSource = toValue(storageRef)
     if (storageSource) {
@@ -190,6 +208,7 @@ export function useStorageFileMetadata(
           return null
         })
       promise.value = request
+      registerRequest(storageSource)
     } else {
       promise.value = Promise.resolve((metadata.value = null))
     }
@@ -206,6 +225,7 @@ export function useStorageFileMetadata(
         }
       )
       promise.value = request
+      registerRequest(storageSource)
     } else if (process.env.NODE_ENV !== 'production') {
       console.warn('[VueFire]: "update()" called with no storage source.')
     }
@@ -215,17 +235,6 @@ export function useStorageFileMetadata(
   refresh()
   if (isRef(storageRef) || typeof storageRef === 'function') {
     watch(storageRef, refresh)
-  }
-
-  // SSR
-  if (initialSourceValue) {
-    removePendingPromise = addPendingPromise(
-      promise.value,
-      initialSourceValue,
-      ssrKey,
-      firebaseApp,
-      vueApp
-    )
   }
 
   if (getCurrentScope()) {
