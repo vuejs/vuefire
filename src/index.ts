@@ -157,13 +157,19 @@ export interface VueFireModule {
   (firebaseApp: FirebaseApp, app: App): void
 }
 
-/**
- * VueFire Vue plugin.
- */
-export function VueFire(
-  app: App,
-  { firebaseApp, modules = [] }: VueFireOptions
-) {
+// On Vue 2, vue-demi delegates app.use() to Vue.use(). Its plugin signature
+// takes the Vue constructor and optional options. Vue 3 has no constructor.
+type Vue2Constructor = Extract<
+  typeof import('vue-demi').Vue,
+  new (...args: any[]) => unknown
+>
+
+export function VueFire(app: Vue2Constructor, options?: VueFireOptions): void
+/** VueFire Vue plugin. */
+export function VueFire(app: App, options: VueFireOptions): void
+export function VueFire(app: App, options?: VueFireOptions) {
+  if (!options) throw new TypeError('[VueFire] Missing plugin options.')
+  const { firebaseApp, modules = [] } = options
   app.provide(_FirebaseAppInjectionKey, firebaseApp)
   app.provide(_VueAppInjectionKey, app)
   registerSSRApp(firebaseApp, app)
