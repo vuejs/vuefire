@@ -184,3 +184,17 @@ describe('App Hosting credentials', () => {
     }
   )
 })
+
+// Linked packages are always bundled, so the fixtures cannot load a second copy of Vue.
+it('bundles VueFire to share the Vue instance of the app', async () => {
+  const transpile: string[] = []
+  await setup({ config: { projectId: 'demo-vuefire' }, emulators: false }, {
+    options: {
+      ssr: true,
+      runtimeConfig: { public: {} },
+      rootDir: '/app',
+      build: { transpile },
+    },
+  } as unknown as Nuxt)
+  expect(transpile).toEqual(expect.arrayContaining(['vuefire', 'vue-demi']))
+})

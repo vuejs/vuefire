@@ -113,7 +113,9 @@ export default defineNuxtModule<VueFireNuxtModuleOptions>({
     // to handle TimeStamp and GeoPoints objects
     addPlugin(resolve(runtimeDir, 'payload-plugin'))
 
-    nuxt.options.build.transpile.push(runtimeDir)
+    // Bundle VueFire with the app. If Nitro bundles Vue but keeps VueFire external, VueFire loads another copy of Vue and
+    // cannot find the current app in plugins and middleware. This happens with pnpm if `vue` is not a direct dependency.
+    nuxt.options.build.transpile.push(runtimeDir, 'vuefire', 'vue-demi')
 
     const credentials = process.env.GOOGLE_APPLICATION_CREDENTIALS
     const hasServiceAccount = options.useRole || !!credentials
