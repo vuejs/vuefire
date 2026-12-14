@@ -2,6 +2,7 @@ import { fileURLToPath } from 'node:url'
 import { afterAll, describe, it, expect, vi } from 'vitest'
 import { initializeApp, deleteApp } from 'firebase-admin/app'
 import { getAuth } from 'firebase-admin/auth'
+import { chromium } from 'playwright-core'
 import { setup, $fetch, url } from '@nuxt/test-utils/e2e'
 
 describe('ssr', async () => {
@@ -185,6 +186,66 @@ describe('ssr', async () => {
       expect(guest.html).not.toContain(uid)
     }
   )
+
+  it('hydrates a signed-in user and clears the browser and SSR session on logout', async () => {
+    const browser = await chromium.launch({ channel: 'chrome' })
+    try {
+      const page = await browser.newPage()
+      page.setDefaultTimeout(8000)
+      await page.route('**/*', (route) => {
+        const { origin } = new URL(route.request().url())
+        return origin === new URL(url('/')).origin ||
+          origin === 'http://127.0.0.1:9099'
+          ? route.continue()
+          : route.abort()
+      })
+      const errors: string[] = []
+      page.on('pageerror', (error) => errors.push(error.name))
+      page.on('console', (message) => {
+        if (/hydration.*mismatch/i.test(message.text()))
+          errors.push('hydration mismatch')
+      })
+      const session = (status: number) =>
+        page.waitForResponse(
+          (response) =>
+            response.url() === url('/api/__session') &&
+            response.status() === status
+        )
+      const sessionCookie = async () =>
+        (await page.context().cookies()).find(
+          (cookie) => cookie.name === '__session'
+        )
+      const signIn = page.getByRole('button', { name: 'Sign in' })
+      const signOut = page.getByRole('button', { name: 'Sign out' })
+      const identity = page.locator('[data-uid]')
+      await Promise.all([session(204), page.goto(url('/'))])
+      await Promise.all([session(201), signIn.click()])
+      await expect.poll(() => identity.textContent()).not.toBe('anon')
+      const uid = await identity.textContent()
+      expect(uid).toBeTruthy()
+      expect(await sessionCookie()).toMatchObject({
+        httpOnly: true,
+        secure: true,
+      })
+
+      const [response] = await Promise.all([page.reload(), session(201)])
+      const html = await response!.text()
+      expect(html).toContain('>' + uid + '</div>')
+      expect(html).not.toMatch(/stsTokenManager|refreshToken/)
+      await signOut.waitFor()
+      expect(await identity.textContent()).toBe(uid)
+      await Promise.all([session(204), signOut.click()])
+      await expect.poll(() => identity.textContent()).toBe('anon')
+      expect(await sessionCookie()).toBeUndefined()
+      const guest = await page.reload()
+      expect(await guest!.text()).not.toContain(uid!)
+      await signIn.waitFor()
+      expect(await identity.textContent()).toBe('anon')
+      expect(errors).toEqual([])
+    } finally {
+      await browser.close()
+    }
+  }, 30000)
 
   it('mints a session from the Auth emulator and clears it on rejection and logout', async () => {
     const { idToken, post } = await createSession()
