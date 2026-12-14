@@ -25,7 +25,10 @@ import {
   type FirebaseEmulatorsToEnable,
   autodetectEmulators,
 } from './module/emulators'
-import { firebaseAdminCjsPlugin } from './module/firebase-admin-cjs'
+import {
+  firebaseAdminCjsPlugin,
+  firebaseAdminExternalsPlugin,
+} from './module/firebase-admin-cjs'
 import { firebaseDatabasePlugin } from './module/firebase-database'
 
 const logger = consola.withTag('nuxt-vuefire module')
@@ -321,14 +324,23 @@ export default defineNuxtModule<VueFireNuxtModuleOptions>({
       { from: 'vuefire', name: 'useStorageFileMetadata' },
     ])
 
+    const nitro = (nuxt.options.nitro ??= {}) as NitroConfig
+    nitro.externals ??= {}
+    nitro.externals.external ??= []
+    for (const pkg of ['firebase-admin', 'jsonwebtoken']) {
+      if (!nitro.externals.external.includes(pkg)) {
+        nitro.externals.external.push(pkg)
+      }
+    }
+
     const databasePlugin = await firebaseDatabasePlugin(
       nuxt.options.rootDir,
-      (nuxt.options.nitro ??= {}) as NitroConfig
+      nitro
     )
     extendViteConfig((viteInlineConfig) => {
       viteInlineConfig.resolve ??= {}
       viteInlineConfig.resolve.dedupe ??= []
-      const deps = [
+      const clientDeps = [
         // 'vuefire',
         // 'nuxt-vuefire',
         'firebase',
@@ -342,18 +354,23 @@ export default defineNuxtModule<VueFireNuxtModuleOptions>({
         'firebase/auth',
         '@firebase/auth',
         '@firebase/component',
+      ]
+      const adminDeps = [
         'firebase-admin/auth',
         'firebase-admin/app',
         'firebase-admin/app-check',
       ]
-      viteInlineConfig.resolve.dedupe.push(...deps)
+      viteInlineConfig.resolve.dedupe.push(...clientDeps)
 
       viteInlineConfig.optimizeDeps ??= {}
       viteInlineConfig.optimizeDeps.exclude ??= []
-      viteInlineConfig.optimizeDeps.exclude.push(...deps)
+      viteInlineConfig.optimizeDeps.exclude.push(...clientDeps, ...adminDeps)
 
       viteInlineConfig.plugins ??= []
-      viteInlineConfig.plugins.push(firebaseAdminCjsPlugin())
+      viteInlineConfig.plugins.push(
+        firebaseAdminCjsPlugin(),
+        firebaseAdminExternalsPlugin()
+      )
       if (databasePlugin) viteInlineConfig.plugins.push(databasePlugin)
     })
   },

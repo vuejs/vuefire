@@ -1,5 +1,8 @@
 import { describe, expect, it } from 'vitest'
-import { firebaseAdminCjsPlugin } from '../src/module/firebase-admin-cjs'
+import {
+  firebaseAdminCjsPlugin,
+  firebaseAdminExternalsPlugin,
+} from '../src/module/firebase-admin-cjs'
 
 const wrapperId = '/project/node_modules/firebase-admin/lib/esm/app/index.js'
 const wrapper = `import mod from "../../app/index.js";
@@ -53,5 +56,55 @@ describe('firebaseAdminCjsPlugin', () => {
 
   it('only applies to the dev server', () => {
     expect(firebaseAdminCjsPlugin().apply).toBe('serve')
+  })
+})
+
+describe('firebaseAdminExternalsPlugin', () => {
+  it('only applies to production builds', () => {
+    expect(firebaseAdminExternalsPlugin().apply).toBe('build')
+  })
+
+  it('externalizes firebase-admin and jsonwebtoken in classic SSR builds only', () => {
+    const plugin = firebaseAdminExternalsPlugin()
+    const configHook = plugin.config as (
+      config: Record<string, unknown>,
+      env: { command: string; mode: string; isSsrBuild?: boolean }
+    ) => { build?: { rollupOptions?: { external?: RegExp[] } } } | undefined
+
+    expect(
+      configHook(
+        {},
+        { command: 'build', mode: 'production', isSsrBuild: false }
+      )
+    ).toBeUndefined()
+
+    const ssrConfig = configHook(
+      {},
+      { command: 'build', mode: 'production', isSsrBuild: true }
+    )
+    const external = ssrConfig?.build?.rollupOptions?.external?.[0]
+    expect(external).toBeInstanceOf(RegExp)
+    expect(external!.test('firebase-admin')).toBe(true)
+    expect(external!.test('firebase-admin/app')).toBe(true)
+    expect(external!.test('firebase-admin/auth')).toBe(true)
+    expect(external!.test('firebase-admin/app-check')).toBe(true)
+    expect(external!.test('jsonwebtoken')).toBe(true)
+    expect(external!.test('firebase/app')).toBe(false)
+    expect(external!.test('vue')).toBe(false)
+  })
+
+  it('externalizes firebase-admin and jsonwebtoken in the ssr Vite environment only', () => {
+    const plugin = firebaseAdminExternalsPlugin()
+    const envHook = plugin.configEnvironment as (
+      name: string
+    ) => { build?: { rollupOptions?: { external?: RegExp[] } } } | undefined
+
+    expect(envHook('client')).toBeUndefined()
+    const ssrEnv = envHook('ssr')
+    const external = ssrEnv?.build?.rollupOptions?.external?.[0]
+    expect(external).toBeInstanceOf(RegExp)
+    expect(external!.test('firebase-admin/auth')).toBe(true)
+    expect(external!.test('jsonwebtoken')).toBe(true)
+    expect(external!.test('firebase/auth')).toBe(false)
   })
 })

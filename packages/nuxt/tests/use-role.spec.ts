@@ -152,7 +152,15 @@ describe('App Hosting credentials', () => {
         },
         plugins: [
           expect.objectContaining({ name: 'nuxt-vuefire:firebase-admin-cjs' }),
+          expect.objectContaining({
+            name: 'nuxt-vuefire:firebase-admin-externals',
+          }),
         ],
+      })
+      expect(nitro).toMatchObject({
+        externals: {
+          external: expect.arrayContaining(['firebase-admin', 'jsonwebtoken']),
+        },
       })
 
       const plugins = vi
