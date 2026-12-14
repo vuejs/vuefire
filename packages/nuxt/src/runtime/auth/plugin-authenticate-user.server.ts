@@ -32,20 +32,13 @@ export default defineNuxtPlugin(async (nuxtApp) => {
   if (uid) {
     // reauthenticate if the user is not the same (e.g. invalidated)
     if (auth.currentUser?.uid !== uid) {
-      const customToken = await adminAuth
-        .createCustomToken(uid)
-        .catch((err) => {
-          logger.error('Error creating custom token', err)
-          return null
-        })
-      // console.timeLog('token', `got token for ${user.uid}`)
-      if (customToken) {
-        logger.debug('Signing in with custom token')
-        // TODO: allow user to handle error?
+      try {
+        const customToken = await adminAuth.createCustomToken(uid)
         await signInWithCustomToken(auth, customToken)
-        // console.timeLog('token', `signed in with token for ${user.uid}`)
-        // console.timeEnd('token')
-        // TODO: token expiration (1h)
+      } catch {
+        logger.error('Server authentication failed')
+        VueFireAuthServer(firebaseApp, nuxtApp.vueApp, null)
+        return
       }
     }
 

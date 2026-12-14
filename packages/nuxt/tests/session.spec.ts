@@ -10,6 +10,7 @@ import {
   vi,
 } from 'vitest'
 import handler from '../src/runtime/auth/api.session-verification'
+import { logger } from '../src/runtime/logging'
 
 const { mint, auth, verify } = vi.hoisted(() => ({
   verify: vi.fn(async () => ({ iat: Math.floor(Date.now() / 1000) })),
@@ -202,6 +203,30 @@ describe('session verification', () => {
     expect(response.status).toBe(500)
     expect(response.headers.has('set-cookie')).toBe(false)
   })
+
+  it.each(['verify', 'mint'])(
+    'sanitizes %s failures and preserves existing cookies',
+    async (step) => {
+      const log = vi.spyOn(logger, 'error').mockImplementation(() => {})
+      try {
+        const failure = {
+          code: 'auth/internal-error',
+          message: 'private-test-value',
+        }
+        if (step === 'verify') verify.mockRejectedValueOnce(failure)
+        else mint.mockRejectedValueOnce(failure)
+        const response = await post('test-token')
+        expect(response.status).toBe(500)
+        expect(response.headers.has('set-cookie')).toBe(false)
+        expect(JSON.stringify(log.mock.calls)).not.toContain(
+          'private-test-value'
+        )
+        expect(log).toHaveBeenCalledOnce()
+      } finally {
+        log.mockRestore()
+      }
+    }
+  )
 
   it('clears the cookie on sign-out', async () => {
     const response = await post()

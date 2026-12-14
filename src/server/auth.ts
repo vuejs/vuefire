@@ -8,8 +8,6 @@ import { type _Nullable } from '../shared'
 import type { App as AdminApp } from 'firebase-admin/app'
 import { getAuth as getAdminAuth } from 'firebase-admin/auth'
 import { logger } from './logging'
-import { isFirebaseError } from './utils'
-import { _VueFireAuthKey } from '../auth'
 
 // MUST be named `__session` to be kept in Firebase context, therefore this name is hardcoded
 // https://firebase.google.com/docs/hosting/manage-cache#using_cookies
@@ -121,18 +119,9 @@ export async function decodeSessionCookie(
       // we await to try/catch
       logger.debug('Verifying session cookie')
       return await adminAuth.verifySessionCookie(sessionCookie, checkRevoked)
-    } catch (err) {
-      // TODO: some errors should probably go higher
-      // ignore the error and consider the user as not logged in
-      if (isFirebaseError(err) && err.code === 'auth/id-token-expired') {
-        // Other errors to be handled: auth/argument-error
-        // the error is fine, the user is not logged in
-        logger.info('Token expired, client must revalidate')
-        // TODO: this error should be accessible somewhere to instruct the user to renew their access token
-      } else {
-        // ignore the error and consider the user as not logged in
-        logger.error('Unknown Error verifying session cookie', err)
-      }
+    } catch {
+      // Verification errors may contain a response body. Never log the token.
+      logger.warn('Session verification failed. Rendering without a user.')
     }
   }
 

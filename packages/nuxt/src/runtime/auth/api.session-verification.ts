@@ -65,7 +65,9 @@ export default defineEventHandler(async (event) => {
     verifiedIdToken = token ? await adminAuth.verifyIdToken(token, true) : null
   } catch (error) {
     if (!isInvalidIdTokenError(error)) {
-      throw error
+      logger.error('ID token verification failed')
+      setResponseStatus(event, 500)
+      return ''
     }
     deleteCookie(event, AUTH_COOKIE_NAME, deleteCookieOptions)
     setResponseStatus(event, 401)
@@ -80,8 +82,8 @@ export default defineEventHandler(async (event) => {
     } else {
       const cookie = await adminAuth
         .createSessionCookie(token!, { expiresIn: AUTH_COOKIE_MAX_AGE * 1_000 })
-        .catch((e: any) => {
-          logger.error('Error minting the cookie', e)
+        .catch(() => {
+          logger.error('Error minting the cookie')
         })
       if (cookie) {
         // logger.debug(`minted a session cookie for user ${verifiedIdToken.uid}`)
@@ -92,7 +94,7 @@ export default defineEventHandler(async (event) => {
         setResponseStatus(event, 201)
         return ''
       } else {
-        setResponseStatus(event, 401)
+        setResponseStatus(event, 500)
         return ''
       }
     }

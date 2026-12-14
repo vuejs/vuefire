@@ -75,12 +75,10 @@ export function VueFireAppCheckServer(
             }
             return currentToken
           })
-          .catch((reason) => {
-            logger.error(
-              'Error getting AppCheck token from the server:',
-              reason
+          .catch(() => {
+            throw new Error(
+              '[VueFire] Failed to create a server App Check token.'
             )
-            throw reason
           })
       },
     }),

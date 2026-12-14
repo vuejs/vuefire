@@ -17,7 +17,7 @@ vi.mock('firebase-admin/auth', () => ({
   getAuth: () => ({ verifySessionCookie: verify }),
 }))
 vi.mock('../../../src/server/logging', () => ({
-  logger: { debug: vi.fn(), error: vi.fn(), info: vi.fn() },
+  logger: { debug: vi.fn(), warn: vi.fn() },
 }))
 vi.mock('vuefire/server', () => import('../../../src/server/auth'))
 

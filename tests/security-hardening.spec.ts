@@ -138,6 +138,19 @@ describe('security hardening', () => {
     setTimeoutSpy.mockRestore()
   })
 
+  it('sanitizes Admin App Check token creation failures', async () => {
+    const app = initializeApp({ appId: 'demo-app' }, 'failed-app-check')
+    try {
+      VueFireAppCheckServer(createSSRApp({}), {} as any, app)
+      createToken.mockRejectedValueOnce(new Error('private-test-value'))
+      await expect(capturedProvider.current!.getToken()).rejects.toThrow(
+        new Error('[VueFire] Failed to create a server App Check token.')
+      )
+    } finally {
+      await deleteApp(app)
+    }
+  })
+
   it('isolates SSR auth state per Vue app even when explicit firebase app name is passed', async () => {
     const appA = createSSRApp({ render: () => null })
     const appB = createSSRApp({ render: () => null })

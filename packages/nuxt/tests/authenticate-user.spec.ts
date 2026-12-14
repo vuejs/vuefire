@@ -33,6 +33,7 @@ vi.mock('vuefire/server', () => ({
 }))
 
 import authenticateUserPlugin from '../src/runtime/auth/plugin-authenticate-user.server'
+import { logger } from '../src/runtime/logging'
 
 describe('plugin-authenticate-user.server', () => {
   beforeEach(() => {
@@ -149,6 +150,37 @@ describe('plugin-authenticate-user.server', () => {
       },
     })
   })
+
+  it.each(['create', 'sign-in'])(
+    'fails closed without logging SDK details on %s errors',
+    async (step) => {
+      const log = vi.spyOn(logger, 'error').mockImplementation(() => {})
+      try {
+        const failure = new Error('private-test-value')
+        if (step === 'create') createCustomToken.mockRejectedValueOnce(failure)
+        else signInWithCustomToken.mockRejectedValueOnce(failure)
+        const app = {
+          $firebaseApp: {},
+          $firebaseAdminApp: {},
+          $firebaseAuth: { currentUser: { uid: 'old' } },
+          vueApp: {},
+          payload: {},
+          [DECODED_ID_TOKEN_SYMBOL]: { uid: 'current' },
+        }
+        await (authenticateUserPlugin as (app: unknown) => Promise<void>)(app)
+        expect(log).toHaveBeenCalledWith('Server authentication failed')
+        expect(app.payload).toEqual({})
+        expect(requestEvent.context.user).toBeUndefined()
+        expect(vueFireAuthServer).toHaveBeenCalledWith(
+          app.$firebaseApp,
+          app.vueApp,
+          null
+        )
+      } finally {
+        log.mockRestore()
+      }
+    }
+  )
 
   it('passes null to VueFireAuthServer on anonymous requests even if auth has a stale user', async () => {
     const staleUser = { uid: 'stale-uid' }
