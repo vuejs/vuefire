@@ -146,16 +146,19 @@ export function _useFirestoreRef(
       // A live subscription can lose access after the initial promise resolved.
       function onError(reason: FirestoreError) {
         reject(reason)
+        if (isAccessDenied(reason)) {
+          // Clearing reactive state can synchronously stop this binding, which
+          // would restore an earlier read. Discard those first.
+          removePendingPromise('denied')
+          const target = getInitialValueTarget(
+            source,
+            options.ssrKey,
+            firebaseApp,
+            vueApp
+          )
+          if (target) delete target.initialState[target.key]
+        }
         error.value = reason
-        if (!isAccessDenied(reason)) return
-        const target = getInitialValueTarget(
-          source,
-          options.ssrKey,
-          firebaseApp,
-          vueApp
-        )
-        if (target) delete target.initialState[target.key]
-        removePendingPromise('denied')
       }
 
       const isDocument = isDocumentRef(docRefValue)

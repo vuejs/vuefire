@@ -3,10 +3,15 @@ import {
   onValue,
   type DataSnapshot,
 } from 'firebase/database'
-import { createApp, effectScope } from 'vue'
+import { createApp, effectScope, watch } from 'vue'
 import { expect, it, vi } from 'vitest'
-import { useDatabaseObject } from '../../src'
-import { database } from '../utils'
+import {
+  VueFire,
+  useDatabaseObject,
+  usePendingPromises,
+  useSSRInitialState,
+} from '../../src'
+import { database, firebaseApp } from '../utils'
 
 vi.mock('firebase/database', async (importOriginal) => ({
   ...(await importOriginal<typeof import('firebase/database')>()),
@@ -48,3 +53,59 @@ it('clears a live read and unsubscribes when access is lost after loading', asyn
   }
   expect(unsubscribe).toHaveBeenCalledOnce()
 })
+
+it.each(['data', 'error'] as const)(
+  'discards an earlier read when a sync %s watcher stops on denial',
+  async (trigger) => {
+    const callbacks: Array<{
+      next: (snapshot: DataSnapshot) => void
+      cancel: (error: Error) => void
+    }> = []
+    vi.mocked(onValue).mockImplementation((_source, next, onCancel) => {
+      if (typeof onCancel !== 'function')
+        throw new Error('Missing cancellation handler')
+      callbacks.push({ next, cancel: onCancel })
+      return vi.fn()
+    })
+
+    const app = createApp({}).use(VueFire, { firebaseApp })
+    const state = useSSRInitialState(undefined, firebaseApp, app)
+    const source = databaseRef(database, 'profile')
+    const key = source.toString()
+    const firstScope = effectScope()
+    const secondScope = effectScope()
+    try {
+      const first = app.runWithContext(
+        () => firstScope.run(() => useDatabaseObject(source))!
+      )
+      state.r[key] = { label: 'hydrated' }
+      const second = app.runWithContext(
+        () => secondScope.run(() => useDatabaseObject(source))!
+      )
+      watch(
+        trigger === 'data' ? second : second.error,
+        () => secondScope.stop(),
+        { flush: 'sync' }
+      )
+
+      const denied = Object.assign(new Error('Denied'), {
+        code: 'PERMISSION_DENIED',
+      })
+      callbacks[1].cancel(denied)
+      await expect(second.promise.value).rejects.toBe(denied)
+      expect(second.value).toBeNull()
+
+      callbacks[0].next({
+        key: 'profile',
+        exists: () => true,
+        val: () => ({ label: 'previous' }),
+      } as DataSnapshot)
+      await first.promise.value
+      expect(state.r).not.toHaveProperty([key])
+      await expect(usePendingPromises(firebaseApp, app)).resolves.toEqual([])
+    } finally {
+      secondScope.stop()
+      firstScope.stop()
+    }
+  }
+)

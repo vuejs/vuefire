@@ -125,8 +125,9 @@ export function _useDatabaseRef(
       function onError(reason: unknown) {
         reject(reason)
         if (!active || !isAccessDenied(reason)) return
-        error.value = reason
-        data.value = isList ? [] : null
+        // Clearing reactive state can synchronously stop this binding, which
+        // would restore an earlier read. Discard those first.
+        removePendingPromise('denied')
         const target = getInitialValueTarget(
           referenceValue,
           options.ssrKey,
@@ -134,7 +135,8 @@ export function _useDatabaseRef(
           vueApp
         )
         if (target) delete target.initialState[target.key]
-        removePendingPromise('denied')
+        data.value = isList ? [] : null
+        error.value = reason
         // A synchronous cancellation can run before the SDK returns its unsubscribe handle.
         queueMicrotask(() => {
           if (active) {

@@ -247,12 +247,12 @@ function subscribeToDocument(
     if (!active) return
     if (isAccessDenied(error)) {
       unsubscribeAll(subs)
+      reject(error)
       // like a ref that isn't bound, the parent document is still readable
       ops.set(target, resolvePath(path), ref.path)
       // Keep the rejected promise, but release this slot so a waiting
       // collection can publish the readable rows with the path fallback.
-      reject(error)
-      resolve()
+      if (active) resolve()
       return
     }
     reject(error)
@@ -409,9 +409,11 @@ export function bindCollection<T = unknown>(
   }
 
   function rejectNested(error: unknown) {
-    // Other rows may still be loading. Drop any hydrated snapshot immediately.
-    if (wait && pendingRows && isAccessDenied(error)) ops.set(target, key, [])
+    // Other rows may still be loading. Drop any hydrated snapshot immediately,
+    // after discarding earlier SSR reads so a synchronous stop cannot restore them.
+    const clearHydrated = Boolean(wait && pendingRows && isAccessDenied(error))
     reject(error)
+    if (clearHydrated) ops.set(target, key, [])
   }
 
   // contain ref subscriptions of objects
@@ -521,7 +523,10 @@ export function bindCollection<T = unknown>(
   function onError(error: unknown) {
     if (isAccessDenied(error)) {
       arraySubs.forEach((row) => unsubscribeAll(row.subs))
+      pendingRows = undefined
+      reject(error)
       ops.set(target, key, [])
+      return
     }
     reject(error)
   }
@@ -539,6 +544,7 @@ export function bindCollection<T = unknown>(
 
   return (reset?: FirestoreRefOptions['reset']) => {
     stopOnSnapshot()
+    pendingRows = undefined
     if (reset) {
       const value = typeof reset === 'function' ? reset() : []
       ops.set(target, key, value)
@@ -592,7 +598,9 @@ export function bindDocument<T>(
   function onError(error: unknown) {
     if (isAccessDenied(error)) {
       unsubscribeAll(subs)
+      reject(error)
       ops.set(target, key, null)
+      return
     }
     reject(error)
   }

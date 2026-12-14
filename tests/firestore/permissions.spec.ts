@@ -5,7 +5,7 @@ import {
   type CollectionReference,
   type DocumentReference,
 } from 'firebase/firestore'
-import { createApp, effectScope } from 'vue'
+import { createApp, effectScope, watch } from 'vue'
 import { beforeEach, describe, expect, it, vi } from 'vitest'
 import {
   VueFire,
@@ -149,6 +149,116 @@ describe('Firestore access loss', () => {
       ])
       expect(data.error.value).toBe(denied)
       expect(state.f).not.toHaveProperty(list.path)
+    } finally {
+      scope.stop()
+    }
+  })
+
+  it.each(['data', 'error'] as const)(
+    'discards an earlier read when a sync %s watcher stops on document denial',
+    async (trigger) => {
+      const app = createApp({}).use(VueFire, { firebaseApp })
+      const state = useSSRInitialState(undefined, firebaseApp, app)
+      const firstScope = effectScope()
+      const secondScope = effectScope()
+      try {
+        const first = app.runWithContext(
+          () => firstScope.run(() => useDocument(source))!
+        )
+        const firstListener = listeners.get(source.path)!
+        state.f[source.path] = { label: 'hydrated' }
+        const second = app.runWithContext(
+          () => secondScope.run(() => useDocument(source))!
+        )
+        watch(
+          trigger === 'data' ? second : second.error,
+          () => secondScope.stop(),
+          { flush: 'sync' }
+        )
+
+        listeners.get(source.path)!.deny()
+        await expect(second.promise.value).rejects.toBe(denied)
+        expect(second.value).toBeNull()
+
+        firstListener.next(snapshot({ label: 'previous' }))
+        await first.promise.value
+        expect(state.f).not.toHaveProperty(source.path)
+        await expect(usePendingPromises(firebaseApp, app)).resolves.toEqual([])
+      } finally {
+        secondScope.stop()
+        firstScope.stop()
+      }
+    }
+  )
+
+  it.each(['data', 'error'] as const)(
+    'discards an earlier read when a sync %s watcher stops on collection denial',
+    async (trigger) => {
+      const app = createApp({}).use(VueFire, { firebaseApp })
+      const state = useSSRInitialState(undefined, firebaseApp, app)
+      const firstScope = effectScope()
+      const secondScope = effectScope()
+      try {
+        const first = app.runWithContext(
+          () => firstScope.run(() => useCollection(list))!
+        )
+        const firstListener = listeners.get(list.path)!
+        state.f[list.path] = [{ label: 'hydrated' }]
+        const second = app.runWithContext(
+          () => secondScope.run(() => useCollection(list))!
+        )
+        watch(
+          trigger === 'data' ? second : second.error,
+          () => secondScope.stop(),
+          { flush: 'sync' }
+        )
+
+        listeners.get(list.path)!.deny()
+        await expect(second.promise.value).rejects.toBe(denied)
+        expect(second.value).toEqual([])
+
+        firstListener.next({
+          docChanges: () => [
+            {
+              type: 'added',
+              newIndex: 0,
+              doc: snapshot({ label: 'previous' }),
+            },
+          ],
+        })
+        await first.promise.value
+        expect(state.f).not.toHaveProperty(list.path)
+        await expect(usePendingPromises(firebaseApp, app)).resolves.toEqual([])
+      } finally {
+        secondScope.stop()
+        firstScope.stop()
+      }
+    }
+  )
+
+  it('keeps a stopped waiting collection cleared after a nested read is denied', async () => {
+    const other = doc(firestore, 'salaries/two')
+    const { app, scope, state, binding } = bind(() => useCollection(list))
+    state.f[list.path] = [{ nested: { amount: 1 } }]
+    const data = binding()
+    watch(data.error, () => scope.stop(), { flush: 'sync' })
+    try {
+      listeners.get(list.path)!.next({
+        docChanges: () => [
+          {
+            type: 'added',
+            newIndex: 0,
+            doc: snapshot({ label: 'current', nested }),
+          },
+          { type: 'added', newIndex: 1, doc: snapshot({ nested: other }) },
+        ],
+      })
+      listeners.get(nested.path)!.deny()
+      await expect(data.promise.value).rejects.toBe(denied)
+      expect(data.value).toEqual([])
+      expect(listeners.has(other.path)).toBe(false)
+      expect(state.f).not.toHaveProperty(list.path)
+      await expect(usePendingPromises(firebaseApp, app)).resolves.toEqual([])
     } finally {
       scope.stop()
     }
