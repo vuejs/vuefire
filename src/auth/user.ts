@@ -28,6 +28,14 @@ export const authUserMap = new WeakMap<
  */
 export const authFirebaseAppMap = new WeakMap<App, FirebaseApp>()
 
+interface AuthListener {
+  user: Ref<_Nullable<User>>
+  loaded: boolean
+}
+
+// Listeners of the mounted Vue apps that share a Firebase app, oldest first. Only filled on the client.
+const authListeners = new WeakMap<FirebaseApp, AuthListener[]>()
+
 function _resolveAuthKey(
   name: string | undefined,
   app: App | undefined,
@@ -212,27 +220,55 @@ export function setupOnAuthStateChanged(
   auth: Auth,
   app: App
 ) {
+  const firebaseApp = authFirebaseAppMap.get(app)
+  const listener: AuthListener = { user, loaded: false }
   // onAuthStateChanged doesn't trigger in all scenarios like when the user goes links an existing account and their
   // data is updated
   // https://github.com/firebase/firebase-js-sdk/issues/4227
   const unsubscribe = onIdTokenChanged(auth, (userData) => {
     user.value = userData
+    listener.loaded = true
     _setInitialUser(app, user)
     // Only the client registers a FirebaseApp alias for context-free callers.
     // An older listener must not replace a more recent app's user.
-    const firebaseApp = authFirebaseAppMap.get(app)
     if (firebaseApp && authUserMap.get(firebaseApp) === user) {
       _setInitialUser(firebaseApp, user)
     }
   })
+
+  const listeners = (firebaseApp && authListeners.get(firebaseApp)) || []
+  if (isClient && firebaseApp) {
+    listeners.push(listener)
+    authListeners.set(firebaseApp, listeners)
+  }
+
   getGlobalScope(auth.app, app).run(() => {
     onScopeDispose(() => {
       unsubscribe()
-      const firebaseApp = authFirebaseAppMap.get(app)
+      const index = listeners.indexOf(listener)
+      if (index >= 0) listeners.splice(index, 1)
       if (firebaseApp && authUserMap.get(firebaseApp) === user) {
-        authUserMap.delete(firebaseApp)
-        initialUserMap.delete(firebaseApp)
+        _moveAuthAlias(firebaseApp, listeners[listeners.length - 1])
       }
     })
   })
+}
+
+/**
+ * Context-free callers share the user of the latest app. Once it unmounts, they must follow an app that is still
+ * mounted, or `getCurrentUser()` would never resolve.
+ */
+function _moveAuthAlias(firebaseApp: FirebaseApp, next?: AuthListener) {
+  if (!next) {
+    authUserMap.delete(firebaseApp)
+    initialUserMap.delete(firebaseApp)
+    return
+  }
+  authUserMap.set(firebaseApp, next.user)
+  if (next.loaded) {
+    _setInitialUser(firebaseApp, next.user)
+  } else if (!Array.isArray(initialUserMap.get(firebaseApp))) {
+    // A promise already handed out stays, the next app's listener resolves it.
+    initialUserMap.delete(firebaseApp)
+  }
 }
