@@ -30,12 +30,21 @@ export default defineEventHandler(async (event) => {
       : undefined
   const runtimeConfig = useRuntimeConfig()
   const sessionCookie = runtimeConfig.vuefire?.auth?.sessionCookie
-  const { checkRevoked: _checkRevoked, ...cookieOptions } =
-    typeof sessionCookie === 'object' ? sessionCookie : {}
-  const path = cookieOptions.path ?? '/'
+  const {
+    checkRevoked: _checkRevoked,
+    maxAge,
+    ...cookieAttributes
+  } = typeof sessionCookie === 'object' ? sessionCookie : {}
+  const deleteCookieOptions = {
+    secure: true,
+    httpOnly: true,
+    sameSite: 'lax' as const,
+    ...cookieAttributes,
+    path: cookieAttributes.path ?? '/',
+  }
 
   if (token !== undefined && (typeof token !== 'string' || !token)) {
-    deleteCookie(event, AUTH_COOKIE_NAME, { path })
+    deleteCookie(event, AUTH_COOKIE_NAME, deleteCookieOptions)
     setResponseStatus(event, 401)
     return ''
   }
@@ -58,14 +67,14 @@ export default defineEventHandler(async (event) => {
     if (!isInvalidIdTokenError(error)) {
       throw error
     }
-    deleteCookie(event, AUTH_COOKIE_NAME, { path })
+    deleteCookie(event, AUTH_COOKIE_NAME, deleteCookieOptions)
     setResponseStatus(event, 401)
     return ''
   }
 
   if (verifiedIdToken) {
     if (new Date().getTime() / 1_000 - verifiedIdToken.iat > ID_TOKEN_MAX_AGE) {
-      deleteCookie(event, AUTH_COOKIE_NAME, { path })
+      deleteCookie(event, AUTH_COOKIE_NAME, deleteCookieOptions)
       setResponseStatus(event, 401)
       return ''
     } else {
@@ -77,12 +86,8 @@ export default defineEventHandler(async (event) => {
       if (cookie) {
         // logger.debug(`minted a session cookie for user ${verifiedIdToken.uid}`)
         setCookie(event, AUTH_COOKIE_NAME, cookie, {
-          maxAge: AUTH_COOKIE_MAX_AGE,
-          secure: true,
-          httpOnly: true,
-          sameSite: 'lax',
-          ...cookieOptions,
-          path,
+          maxAge: maxAge ?? AUTH_COOKIE_MAX_AGE,
+          ...deleteCookieOptions,
         })
         setResponseStatus(event, 201)
         return ''
@@ -93,7 +98,7 @@ export default defineEventHandler(async (event) => {
     }
   } else {
     // logger.debug('deleting the session cookie')
-    deleteCookie(event, AUTH_COOKIE_NAME, { path })
+    deleteCookie(event, AUTH_COOKIE_NAME, deleteCookieOptions)
     setResponseStatus(event, 204)
   }
 

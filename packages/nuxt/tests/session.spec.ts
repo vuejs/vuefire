@@ -17,7 +17,15 @@ const { mint, auth, verify } = vi.hoisted(() => ({
   auth: {
     sessionCookie: true as
       | boolean
-      | { maxAge?: number; path?: string; checkRevoked?: boolean },
+      | {
+          maxAge?: number
+          path?: string
+          domain?: string
+          sameSite?: 'lax' | 'strict' | 'none'
+          secure?: boolean
+          httpOnly?: boolean
+          checkRevoked?: boolean
+        },
   },
 }))
 
@@ -151,16 +159,31 @@ describe('session verification', () => {
     [401, 'invalid'],
     [204, undefined],
   ] as const)(
-    'clears the cookie at its configured path on HTTP %i',
+    'clears the cookie with matching attributes on HTTP %i',
     async (status, token) => {
-      auth.sessionCookie = { path: '/app' }
+      auth.sessionCookie = {
+        path: '/app',
+        domain: 'example.com',
+        sameSite: 'strict',
+        maxAge: 600,
+      }
       const created = await post('valid')
       expect(created.headers.get('set-cookie')).toContain('Path=/app')
+      expect(created.headers.get('set-cookie')).toContain('Domain=example.com')
       if (token) verify.mockRejectedValueOnce({ code: 'auth/invalid-id-token' })
       const response = await post(token)
       expect(response.status).toBe(status)
       const cookie = response.headers.get('set-cookie')!.split('; ')
-      expect(cookie).toEqual(expect.arrayContaining(['Max-Age=0', 'Path=/app']))
+      expect(cookie).toEqual(
+        expect.arrayContaining([
+          'Max-Age=0',
+          'Path=/app',
+          'Domain=example.com',
+          'HttpOnly',
+          'Secure',
+          'SameSite=Strict',
+        ])
+      )
     }
   )
 
