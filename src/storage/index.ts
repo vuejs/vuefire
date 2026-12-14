@@ -69,6 +69,8 @@ export function useStorageFileUrl(
     vueApp
   ) as string
   const promise = shallowRef<Promise<string | null>>(Promise.resolve(null))
+  let valueSource =
+    url.value !== undefined ? initialSourceValue?.toString() : undefined
   let disposed = false
   // TODO: pending and error states?
   let removePendingPromise: ReturnType<typeof addPendingPromise> = noop
@@ -77,8 +79,11 @@ export function useStorageFileUrl(
   function registerRequest(source: StorageReference) {
     if (disposed) return
     removePendingPromise()
+    const sourceKey = source.toString()
     removePendingPromise = addPendingPromise(
-      promise.value.then(() => url.value ?? null),
+      promise.value.then(() =>
+        valueSource === sourceKey ? (url.value ?? null) : null
+      ),
       source,
       undefined,
       firebaseApp,
@@ -92,6 +97,7 @@ export function useStorageFileUrl(
       const request = getDownloadURL(storageSource)
         .then((downloadUrl) => {
           if (disposed || promise.value !== request) return null
+          valueSource = storageSource.toString()
           return (url.value = downloadUrl)
         })
         .catch((error) => {
@@ -106,6 +112,7 @@ export function useStorageFileUrl(
               vueApp
             )
             if (target) delete target.initialState[target.key]
+            valueSource = undefined
             url.value = null
           }
           return null
@@ -113,6 +120,9 @@ export function useStorageFileUrl(
       promise.value = request
       registerRequest(storageSource)
     } else {
+      removePendingPromise()
+      removePendingPromise = noop
+      valueSource = undefined
       promise.value = Promise.resolve((url.value = null))
     }
     return promise.value
@@ -165,6 +175,8 @@ export function useStorageFileMetadata(
   const promise = shallowRef<Promise<FullMetadata | null>>(
     Promise.resolve(null)
   )
+  let valueSource =
+    metadata.value !== undefined ? initialSourceValue?.toString() : undefined
   let disposed = false
   let removePendingPromise: ReturnType<typeof addPendingPromise> = noop
 
@@ -172,12 +184,14 @@ export function useStorageFileMetadata(
   function registerRequest(source: StorageReference) {
     if (disposed) return
     removePendingPromise()
-    const currentValue = () => metadata.value ?? null
+    const sourceKey = source.toString()
+    const currentValue = () =>
+      valueSource === sourceKey ? (metadata.value ?? null) : null
     removePendingPromise = addPendingPromise(
       // a failed update must not fail the render
       promise.value.then(currentValue, currentValue),
       source,
-      'm ' + source.toString(),
+      'm ' + sourceKey,
       firebaseApp,
       vueApp
     )
@@ -189,6 +203,7 @@ export function useStorageFileMetadata(
       const request = getMetadata(storageSource)
         .then((data) => {
           if (disposed || promise.value !== request) return null
+          valueSource = storageSource.toString()
           return (metadata.value = data)
         })
         .catch((error) => {
@@ -203,6 +218,7 @@ export function useStorageFileMetadata(
               vueApp
             )
             if (target) delete target.initialState[target.key]
+            valueSource = undefined
             metadata.value = null
           }
           return null
@@ -210,6 +226,9 @@ export function useStorageFileMetadata(
       promise.value = request
       registerRequest(storageSource)
     } else {
+      removePendingPromise()
+      removePendingPromise = noop
+      valueSource = undefined
       promise.value = Promise.resolve((metadata.value = null))
     }
     return promise.value
@@ -221,6 +240,7 @@ export function useStorageFileMetadata(
       const request = updateMetadata(storageSource, newMetadata).then(
         (newData) => {
           if (disposed || promise.value !== request) return null
+          valueSource = storageSource.toString()
           return (metadata.value = newData)
         }
       )

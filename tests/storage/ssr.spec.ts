@@ -107,3 +107,65 @@ it.each([
     expect(state[key]).toEqual(expected)
   }
 )
+
+it('does not cache the previous file URL or metadata under a new file that fails to load', async () => {
+  const next = storageRef(storage, 'ssr/missing.png')
+  const selected = shallowRef<typeof source | null>(source)
+  url
+    .mockReset()
+    .mockResolvedValueOnce('first-url')
+    .mockRejectedValueOnce(new Error('not-found'))
+  metadata
+    .mockReset()
+    .mockResolvedValueOnce({ name: 'first-meta' })
+    .mockRejectedValueOnce(new Error('not-found'))
+
+  const { binding, state, pending } = setup(() => ({
+    fileUrl: useStorageFileUrl(() => selected.value),
+    fileMeta: useStorageFileMetadata(() => selected.value),
+  }))
+  await Promise.all([
+    binding.fileUrl.promise.value,
+    binding.fileMeta.promise.value,
+  ])
+
+  selected.value = next
+  await nextTick()
+  await expect(pending()).resolves.toEqual([
+    [next.toString(), null],
+    ['m ' + next.toString(), null],
+  ])
+  expect(state[next.toString()]).toBeNull()
+  expect(state['m ' + next.toString()]).toBeNull()
+  expect(state[source.toString()]).toBe('first-url')
+  expect(state['m ' + source.toString()]).toEqual({ name: 'first-meta' })
+})
+
+it('unregisters pending SSR reads when the storage ref is cleared to null', async () => {
+  let resolveUrl!: (value: string) => void
+  let resolveMeta!: (value: { name: string }) => void
+  url.mockReset().mockReturnValueOnce(
+    new Promise<string>((resolve) => {
+      resolveUrl = resolve
+    })
+  )
+  metadata.mockReset().mockReturnValueOnce(
+    new Promise<{ name: string }>((resolve) => {
+      resolveMeta = resolve
+    })
+  )
+
+  const selected = shallowRef<typeof source | null>(source)
+  const { state, pending } = setup(() => ({
+    fileUrl: useStorageFileUrl(() => selected.value),
+    fileMeta: useStorageFileMetadata(() => selected.value),
+  }))
+
+  selected.value = null
+  await nextTick()
+  await expect(pending()).resolves.toEqual([])
+  resolveUrl('late-url')
+  resolveMeta({ name: 'late-meta' })
+  await nextTick()
+  expect(state).toEqual({})
+})
