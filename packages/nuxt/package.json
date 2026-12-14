@@ -10,8 +10,7 @@
   "exports": {
     ".": {
       "types": "./dist/types.d.mts",
-      "import": "./dist/module.mjs",
-      "require": "./dist/module.cjs"
+      "import": "./dist/module.mjs"
     },
     "./templates/*": "./templates/*",
     "./runtime/*": {
@@ -19,7 +18,7 @@
       "import": "./dist/runtime/*"
     }
   },
-  "main": "./dist/module.cjs",
+  "main": "./dist/module.mjs",
   "module": "./dist/module.mjs",
   "types": "./dist/types.d.mts",
   "files": [
@@ -40,7 +39,7 @@
     "dev:build": "nuxi build playground"
   },
   "dependencies": {
-    "@nuxt/kit": "^3.14.1592",
+    "@nuxt/kit": "^3.14.1592 || ^4.0.0",
     "@posva/lru-cache": "^10.0.1",
     "strip-json-comments": "^5.1.0"
   },
@@ -73,14 +72,14 @@
   "devDependencies": {
     "@firebase/app-types": "^0.9.6",
     "@nuxt/eslint-config": "^1.17.0",
-    "@nuxt/module-builder": "^0.8.4",
-    "@nuxt/schema": "^3.21.11",
+    "@nuxt/module-builder": "^1.0.4",
+    "@nuxt/schema": "^4.7.1",
     "@nuxt/test-utils": "^4.5.0",
     "eslint": "^10.17.0",
     "firebase": "^13.5.0",
     "firebase-admin": "^14.6.0",
     "firebase-functions": "^7.4.0",
-    "nuxt": "^3.21.11",
+    "nuxt": "^4.7.1",
     "vuefire": "workspace:*"
   }
 }
