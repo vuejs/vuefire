@@ -12,7 +12,9 @@ export default defineNuxtPlugin(async (nuxtApp) => {
   const adminApp = nuxtApp.$firebaseAdminApp as AdminApp
   const sessionCookie = useRuntimeConfig().vuefire?.auth?.sessionCookie
   const checkRevoked =
-    typeof sessionCookie === 'object' ? !!sessionCookie.checkRevoked : false
+    !sessionCookie ||
+    typeof sessionCookie !== 'object' ||
+    sessionCookie.checkRevoked !== false
 
   const decodedToken = event
     ? await decodeSessionCookie(

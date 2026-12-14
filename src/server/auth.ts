@@ -112,7 +112,7 @@ function warnInvalidServerGetter<T>(name: string, value: T) {
 export async function decodeSessionCookie(
   sessionCookie: string | undefined,
   adminApp: AdminApp,
-  checkRevoked = false
+  checkRevoked = true
 ): Promise<DecodedIdToken | null> {
   if (sessionCookie) {
     const adminAuth = getAdminAuth(adminApp)

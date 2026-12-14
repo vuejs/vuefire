@@ -96,14 +96,14 @@ export interface VueFireNuxtModuleOptions {
               /**
                * The path of the cookie. Defaults to `/`.
                */
-              path: string
+              path?: string
               /**
                * The sameSite property of the cookie. Defaults to `lax`.
                */
               sameSite?: 'lax' | 'strict' | 'none'
               /**
                * Whether to check if the session cookie was revoked or the user was disabled on every SSR request.
-               * Defaults to `false`.
+               * Defaults to `true`. This adds an Admin SDK lookup for requests with a valid cookie.
                */
               checkRevoked?: boolean
             }

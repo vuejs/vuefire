@@ -99,13 +99,13 @@ describe('security hardening', () => {
     expect(getInitialValueTarget(ref, 'constructor', fbApp)).toBeUndefined()
   })
 
-  it('forwards checkRevoked in decodeSessionCookie (default false)', async () => {
+  it('checks existing sessions by default and supports an explicit opt-out', async () => {
     verifySessionCookie.mockClear()
     await decodeSessionCookie('cookie-1', {} as any)
-    expect(verifySessionCookie).toHaveBeenLastCalledWith('cookie-1', false)
+    expect(verifySessionCookie).toHaveBeenLastCalledWith('cookie-1', true)
 
-    await decodeSessionCookie('cookie-2', {} as any, true)
-    expect(verifySessionCookie).toHaveBeenLastCalledWith('cookie-2', true)
+    await decodeSessionCookie('cookie-2', {} as any, false)
+    expect(verifySessionCookie).toHaveBeenLastCalledWith('cookie-2', false)
   })
 
   it('computes epoch expireTimeMillis in VueFireAppCheckServer and refreshes after expiry without setTimeout', async () => {
