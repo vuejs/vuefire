@@ -80,6 +80,14 @@ export type {
  * App
  */
 export { useFirebaseApp } from './app'
+export type {
+  ResetOption,
+  _DataSourceOptions,
+  _FirestoreDataSource,
+  _Nullable,
+  _RefWithState,
+  _Simplify,
+} from './shared'
 
 /**
  * Auth
