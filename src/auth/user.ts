@@ -146,7 +146,9 @@ export function _setInitialUser(
   key: App | FirebaseApp,
   user: Ref<_Nullable<User>>
 ) {
-  initialUserMap.set(key, user)
+  const pending = initialUserMap.get(key)
+  if (Array.isArray(pending)) pending[1](user)
+  else initialUserMap.set(key, user)
 }
 
 /**
@@ -201,18 +203,19 @@ export function getCurrentUser(
 export function setupOnAuthStateChanged(
   user: Ref<_Nullable<User>>,
   auth: Auth,
-  app?: App
+  app: App
 ) {
   // onAuthStateChanged doesn't trigger in all scenarios like when the user goes links an existing account and their
   // data is updated
   // https://github.com/firebase/firebase-js-sdk/issues/4227
   onIdTokenChanged(auth, (userData) => {
-    const userOrPromise = _getCurrentUserState(undefined, app)
     user.value = userData
-    // setup the initial user
-    // afterwards, this will never be an array
-    if (Array.isArray(userOrPromise)) {
-      userOrPromise[1](user)
+    _setInitialUser(app, user)
+    // Only the client registers a FirebaseApp alias for context-free callers.
+    // An older listener must not replace a more recent app's user.
+    const firebaseApp = authFirebaseAppMap.get(app)
+    if (firebaseApp && authUserMap.get(firebaseApp) === user) {
+      _setInitialUser(firebaseApp, user)
     }
   })
 }
