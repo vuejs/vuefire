@@ -14,10 +14,8 @@ export default defineNuxtConfig({
     preset: 'firebase',
     firebase: {
       gen: 2,
-      functions: {
-        httpsOptions: {
-          region: 'europe-west1',
-        },
+      httpsOptions: {
+        region: 'europe-west1',
       },
     },
   },
