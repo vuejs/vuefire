@@ -146,6 +146,19 @@ function resolvePath(path: _PathSource): string {
   return typeof path === 'function' ? path() : path
 }
 
+/**
+ * Checks if a read failed because the user is not allowed to access the data.
+ * @internal
+ */
+export function isAccessDenied(error: unknown) {
+  return (
+    error != null &&
+    typeof error === 'object' &&
+    'code' in error &&
+    (error.code === 'permission-denied' || error.code === 'unauthenticated')
+  )
+}
+
 function updateDataFromDocumentSnapshot<T>(
   options: _FirestoreRefOptionsWithDefaults,
   target: Ref<T>,
@@ -229,9 +242,18 @@ function subscribeToDocument(
     }
   }
 
+  function onError(error: unknown) {
+    if (active && isAccessDenied(error)) {
+      unsubscribeAll(subs)
+      // like a ref that isn't bound, the parent document is still readable
+      ops.set(target, resolvePath(path), ref.path)
+    }
+    reject(error)
+  }
+
   const unbind = options.once
-    ? subscribeOnce(getDoc(ref), onData, reject)
-    : onSnapshot(ref, onData, reject)
+    ? subscribeOnce(getDoc(ref), onData, onError)
+    : onSnapshot(ref, onData, onError)
 
   return () => {
     active = false
@@ -483,15 +505,23 @@ export function bindCollection<T = unknown>(
     publishInitialSnapshotIfReady()
   }
 
+  function onError(error: unknown) {
+    if (isAccessDenied(error)) {
+      arraySubs.forEach((row) => unsubscribeAll(row.subs))
+      ops.set(target, key, [])
+    }
+    reject(error)
+  }
+
   if (once) {
     stopOnSnapshot = subscribeOnce(
       getDocs(collection),
       onSnapshotCallback,
-      reject
+      onError
     )
   } else {
     // we need a way to detect when the data is fully loaded
-    stopOnSnapshot = onSnapshot(collection, onSnapshotCallback, reject)
+    stopOnSnapshot = onSnapshot(collection, onSnapshotCallback, onError)
   }
 
   return (reset?: FirestoreRefOptions['reset']) => {
@@ -546,10 +576,22 @@ export function bindDocument<T>(
     }
   }
 
+  function onError(error: unknown) {
+    if (isAccessDenied(error)) {
+      unsubscribeAll(subs)
+      ops.set(target, key, null)
+    }
+    reject(error)
+  }
+
   if (options.once) {
-    stopOnSnapshot = subscribeOnce(getDoc(document), onSnapshotCallback, reject)
+    stopOnSnapshot = subscribeOnce(
+      getDoc(document),
+      onSnapshotCallback,
+      onError
+    )
   } else {
-    stopOnSnapshot = onSnapshot(document, onSnapshotCallback, reject)
+    stopOnSnapshot = onSnapshot(document, onSnapshotCallback, onError)
   }
 
   return (reset?: FirestoreRefOptions['reset']) => {

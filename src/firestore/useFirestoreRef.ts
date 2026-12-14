@@ -33,12 +33,13 @@ import {
   _RefWithState,
   _Simplify,
 } from '../shared'
-import { getInitialValue } from '../ssr/initialState'
+import { getInitialValue, getInitialValueTarget } from '../ssr/initialState'
 import { addPendingPromise } from '../ssr/plugin'
 import {
   bindCollection,
   bindDocument,
   firestoreOptionsDefaults,
+  isAccessDenied,
   FirestoreRefOptions,
   _FirestoreRefOptionsWithDefaults,
 } from './bind'
@@ -116,6 +117,7 @@ export function _useFirestoreRef(
     const source = toValue(docOrCollectionRef)
     const register = options.once || !promise.value
     if (options.once) removePendingPromise()
+    error.value = undefined
 
     const newPromise = new Promise<unknown | null>((resolve, reject) => {
       // stop the previous subscription
@@ -141,6 +143,21 @@ export function _useFirestoreRef(
         )
       }
 
+      // A live subscription can lose access after the initial promise resolved.
+      function onError(reason: FirestoreError) {
+        reject(reason)
+        error.value = reason
+        if (!isAccessDenied(reason)) return
+        const target = getInitialValueTarget(
+          source,
+          options.ssrKey,
+          firebaseApp,
+          vueApp
+        )
+        if (target) delete target.initialState[target.key]
+        removePendingPromise()
+      }
+
       const isDocument = isDocumentRef(docRefValue)
       const unsubscribe = (isDocument ? bindDocument : bindCollection)(
         // @ts-expect-error: cannot type with the ternary
@@ -148,7 +165,7 @@ export function _useFirestoreRef(
         docRefValue,
         ops,
         resolve,
-        reject,
+        onError,
         options
       )
       unbind = (reset) => {

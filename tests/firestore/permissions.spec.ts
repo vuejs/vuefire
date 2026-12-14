@@ -1,0 +1,123 @@
+import {
+  collection,
+  doc,
+  onSnapshot,
+  type CollectionReference,
+  type DocumentReference,
+} from 'firebase/firestore'
+import { createApp, effectScope } from 'vue'
+import { beforeEach, describe, expect, it, vi } from 'vitest'
+import {
+  VueFire,
+  useCollection,
+  useDocument,
+  usePendingPromises,
+  useSSRInitialState,
+} from '../../src'
+import { firebaseApp, firestore } from '../utils'
+
+vi.mock('firebase/firestore', async (importOriginal) => ({
+  ...(await importOriginal<typeof import('firebase/firestore')>()),
+  onSnapshot: vi.fn(),
+}))
+
+interface Listener {
+  next: (snapshot: unknown) => void
+  deny: () => void
+}
+const denied = Object.assign(new Error('Denied'), { code: 'permission-denied' })
+const listeners = new Map<string, Listener>()
+const snapshot = (data: unknown) => ({ exists: () => true, data: () => data })
+
+describe('Firestore access loss', () => {
+  const source = doc(firestore, 'profiles/one')
+  const nested = doc(firestore, 'salaries/one')
+  const list = collection(firestore, 'profiles')
+
+  beforeEach(() => {
+    listeners.clear()
+    vi.mocked(onSnapshot).mockImplementation(((
+      ref: DocumentReference | CollectionReference,
+      next: Listener['next'],
+      onError: (error: Error) => void
+    ) => {
+      listeners.set(ref.path, { next, deny: () => onError(denied) })
+      return () => listeners.delete(ref.path)
+    }) as unknown as typeof onSnapshot)
+  })
+
+  function bind<T>(use: () => T) {
+    const app = createApp({}).use(VueFire, { firebaseApp })
+    const scope = effectScope()
+    const state = useSSRInitialState(undefined, firebaseApp, app)
+    return {
+      app,
+      scope,
+      state,
+      binding: (): T => app.runWithContext(() => scope.run(use)!),
+    }
+  }
+
+  it('clears a live document and its nested refs', async () => {
+    const { scope, state, binding } = bind(() => useDocument(source))
+    const data = binding()
+    listeners.get(source.path)!.next(snapshot({ label: 'a', nested }))
+    listeners.get(nested.path)!.next(snapshot({ amount: 1 }))
+    await data.promise.value
+    expect(data.value).toEqual({ label: 'a', nested: { amount: 1 } })
+
+    listeners.get(source.path)!.deny()
+    expect(data.value).toBeNull()
+    expect(data.error.value).toBe(denied)
+    expect(state.f).not.toHaveProperty(source.path)
+    expect(listeners.has(nested.path)).toBe(false)
+    scope.stop()
+  })
+
+  it('clears a live collection', async () => {
+    const { scope, binding } = bind(() => useCollection(list))
+    const data = binding()
+    listeners.get(list.path)!.next({
+      docChanges: () => [
+        { type: 'added', newIndex: 0, doc: snapshot({ label: 'a' }) },
+      ],
+    })
+    await data.promise.value
+    expect(data.value).toEqual([{ label: 'a' }])
+
+    listeners.get(list.path)!.deny()
+    expect(data.value).toEqual([])
+    expect(data.error.value).toBe(denied)
+    scope.stop()
+  })
+
+  it('clears a hydrated document when the first read is denied', async () => {
+    const { app, scope, state, binding } = bind(() => useDocument(source))
+    state.f[source.path] = { label: 'previous' }
+    const data = binding()
+    expect(data.value).toEqual({ label: 'previous' })
+
+    listeners.get(source.path)!.deny()
+    await expect(data.promise.value).rejects.toBe(denied)
+    expect(data.value).toBeNull()
+    expect(data.error.value).toBe(denied)
+    expect(state.f).not.toHaveProperty(source.path)
+    scope.stop()
+    await expect(usePendingPromises(firebaseApp, app)).resolves.toEqual([])
+  })
+
+  it('replaces only a denied nested ref with its path', async () => {
+    const { scope, binding } = bind(() => useDocument(source))
+    const data = binding()
+    listeners.get(source.path)!.next(snapshot({ label: 'a', nested }))
+    listeners.get(nested.path)!.next(snapshot({ amount: 1 }))
+    await data.promise.value
+
+    listeners.get(nested.path)!.deny()
+    expect(data.value).toEqual({ label: 'a', nested: nested.path })
+    expect(data.error.value).toBe(denied)
+    listeners.get(source.path)!.next(snapshot({ label: 'b', nested }))
+    expect(data.value).toEqual({ label: 'b', nested: nested.path })
+    scope.stop()
+  })
+})
