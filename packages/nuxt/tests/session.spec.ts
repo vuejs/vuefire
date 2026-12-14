@@ -261,6 +261,11 @@ describe('session verification', () => {
       JSON.stringify({ token: 'test-token' }),
     ],
     [
+      'same-site Sec-Fetch-Site header',
+      { 'content-type': 'application/json', 'sec-fetch-site': 'same-site' },
+      JSON.stringify({ token: 'test-token' }),
+    ],
+    [
       'cross-origin Referer header',
       {
         'content-type': 'application/json',
@@ -287,7 +292,24 @@ describe('session verification', () => {
     }
   )
 
-  it('accepts same-origin JSON requests behind a forwarding proxy', async () => {
+  it.each([
+    [
+      'a forwarding proxy without Sec-Fetch-Site',
+      {
+        'x-forwarded-host': 'app.example.com',
+        'x-forwarded-proto': 'https',
+      },
+    ],
+    [
+      'several proxies',
+      {
+        'sec-fetch-site': 'same-origin',
+        'x-forwarded-host': 'app.example.com',
+        'x-forwarded-proto': 'https,http',
+      },
+    ],
+    ['a proxy that forwards no headers', { 'sec-fetch-site': 'same-origin' }],
+  ])('accepts same-origin JSON requests behind %s', async (_label, headers) => {
     const address = server.address()
     if (!address || typeof address === 'string') throw new Error('Missing port')
     const response = await fetch(`http://127.0.0.1:${address.port}/`, {
@@ -295,10 +317,7 @@ describe('session verification', () => {
       headers: {
         'content-type': 'application/json',
         origin: 'https://app.example.com',
-        'sec-fetch-site': 'same-origin',
-        'x-forwarded-host': 'app.example.com',
-        'x-forwarded-proto': 'https',
-        'x-requested-with': 'XMLHttpRequest',
+        ...headers,
       },
       body: JSON.stringify({ token: 'test-token' }),
     })

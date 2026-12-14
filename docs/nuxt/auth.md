@@ -150,4 +150,6 @@ This is useful in projects that render pages with different permissions based on
 
 To skip the extra lookup, set `sessionCookie: { checkRevoked: false }`. This can leave a previously issued session valid until it expires. The endpoint that creates new sessions always checks revocation. The same default applies to `decodeSessionCookie()` from `vuefire/server`.
 
+The endpoint only accepts JSON requests from your own site and answers others with HTTP `403`. For browsers that don't send the `Sec-Fetch-Site` header, it compares the `Origin` header with the request URL. Behind a reverse proxy, forward `X-Forwarded-Host` and `X-Forwarded-Proto` so these visitors can sign in too.
+
 By default, the session cookie lasts five days. Cookie options such as `maxAge` or `path` passed to `sessionCookie` change only the browser cookie. The Firebase session always lasts five days, so a shorter `maxAge` does not shorten the session, and a longer `maxAge` can keep the cookie after the session expires. Invalid ID tokens clear the cookie at its configured path and return HTTP `401`, sign-out clears it with HTTP `204`, and unexpected token-verification failures preserve the existing session. On Firebase App Hosting, you can enable the server plugins with the runtime service account via [`vuefire.useRole`](/nuxt/getting-started.html#configuring-the-admin-sdk).

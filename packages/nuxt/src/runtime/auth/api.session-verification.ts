@@ -116,38 +116,25 @@ function isSameOriginJsonPost(event: H3Event): boolean {
     return false
   }
 
+  // Browsers set this header themselves. Unlike the origin, it doesn't depend on what a proxy forwards.
   const secFetchSite = getHeader(event, 'sec-fetch-site')?.toLowerCase().trim()
-  if (secFetchSite && secFetchSite !== 'same-origin') {
+  if (secFetchSite) {
+    return secFetchSite === 'same-origin'
+  }
+
+  const source = getHeader(event, 'origin') || getHeader(event, 'referer')
+  if (!source) {
+    return true
+  }
+  try {
+    return (
+      new URL(source).origin ===
+      getRequestURL(event, { xForwardedHost: true, xForwardedProto: true })
+        .origin
+    )
+  } catch {
     return false
   }
-
-  const origin = getHeader(event, 'origin')?.trim()
-  const referer = getHeader(event, 'referer')?.trim()
-  if (origin || referer) {
-    const expectedOrigin = getRequestURL(event, {
-      xForwardedHost: true,
-      xForwardedProto: true,
-    }).origin
-    if (origin) {
-      try {
-        if (new URL(origin).origin !== expectedOrigin) {
-          return false
-        }
-      } catch {
-        return false
-      }
-    } else if (referer) {
-      try {
-        if (new URL(referer).origin !== expectedOrigin) {
-          return false
-        }
-      } catch {
-        return false
-      }
-    }
-  }
-
-  return true
 }
 
 const ID_TOKEN_MAX_AGE = 5 * 60
