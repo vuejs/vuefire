@@ -4,6 +4,7 @@
 import type { FirebaseApp } from 'firebase/app'
 import type { App } from 'vue-demi'
 import { _FirebaseAppInjectionKey, _VueAppInjectionKey } from './app'
+import { registerSSRApp } from './ssr/scope'
 
 /**
  * Database
@@ -165,6 +166,7 @@ export function VueFire(
 ) {
   app.provide(_FirebaseAppInjectionKey, firebaseApp)
   app.provide(_VueAppInjectionKey, app)
+  registerSSRApp(firebaseApp, app)
 
   for (const firebaseModule of modules) {
     firebaseModule(firebaseApp, app)

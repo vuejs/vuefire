@@ -2,7 +2,9 @@
 import { deleteApp, initializeApp } from 'firebase/app'
 import { doc, getFirestore } from 'firebase/firestore'
 import { expect, it } from 'vitest'
-import { createSSRApp } from 'vue'
+import { createSSRApp, h } from 'vue'
+import { renderToString } from 'vue/server-renderer'
+import { getInitialValue } from '../../src/ssr/initialState'
 import {
   VueFire,
   useFirebaseApp,
@@ -27,6 +29,8 @@ it('isolates hydration and pending reads in app.runWithContext without a compone
     first.runWithContext(() =>
       addPendingPromise(Promise.resolve('first'), source)
     )
+    expect(() => useSSRInitialState(undefined, firebaseApp)).toThrow(/Vue app/)
+    expect(() => usePendingPromises(firebaseApp)).toThrow(/Vue app/)
     await expect(
       second.runWithContext(() => usePendingPromises())
     ).resolves.toEqual([])
@@ -35,6 +39,37 @@ it('isolates hydration and pending reads in app.runWithContext without a compone
     ).resolves.toEqual([[source.path, 'first']])
     expect(a.f[source.path]).toBe('first')
     expect(b.f).toEqual({})
+  } finally {
+    await deleteApp(firebaseApp)
+  }
+})
+
+it('connects legacy hydration and pending reads to the only installed Vue app', async () => {
+  const firebaseApp = initializeApp({ projectId: 'demo-vuefire' }, 'single')
+  try {
+    const source = doc(getFirestore(firebaseApp), 'profiles/current')
+    const app = createSSRApp({
+      setup() {
+        const value = getInitialValue(source, 'profile', 'missing', firebaseApp)
+        addPendingPromise(Promise.resolve('loaded'), source, 'fresh')
+        return () => h('p', String(value))
+      },
+    })
+    app.use(VueFire, { firebaseApp })
+    const state = useSSRInitialState(
+      { f: { profile: 'hydrated' }, r: {}, s: {}, u: {} },
+      firebaseApp
+    )
+    expect(await renderToString(app)).toBe('<p>hydrated</p>')
+    await expect(usePendingPromises(firebaseApp)).resolves.toEqual([
+      ['fresh', 'loaded'],
+    ])
+    expect(state.f).toEqual({ profile: 'hydrated', fresh: 'loaded' })
+    expect(useSSRInitialState(undefined, firebaseApp, app)).toBe(state)
+
+    const second = createSSRApp({}).use(VueFire, { firebaseApp })
+    expect(useSSRInitialState(undefined, firebaseApp, second).f).toEqual({})
+    expect(() => useSSRInitialState(undefined, firebaseApp)).toThrow(/Vue app/)
   } finally {
     await deleteApp(firebaseApp)
   }

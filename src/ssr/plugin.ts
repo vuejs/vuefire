@@ -7,7 +7,8 @@ import {
 } from 'firebase/firestore'
 import { StorageReference } from 'firebase/storage'
 import type { App } from 'vue-demi'
-import { useFirebaseApp, _getCurrentVueApp } from '../app'
+import { useFirebaseApp } from '../app'
+import { getSSRScope } from './scope'
 import { noop } from '../shared'
 import { getInitialValueTarget } from './initialState'
 
@@ -38,7 +39,7 @@ export function addPendingPromise(
   app = useFirebaseApp(),
   vueApp?: App
 ) {
-  const scopeKey = _getCurrentVueApp(vueApp) || app
+  const scopeKey = getSSRScope(app, vueApp)
   if (!appPendingPromises.has(scopeKey)) {
     appPendingPromises.set(scopeKey, new Map())
   }
@@ -104,7 +105,7 @@ async function resolvePendingRead(reads: PendingRead[]) {
  * @returns - a Promise that resolves with an array of all the resolved pending promises
  */
 export function usePendingPromises(app?: FirebaseApp, vueApp?: App) {
-  const scopeKey = _getCurrentVueApp(vueApp) || app || useFirebaseApp()
+  const scopeKey = getSSRScope(app, vueApp)
   const pendingPromises = appPendingPromises.get(scopeKey)
   const p = pendingPromises
     ? Promise.all(Array.from(pendingPromises.values(), resolvePendingRead))

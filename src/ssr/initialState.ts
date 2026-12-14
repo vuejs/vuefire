@@ -2,7 +2,7 @@ import type { FirebaseApp } from 'firebase/app'
 import { DatabaseReference, Query as DatabaseQuery } from 'firebase/database'
 import { StorageReference } from 'firebase/storage'
 import type { App } from 'vue-demi'
-import { _getCurrentVueApp } from '../app'
+import { getSSRScope } from './scope'
 import {
   isDatabaseReference,
   isFirestoreDataReference,
@@ -42,7 +42,7 @@ export function useSSRInitialState(
   firebaseApp: FirebaseApp,
   app?: App
 ): SSRStore {
-  const key = _getCurrentVueApp(app) || firebaseApp
+  const key = getSSRScope(firebaseApp, app)
   if (initialState) {
     _initialStatesMap.set(key, initialState)
   } else if (!_initialStatesMap.has(key)) {
