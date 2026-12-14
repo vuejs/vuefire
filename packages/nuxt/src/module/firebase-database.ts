@@ -1,8 +1,11 @@
 import { createRequire } from 'node:module'
 import { dirname, resolve } from 'node:path'
-import type { NodeFileTraceOptions } from '@vercel/nft'
-import type { NitroConfig } from 'nitropack'
+import type { NitroConfig, NitroOptions } from 'nitropack'
 import type { Plugin } from 'vite'
+
+type TraceOptions = NonNullable<
+  NonNullable<NitroOptions['externals']>['traceOptions']
+>
 
 // Some versions of @firebase/database import @firebase/app without declaring
 // it as a peer. In a workspace that can register Database on a sibling SDK.
@@ -47,10 +50,13 @@ export async function firebaseDatabasePlugin(
   // Give the tracer the same parent for both ESM and CommonJS resolution.
   nitro.externals ??= {}
   // NitroConfig's deep partial type erases the resolver's call signature.
-  const trace = (nitro.externals.traceOptions ??= {}) as NodeFileTraceOptions
-  const previous = trace.resolve ?? (await import('@vercel/nft')).resolve
+  const trace = (nitro.externals.traceOptions ??= {}) as TraceOptions
+  const previous = trace.resolve
   trace.resolve = function (id, parent, job, cjs) {
-    return previous.call(this, id, usesApp(id, parent) ? app : parent, job, cjs)
+    // This option shadows the tracer's own resolver, which stays on its class.
+    // Reading it there avoids a dependency on the tracer Nitro already ships.
+    const resolveId = previous ?? Object.getPrototypeOf(job).resolve
+    return resolveId.call(job, id, usesApp(id, parent) ? app : parent, job, cjs)
   }
 
   return {

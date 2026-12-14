@@ -1,6 +1,8 @@
 import { mkdirSync, mkdtempSync, rmSync, writeFileSync } from 'node:fs'
+import { createRequire } from 'node:module'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
+import { nodeFileTrace } from '@vercel/nft'
 import { afterEach, describe, expect, it, vi } from 'vitest'
 import { firebaseDatabasePlugin } from '../src/module/firebase-database'
 
@@ -37,6 +39,39 @@ describe('Firebase Database registration', () => {
     const nitro = {}
     expect(await firebaseDatabasePlugin(root, nitro)).toBeUndefined()
     expect(nitro).toEqual({})
+  })
+
+  it('keeps the default resolver of the Nitro tracer', async () => {
+    const { root, database } = fixture(true)
+    const modules = join(root, 'node_modules')
+    const entry = join(database, 'index.js')
+    const other = join(modules, 'other.js')
+    writeFileSync(entry, "require('@firebase/app')")
+    writeFileSync(other, "require('@firebase/app')")
+    const nitro = { externals: { traceOptions: {} } }
+    await firebaseDatabasePlugin(root, nitro)
+
+    async function trace(file: string) {
+      const { fileList, warnings } = await nodeFileTrace([file], {
+        base: root,
+        ...nitro.externals.traceOptions,
+      })
+      expect([...warnings]).toEqual([])
+      return [...fileList].map((path) => path.replaceAll('\\', '/'))
+    }
+    const hoisted = 'node_modules/@firebase/app/index.js'
+    const nested = 'node_modules/firebase/node_modules/@firebase/app/index.js'
+    const fromDatabase = await trace(entry)
+    expect(fromDatabase).toContain(nested)
+    expect(fromDatabase).not.toContain(hoisted)
+    const fromOther = await trace(other)
+    expect(fromOther).toContain(hoisted)
+    expect(fromOther).not.toContain(nested)
+  })
+
+  it('does not ship the tracer', () => {
+    const manifest = createRequire(import.meta.url)('../package.json')
+    expect(manifest.dependencies).not.toHaveProperty('@vercel/nft')
   })
 
   it('uses the application registry for Database in Nitro and Vite', async () => {
