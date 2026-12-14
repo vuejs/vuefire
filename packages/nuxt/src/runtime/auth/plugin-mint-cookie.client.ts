@@ -32,6 +32,9 @@ let latestUid: string | undefined
 let latestSession = 0
 let lastRequest: Promise<unknown> = Promise.resolve()
 
+// A request that never settles must not keep the next one, such as a logout, waiting. Leaves room for a cold start.
+const REQUEST_TIMEOUT = 30_000
+
 // TODO: should this be throttled to avoid multiple calls
 /**
  * Sends a post request to the server to mint a cookie based auth session. The name of the cookie is defined in the
@@ -56,6 +59,7 @@ async function mintCookie(user: User | null) {
       '/api/__session',
       {
         method: 'POST',
+        timeout: REQUEST_TIMEOUT,
         headers: {
           'x-requested-with': 'XMLHttpRequest',
         },

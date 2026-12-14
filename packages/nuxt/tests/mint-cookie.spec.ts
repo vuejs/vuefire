@@ -103,3 +103,25 @@ it('rejects when the server fails and still sends later requests', async () => {
   await mintCookie(null)
   expect(tokens()).toEqual(['a-token', undefined])
 })
+
+it('logs out after a request that never settles times out', async () => {
+  vi.useFakeTimers()
+  try {
+    post.mockImplementationOnce(
+      (_url, { timeout }) =>
+        new Promise((_resolve, reject) => {
+          setTimeout(() => reject(new Error('timeout')), timeout)
+        })
+    )
+    const mint = expect(mintCookie(user('a'))).rejects.toThrow('timeout')
+    await vi.advanceTimersByTimeAsync(0)
+    const logout = mintCookie(null)
+    await vi.advanceTimersByTimeAsync(10_000)
+    expect(tokens()).toEqual(['a-token'])
+    await vi.advanceTimersByTimeAsync(20_000)
+    await Promise.all([mint, logout])
+    expect(tokens()).toEqual(['a-token', undefined])
+  } finally {
+    vi.useRealTimers()
+  }
+})
