@@ -1,0 +1,204 @@
+import { beforeEach, describe, expect, it, vi } from 'vitest'
+import { DECODED_ID_TOKEN_SYMBOL, UserSymbol } from '../src/runtime/constants'
+
+const {
+  createCustomToken,
+  signInWithCustomToken,
+  setResponseHeader,
+  vueFireAuthServer,
+  requestEvent,
+} = vi.hoisted(() => ({
+  createCustomToken: vi.fn(async (uid: string) => `custom-${uid}`),
+  signInWithCustomToken: vi.fn(),
+  setResponseHeader: vi.fn(),
+  vueFireAuthServer: vi.fn(),
+  requestEvent: { context: {} as Record<string, unknown> },
+}))
+
+vi.mock('#imports', () => ({
+  defineNuxtPlugin: (fn: unknown) => fn,
+  useRequestEvent: () => requestEvent,
+}))
+vi.mock('firebase-admin/auth', () => ({
+  getAuth: () => ({ createCustomToken }),
+}))
+vi.mock('firebase/auth', () => ({
+  signInWithCustomToken,
+}))
+vi.mock('h3', () => ({
+  setResponseHeader,
+}))
+vi.mock('vuefire/server', () => ({
+  VueFireAuthServer: vueFireAuthServer,
+}))
+
+import authenticateUserPlugin from '../src/runtime/auth/plugin-authenticate-user.server'
+import { logger } from '../src/runtime/logging'
+
+describe('plugin-authenticate-user.server', () => {
+  beforeEach(() => {
+    createCustomToken.mockClear()
+    signInWithCustomToken.mockClear()
+    setResponseHeader.mockClear()
+    vueFireAuthServer.mockClear()
+    requestEvent.context = {}
+  })
+
+  it('strips secret tokens and apiKey from payload.vuefireUser and marks authenticated SSR uncacheable', async () => {
+    const firebaseUser = {
+      uid: 'uid-123',
+      email: 'alice@example.com',
+      emailVerified: true,
+      displayName: 'Alice',
+      isAnonymous: false,
+      photoURL: 'https://example.com/alice.png',
+      phoneNumber: null,
+      tenantId: null,
+      providerId: 'firebase',
+      apiKey: 'secret-api-key',
+      refreshToken: 'secret-refresh-token',
+      stsTokenManager: {
+        refreshToken: 'secret-refresh-token',
+        accessToken: 'secret-access-token',
+        expirationTime: 1893456000000,
+      },
+      providerData: [
+        {
+          uid: 'alice-provider',
+          displayName: 'Alice',
+          email: 'alice@example.com',
+          phoneNumber: null,
+          photoURL: 'https://example.com/alice.png',
+          providerId: 'password',
+          extraSecret: 'should-not-leak',
+        },
+      ],
+      metadata: {
+        creationTime: '2026-01-01T00:00:00Z',
+        lastSignInTime: '2026-12-13T00:00:00Z',
+      },
+      toJSON() {
+        return {
+          uid: this.uid,
+          email: this.email,
+          apiKey: this.apiKey,
+          stsTokenManager: this.stsTokenManager,
+        }
+      },
+    }
+
+    const auth = { currentUser: null as unknown }
+    signInWithCustomToken.mockImplementationOnce(async () => {
+      auth.currentUser = firebaseUser
+    })
+
+    const firebaseApp = { name: 'auth:uid-123:abc' }
+    const vueApp = { id: 'vue-app-1' }
+    const nuxtApp: Record<string, any> = {
+      $firebaseApp: firebaseApp,
+      $firebaseAdminApp: {},
+      $firebaseAuth: auth,
+      vueApp,
+      payload: {},
+      [DECODED_ID_TOKEN_SYMBOL as unknown as string]: { uid: 'uid-123' },
+    }
+
+    await (authenticateUserPlugin as (app: unknown) => Promise<void>)(nuxtApp)
+
+    expect(setResponseHeader).toHaveBeenCalledWith(
+      requestEvent,
+      'cache-control',
+      'private, no-store'
+    )
+    expect(nuxtApp[UserSymbol as unknown as string]).toBe(firebaseUser)
+    expect(requestEvent.context.user).toBe(firebaseUser)
+    expect(vueFireAuthServer).toHaveBeenCalledWith(
+      firebaseApp,
+      vueApp,
+      firebaseUser
+    )
+
+    const serialized = JSON.stringify(nuxtApp.payload.vuefireUser)
+    expect(serialized).not.toContain('stsTokenManager')
+    expect(serialized).not.toContain('secret-refresh-token')
+    expect(serialized).not.toContain('secret-access-token')
+    expect(serialized).not.toContain('secret-api-key')
+    expect(serialized).not.toContain('should-not-leak')
+    expect(nuxtApp.payload.vuefireUser).toEqual({
+      uid: 'uid-123',
+      email: 'alice@example.com',
+      emailVerified: true,
+      displayName: 'Alice',
+      isAnonymous: false,
+      photoURL: 'https://example.com/alice.png',
+      phoneNumber: null,
+      tenantId: null,
+      providerId: 'firebase',
+      providerData: [
+        {
+          uid: 'alice-provider',
+          displayName: 'Alice',
+          email: 'alice@example.com',
+          phoneNumber: null,
+          photoURL: 'https://example.com/alice.png',
+          providerId: 'password',
+        },
+      ],
+      metadata: {
+        creationTime: '2026-01-01T00:00:00Z',
+        lastSignInTime: '2026-12-13T00:00:00Z',
+      },
+    })
+  })
+
+  it.each(['create', 'sign-in'])(
+    'fails closed without logging SDK details on %s errors',
+    async (step) => {
+      const log = vi.spyOn(logger, 'error').mockImplementation(() => {})
+      try {
+        const failure = new Error('private-test-value')
+        if (step === 'create') createCustomToken.mockRejectedValueOnce(failure)
+        else signInWithCustomToken.mockRejectedValueOnce(failure)
+        const app = {
+          $firebaseApp: {},
+          $firebaseAdminApp: {},
+          $firebaseAuth: { currentUser: { uid: 'old' } },
+          vueApp: {},
+          payload: {},
+          [DECODED_ID_TOKEN_SYMBOL]: { uid: 'current' },
+        }
+        await (authenticateUserPlugin as (app: unknown) => Promise<void>)(app)
+        expect(log).toHaveBeenCalledWith('Server authentication failed')
+        expect(app.payload).toEqual({})
+        expect(requestEvent.context.user).toBeUndefined()
+        expect(vueFireAuthServer).toHaveBeenCalledWith(
+          app.$firebaseApp,
+          app.vueApp,
+          null
+        )
+      } finally {
+        log.mockRestore()
+      }
+    }
+  )
+
+  it('passes null to VueFireAuthServer on anonymous requests even if auth has a stale user', async () => {
+    const staleUser = { uid: 'stale-uid' }
+    const firebaseApp = { name: '[DEFAULT]' }
+    const vueApp = { id: 'vue-app-anon' }
+    const nuxtApp: Record<string, any> = {
+      $firebaseApp: firebaseApp,
+      $firebaseAdminApp: {},
+      $firebaseAuth: { currentUser: staleUser },
+      vueApp,
+      payload: {},
+      [DECODED_ID_TOKEN_SYMBOL as unknown as string]: null,
+    }
+
+    await (authenticateUserPlugin as (app: unknown) => Promise<void>)(nuxtApp)
+
+    expect(setResponseHeader).not.toHaveBeenCalled()
+    expect(nuxtApp.payload.vuefireUser).toBeUndefined()
+    expect(vueFireAuthServer).toHaveBeenCalledWith(firebaseApp, vueApp, null)
+  })
+})

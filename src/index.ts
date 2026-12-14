@@ -3,7 +3,8 @@
  */
 import type { FirebaseApp } from 'firebase/app'
 import type { App } from 'vue-demi'
-import { _FirebaseAppInjectionKey } from './app'
+import { _FirebaseAppInjectionKey, _VueAppInjectionKey } from './app'
+import { registerSSRApp } from './ssr/scope'
 
 /**
  * Database
@@ -80,6 +81,15 @@ export type {
  * App
  */
 export { useFirebaseApp } from './app'
+export type {
+  MaybeRefOrGetter,
+  ResetOption,
+  _DataSourceOptions,
+  _FirestoreDataSource,
+  _Nullable,
+  _RefWithState,
+  _Simplify,
+} from './shared'
 
 /**
  * Auth
@@ -148,14 +158,22 @@ export interface VueFireModule {
   (firebaseApp: FirebaseApp, app: App): void
 }
 
-/**
- * VueFire Vue plugin.
- */
-export function VueFire(
-  app: App,
-  { firebaseApp, modules = [] }: VueFireOptions
-) {
+// On Vue 2, vue-demi delegates app.use() to Vue.use(). Its plugin signature
+// takes the Vue constructor and optional options. Vue 3 has no constructor.
+type Vue2Constructor = Extract<
+  typeof import('vue-demi').Vue,
+  new (...args: any[]) => unknown
+>
+
+export function VueFire(app: Vue2Constructor, options?: VueFireOptions): void
+/** VueFire Vue plugin. */
+export function VueFire(app: App, options: VueFireOptions): void
+export function VueFire(app: App, options?: VueFireOptions) {
+  if (!options) throw new TypeError('[VueFire] Missing plugin options.')
+  const { firebaseApp, modules = [] } = options
   app.provide(_FirebaseAppInjectionKey, firebaseApp)
+  app.provide(_VueAppInjectionKey, app)
+  registerSSRApp(firebaseApp, app)
 
   for (const firebaseModule of modules) {
     firebaseModule(firebaseApp, app)

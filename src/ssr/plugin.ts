@@ -6,7 +6,9 @@ import {
   Query as FirestoreQuery,
 } from 'firebase/firestore'
 import { StorageReference } from 'firebase/storage'
-import { useFirebaseApp, _FirebaseAppInjectionKey } from '../app'
+import type { App } from 'vue-demi'
+import { useFirebaseApp } from '../app'
+import { getSSRScope } from './scope'
 import { noop } from '../shared'
 import { getInitialValueTarget } from './initialState'
 
@@ -17,11 +19,11 @@ interface PendingRead {
 }
 
 export const appPendingPromises = new WeakMap<
-  FirebaseApp,
+  App | FirebaseApp,
   Map<string, PendingRead[]>
 >()
 
-export function clearPendingPromises(app: FirebaseApp) {
+export function clearPendingPromises(app: App | FirebaseApp) {
   appPendingPromises.delete(app)
 }
 
@@ -34,15 +36,17 @@ export function addPendingPromise(
     | DatabaseQuery
     | StorageReference,
   ssrKey?: string | null | undefined,
-  app = useFirebaseApp()
-) {
-  if (!appPendingPromises.has(app)) {
-    appPendingPromises.set(app, new Map())
+  app = useFirebaseApp(),
+  vueApp?: App
+): (reason?: 'denied') => void {
+  const scopeKey = getSSRScope(app, vueApp)
+  if (!appPendingPromises.has(scopeKey)) {
+    appPendingPromises.set(scopeKey, new Map())
   }
-  const pendingPromises = appPendingPromises.get(app)!
+  const pendingPromises = appPendingPromises.get(scopeKey)!
 
   // TODO: skip this outside of SSR
-  const registration = getInitialValueTarget(dataSource, ssrKey, app)
+  const registration = getInitialValueTarget(dataSource, ssrKey, app, vueApp)
   if (!registration) {
     // TODO: warn if in SSR context in other contexts than vite
     if (process.env.NODE_ENV !== 'production' /* && import.meta.env?.SSR */) {
@@ -73,12 +77,15 @@ export function addPendingPromise(
     })
     .catch(noop)
 
-  return () => {
+  return (reason) => {
     const index = reads.indexOf(read)
     if (index < 0) return
-    reads.splice(index, 1)
+    // Stopping a binding may restore the previous result. An access denial
+    // invalidates that fallback, including older reads still in flight.
+    if (reason === 'denied') reads.splice(0, index + 1)
+    else reads.splice(index, 1)
     if (!reads.length) pendingPromises.delete(id)
-    else if (index === reads.length) publishLatest()
+    else if (!reason && index === reads.length) publishLatest()
   }
 }
 
@@ -97,17 +104,18 @@ async function resolvePendingRead(reads: PendingRead[]) {
  * Allows awaiting for all pending data sources. Useful to wait for SSR
  *
  * @param app - the firebase app
+ * @param vueApp - optional Vue app instance to isolate pending reads per request
  * @returns - a Promise that resolves with an array of all the resolved pending promises
  */
-export function usePendingPromises(app?: FirebaseApp) {
-  app = app || useFirebaseApp()
-  const pendingPromises = appPendingPromises.get(app)
+export function usePendingPromises(app?: FirebaseApp, vueApp?: App) {
+  const scopeKey = getSSRScope(app, vueApp)
+  const pendingPromises = appPendingPromises.get(scopeKey)
   const p = pendingPromises
     ? Promise.all(Array.from(pendingPromises.values(), resolvePendingRead))
     : Promise.resolve([])
 
   // consume the promises
-  appPendingPromises.delete(app)
+  appPendingPromises.delete(scopeKey)
 
   return p
 }

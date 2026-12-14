@@ -9,7 +9,9 @@ export default defineNuxtPlugin(() => {
   const firebaseAdminApp = ensureAdminApp(vuefire?.admin?.options)
 
   // TODO: Is this accessible within middlewares and api routes? or should we use a middleware to add it
-  event.context.firebaseApp = firebaseAdminApp
+  if (event) {
+    event.context.firebaseApp = firebaseAdminApp
+  }
 
   return {
     provide: {

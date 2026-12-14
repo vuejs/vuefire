@@ -9,8 +9,10 @@ import {
   ResetOption,
   _DataSourceOptions,
   _ResolveRejectFn,
+  MaybeRefOrGetter,
+  toValue,
 } from '../shared'
-import { Ref, toValue, MaybeRefOrGetter } from 'vue-demi'
+import type { Ref } from 'vue-demi'
 import {
   onValue,
   onChildAdded,
@@ -59,6 +61,25 @@ const DEFAULT_OPTIONS: _DatabaseRefOptionsWithDefaults = {
 
 export { DEFAULT_OPTIONS as globalDatabaseOptions }
 
+// The SDK cannot cancel get(). A stopped binding must ignore both outcomes.
+function getOnce(
+  source: DatabaseReference | Query,
+  onData: (snapshot: DataSnapshot) => void,
+  reject: _ResolveRejectFn
+) {
+  let active = true
+  get(source)
+    .then((snapshot) => {
+      if (active) onData(snapshot)
+    })
+    .catch((error) => {
+      if (active) reject(error)
+    })
+  return () => {
+    active = false
+  }
+}
+
 /**
  * Binds a Firebase database reference or query as an object.
  *
@@ -88,7 +109,7 @@ export function bindAsObject(
   }
 
   if (options.once) {
-    get(document).then(onValueCallback).catch(reject)
+    unsubscribe = getOnce(document, onValueCallback, reject)
   } else {
     unsubscribe = onValue(document, onValueCallback, reject)
   }
@@ -134,16 +155,18 @@ export function bindAsArray(
   let removeValueListener = noop
 
   if (options.once) {
-    get(collection)
-      .then((data) => {
+    removeValueListener = getOnce(
+      collection,
+      (data) => {
         const array: VueDatabaseQueryData = []
         data.forEach((snapshot) => {
           // cannot be null because it exists
           array.push(options.serialize(snapshot)!)
         })
         resolve((target.value = array))
-      })
-      .catch(reject)
+      },
+      reject
+    )
   } else {
     removeChildAddedListener = onChildAdded(
       collection,

@@ -3,7 +3,6 @@
   "include": [
     // missing in the playground
     "./src",
-    "./playground",
-    "./templates"
+    "./playground"
   ]
 }

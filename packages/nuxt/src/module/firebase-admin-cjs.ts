@@ -1,7 +1,32 @@
 import type { Plugin } from 'vite'
 
 const FIREBASE_ADMIN_ESM_RE = /[\\/]firebase-admin[\\/]lib[\\/]esm[\\/]/
+const FIREBASE_ADMIN_EXTERNAL_RE = /^(?:firebase-admin|jsonwebtoken)(?:\/|$)/
 const DEFAULT_IMPORT_RE = /^import mod from (["'][^"']+["']);?$/m
+
+/**
+ * Keeps `firebase-admin` and `jsonwebtoken` external in Vite SSR production
+ * builds so Rollup/Rolldown does not inline `firebase-admin`'s CommonJS
+ * internals into the server entry chunk (which breaks `jsonwebtoken` CJS/ESM
+ * interop with `jwt.verify is not a function` during SSR cookie verification).
+ *
+ * This resolves them instead of setting `rollupOptions.external`, which Vite
+ * would merge into an array. A project's `external` function fails in there.
+ *
+ * @internal
+ */
+export function firebaseAdminExternalsPlugin(): Plugin {
+  return {
+    name: 'nuxt-vuefire:firebase-admin-externals',
+    apply: 'build',
+    enforce: 'pre',
+    resolveId(id, _importer, options) {
+      if (options?.ssr && FIREBASE_ADMIN_EXTERNAL_RE.test(id)) {
+        return { id, external: true }
+      }
+    },
+  }
+}
 
 /**
  * With the Vite Environment API (Nuxt `compatibilityVersion: 5` or `experimental.viteEnvironmentApi`), Nuxt runs

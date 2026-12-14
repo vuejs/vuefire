@@ -30,6 +30,31 @@ describe('Admin credentials on managed deployments', () => {
     vi.clearAllMocks()
   })
 
+  const safeError = new Error(
+    '[VueFire] Firebase Admin initialization failed. Check the service account credentials and FIREBASE_CONFIG.'
+  )
+
+  it.each([
+    ['GOOGLE_APPLICATION_CREDENTIALS', '{"private_key":"private-test-value",}'],
+    ['FIREBASE_CONFIG', '{"key":"private-test-value",}'],
+  ])('sanitizes invalid JSON in %s', (variable, value) => {
+    vi.stubEnv(variable, value)
+    expect(() => ensureAdminApp({ projectId: 'demo' })).toThrow(safeError)
+    expect(initializeApp).not.toHaveBeenCalled()
+  })
+
+  it('does not propagate credential details in SDK errors', () => {
+    vi.stubEnv(
+      'GOOGLE_APPLICATION_CREDENTIALS',
+      '{"private_key":"private-test-value"}'
+    )
+    vi.mocked(cert).mockImplementationOnce(() => {
+      throw new Error('Invalid key: private-test-value')
+    })
+    expect(() => ensureAdminApp()).toThrow(safeError)
+    expect(initializeApp).not.toHaveBeenCalled()
+  })
+
   it('uses inline credentials while retaining platform defaults and explicit options', () => {
     vi.stubEnv(
       'GOOGLE_APPLICATION_CREDENTIALS',

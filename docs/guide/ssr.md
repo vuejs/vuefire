@@ -53,18 +53,20 @@ export const install: UserModule = ({ isClient, initialState, app }) => {
 
   if (isClient) {
     // reuse the initial state on the client
-    useSSRInitialState(initialState.vuefire, firebaseApp)
+    useSSRInitialState(initialState.vuefire, firebaseApp, app)
   } else {
     // on the server we ensure all the data is retrieved in this object
     initialState.vuefire = useSSRInitialState(
       // let `useSSRInitialState` create the initial object for us
       undefined,
-      // this is necessary to work with concurrent requests
       firebaseApp,
+      app,
     )
   }
 }
 ```
+
+VueFire uses the current Vue app in component setup and inside `app.runWithContext()`. Outside those contexts, pass the request's Vue app to `useSSRInitialState(state, firebaseApp, app)` and `await usePendingPromises(firebaseApp, app)`. Existing calls with only the Firebase app still work after a single VueFire installation in runtimes with `WeakRef`. On the server, once multiple Vue apps share that Firebase app, VueFire requires an explicit app or a Vue context to avoid mixing requests. In the browser, these calls use the most recently installed app.
 
 Note that by default, vite-ssg (used by Vitesse) uses `JSON.stringify()` to serialize the state, which is faster but doesn't support Firestore value types like `Timestamp`, `GeoPoint`, `Bytes`, `VectorValue`, and Firebase 13 BSON values, and also exposes your application to some attacks **if your data comes from the user**. You can use a custom `transformState` function to handle this:
 

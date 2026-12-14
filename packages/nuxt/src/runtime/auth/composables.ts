@@ -1,9 +1,22 @@
-import { getCurrentUser as _getCurrentUser } from 'vuefire'
-import { useFirebaseApp } from '../app/composables'
+import {
+  getCurrentUser as _getCurrentUser,
+  useCurrentUser as _useCurrentUser,
+} from 'vuefire'
+import { useNuxtApp } from '#imports'
 
 /**
  * @inheritDoc {getCurrentUser}
  */
-export const getCurrentUser = (name?: string) =>
-  // This makes the `getCurrentUser()` function work by default in more places when using the Nuxt module
-  _getCurrentUser(name ?? useFirebaseApp().name)
+export const getCurrentUser = (name?: string) => {
+  const nuxtApp = useNuxtApp()
+  // Pass the per-request Vue app so SSR auth state is isolated across requests
+  return _getCurrentUser(name, nuxtApp.vueApp)
+}
+
+/**
+ * @inheritDoc {useCurrentUser}
+ */
+export const useCurrentUser = (name?: string) => {
+  const nuxtApp = useNuxtApp()
+  return _useCurrentUser(name, nuxtApp.vueApp)
+}

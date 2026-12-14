@@ -6,12 +6,25 @@ import type {
   Query as FirestoreQuery,
 } from 'firebase/firestore'
 import { StorageReference } from 'firebase/storage'
-import { getCurrentInstance, inject, isVue2 } from 'vue-demi'
-import type { Ref, ShallowRef } from 'vue-demi'
+import { getCurrentInstance, inject, isRef, isVue2, unref } from 'vue-demi'
+import type {
+  ComputedRef,
+  Ref,
+  ShallowRef,
+  WritableComputedRef,
+} from 'vue-demi'
 
 export const noop = () => {}
 
 export const isClient = typeof window !== 'undefined'
+
+// Vue 2.7 and 3.2 have unref(), but neither toValue() nor its source type.
+type MaybeRef<T> = T | Ref<T> | ShallowRef<T> | WritableComputedRef<T>
+export type MaybeRefOrGetter<T> = MaybeRef<T> | ComputedRef<T> | (() => T)
+
+export function toValue<T>(source: MaybeRefOrGetter<T>): T {
+  return typeof source === 'function' ? (source as () => T)() : unref(source)
+}
 
 export interface OperationsType {
   set<T extends object = Record<any, unknown>>(
@@ -48,6 +61,28 @@ export type UnbindWithReset = (reset?: ResetOption) => void
 export type _Nullable<T> = T | null | undefined
 
 export type TODO = any
+
+/**
+ * Checks whether assigning a property key replaces the prototype. Other names like `constructor` are valid fields.
+ * @internal
+ */
+export function isUnsafeKey(key: PropertyKey): boolean {
+  return key === '__proto__'
+}
+
+// Vue refs can implement the root value as an accessor on their prototype.
+// Every segment inside the document must be an own field.
+function getKey(target: TODO, key: PropertyKey, index: number): TODO {
+  if (
+    target == null ||
+    isUnsafeKey(key) ||
+    (!ObjectPrototype.hasOwnProperty.call(target, key) &&
+      !(index === 0 && key === 'value' && isRef(target)))
+  )
+    return
+  return target[key]
+}
+
 /**
  * Walks a path inside an object
  * walkGet({ a: { b: true }}), 'a.b') -> true
@@ -55,7 +90,7 @@ export type TODO = any
  * @param path
  */
 export function walkGet(obj: Record<string, TODO>, path: string): TODO {
-  return path.split('.').reduce((target, key) => target && target[key], obj)
+  return path.split('.').reduce(getKey, obj)
 }
 
 /**
@@ -73,23 +108,16 @@ export function walkSet<T extends object = Record<any, unknown>>(
 ): T[any] | T[any][] {
   // path can be a number
   const keys = ('' + path).split('.') as Array<keyof T>
-  // slipt produces at least one element
+  if (keys.some(isUnsafeKey)) return
+  // split produces at least one element
   const key = keys.pop()!
-  const target = keys.reduce(
-    (target, key) =>
-      // @ts-expect-error: FIXME: maybe
-      target && target[key],
-    obj
-  )
+  const target: TODO = keys.reduce(getKey, obj)
 
   if (target == null) return
 
   return Array.isArray(target)
     ? target.splice(Number(key), 1, value)
-    : // @ts-expect-error: FIXME: maybe
-      (target[key] =
-        //
-        value)
+    : (target[key] = value)
 }
 
 /**

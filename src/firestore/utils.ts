@@ -7,7 +7,7 @@ import {
   FirestoreDataConverter,
   Timestamp,
 } from 'firebase/firestore'
-import { isDocumentRef, TODO, isPOJO } from '../shared'
+import { isDocumentRef, TODO, isPOJO, isUnsafeKey } from '../shared'
 import { serializeFirestoreValue, parseFirestoreValue } from './ssr'
 import { VueFirestoreDocumentData } from '.'
 import type { _UseFirestoreRefOptions } from './useFirestoreRef'
@@ -74,6 +74,7 @@ export function extractRefs(
     // Add all properties that are not enumerable (not visible in the for loop)
     // getOwnPropertyDescriptors does not exist on IE
     Object.getOwnPropertyNames(doc).forEach((propertyName) => {
+      if (isUnsafeKey(propertyName)) return
       const descriptor = Object.getOwnPropertyDescriptor(doc, propertyName)
       if (descriptor && !descriptor.enumerable) {
         Object.defineProperty(data, propertyName, descriptor)
@@ -82,6 +83,9 @@ export function extractRefs(
 
     // recursively traverse doc to copy values and extract references
     for (const key in doc) {
+      if (!Object.prototype.hasOwnProperty.call(doc, key) || isUnsafeKey(key)) {
+        continue
+      }
       const ref: unknown = doc[key]
       if (ref == null) {
         data[key] = ref
@@ -95,7 +99,9 @@ export function extractRefs(
           // otherwise set the path as a string so it can be bound later
           // https://github.com/vuejs/vuefire/issues/831
           // https://github.com/vuejs/vuefire/pull/1223
-          refSubKey in subs ? subs[refSubKey].data() : ref.path
+          Object.prototype.hasOwnProperty.call(subs, refSubKey)
+            ? subs[refSubKey].data()
+            : ref.path
         // TODO: handle subpathes?
         refs[refSubKey] = ref.converter
           ? ref

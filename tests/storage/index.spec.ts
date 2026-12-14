@@ -1,7 +1,13 @@
 import { mount } from '@vue/test-utils'
 import { it, describe, expect } from 'vitest'
 import { uploadString } from 'firebase/storage'
-import { createApp, defineComponent, nextTick } from 'vue'
+import {
+  createApp,
+  defineComponent,
+  effectScope,
+  nextTick,
+  shallowRef,
+} from 'vue'
 import {
   usePendingPromises,
   useSSRInitialState,
@@ -13,6 +19,55 @@ import { firebaseApp, setupStorageRefs } from '../utils'
 
 describe('Storage', () => {
   const { storageRef } = setupStorageRefs()
+
+  it('ignores reads, metadata updates and upload completion after disposal', async () => {
+    const app = createApp({})
+    const file = storageRef('disposed.jpg')
+    await uploadString(file, 'before', 'raw')
+    const scope = effectScope()
+    const [binding, info, read] = app.runWithContext(
+      () =>
+        scope.run(
+          () =>
+            [
+              useStorageFile(storageRef('disposed-upload.jpg')),
+              useStorageFileMetadata(file),
+              useStorageFileUrl(file),
+            ] as const
+        )!
+    )
+    const update = info.update({ contentType: 'text/plain' })
+    const upload = binding.upload(new Uint8Array([1, 2, 3]))
+    expect(binding.uploadTask.value).toBeTruthy()
+    scope.stop()
+    const snapshot = binding.snapshot.value
+    await Promise.all([read.promise.value, update, upload])
+    expect(read.url.value).toBeFalsy()
+    expect(info.metadata.value).toBeFalsy()
+    expect(binding.metadata.value).toBeNull()
+    expect(binding.uploadTask.value).toBeNull()
+    expect(binding.snapshot.value).toBe(snapshot)
+    expect(binding.url.value).toBeNull()
+  })
+
+  it('detaches an in-flight upload when the selected file changes', async () => {
+    const source = shallowRef(storageRef('previous.jpg'))
+    const scope = effectScope()
+    const binding = createApp({}).runWithContext(
+      () => scope.run(() => useStorageFile(() => source.value))!
+    )
+    try {
+      const upload = binding.upload(new Uint8Array([1, 2, 3]))
+      source.value = storageRef('next.jpg')
+      await nextTick()
+      expect(binding.uploadTask.value).toBeNull()
+      await upload
+      expect(binding.snapshot.value).toBeNull()
+      expect(binding.metadata.value).toBeNull()
+    } finally {
+      scope.stop()
+    }
+  })
 
   it('resolves empty metadata when no file is selected', async () => {
     const binding = createApp({}).runWithContext(() =>

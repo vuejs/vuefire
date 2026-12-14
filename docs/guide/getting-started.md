@@ -115,17 +115,18 @@ const db = useFirestore()
 
 #### Vue 2
 
-VueFire only supports Vue 2.7 and it also requires you to use `createApp()` from `vue-demi` to keep the API the same in both versions, Vue 2 and Vue 3. Here is the same example as above but simplified for Vue 2:
+For Vue 2.7, use `createApp()` from `vue-demi` and call `VueFire` directly on the returned app. In Vue 2, `app.use()` delegates to the global `Vue.use()` and loses the individual app's injection context. This can cause a named Firebase app to fall back to the default app.
 
-```ts{1}
-import { createApp } from 'vue-demi'
+```ts{1,8-9}
+import { createApp, h } from 'vue-demi'
 import { VueFire } from 'vuefire'
 import App from './App.vue'
 // the file we created above with `database`, `firestore` and other exports
 import { firebaseApp } from './firebase'
 
-const app = createApp(App)
-app.use(VueFire, { firebaseApp })
+// Vue 2 makes provided values available to children of the root.
+const app = createApp({ render: () => h(App) })
+VueFire(app, { firebaseApp })
 app.mount('#app')
 ```
 

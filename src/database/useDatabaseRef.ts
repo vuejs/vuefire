@@ -1,7 +1,5 @@
 import type { DatabaseReference, Query } from 'firebase/database'
 import {
-  MaybeRefOrGetter,
-  toValue,
   ref,
   shallowRef,
   ShallowRef,
@@ -13,16 +11,18 @@ import {
   getCurrentInstance,
   onServerPrefetch,
 } from 'vue-demi'
-import { useFirebaseApp } from '../app'
+import { useFirebaseApp, _getCurrentVueApp } from '../app'
 import {
   _Nullable,
+  MaybeRefOrGetter,
+  toValue,
   UnbindWithReset,
   checkWrittenTarget,
   useIsSSR,
   noop,
   ResetOption,
 } from '../shared'
-import { getInitialValue } from '../ssr/initialState'
+import { getInitialValue, getInitialValueTarget } from '../ssr/initialState'
 import { addPendingPromise } from '../ssr/plugin'
 import {
   bindAsArray,
@@ -37,6 +37,16 @@ import { _RefDatabase } from './utils'
  */
 export interface UseDatabaseRefOptions<DataT = unknown>
   extends _DatabaseRefOptions<DataT> {}
+
+// get() rejects with the server's message only, without the code that
+// cancelled listeners have.
+function isAccessDenied(error: unknown): error is Error {
+  return (
+    error instanceof Error &&
+    (('code' in error && error.code === 'PERMISSION_DENIED') ||
+      /^permission[ _]denied\b/i.test(error.message))
+  )
+}
 
 export function _useDatabaseRef(
   reference: MaybeRefOrGetter<_Nullable<DatabaseReference | Query>>,
@@ -66,11 +76,14 @@ export function _useDatabaseRef(
   }
 
   // set the initial value from SSR even if the ref comes from outside
+  const firebaseApp = useFirebaseApp()
+  const vueApp = _getCurrentVueApp()
   const initialValue = getInitialValue(
     initialSourceValue,
     options.ssrKey,
     data.value,
-    useFirebaseApp()
+    firebaseApp,
+    vueApp
   )
   data.value = initialValue
 
@@ -86,10 +99,13 @@ export function _useDatabaseRef(
   // force the type since its value is set right after and undefined isn't possible
   const promise = shallowRef() as ShallowRef<Promise<unknown | null>>
   const hasCurrentScope = getCurrentScope()
-  let removePendingPromise = noop
+  let removePendingPromise: ReturnType<typeof addPendingPromise> = noop
 
   function bindDatabaseRef() {
     const referenceValue = toValue(reference)
+    const register = options.once || !promise.value
+    if (options.once) removePendingPromise()
+    error.value = undefined
 
     const newPromise = new Promise<unknown | null>((resolve, reject) => {
       unbind(options.reset)
@@ -104,16 +120,45 @@ export function _useDatabaseRef(
       // this way we ensure, all subsequent calls to bindDatabaseRef will set pending to true
       shouldStartAsPending = true
 
-      if (Array.isArray(data.value)) {
-        unbind = bindAsArray(
-          data as Ref<any>,
+      let active = true
+      // A live subscription can lose access after the initial promise resolved.
+      function onError(reason: unknown) {
+        reject(reason)
+        if (!active || !isAccessDenied(reason)) return
+        // Clearing reactive state can synchronously stop this binding, which
+        // would restore an earlier read. Discard those first.
+        removePendingPromise('denied')
+        const target = getInitialValueTarget(
           referenceValue,
-          resolve,
-          reject,
-          options
+          options.ssrKey,
+          firebaseApp,
+          vueApp
         )
-      } else {
-        unbind = bindAsObject(data, referenceValue, resolve, reject, options)
+        if (target) delete target.initialState[target.key]
+        data.value = isList ? [] : null
+        error.value = reason
+        // A synchronous cancellation can run before the SDK returns its unsubscribe handle.
+        queueMicrotask(() => {
+          if (active) {
+            unbind(false)
+            unbind = noop
+          }
+        })
+      }
+      const unsubscribe = Array.isArray(data.value)
+        ? bindAsArray(
+            data as Ref<any>,
+            referenceValue,
+            resolve,
+            onError,
+            options
+          )
+        : bindAsObject(data, referenceValue, resolve, onError, options)
+      unbind = (reset) => {
+        active = false
+        unsubscribe(reset)
+        // Release callers awaiting the old promise without publishing stale data.
+        if (options.once) resolve(isList ? [] : null)
       }
     })
       .catch((reason) => {
@@ -129,6 +174,16 @@ export function _useDatabaseRef(
         }
       })
 
+    if (register && referenceValue) {
+      removePendingPromise = addPendingPromise(
+        newPromise,
+        referenceValue,
+        options.ssrKey,
+        firebaseApp,
+        vueApp
+      )
+    }
+
     // we set the promise here to ensure that pending is set right after if the user awaits the promise
     promise.value = newPromise
   }
@@ -138,15 +193,6 @@ export function _useDatabaseRef(
     stopWatcher = watch(reference, bindDatabaseRef)
   }
   bindDatabaseRef()
-
-  // only add the first promise to the pending ones
-  if (initialSourceValue) {
-    removePendingPromise = addPendingPromise(
-      promise.value,
-      initialSourceValue,
-      options.ssrKey
-    )
-  }
 
   if (hasCurrentScope) {
     onScopeDispose(stop)

@@ -1,5 +1,6 @@
 {
   "private": true,
+  "type": "module",
   "scripts": {
     "build": "nuxt build",
     "dev": "nuxt dev",
@@ -9,7 +10,7 @@
   },
   "devDependencies": {
     "@nuxt/devtools": "^3.4.4",
-    "nuxt": "^3.21.11"
+    "nuxt": "^4.7.1"
   },
   "dependencies": {
     "@firebase/app-types": "^0.9.6",

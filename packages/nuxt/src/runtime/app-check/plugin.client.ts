@@ -30,11 +30,9 @@ export default defineNuxtPlugin((nuxtApp) => {
         Promise.reject(
           process.env.NODE_ENV !== 'production'
             ? new Error(
-                `[nuxt-vuefire]: Unknown Provider "${
-                  // @ts-expect-error: options.provider is never here
-                  options.provider
-                }".`
-                // eslint-disable-next-line indent
+                `[nuxt-vuefire]: Unknown Provider "${String(
+                  (options as { provider?: unknown }).provider
+                )}".`
               )
             : new Error('app-check/invalid-provider')
         ),

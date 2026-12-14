@@ -53,10 +53,11 @@ export function VueFireAppCheckServer(
     provider: new CustomProvider({
       getToken: () => {
         // FIXME: without this there is an infinite loop
-        if (currentToken) {
+        if (currentToken && currentToken.expireTimeMillis > Date.now()) {
           logger.debug('Using cached AppCheck token on server.')
           return Promise.resolve(currentToken)
         }
+        currentToken = undefined
         logger.debug('Getting Admin AppCheck')
         const adminAppCheck = getAdminAppCheck(adminApp)
         // NOTE: appId is checked on the module
@@ -64,28 +65,20 @@ export function VueFireAppCheckServer(
 
         return adminAppCheck
           .createToken(firebaseApp.options.appId!, { ttlMillis })
-          .then(({ token, ttlMillis: expireTimeMillis }) => {
+          .then(({ token, ttlMillis: tokenTtlMillis }) => {
             logger.debug(
-              `Got AppCheck token from the server, expires in ${expireTimeMillis}ms.`
+              `Got AppCheck token from the server, expires in ${tokenTtlMillis}ms.`
             )
-            // expire the token after the ttl
-            // TODO: verify this is okay
-            setTimeout(() => {
-              currentToken = undefined
-            }, expireTimeMillis)
-
             currentToken = {
               token,
-              expireTimeMillis,
+              expireTimeMillis: Date.now() + tokenTtlMillis,
             }
             return currentToken
           })
-          .catch((reason) => {
-            logger.error(
-              'Error getting AppCheck token from the server:',
-              reason
+          .catch(() => {
+            throw new Error(
+              '[VueFire] Failed to create a server App Check token.'
             )
-            throw reason
           })
       },
     }),

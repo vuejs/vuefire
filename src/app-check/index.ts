@@ -54,12 +54,13 @@ export function VueFireAppCheck(options: VueFireAppCheckOptions) {
     const token = getGlobalScope(firebaseApp, app).run(() => ref<string>())!
     app.provide(AppCheckTokenInjectSymbol, token)
 
-    if (options.debug) {
+    const { debug, ...appCheckOptions } = options
+    if (process.env.NODE_ENV !== 'production' && debug) {
       // @ts-expect-error: local override
-      self.FIREBASE_APPCHECK_DEBUG_TOKEN = options.debug
+      self.FIREBASE_APPCHECK_DEBUG_TOKEN = debug
     }
 
-    const appCheck = initializeAppCheck(firebaseApp, options)
+    const appCheck = initializeAppCheck(firebaseApp, appCheckOptions)
     onTokenChanged(appCheck, (newToken) => {
       token.value = newToken.token
     })

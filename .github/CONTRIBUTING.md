@@ -8,6 +8,7 @@ We accept contributions via Pull Requests on [GitHub](https://github.com/vuejs/v
 
 - Use Node 24, Java 21 (for the Firebase Emulators), and the `pnpm` version pinned in `package.json` (`corepack enable`).
 - Install dependencies with `pnpm install --frozen-lockfile` (`firebase-tools` is included as a local dev dependency).
+- Install Google Chrome for the Nuxt session test. Playwright launches it headlessly with a temporary profile and connects to the local Auth emulator.
 
 ## Pull Requests
 

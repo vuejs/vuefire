@@ -1,11 +1,14 @@
 import type { FirebaseApp } from 'firebase/app'
 import { DatabaseReference, Query as DatabaseQuery } from 'firebase/database'
 import { StorageReference } from 'firebase/storage'
+import type { App } from 'vue-demi'
+import { getSSRScope } from './scope'
 import {
   isDatabaseReference,
   isFirestoreDataReference,
   isFirestoreQuery,
   isStorageReference,
+  isUnsafeKey,
   _FirestoreDataSource,
   _Nullable,
 } from '../shared'
@@ -24,28 +27,29 @@ export interface SSRStore {
 }
 
 // @internal
-export const _initialStatesMap = new WeakMap<FirebaseApp, SSRStore>()
+export const _initialStatesMap = new WeakMap<App | FirebaseApp, SSRStore>()
 
 /**
  * Allows getting the initial state set during SSR on the client.
  *
- * @param initialState - the initial state to set for the firebase app during SSR. Pass undefined to not set it
+ * @param initialState - the initial state to set for the app during SSR. Pass undefined to not set it
  * @param firebaseApp - the firebase app to get the initial state for
- * @returns the initial states for the current firebaseApp
+ * @param app - optional Vue app instance to isolate SSR state per request
+ * @returns the initial states for the current app
  */
 export function useSSRInitialState(
   initialState: SSRStore | undefined,
-  firebaseApp: FirebaseApp
+  firebaseApp: FirebaseApp,
+  app?: App
 ): SSRStore {
-  // get initial state based on the current firebase app
-  if (!_initialStatesMap.has(firebaseApp)) {
-    _initialStatesMap.set(
-      firebaseApp,
-      initialState || { f: {}, r: {}, s: {}, u: {} }
-    )
+  const key = getSSRScope(firebaseApp, app)
+  if (initialState) {
+    _initialStatesMap.set(key, initialState)
+  } else if (!_initialStatesMap.has(key)) {
+    _initialStatesMap.set(key, { f: {}, r: {}, s: {}, u: {} })
   }
 
-  return _initialStatesMap.get(firebaseApp)!
+  return _initialStatesMap.get(key)!
 }
 
 export function getInitialValue(
@@ -54,7 +58,8 @@ export function getInitialValue(
   >,
   ssrKey: string | undefined,
   fallbackValue: unknown,
-  firebaseApp: FirebaseApp
+  firebaseApp: FirebaseApp,
+  app?: App
 ) {
   if (!dataSource) return fallbackValue
 
@@ -62,13 +67,17 @@ export function getInitialValue(
   if (!sourceType) return fallbackValue
 
   const initialState: Record<string, unknown> =
-    useSSRInitialState(undefined, firebaseApp)[sourceType] || {}
+    useSSRInitialState(undefined, firebaseApp, app)[sourceType] || {}
   const key = ssrKey || path
 
   // TODO: warn for queries on the client if there are other keys and this is during hydration
 
   // returns the fallback value if no key, otherwise initial state
-  return key && key in initialState ? initialState[key] : fallbackValue
+  return key &&
+    !isUnsafeKey(key) &&
+    Object.prototype.hasOwnProperty.call(initialState, key)
+    ? initialState[key]
+    : fallbackValue
 }
 
 export function getInitialValueTarget(
@@ -76,7 +85,8 @@ export function getInitialValueTarget(
     _FirestoreDataSource | DatabaseReference | DatabaseQuery | StorageReference
   >,
   ssrKey: string | undefined | null,
-  firebaseApp: FirebaseApp
+  firebaseApp: FirebaseApp,
+  app?: App
 ) {
   if (!dataSource) return
 
@@ -85,11 +95,12 @@ export function getInitialValueTarget(
 
   const initialState: Record<string, unknown> = useSSRInitialState(
     undefined,
-    firebaseApp
+    firebaseApp,
+    app
   )[sourceType]
   const key = ssrKey || path
 
-  if (key) {
+  if (key && !isUnsafeKey(key)) {
     // Match the separate Firestore, RTDB and Storage hydration stores.
     const id = `${sourceType}:${key}`
     return { id, key, initialState }

@@ -47,6 +47,37 @@ describe('SSR pending promises', () => {
     expect(getInitialValue(document, key, null, app)).toBe('first')
   })
 
+  it('removes pending fallbacks on denial even if a later read stops', async () => {
+    const key = 'denied'
+    let finish!: (value: string) => void
+    const earlier = new Promise<string>((resolve) => {
+      finish = resolve
+    })
+    addPendingPromise(earlier, document, key, app)
+    const deny = addPendingPromise(Promise.resolve(null), document, key, app)
+    const stopNewer = addPendingPromise(
+      Promise.resolve('newer'),
+      document,
+      key,
+      app
+    )
+    deny('denied')
+    stopNewer()
+    finish('previous')
+    await earlier
+    expect(getInitialValue(document, key, null, app)).toBeNull()
+    await expect(usePendingPromises(app)).resolves.toEqual([])
+  })
+
+  it('keeps newer registrations when an earlier read is denied', async () => {
+    const key = 'allowed'
+    const deny = addPendingPromise(Promise.resolve(null), document, key, app)
+    addPendingPromise(Promise.resolve('newer'), document, key, app)
+    deny('denied')
+    await expect(usePendingPromises(app)).resolves.toEqual([[key, 'newer']])
+    expect(getInitialValue(document, key, null, app)).toBe('newer')
+  })
+
   it('does not replace a successful newer read when its binding stops', async () => {
     const key = 'latest'
     const stopFirst = addPendingPromise(

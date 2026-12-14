@@ -1,6 +1,7 @@
 import { type FirebaseApp, initializeApp } from 'firebase/app'
 import { type User } from 'firebase/auth'
 import { type DecodedIdToken } from 'firebase-admin/auth'
+import { _stopGlobalScope } from 'vuefire/server'
 import { logger } from '../logging'
 import { DECODED_ID_TOKEN_SYMBOL } from '../constants'
 import { appCache } from './lru-cache'
@@ -50,6 +51,10 @@ export default defineNuxtPlugin((nuxtApp) => {
     // anonymous session, just create a new app
     logger.debug('🥸 anonymous session')
   }
+
+  nuxtApp.hook('app:rendered', () => {
+    _stopGlobalScope(nuxtApp.vueApp)
+  })
 
   return {
     provide: {

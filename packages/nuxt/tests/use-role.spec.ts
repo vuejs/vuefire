@@ -3,6 +3,13 @@ import type { Nuxt } from '@nuxt/schema'
 import { afterEach, describe, expect, it, vi } from 'vitest'
 import setup from '../src/module'
 
+const log = vi.hoisted(() => vi.fn())
+vi.mock('consola', () => ({
+  consola: {
+    withTag: () => ({ debug: log, warn: log, info: log, error: log }),
+  },
+}))
+
 vi.mock('@nuxt/kit', () => ({
   defineNuxtModule: (definition: { setup: unknown }) => definition.setup,
   createResolver: () => ({ resolve: (...parts: string[]) => parts.join('/') }),
@@ -20,6 +27,43 @@ afterEach(() => {
 })
 
 describe('App Hosting credentials', () => {
+  it.each([
+    ['production', undefined, false],
+    ['production', true, false],
+    ['production', 'inline-debug-value', false],
+    ['development', false, false],
+    ['development', true, 'private-debug-value'],
+  ] as const)(
+    'protects App Check credentials in %s with debug=%s',
+    async (env, debug, expected) => {
+      vi.stubEnv('NODE_ENV', env)
+      vi.stubEnv('FIREBASE_APPCHECK_DEBUG_TOKEN', 'private-debug-value')
+      vi.stubEnv('VUEFIRE_APPCHECK_DEBUG', 'true')
+      const runtimeConfig = { public: {} }
+      const appCheck = { provider: 'ReCaptchaV3' as const, key: 'demo', debug }
+      await setup(
+        { config: { projectId: 'demo-vuefire' }, appCheck, emulators: false },
+        {
+          options: {
+            ssr: false,
+            runtimeConfig,
+            rootDir: '/app',
+            build: { transpile: [] },
+          },
+        } as unknown as Nuxt
+      )
+      expect(appCheck.debug).toBe(debug)
+      expect(runtimeConfig.public).toHaveProperty(
+        'vuefire.appCheck.debug',
+        expected
+      )
+      expect(JSON.stringify(log.mock.calls)).not.toContain('debug-value')
+      if (env === 'production')
+        expect(JSON.stringify(runtimeConfig.public)).not.toContain(
+          'debug-value'
+        )
+    }
+  )
   it.each([undefined, 'account.json'])(
     'requires explicit credentials for App Check on emulators (%s)',
     async (credentials) => {
@@ -77,6 +121,8 @@ describe('App Hosting credentials', () => {
       vi.stubEnv('GOOGLE_APPLICATION_CREDENTIALS', credentials)
       vi.stubEnv('FIREBASE_APPCHECK_DEBUG_TOKEN', undefined)
       const runtimeConfig = { public: {} }
+      const original = vi.fn((_id: string) => 'namespace')
+      const nitro = { commonJS: { requireReturnsDefault: original } }
       await setup(
         {
           config: { projectId: 'demo-vuefire' },
@@ -88,6 +134,7 @@ describe('App Hosting credentials', () => {
         {
           options: {
             ssr: true,
+            nitro,
             runtimeConfig,
             rootDir: '/app',
             build: { transpile: [] },
@@ -105,7 +152,15 @@ describe('App Hosting credentials', () => {
         },
         plugins: [
           expect.objectContaining({ name: 'nuxt-vuefire:firebase-admin-cjs' }),
+          expect.objectContaining({
+            name: 'nuxt-vuefire:firebase-admin-externals',
+          }),
         ],
+      })
+      expect(nitro).toMatchObject({
+        externals: {
+          external: expect.arrayContaining(['firebase-admin', 'jsonwebtoken']),
+        },
       })
 
       const plugins = vi
@@ -119,9 +174,27 @@ describe('App Hosting credentials', () => {
         expect(plugins.some((plugin) => plugin.endsWith(path))).toBe(enabled)
       }
       expect(addServerHandler).toHaveBeenCalledTimes(enabled ? 1 : 0)
+      const resolve = nitro.commonJS.requireReturnsDefault
+      expect(resolve('jsonwebtoken')).toBe(enabled ? 'preferred' : 'namespace')
+      expect(resolve('other-module')).toBe('namespace')
+      expect(original).toHaveBeenCalledWith('other-module')
       expect(runtimeConfig.public).not.toHaveProperty('vuefire.useRole')
       if (!credentials)
         expect(process.env.GOOGLE_APPLICATION_CREDENTIALS).toBe(credentials)
     }
   )
+})
+
+// Linked packages are always bundled, so the fixtures cannot load a second copy of Vue.
+it('bundles VueFire to share the Vue instance of the app', async () => {
+  const transpile: string[] = []
+  await setup({ config: { projectId: 'demo-vuefire' }, emulators: false }, {
+    options: {
+      ssr: true,
+      runtimeConfig: { public: {} },
+      rootDir: '/app',
+      build: { transpile },
+    },
+  } as unknown as Nuxt)
+  expect(transpile).toEqual(expect.arrayContaining(['vuefire', 'vue-demi']))
 })

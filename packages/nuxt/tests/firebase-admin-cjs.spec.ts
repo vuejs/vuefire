@@ -1,5 +1,9 @@
+import { build } from 'vite'
 import { describe, expect, it } from 'vitest'
-import { firebaseAdminCjsPlugin } from '../src/module/firebase-admin-cjs'
+import {
+  firebaseAdminCjsPlugin,
+  firebaseAdminExternalsPlugin,
+} from '../src/module/firebase-admin-cjs'
 
 const wrapperId = '/project/node_modules/firebase-admin/lib/esm/app/index.js'
 const wrapper = `import mod from "../../app/index.js";
@@ -55,3 +59,67 @@ describe('firebaseAdminCjsPlugin', () => {
     expect(firebaseAdminCjsPlugin().apply).toBe('serve')
   })
 })
+
+describe('firebaseAdminExternalsPlugin', () => {
+  it('only applies to production builds', () => {
+    expect(firebaseAdminExternalsPlugin().apply).toBe('build')
+  })
+
+  it.each([
+    ['a function', (id: string) => id === 'user-external'],
+    ['an array', ['user-external']],
+  ])('keeps the externals of a project that sets %s', async (_, external) => {
+    const imports = await bundle(true, external)
+    expect(imports.sort()).toEqual([
+      'firebase-admin',
+      'firebase-admin/app',
+      'jsonwebtoken',
+      'user-external',
+    ])
+  })
+
+  it('leaves the client build alone', async () => {
+    expect(await bundle(false, ['user-external'])).toEqual(['user-external'])
+  })
+})
+
+/** Builds an entry and returns the imports that stay external. */
+async function bundle(
+  ssr: boolean,
+  external: string[] | ((id: string) => boolean)
+) {
+  const entry = 'virtual:entry'
+  const result = await build({
+    configFile: false,
+    logLevel: 'silent',
+    plugins: [
+      firebaseAdminExternalsPlugin(),
+      {
+        name: 'fixture',
+        enforce: 'pre',
+        resolveId: (id) => (id === 'user-external' ? null : '\0' + id),
+        load: (id) =>
+          id === '\0' + entry
+            ? `export * as admin from 'firebase-admin'
+export * as app from 'firebase-admin/app'
+export * as jwt from 'jsonwebtoken'
+export * as other from 'firebase-admin-other'
+export * as user from 'user-external'`
+            : 'export default 1',
+      },
+    ],
+    build: {
+      ssr,
+      write: false,
+      rollupOptions: {
+        input: entry,
+        external,
+        preserveEntrySignatures: 'strict',
+      },
+    },
+  })
+  const { output } = (Array.isArray(result) ? result[0] : result) as {
+    output: [{ imports: string[] }]
+  }
+  return output[0].imports
+}

@@ -23,6 +23,20 @@ export function ensureAdminApp(
   firebaseAdminOptions?: Omit<AppOptions, 'credential'>,
   name = FIREBASE_ADMIN_APP_NAME
 ) {
+  try {
+    return getOrInitializeAdminApp(firebaseAdminOptions, name)
+  } catch {
+    // JSON parser and SDK exceptions can contain credential material or file paths.
+    throw new Error(
+      '[VueFire] Firebase Admin initialization failed. Check the service account credentials and FIREBASE_CONFIG.'
+    )
+  }
+}
+
+function getOrInitializeAdminApp(
+  firebaseAdminOptions: Omit<AppOptions, 'credential'> | undefined,
+  name: string
+) {
   // only initialize the admin sdk once
   logger.debug(`Checking if admin app "${name}" exists...`)
 

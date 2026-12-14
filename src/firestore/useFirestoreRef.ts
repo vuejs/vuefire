@@ -7,8 +7,6 @@ import type {
   FirestoreDataConverter,
 } from 'firebase/firestore'
 import {
-  MaybeRefOrGetter,
-  toValue,
   ref,
   shallowRef,
   ShallowRef,
@@ -19,9 +17,11 @@ import {
   onServerPrefetch,
   onScopeDispose,
 } from 'vue-demi'
-import { useFirebaseApp } from '../app'
+import { useFirebaseApp, _getCurrentVueApp } from '../app'
 import {
   _Nullable,
+  MaybeRefOrGetter,
+  toValue,
   UnbindWithReset,
   noop,
   checkWrittenTarget,
@@ -33,12 +33,13 @@ import {
   _RefWithState,
   _Simplify,
 } from '../shared'
-import { getInitialValue } from '../ssr/initialState'
+import { getInitialValue, getInitialValueTarget } from '../ssr/initialState'
 import { addPendingPromise } from '../ssr/plugin'
 import {
   bindCollection,
   bindDocument,
   firestoreOptionsDefaults,
+  isAccessDenied,
   FirestoreRefOptions,
   _FirestoreRefOptionsWithDefaults,
 } from './bind'
@@ -88,11 +89,13 @@ export function _useFirestoreRef(
 
   // set the initial value from SSR even if the ref comes from outside
   const firebaseApp = useFirebaseApp()
+  const vueApp = _getCurrentVueApp()
   const initialValue = getInitialValue(
     initialSourceValue,
     options.ssrKey,
     NO_INITIAL_VALUE,
-    firebaseApp
+    firebaseApp,
+    vueApp
   )
 
   const hasInitialValue = initialValue !== NO_INITIAL_VALUE
@@ -108,12 +111,13 @@ export function _useFirestoreRef(
   // force the type since its value is set right after and undefined isn't possible
   const promise = shallowRef() as ShallowRef<Promise<unknown | null>>
   const hasCurrentScope = getCurrentScope()
-  let removePendingPromise = noop
+  let removePendingPromise: ReturnType<typeof addPendingPromise> = noop
 
   function bindFirestoreRef() {
     const source = toValue(docOrCollectionRef)
     const register = options.once || !promise.value
     if (options.once) removePendingPromise()
+    error.value = undefined
 
     const newPromise = new Promise<unknown | null>((resolve, reject) => {
       // stop the previous subscription
@@ -139,6 +143,24 @@ export function _useFirestoreRef(
         )
       }
 
+      // A live subscription can lose access after the initial promise resolved.
+      function onError(reason: FirestoreError) {
+        reject(reason)
+        if (isAccessDenied(reason)) {
+          // Clearing reactive state can synchronously stop this binding, which
+          // would restore an earlier read. Discard those first.
+          removePendingPromise('denied')
+          const target = getInitialValueTarget(
+            source,
+            options.ssrKey,
+            firebaseApp,
+            vueApp
+          )
+          if (target) delete target.initialState[target.key]
+        }
+        error.value = reason
+      }
+
       const isDocument = isDocumentRef(docRefValue)
       const unsubscribe = (isDocument ? bindDocument : bindCollection)(
         // @ts-expect-error: cannot type with the ternary
@@ -146,7 +168,7 @@ export function _useFirestoreRef(
         docRefValue,
         ops,
         resolve,
-        reject,
+        onError,
         options
       )
       unbind = (reset) => {
@@ -174,7 +196,8 @@ export function _useFirestoreRef(
         newPromise,
         source,
         options.ssrKey,
-        firebaseApp
+        firebaseApp,
+        vueApp
       )
     }
 

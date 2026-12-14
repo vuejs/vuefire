@@ -1,12 +1,26 @@
 import { fileURLToPath } from 'node:url'
-import { describe, it, expect } from 'vitest'
+import { afterAll, describe, it, expect, vi } from 'vitest'
+import { initializeApp, deleteApp } from 'firebase-admin/app'
+import { getAuth } from 'firebase-admin/auth'
+import { chromium } from 'playwright-core'
 import { setup, $fetch, url } from '@nuxt/test-utils/e2e'
 
 describe('ssr', async () => {
+  vi.stubEnv('VUEFIRE_EMULATORS', 'true')
+  vi.stubEnv('GOOGLE_APPLICATION_CREDENTIALS', undefined)
+  vi.stubEnv('FIREBASE_PRIVATE_KEY', undefined)
+  vi.stubEnv('FIREBASE_AUTH_EMULATOR_HOST', '127.0.0.1:9099')
+  const admin = initializeApp({ projectId: 'demo-vuefire' }, 'session-tests')
+  afterAll(async () => {
+    await deleteApp(admin)
+    vi.unstubAllEnvs()
+  })
   await setup({
     rootDir: fileURLToPath(new URL('./fixtures/basic', import.meta.url)),
     browser: false,
     env: {
+      GOOGLE_APPLICATION_CREDENTIALS: '',
+      FIREBASE_PRIVATE_KEY: '',
       FIREBASE_AUTH_EMULATOR_HOST: '127.0.0.1:9099',
       FIREBASE_CONFIG: JSON.stringify({ projectId: 'demo-vuefire' }),
     },
@@ -19,7 +33,77 @@ describe('ssr', async () => {
     expect(html).toContain('AQID')
   })
 
-  it('mints a session from the Auth emulator and clears it on rejection and logout', async () => {
+  it('isolates anonymous SSR payloads across requests', async () => {
+    const first = await $fetch<string>('/?leak=visitor-a-only-token')
+    expect(first).toContain('visitor-a-only-token')
+
+    const second = await $fetch<string>('/')
+    expect(second).not.toContain('visitor-a-only-token')
+  })
+
+  it('rejects cross-site and non-JSON CSRF attempts on POST /api/__session', async () => {
+    const formPost = await fetch(url('/api/__session'), {
+      method: 'POST',
+      headers: { 'content-type': 'application/x-www-form-urlencoded' },
+      body: 'token=attacker-token',
+    })
+    expect(formPost.status).toBe(403)
+    expect(formPost.headers.get('set-cookie')).toBeNull()
+
+    const textPost = await fetch(url('/api/__session'), {
+      method: 'POST',
+      headers: { 'content-type': 'text/plain' },
+      body: JSON.stringify({ token: 'attacker-token' }),
+    })
+    expect(textPost.status).toBe(403)
+    expect(textPost.headers.get('set-cookie')).toBeNull()
+
+    const crossOrigin = await fetch(url('/api/__session'), {
+      method: 'POST',
+      headers: {
+        'content-type': 'application/json',
+        origin: 'https://evil.example',
+      },
+      body: JSON.stringify({ token: 'attacker-token' }),
+    })
+    expect(crossOrigin.status).toBe(403)
+    expect(crossOrigin.headers.get('set-cookie')).toBeNull()
+
+    const nullOrigin = await fetch(url('/api/__session'), {
+      method: 'POST',
+      headers: {
+        'content-type': 'application/json',
+        origin: 'null',
+      },
+      body: JSON.stringify({ token: 'attacker-token' }),
+    })
+    expect(nullOrigin.status).toBe(403)
+    expect(nullOrigin.headers.get('set-cookie')).toBeNull()
+
+    const crossSiteFetch = await fetch(url('/api/__session'), {
+      method: 'POST',
+      headers: {
+        'content-type': 'application/json',
+        'sec-fetch-site': 'cross-site',
+      },
+      body: JSON.stringify({ token: 'attacker-token' }),
+    })
+    expect(crossSiteFetch.status).toBe(403)
+    expect(crossSiteFetch.headers.get('set-cookie')).toBeNull()
+
+    const crossReferer = await fetch(url('/api/__session'), {
+      method: 'POST',
+      headers: {
+        'content-type': 'application/json',
+        referer: 'https://evil.example/page',
+      },
+      body: JSON.stringify({ token: 'attacker-token' }),
+    })
+    expect(crossReferer.status).toBe(403)
+    expect(crossReferer.headers.get('set-cookie')).toBeNull()
+  })
+
+  async function createSession() {
     const signup = await fetch(
       'http://127.0.0.1:9099/identitytoolkit.googleapis.com/v1/accounts:signUp?key=demo-key',
       {
@@ -29,13 +113,19 @@ describe('ssr', async () => {
       }
     )
     expect(signup.ok).toBe(true)
-    const { idToken } = await signup.json()
+    const { idToken, localId: uid } = await signup.json()
     expect(idToken).toBeTypeOf('string')
 
+    const origin = new URL(url('/')).origin
     const post = (token?: string) =>
       fetch(url('/api/__session'), {
         method: 'POST',
-        headers: { 'content-type': 'application/json' },
+        headers: {
+          'content-type': 'application/json',
+          origin,
+          'sec-fetch-site': 'same-origin',
+          'x-requested-with': 'XMLHttpRequest',
+        },
         body: JSON.stringify({ token }),
       })
     const session = await post(idToken)
@@ -45,6 +135,135 @@ describe('ssr', async () => {
     expect(cookie).toContain('Max-Age=432000')
     expect(cookie).toContain('HttpOnly')
     expect(cookie).toContain('Secure')
+    return { uid, idToken, cookie: cookie!.split(';')[0], post }
+  }
+
+  async function render(cookie?: string) {
+    const response = await fetch(url('/'), {
+      headers: cookie ? { cookie } : {},
+    })
+    expect(response.status).toBe(200)
+    const html = await response.text()
+    expect(html).not.toContain('stsTokenManager')
+    expect(html).not.toContain('refreshToken')
+    return { html, cache: response.headers.get('cache-control') }
+  }
+
+  it('isolates concurrent authenticated and anonymous SSR requests', async () => {
+    const [a, b] = await Promise.all([createSession(), createSession()])
+    const [first, second, guest] = await Promise.all([
+      render(a.cookie),
+      render(b.cookie),
+      render(),
+    ])
+    expect(first.html).toContain('>' + a.uid + '</div>')
+    expect(first.html).not.toContain(b.uid)
+    expect(second.html).toContain('>' + b.uid + '</div>')
+    expect(second.html).not.toContain(a.uid)
+    expect(first.cache).toContain('no-store')
+    expect(second.cache).toContain('no-store')
+    expect(guest.html).toContain('>anon</div>')
+    expect(guest.html).not.toContain(a.uid)
+    expect(guest.html).not.toContain(b.uid)
+  })
+
+  it.each(['disabled', 'deleted', 'revoked'])(
+    'rejects an existing session after the account is %s',
+    async (action) => {
+      const { uid, cookie } = await createSession()
+      expect((await render(cookie)).html).toContain('>' + uid + '</div>')
+      expect(process.env.FIREBASE_AUTH_EMULATOR_HOST).toBe('127.0.0.1:9099')
+      const auth = getAuth(admin)
+      if (action === 'disabled') await auth.updateUser(uid, { disabled: true })
+      if (action === 'deleted') await auth.deleteUser(uid)
+      if (action === 'revoked') {
+        // Firebase's auth_time and revocation timestamps use whole seconds.
+        await new Promise((resolve) => setTimeout(resolve, 1050))
+        await auth.revokeRefreshTokens(uid)
+      }
+      const guest = await render(cookie)
+      expect(guest.html).toContain('>anon</div>')
+      expect(guest.html).not.toContain(uid)
+    }
+  )
+
+  it('hydrates a signed-in user and clears the browser and SSR session on logout', async () => {
+    const browser = await chromium.launch({ channel: 'chrome' })
+    try {
+      const page = await browser.newPage()
+      page.setDefaultTimeout(8000)
+      await page.route('**/*', (route) => {
+        const { origin } = new URL(route.request().url())
+        return origin === new URL(url('/')).origin ||
+          origin === 'http://127.0.0.1:9099'
+          ? route.continue()
+          : route.abort()
+      })
+      const errors: string[] = []
+      page.on('pageerror', (error) => errors.push(error.name))
+      page.on('console', (message) => {
+        if (/hydration.*mismatch/i.test(message.text()))
+          errors.push('hydration mismatch')
+      })
+      const session = (status: number) =>
+        page.waitForResponse(
+          (response) =>
+            response.url() === url('/api/__session') &&
+            response.status() === status
+        )
+      const sessionCookie = async () =>
+        (await page.context().cookies()).find(
+          (cookie) => cookie.name === '__session'
+        )
+      const signIn = page.getByRole('button', { name: 'Sign in' })
+      const signOut = page.getByRole('button', { name: 'Sign out' })
+      const identity = page.locator('[data-uid]')
+      await Promise.all([session(204), page.goto(url('/'))])
+      await Promise.all([session(201), signIn.click()])
+      await expect.poll(() => identity.textContent()).not.toBe('anon')
+      const uid = await identity.textContent()
+      expect(uid).toBeTruthy()
+      expect(await sessionCookie()).toMatchObject({
+        httpOnly: true,
+        secure: true,
+      })
+
+      const [response] = await Promise.all([page.reload(), session(201)])
+      const html = await response!.text()
+      expect(html).toContain('>' + uid + '</div>')
+      expect(html).not.toMatch(/stsTokenManager|refreshToken/)
+      await signOut.waitFor()
+      expect(await identity.textContent()).toBe(uid)
+      await Promise.all([session(204), signOut.click()])
+      await expect.poll(() => identity.textContent()).toBe('anon')
+      expect(await sessionCookie()).toBeUndefined()
+      const guest = await page.reload()
+      expect(await guest!.text()).not.toContain(uid!)
+      await signIn.waitFor()
+      expect(await identity.textContent()).toBe('anon')
+      expect(errors).toEqual([])
+    } finally {
+      await browser.close()
+    }
+  }, 30000)
+
+  it('mints a session from the Auth emulator and clears it on rejection and logout', async () => {
+    const { idToken, post } = await createSession()
+
+    // Revocation checks also look up the user, who may have been deleted
+    // since the client obtained its ID token.
+    const removed = await fetch(
+      'http://127.0.0.1:9099/identitytoolkit.googleapis.com/v1/accounts:delete?key=demo-key',
+      {
+        method: 'POST',
+        headers: { 'content-type': 'application/json' },
+        body: JSON.stringify({ idToken }),
+      }
+    )
+    expect(removed.ok).toBe(true)
+    const deletedUser = await post(idToken)
+    expect(deletedUser.status).toBe(401)
+    expect(deletedUser.headers.get('set-cookie')).toContain('Max-Age=0')
 
     const rejected = await post('invalid')
     expect(rejected.status).toBe(401)

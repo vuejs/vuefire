@@ -1,10 +1,11 @@
-import { signInWithCustomToken, getAuth, type Auth } from 'firebase/auth'
+import { signInWithCustomToken, type Auth, type User } from 'firebase/auth'
 import {
   type DecodedIdToken,
   getAuth as getAdminAuth,
 } from 'firebase-admin/auth'
 import type { FirebaseApp } from 'firebase/app'
 import type { App as AdminApp } from 'firebase-admin/app'
+import { setResponseHeader, type H3Event } from 'h3'
 import { VueFireAuthServer } from 'vuefire/server'
 import { DECODED_ID_TOKEN_SYMBOL, UserSymbol } from '../constants'
 import { logger } from '../logging'
@@ -14,7 +15,7 @@ import { defineNuxtPlugin, useRequestEvent } from '#imports'
  * Setups the auth state based on the cookie.
  */
 export default defineNuxtPlugin(async (nuxtApp) => {
-  const event = useRequestEvent()!
+  const event = useRequestEvent()
   const firebaseApp = nuxtApp.$firebaseApp as FirebaseApp
   const firebaseAdminApp = nuxtApp.$firebaseAdminApp as AdminApp
   const adminAuth = getAdminAuth(firebaseAdminApp)
@@ -31,20 +32,13 @@ export default defineNuxtPlugin(async (nuxtApp) => {
   if (uid) {
     // reauthenticate if the user is not the same (e.g. invalidated)
     if (auth.currentUser?.uid !== uid) {
-      const customToken = await adminAuth
-        .createCustomToken(uid)
-        .catch((err) => {
-          logger.error('Error creating custom token', err)
-          return null
-        })
-      // console.timeLog('token', `got token for ${user.uid}`)
-      if (customToken) {
-        logger.debug('Signing in with custom token')
-        // TODO: allow user to handle error?
+      try {
+        const customToken = await adminAuth.createCustomToken(uid)
         await signInWithCustomToken(auth, customToken)
-        // console.timeLog('token', `signed in with token for ${user.uid}`)
-        // console.timeEnd('token')
-        // TODO: token expiration (1h)
+      } catch {
+        logger.error('Server authentication failed')
+        VueFireAuthServer(firebaseApp, nuxtApp.vueApp, null)
+        return
       }
     }
 
@@ -54,16 +48,51 @@ export default defineNuxtPlugin(async (nuxtApp) => {
       // we cannot use a symbol to index
       UserSymbol as unknown as string
     ] = user
-    // expose the user to requests
-    // FIXME: should be doable in nitro server routes too
-    // use addServerPlugin
-    event.context.user = user
-    // Hydrates the user
-    nuxtApp.payload.vuefireUser = user?.toJSON()
+    // Hydrates only non-secret user profile fields (never stsTokenManager / apiKey)
+    nuxtApp.payload.vuefireUser = serializeUserForSSR(user)
+    if (event) {
+      // expose the user to requests
+      // FIXME: should be doable in nitro server routes too
+      // use addServerPlugin
+      event.context.user = user
+      // Prevent shared caches from storing authenticated SSR HTML
+      setResponseHeader(event as H3Event, 'cache-control', 'private, no-store')
+    }
   }
 
   // logger.debug('setting up user for app', firebaseApp.name, user?.uid)
 
   // provide the user data to the app during ssr
-  VueFireAuthServer(firebaseApp, nuxtApp.vueApp, auth.currentUser)
+  VueFireAuthServer(firebaseApp, nuxtApp.vueApp, uid ? auth.currentUser : null)
 })
+
+function serializeUserForSSR(user: User | null) {
+  if (!user) return undefined
+  return {
+    uid: user.uid,
+    email: user.email,
+    emailVerified: user.emailVerified,
+    displayName: user.displayName,
+    isAnonymous: user.isAnonymous,
+    photoURL: user.photoURL,
+    phoneNumber: user.phoneNumber,
+    tenantId: user.tenantId,
+    providerId: user.providerId,
+    providerData: Array.isArray(user.providerData)
+      ? user.providerData.map((info) => ({
+          uid: info.uid,
+          displayName: info.displayName,
+          email: info.email,
+          phoneNumber: info.phoneNumber,
+          photoURL: info.photoURL,
+          providerId: info.providerId,
+        }))
+      : [],
+    metadata: user.metadata
+      ? {
+          creationTime: user.metadata.creationTime,
+          lastSignInTime: user.metadata.lastSignInTime,
+        }
+      : {},
+  }
+}

@@ -1,9 +1,33 @@
 import { FirebaseApp, getApp } from 'firebase/app'
-import { getCurrentInstance, inject, InjectionKey } from 'vue-demi'
+import * as VueDemi from 'vue-demi'
+import { type App, inject, InjectionKey } from 'vue-demi'
+
+// Vue 3.3 added app.runWithContext() and hasInjectionContext() together.
+// Older Vue versions only support injection from a component.
+// Direct property reads let bundlers drop unused Vue exports. The alias
+// avoids a duplicate Vue auto-import in linked Nuxt builds.
+const canInject = VueDemi.hasInjectionContext ?? VueDemi.getCurrentInstance
 
 // @internal
 export const _FirebaseAppInjectionKey: InjectionKey<FirebaseApp> =
   Symbol('firebaseApp')
+
+// @internal
+export const _VueAppInjectionKey: InjectionKey<App> = Symbol('vuefireVueApp')
+
+// @internal
+export function _getCurrentVueApp(app?: App): App | undefined {
+  return (
+    app ||
+    (canInject() &&
+      inject(
+        _VueAppInjectionKey,
+        // avoid the inject not found warning
+        null
+      )) ||
+    undefined
+  )
+}
 
 /**
  * Gets the firebase app instance.
@@ -12,13 +36,14 @@ export const _FirebaseAppInjectionKey: InjectionKey<FirebaseApp> =
  * @returns the firebase app
  */
 export function useFirebaseApp(name?: string): FirebaseApp {
+  if (name) return getApp(name)
   return (
-    (getCurrentInstance() &&
+    (canInject() &&
       inject(
         _FirebaseAppInjectionKey,
         // avoid the inject not found warning
         null
       )) ||
-    getApp(name)
+    getApp()
   )
 }

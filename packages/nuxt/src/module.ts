@@ -1,10 +1,7 @@
-import { readFileSync } from 'node:fs'
 /**
  * @module nuxt-vuefire
  */
 import { fileURLToPath } from 'node:url'
-import { normalize } from 'node:path'
-import { template } from 'lodash-es'
 import {
   addImports,
   addPlugin,
@@ -17,6 +14,7 @@ import {
 // cannot import from firebase/app because the build fails, maybe a nuxt bug?
 import type { FirebaseApp, FirebaseOptions } from 'firebase/app'
 import type { App as FirebaseAdminApp } from 'firebase-admin/app'
+import type { NitroConfig } from 'nitropack'
 import { markRaw } from 'vue'
 import { consola } from 'consola'
 import type {
@@ -27,7 +25,11 @@ import {
   type FirebaseEmulatorsToEnable,
   autodetectEmulators,
 } from './module/emulators'
-import { firebaseAdminCjsPlugin } from './module/firebase-admin-cjs'
+import {
+  firebaseAdminCjsPlugin,
+  firebaseAdminExternalsPlugin,
+} from './module/firebase-admin-cjs'
+import { firebaseDatabasePlugin } from './module/firebase-database'
 
 const logger = consola.withTag('nuxt-vuefire module')
 
@@ -62,6 +64,8 @@ export default defineNuxtModule<VueFireNuxtModuleOptions>({
 
     const options = {
       ..._options,
+      // Keep the public runtime configuration independent of the caller's options.
+      appCheck: _options.appCheck && { ..._options.appCheck },
       // NOTE: TS complains otherwise
       config: _options.config,
       // ensure the resolved version easier to consume
@@ -86,6 +90,10 @@ export default defineNuxtModule<VueFireNuxtModuleOptions>({
     markRaw(nuxt.options.runtimeConfig.public.vuefire)
     // Let plugins and the user access the firebase config within the app
     nuxt.options.runtimeConfig.public.vuefire.config = _options.config
+    const production = process.env.NODE_ENV === 'production'
+    if (production && options.appCheck) {
+      options.appCheck.debug = false
+    }
     nuxt.options.runtimeConfig.public.vuefire.appCheck = options.appCheck
 
     // server only options
@@ -98,7 +106,6 @@ export default defineNuxtModule<VueFireNuxtModuleOptions>({
     // configure transpilation
     const { resolve } = createResolver(import.meta.url)
     const runtimeDir = fileURLToPath(new URL('./runtime', import.meta.url))
-    const templatesDir = fileURLToPath(new URL('../templates', import.meta.url))
 
     // we need this to avoid some warnings about missing credentials and ssr
     const emulatorsConfig = await autodetectEmulators(options, logger)
@@ -106,8 +113,9 @@ export default defineNuxtModule<VueFireNuxtModuleOptions>({
     // to handle TimeStamp and GeoPoints objects
     addPlugin(resolve(runtimeDir, 'payload-plugin'))
 
-    nuxt.options.build.transpile.push(runtimeDir)
-    nuxt.options.build.transpile.push(templatesDir)
+    // Bundle VueFire with the app. If Nitro bundles Vue but keeps VueFire external, VueFire loads another copy of Vue and
+    // cannot find the current app in plugins and middleware. This happens with pnpm if `vue` is not a direct dependency.
+    nuxt.options.build.transpile.push(runtimeDir, 'vuefire', 'vue-demi')
 
     const credentials = process.env.GOOGLE_APPLICATION_CREDENTIALS
     const hasServiceAccount = options.useRole || !!credentials
@@ -130,24 +138,13 @@ export default defineNuxtModule<VueFireNuxtModuleOptions>({
         )
       } else {
         if (
+          !production &&
           process.env.FIREBASE_APPCHECK_DEBUG_TOKEN &&
-          // only use the debug token if the user explicitly set debug to true or if nothing was provided and we are not in production
-          (options.appCheck.debug === true ||
-            // allow a manual override from the console before bundling
-            process.env.VUEFIRE_APPCHECK_DEBUG ||
-            (options.appCheck.debug == null &&
-              process.env.NODE_ENV !== 'production'))
+          (options.appCheck.debug === true || options.appCheck.debug == null)
         ) {
-          logger.debug(
-            `Using app check debug token from env variable "${process.env.FIREBASE_APPCHECK_DEBUG_TOKEN}"`
-          )
-          if (process.env.NODE_ENV === 'production' && options.appCheck.debug) {
-            logger.warn(
-              'You are using a debug token in production, DO NOT DEPLOY THIS BUILD. If you do, you will leak your debug app check token.'
-            )
-          }
+          logger.debug('Using App Check debug credentials from the environment')
           options.appCheck.debug = process.env.FIREBASE_APPCHECK_DEBUG_TOKEN
-        } else if (emulatorsConfig) {
+        } else if (!production && emulatorsConfig) {
           logger.debug('Detected Emulators environment, using debug App Check')
           options.appCheck.debug ??= true
         }
@@ -168,11 +165,7 @@ export default defineNuxtModule<VueFireNuxtModuleOptions>({
     // this adds the VueFire plugin and handle SSR state serialization and hydration
     addPluginTemplate({
       getContents({ options }) {
-        const contents = readFileSync(
-          normalize(resolve(templatesDir, 'plugin.ejs')),
-          'utf-8'
-        )
-        return template(contents)({ options })
+        return renderVueFirePluginTemplate(options.ssr)
       },
       filename: 'vuefire-plugin.mjs',
       options: {
@@ -193,6 +186,17 @@ export default defineNuxtModule<VueFireNuxtModuleOptions>({
         options.auth.sessionCookie
       ) {
         logger.debug('Enabling session cookie verification endpoint')
+        // Nitro may bundle the Admin SDK's CommonJS require('jsonwebtoken').
+        // Node's namespace wrapper does not expose verify as a named export.
+        const nitro = (nuxt.options.nitro ??= {}) as NitroConfig
+        nitro.commonJS ??= {}
+        const original = nitro.commonJS.requireReturnsDefault
+        nitro.commonJS.requireReturnsDefault = (id) =>
+          id === 'jsonwebtoken'
+            ? 'preferred'
+            : typeof original === 'function'
+              ? original(id)
+              : (original ?? 'auto')
         // Add the session handler than mints a cookie for the user
         addServerHandler({
           route: '/api/__session',
@@ -237,11 +241,7 @@ export default defineNuxtModule<VueFireNuxtModuleOptions>({
       // hydrates the user if any
       addPluginTemplate({
         getContents({ options }) {
-          const contents = readFileSync(
-            normalize(resolve(runtimeDir, 'auth/plugin.client.ejs')),
-            'utf-8'
-          )
-          return template(contents)({ options })
+          return renderVueFireAuthClientPluginTemplate(options)
         },
         filename: 'vuefire-auth-plugin.client.mjs',
         options: {
@@ -253,13 +253,16 @@ export default defineNuxtModule<VueFireNuxtModuleOptions>({
       addVueFireImports([
         // auth
         { from: 'vuefire', name: 'useFirebaseAuth' },
-        { from: 'vuefire', name: 'useCurrentUser' },
       ])
-      // these are improved for nuxt to avoid the need to pass the app name
+      // these are improved for nuxt to avoid the need to pass the app name and to isolate per-request SSR state
       addImports([
         {
           from: resolve(runtimeDir, 'auth/composables'),
           name: 'getCurrentUser',
+        },
+        {
+          from: resolve(runtimeDir, 'auth/composables'),
+          name: 'useCurrentUser',
         },
       ])
     }
@@ -323,10 +326,23 @@ export default defineNuxtModule<VueFireNuxtModuleOptions>({
       { from: 'vuefire', name: 'useStorageFileMetadata' },
     ])
 
+    const nitro = (nuxt.options.nitro ??= {}) as NitroConfig
+    nitro.externals ??= {}
+    nitro.externals.external ??= []
+    for (const pkg of ['firebase-admin', 'jsonwebtoken']) {
+      if (!nitro.externals.external.includes(pkg)) {
+        nitro.externals.external.push(pkg)
+      }
+    }
+
+    const databasePlugin = await firebaseDatabasePlugin(
+      nuxt.options.rootDir,
+      nitro
+    )
     extendViteConfig((viteInlineConfig) => {
       viteInlineConfig.resolve ??= {}
       viteInlineConfig.resolve.dedupe ??= []
-      const deps = [
+      const clientDeps = [
         // 'vuefire',
         // 'nuxt-vuefire',
         'firebase',
@@ -340,18 +356,24 @@ export default defineNuxtModule<VueFireNuxtModuleOptions>({
         'firebase/auth',
         '@firebase/auth',
         '@firebase/component',
+      ]
+      const adminDeps = [
         'firebase-admin/auth',
         'firebase-admin/app',
         'firebase-admin/app-check',
       ]
-      viteInlineConfig.resolve.dedupe.push(...deps)
+      viteInlineConfig.resolve.dedupe.push(...clientDeps)
 
       viteInlineConfig.optimizeDeps ??= {}
       viteInlineConfig.optimizeDeps.exclude ??= []
-      viteInlineConfig.optimizeDeps.exclude.push(...deps)
+      viteInlineConfig.optimizeDeps.exclude.push(...clientDeps, ...adminDeps)
 
       viteInlineConfig.plugins ??= []
-      viteInlineConfig.plugins.push(firebaseAdminCjsPlugin())
+      viteInlineConfig.plugins.push(
+        firebaseAdminCjsPlugin(),
+        firebaseAdminExternalsPlugin()
+      )
+      if (databasePlugin) viteInlineConfig.plugins.push(databasePlugin)
     })
   },
 })
@@ -365,6 +387,115 @@ function addVueFireImports(
   }>
 ) {
   return addImports(imports)
+}
+
+function renderVueFirePluginTemplate(ssr: boolean) {
+  const ssrBlock = ssr
+    ? `
+  if (import.meta.server) {
+    // collect the initial state scoped to this Vue app / request
+    nuxtApp.payload.vuefire = useSSRInitialState(undefined, firebaseApp, nuxtApp.vueApp)
+  } else if (nuxtApp.payload?.vuefire) {
+    // hydrate the plugin state from nuxtApp.payload.vuefire
+    useSSRInitialState(nuxtApp.payload.vuefire, firebaseApp, nuxtApp.vueApp)
+  }`
+    : ''
+
+  return `import {
+  VueFire,
+  useSSRInitialState,
+} from 'vuefire'
+import { defineNuxtPlugin } from '#imports'
+
+export default defineNuxtPlugin((nuxtApp) => {
+  const firebaseApp = nuxtApp.$firebaseApp
+
+  nuxtApp.vueApp.use(VueFire, { firebaseApp })
+${ssrBlock}
+})
+`
+}
+
+const VALID_AUTH_PERSISTENCE = new Set([
+  'indexedDBLocal',
+  'browserLocal',
+  'browserSession',
+  'inMemory',
+])
+const VALID_AUTH_POPUP_RESOLVER = new Set(['browser'])
+const VALID_AUTH_ERROR_MAP = new Set(['debug', 'prod'])
+
+function renderVueFireAuthClientPluginTemplate(
+  authOptions: VueFireNuxtModuleOptionsResolved['auth']
+) {
+  const firebaseAuthImports: string[] = []
+  const dependencyLines: string[] = []
+
+  if (authOptions.errorMap) {
+    if (!VALID_AUTH_ERROR_MAP.has(authOptions.errorMap)) {
+      throw new Error(
+        `[nuxt-vuefire]: Invalid auth.errorMap "${String(authOptions.errorMap)}"`
+      )
+    }
+    const id = `${authOptions.errorMap}ErrorMap`
+    firebaseAuthImports.push(id)
+    dependencyLines.push(`errorMap: ${id},`)
+  }
+
+  if (authOptions.persistence) {
+    const persistenceIds = authOptions.persistence.map((name) => {
+      if (!VALID_AUTH_PERSISTENCE.has(name)) {
+        throw new Error(
+          `[nuxt-vuefire]: Invalid auth.persistence "${String(name)}"`
+        )
+      }
+      return `${name}Persistence`
+    })
+    firebaseAuthImports.push(...persistenceIds)
+    dependencyLines.push(
+      `persistence: [\n        ${persistenceIds.join(',\n        ')},\n      ],`
+    )
+  }
+
+  if (authOptions.popupRedirectResolver) {
+    if (!VALID_AUTH_POPUP_RESOLVER.has(authOptions.popupRedirectResolver)) {
+      throw new Error(
+        `[nuxt-vuefire]: Invalid auth.popupRedirectResolver "${String(authOptions.popupRedirectResolver)}"`
+      )
+    }
+    const id = `${authOptions.popupRedirectResolver}PopupRedirectResolver`
+    firebaseAuthImports.push(id)
+    dependencyLines.push(`popupRedirectResolver: ${id},`)
+  }
+
+  const firebaseImportBlock = firebaseAuthImports.length
+    ? `import {\n  ${firebaseAuthImports.join(',\n  ')},\n} from 'firebase/auth'\n`
+    : ''
+
+  return `import { VueFireAuthWithDependencies, _VueFireAuthKey } from 'vuefire'
+import { defineNuxtPlugin } from '#imports'
+import { inject } from 'vue'
+${firebaseImportBlock}
+/**
+ * Setups VueFireAuth for the client. This version creates some listeners that shouldn't be set on server.
+ */
+export default defineNuxtPlugin((nuxtApp) => {
+  const firebaseApp = nuxtApp.$firebaseApp
+
+  VueFireAuthWithDependencies({
+    initialUser: nuxtApp.payload.vuefireUser,
+    dependencies: {
+      ${dependencyLines.join('\n      ')}
+    },
+  })(firebaseApp, nuxtApp.vueApp)
+
+  return {
+    provide: {
+      firebaseAuth: nuxtApp.vueApp.runWithContext(() => inject(_VueFireAuthKey))
+    },
+  }
+})
+`
 }
 
 export type {

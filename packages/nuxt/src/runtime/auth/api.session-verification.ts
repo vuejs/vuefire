@@ -5,7 +5,10 @@ import {
   assertMethod,
   defineEventHandler,
   deleteCookie,
+  getHeader,
+  getRequestURL,
   setResponseStatus,
+  type H3Event,
 } from 'h3'
 import { useRuntimeConfig } from 'nitropack/runtime'
 import { ensureAdminApp } from 'vuefire/server'
@@ -16,15 +19,32 @@ import { logger } from '../logging'
  */
 export default defineEventHandler(async (event) => {
   assertMethod(event, 'POST')
-  const { token } = await readBody<{ token?: unknown }>(event)
+  if (!isSameOriginJsonPost(event)) {
+    setResponseStatus(event, 403)
+    return ''
+  }
+  const body = await readBody<{ token?: unknown } | undefined>(event)
+  const token =
+    body && typeof body === 'object' && !Array.isArray(body)
+      ? body.token
+      : undefined
   const runtimeConfig = useRuntimeConfig()
   const sessionCookie = runtimeConfig.vuefire?.auth?.sessionCookie
-  const cookieOptions =
-    typeof sessionCookie === 'object' ? sessionCookie : undefined
-  const path = cookieOptions?.path ?? '/'
+  const {
+    checkRevoked: _checkRevoked,
+    maxAge,
+    ...cookieAttributes
+  } = typeof sessionCookie === 'object' ? sessionCookie : {}
+  const deleteCookieOptions = {
+    secure: true,
+    httpOnly: true,
+    sameSite: 'lax' as const,
+    ...cookieAttributes,
+    path: cookieAttributes.path ?? '/',
+  }
 
   if (token !== undefined && (typeof token !== 'string' || !token)) {
-    deleteCookie(event, AUTH_COOKIE_NAME, { path })
+    deleteCookie(event, AUTH_COOKIE_NAME, deleteCookieOptions)
     setResponseStatus(event, 401)
     return ''
   }
@@ -42,45 +62,45 @@ export default defineEventHandler(async (event) => {
   logger.debug(token ? 'Verifying the token' : 'Deleting the session cookie')
   let verifiedIdToken
   try {
-    verifiedIdToken = token ? await adminAuth.verifyIdToken(token) : null
+    verifiedIdToken = token ? await adminAuth.verifyIdToken(token, true) : null
   } catch (error) {
     if (!isInvalidIdTokenError(error)) {
-      throw error
+      logger.error('ID token verification failed')
+      setResponseStatus(event, 500)
+      return ''
     }
-    deleteCookie(event, AUTH_COOKIE_NAME, { path })
+    deleteCookie(event, AUTH_COOKIE_NAME, deleteCookieOptions)
     setResponseStatus(event, 401)
     return ''
   }
 
   if (verifiedIdToken) {
     if (new Date().getTime() / 1_000 - verifiedIdToken.iat > ID_TOKEN_MAX_AGE) {
-      setResponseStatus(event, 301)
+      deleteCookie(event, AUTH_COOKIE_NAME, deleteCookieOptions)
+      setResponseStatus(event, 401)
+      return ''
     } else {
       const cookie = await adminAuth
         .createSessionCookie(token!, { expiresIn: AUTH_COOKIE_MAX_AGE * 1_000 })
-        .catch((e: any) => {
-          logger.error('Error minting the cookie', e)
+        .catch(() => {
+          logger.error('Error minting the cookie')
         })
       if (cookie) {
         // logger.debug(`minted a session cookie for user ${verifiedIdToken.uid}`)
         setCookie(event, AUTH_COOKIE_NAME, cookie, {
-          maxAge: AUTH_COOKIE_MAX_AGE,
-          secure: true,
-          httpOnly: true,
-          sameSite: 'lax',
-          ...cookieOptions,
-          path,
+          maxAge: maxAge ?? AUTH_COOKIE_MAX_AGE,
+          ...deleteCookieOptions,
         })
         setResponseStatus(event, 201)
         return ''
       } else {
-        setResponseStatus(event, 401)
+        setResponseStatus(event, 500)
         return ''
       }
     }
   } else {
     // logger.debug('deleting the session cookie')
-    deleteCookie(event, AUTH_COOKIE_NAME, { path })
+    deleteCookie(event, AUTH_COOKIE_NAME, deleteCookieOptions)
     setResponseStatus(event, 204)
   }
 
@@ -89,11 +109,41 @@ export default defineEventHandler(async (event) => {
 })
 
 // these must be within this file because the handler gets inlined in dev mode
+function isSameOriginJsonPost(event: H3Event): boolean {
+  const contentType = getHeader(event, 'content-type') || ''
+  const mediaType = contentType.toLowerCase().split(';')[0]?.trim()
+  if (mediaType !== 'application/json') {
+    return false
+  }
+
+  // Browsers set this header themselves. Unlike the origin, it doesn't depend on what a proxy forwards.
+  const secFetchSite = getHeader(event, 'sec-fetch-site')?.toLowerCase().trim()
+  if (secFetchSite) {
+    return secFetchSite === 'same-origin'
+  }
+
+  const source = getHeader(event, 'origin') || getHeader(event, 'referer')
+  if (!source) {
+    return true
+  }
+  try {
+    return (
+      new URL(source).origin ===
+      getRequestURL(event, { xForwardedHost: true, xForwardedProto: true })
+        .origin
+    )
+  } catch {
+    return false
+  }
+}
+
 const ID_TOKEN_MAX_AGE = 5 * 60
 const INVALID_TOKEN_CODES = new Set([
   'auth/invalid-id-token',
   'auth/id-token-expired',
   'auth/id-token-revoked',
+  'auth/user-disabled',
+  'auth/user-not-found',
 ])
 // The Admin SDK uses auth/argument-error for both invalid tokens and key-fetch failures.
 // Only its token validation messages are safe to treat as a rejected token.

@@ -37,7 +37,7 @@ app.use(VueFire, {
 })
 ```
 
-During development, it might be convenient to use a debug token by setting `debug` to `true`. You can then add it to your debug tokens in the Firebase Console > App Check > Apps > Manage Debug Tokens.
+During development, you can use a debug token by setting `debug` to `true`. Register it in the Firebase Console > App Check > Apps > Manage Debug Tokens. VueFire ignores this option in production. Keep debug credentials out of source files and production bundles.
 
 ```ts{10-11}
 import { VueFire, VueFireAppCheck } from 'vuefire'
