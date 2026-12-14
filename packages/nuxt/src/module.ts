@@ -59,6 +59,8 @@ export default defineNuxtModule<VueFireNuxtModuleOptions>({
 
     const options = {
       ..._options,
+      // Keep the public runtime configuration independent of the caller's options.
+      appCheck: _options.appCheck && { ..._options.appCheck },
       // NOTE: TS complains otherwise
       config: _options.config,
       // ensure the resolved version easier to consume
@@ -83,6 +85,10 @@ export default defineNuxtModule<VueFireNuxtModuleOptions>({
     markRaw(nuxt.options.runtimeConfig.public.vuefire)
     // Let plugins and the user access the firebase config within the app
     nuxt.options.runtimeConfig.public.vuefire.config = _options.config
+    const production = process.env.NODE_ENV === 'production'
+    if (production && options.appCheck) {
+      options.appCheck.debug = false
+    }
     nuxt.options.runtimeConfig.public.vuefire.appCheck = options.appCheck
 
     // server only options
@@ -125,24 +131,13 @@ export default defineNuxtModule<VueFireNuxtModuleOptions>({
         )
       } else {
         if (
+          !production &&
           process.env.FIREBASE_APPCHECK_DEBUG_TOKEN &&
-          // only use the debug token if the user explicitly set debug to true or if nothing was provided and we are not in production
-          (options.appCheck.debug === true ||
-            // allow a manual override from the console before bundling
-            process.env.VUEFIRE_APPCHECK_DEBUG ||
-            (options.appCheck.debug == null &&
-              process.env.NODE_ENV !== 'production'))
+          (options.appCheck.debug === true || options.appCheck.debug == null)
         ) {
-          logger.debug(
-            `Using app check debug token from env variable "${process.env.FIREBASE_APPCHECK_DEBUG_TOKEN}"`
-          )
-          if (process.env.NODE_ENV === 'production' && options.appCheck.debug) {
-            logger.warn(
-              'You are using a debug token in production, DO NOT DEPLOY THIS BUILD. If you do, you will leak your debug app check token.'
-            )
-          }
+          logger.debug('Using App Check debug credentials from the environment')
           options.appCheck.debug = process.env.FIREBASE_APPCHECK_DEBUG_TOKEN
-        } else if (emulatorsConfig) {
+        } else if (!production && emulatorsConfig) {
           logger.debug('Detected Emulators environment, using debug App Check')
           options.appCheck.debug ??= true
         }

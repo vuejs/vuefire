@@ -3,6 +3,13 @@ import type { Nuxt } from '@nuxt/schema'
 import { afterEach, describe, expect, it, vi } from 'vitest'
 import setup from '../src/module'
 
+const log = vi.hoisted(() => vi.fn())
+vi.mock('consola', () => ({
+  consola: {
+    withTag: () => ({ debug: log, warn: log, info: log, error: log }),
+  },
+}))
+
 vi.mock('@nuxt/kit', () => ({
   defineNuxtModule: (definition: { setup: unknown }) => definition.setup,
   createResolver: () => ({ resolve: (...parts: string[]) => parts.join('/') }),
@@ -20,6 +27,43 @@ afterEach(() => {
 })
 
 describe('App Hosting credentials', () => {
+  it.each([
+    ['production', undefined, false],
+    ['production', true, false],
+    ['production', 'inline-debug-value', false],
+    ['development', false, false],
+    ['development', true, 'private-debug-value'],
+  ] as const)(
+    'protects App Check credentials in %s with debug=%s',
+    async (env, debug, expected) => {
+      vi.stubEnv('NODE_ENV', env)
+      vi.stubEnv('FIREBASE_APPCHECK_DEBUG_TOKEN', 'private-debug-value')
+      vi.stubEnv('VUEFIRE_APPCHECK_DEBUG', 'true')
+      const runtimeConfig = { public: {} }
+      const appCheck = { provider: 'ReCaptchaV3' as const, key: 'demo', debug }
+      await setup(
+        { config: { projectId: 'demo-vuefire' }, appCheck, emulators: false },
+        {
+          options: {
+            ssr: false,
+            runtimeConfig,
+            rootDir: '/app',
+            build: { transpile: [] },
+          },
+        } as unknown as Nuxt
+      )
+      expect(appCheck.debug).toBe(debug)
+      expect(runtimeConfig.public).toHaveProperty(
+        'vuefire.appCheck.debug',
+        expected
+      )
+      expect(JSON.stringify(log.mock.calls)).not.toContain('debug-value')
+      if (env === 'production')
+        expect(JSON.stringify(runtimeConfig.public)).not.toContain(
+          'debug-value'
+        )
+    }
+  )
   it.each([undefined, 'account.json'])(
     'requires explicit credentials for App Check on emulators (%s)',
     async (credentials) => {
