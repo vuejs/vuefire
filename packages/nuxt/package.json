@@ -10,18 +10,20 @@
   "exports": {
     ".": {
       "types": "./dist/types.d.mts",
-      "import": "./dist/module.mjs"
+      "import": "./dist/module.mjs",
+      "require": "./module.cjs"
     },
     "./runtime/*": {
       "types": "./dist/runtime/*",
       "import": "./dist/runtime/*"
     }
   },
-  "main": "./dist/module.mjs",
+  "main": "./module.cjs",
   "module": "./dist/module.mjs",
   "types": "./dist/types.d.mts",
   "files": [
-    "dist"
+    "dist",
+    "module.cjs"
   ],
   "author": {
     "name": "Eduardo San Martin Morote",
