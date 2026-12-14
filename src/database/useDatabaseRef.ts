@@ -93,6 +93,8 @@ export function _useDatabaseRef(
 
   function bindDatabaseRef() {
     const referenceValue = toValue(reference)
+    const register = options.once || !promise.value
+    if (options.once) removePendingPromise()
     error.value = undefined
 
     const newPromise = new Promise<unknown | null>((resolve, reject) => {
@@ -149,6 +151,8 @@ export function _useDatabaseRef(
       unbind = (reset) => {
         active = false
         unsubscribe(reset)
+        // Release callers awaiting the old promise without publishing stale data.
+        if (options.once) resolve(isList ? [] : null)
       }
     })
       .catch((reason) => {
@@ -164,6 +168,16 @@ export function _useDatabaseRef(
         }
       })
 
+    if (register && referenceValue) {
+      removePendingPromise = addPendingPromise(
+        newPromise,
+        referenceValue,
+        options.ssrKey,
+        firebaseApp,
+        vueApp
+      )
+    }
+
     // we set the promise here to ensure that pending is set right after if the user awaits the promise
     promise.value = newPromise
   }
@@ -173,17 +187,6 @@ export function _useDatabaseRef(
     stopWatcher = watch(reference, bindDatabaseRef)
   }
   bindDatabaseRef()
-
-  // only add the first promise to the pending ones
-  if (initialSourceValue) {
-    removePendingPromise = addPendingPromise(
-      promise.value,
-      initialSourceValue,
-      options.ssrKey,
-      firebaseApp,
-      vueApp
-    )
-  }
 
   if (hasCurrentScope) {
     onScopeDispose(stop)
