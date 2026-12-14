@@ -4,8 +4,9 @@ import { type App, inject, InjectionKey } from 'vue-demi'
 
 // Vue 3.3 added app.runWithContext() and hasInjectionContext() together.
 // Older Vue versions only support injection from a component.
-// Avoid a duplicate Vue auto-import when Nuxt transforms a linked VueFire build.
-const { hasInjectionContext: canInject = VueDemi.getCurrentInstance } = VueDemi
+// Direct property reads let bundlers drop unused Vue exports. The alias
+// avoids a duplicate Vue auto-import in linked Nuxt builds.
+const canInject = VueDemi.hasInjectionContext ?? VueDemi.getCurrentInstance
 
 // @internal
 export const _FirebaseAppInjectionKey: InjectionKey<FirebaseApp> =
