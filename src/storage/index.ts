@@ -195,11 +195,13 @@ export function useStorageFileMetadata(
   function update(newMetadata: SettableMetadata) {
     const storageSource = toValue(storageRef)
     if (storageSource) {
-      promise.value = updateMetadata(storageSource, newMetadata).then(
+      const request = updateMetadata(storageSource, newMetadata).then(
         (newData) => {
+          if (disposed || promise.value !== request) return null
           return (metadata.value = newData)
         }
       )
+      promise.value = request
     } else if (process.env.NODE_ENV !== 'production') {
       console.warn('[VueFire]: "update()" called with no storage source.')
     }
@@ -287,21 +289,23 @@ export function useStorageFile(
       snapshot.value = newTask.snapshot
 
       unsub = newTask.on('state_changed', (newSnapshot) => {
-        snapshot.value = newSnapshot
+        if (uploadTask.value === newTask) snapshot.value = newSnapshot
       })
 
       return newTask
         .then((finalSnapshot) => {
+          if (uploadTask.value !== newTask) return
           metadata.value = finalSnapshot.metadata
           // get the new download URL
           refreshUrl()
         })
         .catch((err) => {
-          uploadError.value = err
+          if (uploadTask.value === newTask) uploadError.value = err
           // propagate the error
           return Promise.reject(err)
         })
         .finally(() => {
+          if (uploadTask.value !== newTask) return
           unsub()
           uploadTask.value = null
         })
@@ -326,21 +330,21 @@ export function useStorageFile(
 
   if (isRef(storageRef) || typeof storageRef === 'function') {
     watch(storageRef, (storageSource) => {
-      if (!storageSource) {
-        if (uploadTask.value) {
-          unsub()
-          uploadTask.value.cancel()
-        }
-        uploadTask.value = null
-        snapshot.value = null
-      }
-      refresh()
+      // The URL and metadata composables already refresh on source changes.
+      unsub()
+      if (!storageSource) uploadTask.value?.cancel()
+      uploadTask.value = null
+      snapshot.value = null
+      uploadError.value = null
     })
   }
 
   // remove the task subscription
   if (getCurrentScope()) {
-    onScopeDispose(() => unsub())
+    onScopeDispose(() => {
+      unsub()
+      uploadTask.value = null
+    })
   }
 
   return {
