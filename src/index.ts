@@ -82,6 +82,7 @@ export type {
  */
 export { useFirebaseApp } from './app'
 export type {
+  MaybeRefOrGetter,
   ResetOption,
   _DataSourceOptions,
   _FirestoreDataSource,
