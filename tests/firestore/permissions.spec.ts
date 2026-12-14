@@ -106,6 +106,37 @@ describe('Firestore access loss', () => {
     await expect(usePendingPromises(firebaseApp, app)).resolves.toEqual([])
   })
 
+  it('releases a waiting collection when a nested read is denied before loading', async () => {
+    const other = doc(firestore, 'salaries/two')
+    const { scope, state, binding } = bind(() => useCollection(list))
+    state.f[list.path] = [{ nested: { amount: 1 } }]
+    const data = binding()
+    try {
+      listeners.get(list.path)!.next({
+        docChanges: () => [
+          {
+            type: 'added',
+            newIndex: 0,
+            doc: snapshot({ label: 'current', nested }),
+          },
+          { type: 'added', newIndex: 1, doc: snapshot({ nested: other }) },
+        ],
+      })
+      listeners.get(nested.path)!.deny()
+      await expect(data.promise.value).rejects.toBe(denied)
+      expect(data.value).toEqual([])
+      listeners.get(other.path)!.next(snapshot({ amount: 2 }))
+      expect(data.value).toEqual([
+        { label: 'current', nested: nested.path },
+        { nested: { amount: 2 } },
+      ])
+      expect(data.error.value).toBe(denied)
+      expect(state.f).not.toHaveProperty(list.path)
+    } finally {
+      scope.stop()
+    }
+  })
+
   it('replaces only a denied nested ref with its path', async () => {
     const { scope, binding } = bind(() => useDocument(source))
     const data = binding()

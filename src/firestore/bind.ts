@@ -243,10 +243,16 @@ function subscribeToDocument(
   }
 
   function onError(error: unknown) {
-    if (active && isAccessDenied(error)) {
+    if (!active) return
+    if (isAccessDenied(error)) {
       unsubscribeAll(subs)
       // like a ref that isn't bound, the parent document is still readable
       ops.set(target, resolvePath(path), ref.path)
+      // Keep the rejected promise, but release this slot so a waiting
+      // collection can publish the readable rows with the path fallback.
+      reject(error)
+      resolve()
+      return
     }
     reject(error)
   }
@@ -401,6 +407,12 @@ export function bindCollection<T = unknown>(
     if (pendingRows?.delete(row)) publishInitialSnapshotIfReady()
   }
 
+  function rejectNested(error: unknown) {
+    // Other rows may still be loading. Drop any hydrated snapshot immediately.
+    if (wait && pendingRows && isAccessDenied(error)) ops.set(target, key, [])
+    reject(error)
+  }
+
   // contain ref subscriptions of objects
   // arraySubs is a mirror of array: each row keeps its own index so the nested
   // refs it is waiting on always write back into it, even when a sibling is
@@ -444,7 +456,7 @@ export function bindCollection<T = unknown>(
         ops,
         0,
         () => resolveRow(row),
-        reject
+        rejectNested
       )
     },
     modified: ({ oldIndex, newIndex, doc }: DocumentChange<T>) => {
@@ -476,7 +488,7 @@ export function bindCollection<T = unknown>(
         ops,
         0,
         () => resolveRow(row),
-        reject
+        rejectNested
       )
     },
     removed: ({ oldIndex }: DocumentChange<T>) => {
