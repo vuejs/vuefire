@@ -122,6 +122,21 @@ describe('ssr', async () => {
     expect(cookie).toContain('HttpOnly')
     expect(cookie).toContain('Secure')
 
+    // Revocation checks also look up the user, who may have been deleted
+    // since the client obtained its ID token.
+    const removed = await fetch(
+      'http://127.0.0.1:9099/identitytoolkit.googleapis.com/v1/accounts:delete?key=demo-key',
+      {
+        method: 'POST',
+        headers: { 'content-type': 'application/json' },
+        body: JSON.stringify({ idToken }),
+      }
+    )
+    expect(removed.ok).toBe(true)
+    const deletedUser = await post(idToken)
+    expect(deletedUser.status).toBe(401)
+    expect(deletedUser.headers.get('set-cookie')).toContain('Max-Age=0')
+
     const rejected = await post('invalid')
     expect(rejected.status).toBe(401)
     expect(rejected.headers.get('set-cookie')).toContain('Max-Age=0')

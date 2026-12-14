@@ -101,6 +101,7 @@ describe('session verification', () => {
     'auth/id-token-expired',
     'auth/id-token-revoked',
     'auth/user-disabled',
+    'auth/user-not-found',
   ])('clears the cookie and rejects %s', async (code) => {
     mint.mockClear()
     verify.mockRejectedValueOnce({ code })

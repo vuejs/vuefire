@@ -154,6 +154,7 @@ const INVALID_TOKEN_CODES = new Set([
   'auth/id-token-expired',
   'auth/id-token-revoked',
   'auth/user-disabled',
+  'auth/user-not-found',
 ])
 // The Admin SDK uses auth/argument-error for both invalid tokens and key-fetch failures.
 // Only its token validation messages are safe to treat as a rejected token.
