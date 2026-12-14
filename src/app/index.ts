@@ -1,5 +1,10 @@
 import { FirebaseApp, getApp } from 'firebase/app'
-import { type App, getCurrentInstance, inject, InjectionKey } from 'vue-demi'
+import * as VueDemi from 'vue-demi'
+import { type App, inject, InjectionKey } from 'vue-demi'
+
+// Vue 3.3 added app.runWithContext() and hasInjectionContext() together.
+// Older Vue versions only support injection from a component.
+const { hasInjectionContext = VueDemi.getCurrentInstance } = VueDemi
 
 // @internal
 export const _FirebaseAppInjectionKey: InjectionKey<FirebaseApp> =
@@ -12,7 +17,7 @@ export const _VueAppInjectionKey: InjectionKey<App> = Symbol('vuefireVueApp')
 export function _getCurrentVueApp(app?: App): App | undefined {
   return (
     app ||
-    (getCurrentInstance() &&
+    (hasInjectionContext() &&
       inject(
         _VueAppInjectionKey,
         // avoid the inject not found warning
@@ -30,7 +35,7 @@ export function _getCurrentVueApp(app?: App): App | undefined {
  */
 export function useFirebaseApp(name?: string): FirebaseApp {
   return (
-    (getCurrentInstance() &&
+    (hasInjectionContext() &&
       inject(
         _FirebaseAppInjectionKey,
         // avoid the inject not found warning
