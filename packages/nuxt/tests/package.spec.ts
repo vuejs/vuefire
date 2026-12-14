@@ -6,6 +6,22 @@ import { expect, it } from 'vitest'
 const require = createRequire(import.meta.url)
 const manifest = require('../package.json')
 
+it('avoids a duplicate Vue auto-import in linked VueFire builds', async () => {
+  // Use the auto-import engine installed with Nuxt.
+  const { createUnimport } = createRequire(import.meta.resolve('nuxt'))(
+    'unimport'
+  )
+  const autoImports = createUnimport({
+    imports: [{ from: 'vue', name: 'hasInjectionContext' }],
+  })
+  const source = readFileSync(
+    new URL('../../../dist/app/index.mjs', import.meta.url),
+    'utf8'
+  )
+  const { imports } = await autoImports.injectImports(source)
+  expect(imports).toEqual([])
+})
+
 it('loads the built Nuxt module as a callable CommonJS export', async () => {
   const vuefire = require('nuxt-vuefire')
   expect(typeof vuefire).toBe('function')
