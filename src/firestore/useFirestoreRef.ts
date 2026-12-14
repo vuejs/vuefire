@@ -7,8 +7,6 @@ import type {
   FirestoreDataConverter,
 } from 'firebase/firestore'
 import {
-  MaybeRefOrGetter,
-  toValue,
   ref,
   shallowRef,
   ShallowRef,
@@ -22,6 +20,8 @@ import {
 import { useFirebaseApp, _getCurrentVueApp } from '../app'
 import {
   _Nullable,
+  MaybeRefOrGetter,
+  toValue,
   UnbindWithReset,
   noop,
   checkWrittenTarget,

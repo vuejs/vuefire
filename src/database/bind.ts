@@ -9,8 +9,10 @@ import {
   ResetOption,
   _DataSourceOptions,
   _ResolveRejectFn,
+  MaybeRefOrGetter,
+  toValue,
 } from '../shared'
-import { Ref, toValue, MaybeRefOrGetter } from 'vue-demi'
+import type { Ref } from 'vue-demi'
 import {
   onValue,
   onChildAdded,

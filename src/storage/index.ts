@@ -22,12 +22,10 @@ import {
   onServerPrefetch,
   ref,
   shallowRef,
-  toValue,
   watch,
-  MaybeRefOrGetter,
 } from 'vue-demi'
 import { useFirebaseApp, _getCurrentVueApp } from '../app'
-import { noop, _Nullable } from '../shared'
+import { noop, _Nullable, MaybeRefOrGetter, toValue } from '../shared'
 import { getInitialValue, getInitialValueTarget } from '../ssr/initialState'
 import { addPendingPromise } from '../ssr/plugin'
 

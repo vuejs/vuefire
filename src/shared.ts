@@ -6,12 +6,25 @@ import type {
   Query as FirestoreQuery,
 } from 'firebase/firestore'
 import { StorageReference } from 'firebase/storage'
-import { getCurrentInstance, inject, isRef, isVue2 } from 'vue-demi'
-import type { Ref, ShallowRef } from 'vue-demi'
+import { getCurrentInstance, inject, isRef, isVue2, unref } from 'vue-demi'
+import type {
+  ComputedRef,
+  Ref,
+  ShallowRef,
+  WritableComputedRef,
+} from 'vue-demi'
 
 export const noop = () => {}
 
 export const isClient = typeof window !== 'undefined'
+
+// Vue 2.7 and 3.2 have unref(), but neither toValue() nor its source type.
+type MaybeRef<T> = T | Ref<T> | ShallowRef<T> | WritableComputedRef<T>
+export type MaybeRefOrGetter<T> = MaybeRef<T> | ComputedRef<T> | (() => T)
+
+export function toValue<T>(source: MaybeRefOrGetter<T>): T {
+  return typeof source === 'function' ? (source as () => T)() : unref(source)
+}
 
 export interface OperationsType {
   set<T extends object = Record<any, unknown>>(

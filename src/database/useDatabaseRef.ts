@@ -1,7 +1,5 @@
 import type { DatabaseReference, Query } from 'firebase/database'
 import {
-  MaybeRefOrGetter,
-  toValue,
   ref,
   shallowRef,
   ShallowRef,
@@ -16,6 +14,8 @@ import {
 import { useFirebaseApp, _getCurrentVueApp } from '../app'
 import {
   _Nullable,
+  MaybeRefOrGetter,
+  toValue,
   UnbindWithReset,
   checkWrittenTarget,
   useIsSSR,

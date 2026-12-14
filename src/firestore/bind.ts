@@ -7,8 +7,9 @@ import {
   _DataSourceOptions,
   noop,
   _ResolveRejectFn,
+  toValue,
 } from '../shared'
-import { ref, Ref, toValue } from 'vue-demi'
+import { ref, Ref } from 'vue-demi'
 import type {
   CollectionReference,
   DocumentChange,
