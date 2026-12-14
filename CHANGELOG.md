@@ -1,3 +1,72 @@
+# [3.3.0](https://github.com/vuejs/vuefire/compare/v3.2.3...v3.3.0) (2026-12-15)
+
+VueFire 3.3 adds Firebase 13 support and isolates server-rendered data per Vue app. It includes all changes since 3.2.3. Nuxt users should upgrade to `nuxt-vuefire@1.2.0` at the same time.
+
+Thanks to [Qedix by Qohere](https://qedix.qohere.ai) ([@qedix](https://github.com/qedix)) for reporting the cross-request SSR data leak, and to Eronne, Dolan Halbrook and Prof Darrel Francis for their contributions.
+
+### ⚠ BREAKING CHANGES
+
+- **ssr:** on the server, the initial state, pending reads and the current user belong to the Vue app instead of the Firebase app. Nothing changes in component setup or inside `app.runWithContext()`. Anywhere else, pass the Vue app. Reading SSR state without it throws once several Vue apps share a Firebase app.
+
+  ```ts
+  // before
+  useSSRInitialState(state, firebaseApp)
+  await usePendingPromises(firebaseApp)
+
+  // after
+  useSSRInitialState(state, firebaseApp, app)
+  await usePendingPromises(firebaseApp, app)
+  ```
+
+  `useCurrentUser()` and `getCurrentUser()` accept the Vue app as their second argument and throw on the server without a Vue app context.
+
+- Firestore, Realtime Database and Storage bindings are cleared when access is denied, even if a live listener loses access later. Documents, objects, URLs and metadata become `null` and lists become empty. They used to keep the last value.
+- **firestore:** class instances nested in a document, like `Bytes` or objects created by a converter, are kept instead of being copied into plain objects. Document references inside of them are no longer bound. Return plain objects from the converter to bind them.
+- `useFirebaseApp(name)`, `useFirestore(name)`, `useDatabase(name)` and `useFirebaseStorage(name)` use the Firebase app with that name in components too and throw if it doesn't exist. They used to ignore the name and return the installed app.
+- **server:** `decodeSessionCookie()` checks if the session was revoked. This needs permission to read Firebase Auth users and adds a request for valid sessions. Pass `false` as the third argument to skip the check. Revoked sessions then stay valid until they expire.
+- **server:** on Firebase deployments, `ensureAdminApp()` uses the service account JSON in `GOOGLE_APPLICATION_CREDENTIALS`, or `FIREBASE_PRIVATE_KEY`, before the service account of the platform. Remove these variables to keep using the latter.
+- **server:** errors thrown while initializing the Admin SDK or creating an App Check token no longer include the original message and code.
+- **app-check:** the `debug` option is ignored in production.
+
+### Security
+
+- **ssr:** isolate state, pending reads, auth and effect scopes per Vue app ([7b41f7f](https://github.com/vuejs/vuefire/commit/7b41f7ff9fcb6c3546e5117ebe7fb5e2bcd577c2)) ([15400e4](https://github.com/vuejs/vuefire/commit/15400e40e0ee4450d4f1bca22781d24cc88b94e6)) ([a1c5a64](https://github.com/vuejs/vuefire/commit/a1c5a64df871c41e7f0cc55cf4db574e85490ebb)) ([9d6f334](https://github.com/vuejs/vuefire/commit/9d6f334cd6c6b6d1133d57a105425a37448f022e)) ([154673c](https://github.com/vuejs/vuefire/commit/154673cfd14e1d301d3e50ed5f0a7d506629d636))
+- clear data when access is denied and discard earlier pending results ([40950d7](https://github.com/vuejs/vuefire/commit/40950d77f5e1d7e8262676a83754530b9a0e8d80)) ([85b5587](https://github.com/vuejs/vuefire/commit/85b558783f6da5585e10d3c460c9020a9b3bfede)) ([f3ca0ef](https://github.com/vuejs/vuefire/commit/f3ca0efb192576a5033a601c39ac513ce8d5fe9a)) ([2149718](https://github.com/vuejs/vuefire/commit/21497188a9745e09aeeb29d71b4efa25d325f7a8)) ([370e596](https://github.com/vuejs/vuefire/commit/370e59601fc4edc2d6e5f45b18bf416427f061ec)) ([ed73064](https://github.com/vuejs/vuefire/commit/ed73064d12062c56efafe8a8930d5c7744b92999)) ([08396cf](https://github.com/vuejs/vuefire/commit/08396cfd31c3b7a9d4edbe04e280246a53569758))
+- guard nested writes and SSR keys against prototype pollution ([adc4f86](https://github.com/vuejs/vuefire/commit/adc4f861ba7006cb442133294a16e96f1113a4ef)) ([fac0425](https://github.com/vuejs/vuefire/commit/fac0425950d7b704ed2a9cc24b37e98c24ba5594)) ([5df40c3](https://github.com/vuejs/vuefire/commit/5df40c365f6febd8c71fb0db1d513c49be240f70)) ([d5c9b41](https://github.com/vuejs/vuefire/commit/d5c9b413a6a2ad6d801f1621f17f0e5ef1b78544))
+- **server:** check session revocation by default ([33ebeda](https://github.com/vuejs/vuefire/commit/33ebeda6f72ba127aeb922769231606e488bb691))
+- **server:** remove sensitive details from Admin and token errors ([a84ff35](https://github.com/vuejs/vuefire/commit/a84ff35231d65ef5d5db3e6fe8066a71f7660bdc))
+- **app-check:** keep debug credentials out of production and logs ([6d7de3d](https://github.com/vuejs/vuefire/commit/6d7de3d76decd9aefd7f703162455d88dd3764af))
+
+### Features
+
+- support Firebase 13 and preserve SDK values ([#1658](https://github.com/vuejs/vuefire/pull/1658)) ([7b756b9](https://github.com/vuejs/vuefire/commit/7b756b94d3c7e8170e797c9705f9982993712379))
+- **ssr:** round-trip Firestore binary, vector and BSON values ([2f875ad](https://github.com/vuejs/vuefire/commit/2f875adc9ed55d87e4923a28a2114d94190bdba8))
+
+### Bug Fixes
+
+- **app-check:** use an absolute expiry time for server tokens ([eec679c](https://github.com/vuejs/vuefire/commit/eec679c956c091c63ac0cd3ead2a425297172a5e))
+- **auth:** release token listeners when the app unmounts ([9bc8a8e](https://github.com/vuejs/vuefire/commit/9bc8a8efcd707ed0cab97d2020b0a2e4d73b3155))
+- **auth:** resolve `getCurrentUser()` for named Firebase apps outside of setup ([8540f65](https://github.com/vuejs/vuefire/commit/8540f65512b80a87015970aa408f7146881e65da))
+- **database:** ignore one-time reads that were replaced ([e87da94](https://github.com/vuejs/vuefire/commit/e87da942d6d5c8efe27a4b082fea33bbb8db2137))
+- **firestore:** release waiting rows after a nested read is denied ([b6734b4](https://github.com/vuejs/vuefire/commit/b6734b47210f89c6f844fa0b813a25a556dff34e))
+- **firestore:** track nested references and stop stale reads ([#1655](https://github.com/vuejs/vuefire/pull/1655)) ([b71a159](https://github.com/vuejs/vuefire/commit/b71a159f87883e00fe819897036d071b1574dbcb))
+- **firestore:** wait for replacement rows before publishing a snapshot ([51e638c](https://github.com/vuejs/vuefire/commit/51e638c7094abe350a8a0a2d593f46bb6e160863))
+- **server:** honor inline credentials on managed deployments ([d009ccc](https://github.com/vuejs/vuefire/commit/d009ccc85c5c2eadb058000958b04d1b7d36957a))
+- **server:** preserve explicit Admin options with runtime credentials ([5f6570d](https://github.com/vuejs/vuefire/commit/5f6570d6053113e48e79f7fcdb38338334e15f7b))
+- **ssr:** isolate pending reads by Firebase product and key ([417737a](https://github.com/vuejs/vuefire/commit/417737a74ccd4e640c102f472fff1153a04797b8))
+- **ssr:** keep active reads when a newer binding stops ([5cb0e97](https://github.com/vuejs/vuefire/commit/5cb0e9776d8fcd85cf28bf53213febbd11808cf7))
+- **storage:** detach stale uploads and metadata updates ([413c618](https://github.com/vuejs/vuefire/commit/413c618fafc1690325505943afcb29ff9afbc6ae))
+- **storage:** hydrate file URLs and metadata separately ([c870e52](https://github.com/vuejs/vuefire/commit/c870e524eaf435ca486e8e98786d0a4dfaefff02))
+- **types:** accept the Vue 2.7 plugin signature. For SSR or named Firebase apps on Vue 2.7, call `VueFire(app, { firebaseApp })` on each root ([6246c2d](https://github.com/vuejs/vuefire/commit/6246c2d6ccb6179f5b4adae2cad59c97b88d9fcd)) ([a8932ff](https://github.com/vuejs/vuefire/commit/a8932ffb9d680b91e6a23195aef07c335f9cd383))
+- **types:** re-export shared types referenced in declarations ([aa47e39](https://github.com/vuejs/vuefire/commit/aa47e39f4468165dd863689700f9b2091e57ff95))
+- unwrap refs and getters on Vue 2.7 and 3.2 ([e8549d0](https://github.com/vuejs/vuefire/commit/e8549d00cff6bf497d9c2603254ed260dabfc3bd))
+- use the named Firebase app in `useFirestore(name)` and similar composables even when another one is installed ([1d0568d](https://github.com/vuejs/vuefire/commit/1d0568d4141bb957383a04af832d14b2269472b9))
+
+### Performance Improvements
+
+- split ES modules by Firebase product ([#1656](https://github.com/vuejs/vuefire/pull/1656)) ([bf71859](https://github.com/vuejs/vuefire/commit/bf71859b48f909d82d999664a1fed25bdde253d6))
+- pin `vue-demi` to `^0.14.10` ([c0cde9c](https://github.com/vuejs/vuefire/commit/c0cde9c8b3b9c1dedef82baa68cd506e159d80f6))
+
 # [3.3.0-beta.0](https://github.com/vuejs/vuefire/compare/v3.2.3...v3.3.0-beta.0) (2026-12-13)
 
 

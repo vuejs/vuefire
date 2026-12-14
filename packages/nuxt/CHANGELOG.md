@@ -1,3 +1,66 @@
+# [1.2.0](https://github.com/vuejs/vuefire/compare/nuxt-vuefire@1.1.2...nuxt-vuefire@1.2.0) (2026-12-15)
+
+Nuxt VueFire 1.2 adds support for Firebase 13 and Firebase Admin 14 and changes how sessions are verified. It includes all changes since 1.1.2. Upgrade both packages together with `npm install nuxt-vuefire@1.2.0 vuefire@3.3.0` and check the [breaking changes of VueFire 3.3](https://github.com/vuejs/vuefire/blob/v3.3.0/CHANGELOG.md) too.
+
+Thanks to [Qedix by Qohere](https://qedix.qohere.ai) ([@qedix](https://github.com/qedix)) for reporting the cross-request SSR data leak, the CSRF at `/api/__session` and the exposure of `stsTokenManager` in `__NUXT_DATA__`, and to Darrel Herbst, Dominic and Esma Aydoğdu for their contributions.
+
+### ⚠ BREAKING CHANGES
+
+- Node.js 22 or newer and `vuefire@>=3.3.0` are required. The beta of VueFire is not enough.
+- **auth:** pages rendered on the server check if the session was revoked. This needs permission to read Firebase Auth users and adds a request for valid sessions. To skip the check, set `checkRevoked`. Revoked sessions then stay valid until they expire.
+
+  ```ts
+  export default defineNuxtConfig({
+    vuefire: {
+      auth: {
+        enabled: true,
+        sessionCookie: { checkRevoked: false },
+      },
+    },
+  })
+  ```
+
+- **auth:** `/api/__session` only accepts JSON requests from the same origin and answers others with `403`. Behind a proxy, forward `X-Forwarded-Host` and `X-Forwarded-Proto`.
+- **auth:** `/api/__session` answers with `401` instead of `301` if the ID token is older than five minutes, and with `500` instead of `401` if the cookie cannot be created.
+- **auth:** `nuxtApp.payload.vuefireUser` only contains the profile of the user. The same applies to `useCurrentUser()` until Firebase Auth has loaded in the browser. Tokens and the API key are no longer included.
+- **auth:** pages rendered for a signed-in user are sent with `Cache-Control: private, no-store`.
+- **auth:** on the server, the auto-imported `useCurrentUser()` must be called with access to the Nuxt context, like `getCurrentUser()`. Use it in plugins, middleware and setup, or inside `nuxtApp.runWithContext()`.
+- **emulators:** in production, only `VUEFIRE_EMULATORS=true` enables the emulators. Other values, like `1`, no longer do.
+- **app-check:** `appCheck.debug` and `VUEFIRE_APPCHECK_DEBUG` are ignored in production.
+
+### Security
+
+- **ssr:** isolate the state of each request and release it after rendering ([7b41f7f](https://github.com/vuejs/vuefire/commit/7b41f7ff9fcb6c3546e5117ebe7fb5e2bcd577c2))
+- **auth:** remove tokens from the SSR payload and prevent caching of authenticated pages ([c4c06bc](https://github.com/vuejs/vuefire/commit/c4c06bc73c54fb9ca94fb4a78c8ec19d795d6bc4))
+- **auth:** reject cross-site requests to `/api/__session` ([c7ce1e0](https://github.com/vuejs/vuefire/commit/c7ce1e093e1f8f82bdec766654ff58273332677d)) ([064bf80](https://github.com/vuejs/vuefire/commit/064bf807031d7f48f9b1bd7982542d63924b8299))
+- **auth:** check session revocation by default ([33ebeda](https://github.com/vuejs/vuefire/commit/33ebeda6f72ba127aeb922769231606e488bb691)) ([168b7a6](https://github.com/vuejs/vuefire/commit/168b7a6a24e2b6db958032bd94151b762e5ce0ef))
+- **auth:** reject deleted and disabled users ([063e28d](https://github.com/vuejs/vuefire/commit/063e28d59781f80b82ce87179f8a421b730699a7))
+- **auth:** sanitize token errors ([9d6f334](https://github.com/vuejs/vuefire/commit/9d6f334cd6c6b6d1133d57a105425a37448f022e))
+- **app-check:** keep debug credentials out of production and logs ([6d7de3d](https://github.com/vuejs/vuefire/commit/6d7de3d76decd9aefd7f703162455d88dd3764af))
+- **emulators:** require an explicit opt-in in production ([778dc32](https://github.com/vuejs/vuefire/commit/778dc32d31496e4aa0dc4e70658614638b117004))
+
+### Features
+
+- support Firebase 13 ([#1658](https://github.com/vuejs/vuefire/pull/1658)) ([7b756b9](https://github.com/vuejs/vuefire/commit/7b756b94d3c7e8170e797c9705f9982993712379))
+- support Firebase Admin 14 ([#1654](https://github.com/vuejs/vuefire/pull/1654)) ([e4e947b](https://github.com/vuejs/vuefire/commit/e4e947b1bd903f67d1bcd27aa530ddd438004e80))
+- add `vuefire.useRole` to use the runtime service account on App Hosting ([#1651](https://github.com/vuejs/vuefire/pull/1651)) ([bda5471](https://github.com/vuejs/vuefire/commit/bda5471cfca80d15a043f3dcdc94e90753a8f8eb))
+- support Nuxt Kit 4 ([5924cb7](https://github.com/vuejs/vuefire/commit/5924cb7b73f9cd6c89fdf47675773923e93ded14))
+- **ssr:** round-trip Firestore binary, vector and BSON values ([2f875ad](https://github.com/vuejs/vuefire/commit/2f875adc9ed55d87e4923a28a2114d94190bdba8))
+
+### Bug Fixes
+
+- **auth:** clear the cookie with its configured path and attributes ([8644161](https://github.com/vuejs/vuefire/commit/86441615a679b0440f0089a2d322fb3ae1978658)) ([00fc02e](https://github.com/vuejs/vuefire/commit/00fc02ec18aba56c45f892fa1f3a80b3b183844f))
+- **auth:** keep late requests from restoring a session after signing out. Signing out waits up to 30 seconds for a pending cookie update ([10ba2e5](https://github.com/vuejs/vuefire/commit/10ba2e5a41e6dfaeaf54780e19c4263834ad7821)) ([1301371](https://github.com/vuejs/vuefire/commit/1301371afac5da5d66ec250ca323028c894cb8a7)) ([561eec8](https://github.com/vuejs/vuefire/commit/561eec856e8b947cfe1f679c930550044f370684)) ([e0617f6](https://github.com/vuejs/vuefire/commit/e0617f65895dbdd7b6f04be3db7f96a11857ccf4))
+- **auth:** reject invalid session tokens explicitly ([#1571](https://github.com/vuejs/vuefire/pull/1571)) ([4c5cc5a](https://github.com/vuejs/vuefire/commit/4c5cc5a1cc0a018fdebb74519e25320887b2d8e9))
+- **auth:** set the cookie lifetime in seconds. `maxAge` only affects the cookie, the Firebase session always lasts five days ([#1660](https://github.com/vuejs/vuefire/pull/1660)) ([f1d2084](https://github.com/vuejs/vuefire/commit/f1d2084c9418fd283a8b80278d76dc00f219229b))
+- **database:** share the Firebase app registry when several SDK copies are installed ([6718493](https://github.com/vuejs/vuefire/commit/6718493181b832cb2cba21789c359fa4ce48b219)) ([1b7764e](https://github.com/vuejs/vuefire/commit/1b7764ed35812591ac4baf4a213c82973f0a510c))
+- honor inline credentials and explicit Admin options on managed deployments ([d009ccc](https://github.com/vuejs/vuefire/commit/d009ccc85c5c2eadb058000958b04d1b7d36957a)) ([5f6570d](https://github.com/vuejs/vuefire/commit/5f6570d6053113e48e79f7fcdb38338334e15f7b))
+- **ssr:** handle missing request events ([24b0c2c](https://github.com/vuejs/vuefire/commit/24b0c2c7b68eae01d957ddad5c257b6c85934943))
+- **ssr:** keep `firebase-admin` external in production builds ([2825808](https://github.com/vuejs/vuefire/commit/28258082ee8c23ac6b32861877d63ecd2a761fd1)) ([305daca](https://github.com/vuejs/vuefire/commit/305daca9c39751e0882a5209d3f16b193dda1a53)) ([6831603](https://github.com/vuejs/vuefire/commit/6831603511c595313bd88d6603f322f4f304c8a0))
+- **ssr:** load Admin SDK exports in Vite ([#1659](https://github.com/vuejs/vuefire/pull/1659)) ([e63c0ba](https://github.com/vuejs/vuefire/commit/e63c0ba33fb88cd7d620c857d2a1effb29ce79b5))
+- register Vite settings through Nuxt Kit ([c7cb52a](https://github.com/vuejs/vuefire/commit/c7cb52aff3b12c8998ed11a0a4ea4d364a372434))
+- remove `lodash-es` ([c0cde9c](https://github.com/vuejs/vuefire/commit/c0cde9c8b3b9c1dedef82baa68cd506e159d80f6))
+
 # [1.2.0-beta.0](https://github.com/vuejs/vuefire/compare/nuxt-vuefire@1.1.2...nuxt-vuefire@1.2.0-beta.0) (2026-12-13)
 
 
