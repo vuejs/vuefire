@@ -11,7 +11,7 @@ import {
 import { type App, computed, onScopeDispose, Ref } from 'vue-demi'
 import { useFirebaseApp, _getCurrentVueApp } from '../app'
 import { getGlobalScope } from '../globals'
-import type { _Nullable } from '../shared'
+import { isClient, type _Nullable } from '../shared'
 
 /**
  * Maps an application to a user
@@ -34,12 +34,18 @@ function _resolveAuthKey(
   hasKey: (vueApp: App) => boolean
 ): App | FirebaseApp {
   const vueApp = _getCurrentVueApp(app)
-  if (
-    vueApp &&
-    hasKey(vueApp) &&
-    (!name || authFirebaseAppMap.get(vueApp)?.name === name)
-  ) {
-    return vueApp
+  if (vueApp) {
+    const boundApp = authFirebaseAppMap.get(vueApp)
+    if (!name || !boundApp || boundApp.name === name) {
+      if (hasKey(vueApp) || !isClient) {
+        return vueApp
+      }
+    }
+  }
+  if (!isClient) {
+    throw new Error(
+      '[VueFire] Cannot infer the Vue app for SSR. Pass the Vue app explicitly or use app.runWithContext().'
+    )
   }
   return useFirebaseApp(name)
 }

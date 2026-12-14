@@ -7,10 +7,13 @@ import { renderToString } from 'vue/server-renderer'
 import { getInitialValue } from '../../src/ssr/initialState'
 import {
   VueFire,
+  getCurrentUser,
+  useCurrentUser,
   useFirebaseApp,
   usePendingPromises,
   useSSRInitialState,
 } from '../../src'
+import { VueFireAuthServer } from '../../src/server'
 import { addPendingPromise } from '../../src/ssr/plugin'
 
 it('isolates hydration and pending reads in app.runWithContext without a component', async () => {
@@ -71,6 +74,43 @@ it('connects legacy hydration and pending reads to the only installed Vue app', 
     expect(useSSRInitialState(undefined, firebaseApp, second).f).toEqual({})
     expect(() => useSSRInitialState(undefined, firebaseApp)).toThrow(/Vue app/)
   } finally {
+    await deleteApp(firebaseApp)
+  }
+})
+
+it('throws on SSR auth reads without a Vue app context instead of hanging or returning undefined', async () => {
+  const firebaseApp = initializeApp({ projectId: 'demo-vuefire' }, 'ssr-auth')
+  const previousEnv = process.env.NODE_ENV
+  try {
+    const app = createSSRApp({}).use(VueFire, { firebaseApp })
+    const user = { uid: 'alice' } as any
+    VueFireAuthServer(firebaseApp, app, user)
+
+    expect(app.runWithContext(() => useCurrentUser().value)).toEqual(user)
+    await expect(app.runWithContext(() => getCurrentUser())).resolves.toEqual(
+      user
+    )
+
+    // Without Vue context (for example after an await) in dev and production
+    process.env.NODE_ENV = 'production'
+    expect(() => getCurrentUser(firebaseApp.name)).toThrow(
+      /Cannot infer the Vue app for SSR/
+    )
+    expect(() => useCurrentUser(firebaseApp.name)).toThrow(
+      /Cannot infer the Vue app for SSR/
+    )
+    expect(() => app.runWithContext(() => getCurrentUser('other-app'))).toThrow(
+      /Cannot infer the Vue app for SSR/
+    )
+    expect(() => app.runWithContext(() => useCurrentUser('other-app'))).toThrow(
+      /Cannot infer the Vue app for SSR/
+    )
+
+    // Passing the Vue app explicitly still resolves
+    expect(useCurrentUser(firebaseApp.name, app).value).toEqual(user)
+    await expect(getCurrentUser(firebaseApp.name, app)).resolves.toEqual(user)
+  } finally {
+    process.env.NODE_ENV = previousEnv
     await deleteApp(firebaseApp)
   }
 })
