@@ -1,3 +1,4 @@
+import { build } from 'vite'
 import { describe, expect, it } from 'vitest'
 import {
   firebaseAdminCjsPlugin,
@@ -64,47 +65,61 @@ describe('firebaseAdminExternalsPlugin', () => {
     expect(firebaseAdminExternalsPlugin().apply).toBe('build')
   })
 
-  it('externalizes firebase-admin and jsonwebtoken in classic SSR builds only', () => {
-    const plugin = firebaseAdminExternalsPlugin()
-    const configHook = plugin.config as (
-      config: Record<string, unknown>,
-      env: { command: string; mode: string; isSsrBuild?: boolean }
-    ) => { build?: { rollupOptions?: { external?: RegExp[] } } } | undefined
-
-    expect(
-      configHook(
-        {},
-        { command: 'build', mode: 'production', isSsrBuild: false }
-      )
-    ).toBeUndefined()
-
-    const ssrConfig = configHook(
-      {},
-      { command: 'build', mode: 'production', isSsrBuild: true }
-    )
-    const external = ssrConfig?.build?.rollupOptions?.external?.[0]
-    expect(external).toBeInstanceOf(RegExp)
-    expect(external!.test('firebase-admin')).toBe(true)
-    expect(external!.test('firebase-admin/app')).toBe(true)
-    expect(external!.test('firebase-admin/auth')).toBe(true)
-    expect(external!.test('firebase-admin/app-check')).toBe(true)
-    expect(external!.test('jsonwebtoken')).toBe(true)
-    expect(external!.test('firebase/app')).toBe(false)
-    expect(external!.test('vue')).toBe(false)
+  it.each([
+    ['a function', (id: string) => id === 'user-external'],
+    ['an array', ['user-external']],
+  ])('keeps the externals of a project that sets %s', async (_, external) => {
+    const imports = await bundle(true, external)
+    expect(imports.sort()).toEqual([
+      'firebase-admin',
+      'firebase-admin/app',
+      'jsonwebtoken',
+      'user-external',
+    ])
   })
 
-  it('externalizes firebase-admin and jsonwebtoken in the ssr Vite environment only', () => {
-    const plugin = firebaseAdminExternalsPlugin()
-    const envHook = plugin.configEnvironment as (
-      name: string
-    ) => { build?: { rollupOptions?: { external?: RegExp[] } } } | undefined
-
-    expect(envHook('client')).toBeUndefined()
-    const ssrEnv = envHook('ssr')
-    const external = ssrEnv?.build?.rollupOptions?.external?.[0]
-    expect(external).toBeInstanceOf(RegExp)
-    expect(external!.test('firebase-admin/auth')).toBe(true)
-    expect(external!.test('jsonwebtoken')).toBe(true)
-    expect(external!.test('firebase/auth')).toBe(false)
+  it('leaves the client build alone', async () => {
+    expect(await bundle(false, ['user-external'])).toEqual(['user-external'])
   })
 })
+
+/** Builds an entry and returns the imports that stay external. */
+async function bundle(
+  ssr: boolean,
+  external: string[] | ((id: string) => boolean)
+) {
+  const entry = 'virtual:entry'
+  const result = await build({
+    configFile: false,
+    logLevel: 'silent',
+    plugins: [
+      firebaseAdminExternalsPlugin(),
+      {
+        name: 'fixture',
+        enforce: 'pre',
+        resolveId: (id) => (id === 'user-external' ? null : '\0' + id),
+        load: (id) =>
+          id === '\0' + entry
+            ? `export * as admin from 'firebase-admin'
+export * as app from 'firebase-admin/app'
+export * as jwt from 'jsonwebtoken'
+export * as other from 'firebase-admin-other'
+export * as user from 'user-external'`
+            : 'export default 1',
+      },
+    ],
+    build: {
+      ssr,
+      write: false,
+      rollupOptions: {
+        input: entry,
+        external,
+        preserveEntrySignatures: 'strict',
+      },
+    },
+  })
+  const { output } = (Array.isArray(result) ? result[0] : result) as {
+    output: [{ imports: string[] }]
+  }
+  return output[0].imports
+}

@@ -10,30 +10,19 @@ const DEFAULT_IMPORT_RE = /^import mod from (["'][^"']+["']);?$/m
  * internals into the server entry chunk (which breaks `jsonwebtoken` CJS/ESM
  * interop with `jwt.verify is not a function` during SSR cookie verification).
  *
+ * This resolves them instead of setting `rollupOptions.external`, which Vite
+ * would merge into an array. A project's `external` function fails in there.
+ *
  * @internal
  */
 export function firebaseAdminExternalsPlugin(): Plugin {
   return {
     name: 'nuxt-vuefire:firebase-admin-externals',
     apply: 'build',
-    config(_config, env) {
-      if (!env.isSsrBuild) return
-      return {
-        build: {
-          rollupOptions: {
-            external: [FIREBASE_ADMIN_EXTERNAL_RE],
-          },
-        },
-      }
-    },
-    configEnvironment(name) {
-      if (name !== 'ssr') return
-      return {
-        build: {
-          rollupOptions: {
-            external: [FIREBASE_ADMIN_EXTERNAL_RE],
-          },
-        },
+    enforce: 'pre',
+    resolveId(id, _importer, options) {
+      if (options?.ssr && FIREBASE_ADMIN_EXTERNAL_RE.test(id)) {
+        return { id, external: true }
       }
     },
   }
