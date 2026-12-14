@@ -1,3 +1,4 @@
+// @vitest-environment node
 import { parse, stringify } from 'devalue'
 import {
   BsonObjectId,
@@ -12,6 +13,8 @@ import {
   Timestamp,
   vector,
 } from 'firebase/firestore'
+import { fileURLToPath } from 'node:url'
+import { build } from 'vite'
 import { describe, expect, it } from 'vitest'
 import { devalueCustomParsers, devalueCustomStringifiers } from '../../src'
 
@@ -34,5 +37,41 @@ describe('Firestore SSR values', () => {
     const restored = parse(serialized, devalueCustomParsers).fields[0]
     expect(restored).toBeInstanceOf(value.constructor)
     expect(restored).toEqual(value)
+  })
+
+  it('bundles against Firebase 12 exports without IMPORT_IS_UNDEFINED warnings', async () => {
+    const warnings: Array<{ code?: string; message: string }> = []
+    await build({
+      logLevel: 'silent',
+      build: {
+        write: false,
+        lib: {
+          entry: fileURLToPath(
+            new URL('../../src/firestore/ssr.ts', import.meta.url)
+          ),
+          formats: ['es'],
+        },
+        rollupOptions: {
+          onwarn(warning) {
+            warnings.push({ code: warning.code, message: warning.message })
+          },
+        },
+      },
+      plugins: [
+        {
+          name: 'mock-firebase-12',
+          resolveId(id) {
+            if (id === 'firebase/firestore') return '\0mock-firebase-12'
+          },
+          load(id) {
+            if (id === '\0mock-firebase-12') {
+              return 'export class Bytes {}; export class VectorValue {}; export function vector() {}'
+            }
+          },
+        },
+      ],
+    })
+
+    expect(warnings.filter((w) => w.code === 'IMPORT_IS_UNDEFINED')).toEqual([])
   })
 })
