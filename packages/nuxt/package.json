@@ -12,7 +12,6 @@
       "types": "./dist/types.d.mts",
       "import": "./dist/module.mjs"
     },
-    "./templates/*": "./templates/*",
     "./runtime/*": {
       "types": "./dist/runtime/*",
       "import": "./dist/runtime/*"
@@ -22,7 +21,6 @@
   "module": "./dist/module.mjs",
   "types": "./dist/types.d.mts",
   "files": [
-    "templates",
     "dist"
   ],
   "author": {
