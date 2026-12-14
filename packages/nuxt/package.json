@@ -13,6 +13,7 @@
       "import": "./dist/module.mjs",
       "require": "./module.cjs"
     },
+    "./templates/*": "./templates/*",
     "./runtime/*": {
       "types": "./dist/runtime/*",
       "import": "./dist/runtime/*"
@@ -22,6 +23,7 @@
   "module": "./dist/module.mjs",
   "types": "./dist/types.d.mts",
   "files": [
+    "templates",
     "dist",
     "module.cjs"
   ],

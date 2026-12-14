@@ -1,0 +1,16 @@
+import { VueFire, useSSRInitialState } from 'vuefire'
+import { defineNuxtPlugin } from '#imports'
+
+export default defineNuxtPlugin((nuxtApp) => {
+  const firebaseApp = nuxtApp.$firebaseApp
+
+  nuxtApp.vueApp.use(VueFire, { firebaseApp })
+
+  <% if (options.ssr) { %>
+  if (import.meta.server) {
+    nuxtApp.payload.vuefire = useSSRInitialState(undefined, firebaseApp, nuxtApp.vueApp)
+  } else if (nuxtApp.payload?.vuefire) {
+    useSSRInitialState(nuxtApp.payload.vuefire, firebaseApp, nuxtApp.vueApp)
+  }
+  <% } %>
+})

@@ -1,3 +1,4 @@
+import { readFileSync } from 'node:fs'
 import { createRequire } from 'node:module'
 import { expect, it } from 'vitest'
 
@@ -19,4 +20,18 @@ it('loads the built Nuxt module as a callable CommonJS export', async () => {
   // Nuxt skips a module that was already installed. Exercise the ESM handoff.
   const nuxt = { options: { _requiredModules: { vuefire: true } } }
   await expect(vuefire({}, nuxt)).resolves.toBe(false)
+})
+
+it('ships the legacy plugin template with app-scoped SSR state', () => {
+  const path = require.resolve('nuxt-vuefire/templates/plugin.ejs')
+  expect(manifest.files).toContain('templates')
+  const template = readFileSync(path, 'utf8')
+  expect(template).toContain('nuxtApp.vueApp.use(VueFire, { firebaseApp })')
+  expect(template).toContain('<% if (options.ssr) { %>')
+  expect(template).toContain(
+    'useSSRInitialState(undefined, firebaseApp, nuxtApp.vueApp)'
+  )
+  expect(template).toContain(
+    'useSSRInitialState(nuxtApp.payload.vuefire, firebaseApp, nuxtApp.vueApp)'
+  )
 })
