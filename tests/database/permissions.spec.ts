@@ -10,16 +10,25 @@ import {
 } from '../../src'
 import { database, firebaseApp } from '../utils'
 
-it.each(['list', 'object'])(
-  'clears a hydrated %s and releases denied reads',
-  async (kind) => {
+it.each([
+  ['list', false],
+  ['object', false],
+  ['list', true],
+  ['object', true],
+] as const)(
+  'clears a hydrated %s and releases denied reads (once: %s)',
+  async (kind, once) => {
     const app = createApp({}).use(VueFire, { firebaseApp })
     const scope = effectScope()
     const state = useSSRInitialState(undefined, firebaseApp, app)
     const initial = { label: 'previous' }
     state.r.profile = kind === 'list' ? [initial] : initial
     const source = databaseRef(database, 'forbidden')
-    const options = { ssrKey: 'profile' }
+    const options = { ssrKey: 'profile', once }
+    // the SDK only sets the code on cancelled listeners
+    const denied = once
+      ? { message: 'Permission denied' }
+      : { code: 'PERMISSION_DENIED' }
     const binding = app.runWithContext(
       () =>
         scope.run(() =>
@@ -29,11 +38,9 @@ it.each(['list', 'object'])(
         )!
     )
     try {
-      await expect(binding.promise.value).rejects.toMatchObject({
-        code: 'PERMISSION_DENIED',
-      })
+      await expect(binding.promise.value).rejects.toMatchObject(denied)
       expect(binding.pending.value).toBe(false)
-      expect(binding.error.value).toMatchObject({ code: 'PERMISSION_DENIED' })
+      expect(binding.error.value).toMatchObject(denied)
       expect(binding.value).toEqual(kind === 'list' ? [] : null)
       expect(state.r).not.toHaveProperty('profile')
     } finally {

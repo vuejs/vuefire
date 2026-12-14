@@ -38,6 +38,16 @@ import { _RefDatabase } from './utils'
 export interface UseDatabaseRefOptions<DataT = unknown>
   extends _DatabaseRefOptions<DataT> {}
 
+// get() rejects with the server's message only, without the code that
+// cancelled listeners have.
+function isAccessDenied(error: unknown): error is Error {
+  return (
+    error instanceof Error &&
+    (('code' in error && error.code === 'PERMISSION_DENIED') ||
+      /^permission[ _]denied\b/i.test(error.message))
+  )
+}
+
 export function _useDatabaseRef(
   reference: MaybeRefOrGetter<_Nullable<DatabaseReference | Query>>,
   localOptions: UseDatabaseRefOptions = {},
@@ -114,13 +124,7 @@ export function _useDatabaseRef(
       // A live subscription can lose access after the initial promise resolved.
       function onError(reason: unknown) {
         reject(reason)
-        if (
-          !active ||
-          !(reason instanceof Error) ||
-          !('code' in reason) ||
-          reason.code !== 'PERMISSION_DENIED'
-        )
-          return
+        if (!active || !isAccessDenied(reason)) return
         error.value = reason
         data.value = isList ? [] : null
         const target = getInitialValueTarget(

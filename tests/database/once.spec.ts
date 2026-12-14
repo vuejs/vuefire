@@ -53,9 +53,7 @@ describe('one-time Database bindings', () => {
           useDatabaseObject(source, settings),
         ] as const
     )
-    const error = Object.assign(new Error('Denied'), {
-      code: 'PERMISSION_DENIED',
-    })
+    const error = new Error('Permission denied')
     let reject!: (reason: Error) => void
     vi.mocked(get).mockImplementationOnce(
       () =>
