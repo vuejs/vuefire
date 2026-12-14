@@ -43,6 +43,7 @@
   "dependencies": {
     "@nuxt/kit": "^3.14.1592 || ^4.0.0",
     "@posva/lru-cache": "^10.0.1",
+    "@vercel/nft": "^1.11.22",
     "strip-json-comments": "^5.1.0"
   },
   "repository": {

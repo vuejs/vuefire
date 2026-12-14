@@ -26,6 +26,7 @@ import {
   autodetectEmulators,
 } from './module/emulators'
 import { firebaseAdminCjsPlugin } from './module/firebase-admin-cjs'
+import { firebaseDatabasePlugin } from './module/firebase-database'
 
 const logger = consola.withTag('nuxt-vuefire module')
 
@@ -320,6 +321,10 @@ export default defineNuxtModule<VueFireNuxtModuleOptions>({
       { from: 'vuefire', name: 'useStorageFileMetadata' },
     ])
 
+    const databasePlugin = await firebaseDatabasePlugin(
+      nuxt.options.rootDir,
+      (nuxt.options.nitro ??= {}) as NitroConfig
+    )
     extendViteConfig((viteInlineConfig) => {
       viteInlineConfig.resolve ??= {}
       viteInlineConfig.resolve.dedupe ??= []
@@ -349,6 +354,7 @@ export default defineNuxtModule<VueFireNuxtModuleOptions>({
 
       viteInlineConfig.plugins ??= []
       viteInlineConfig.plugins.push(firebaseAdminCjsPlugin())
+      if (databasePlugin) viteInlineConfig.plugins.push(databasePlugin)
     })
   },
 })
