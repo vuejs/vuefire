@@ -6,7 +6,7 @@ import type {
   Query as FirestoreQuery,
 } from 'firebase/firestore'
 import { StorageReference } from 'firebase/storage'
-import { getCurrentInstance, inject, isVue2 } from 'vue-demi'
+import { getCurrentInstance, inject, isRef, isVue2 } from 'vue-demi'
 import type { Ref, ShallowRef } from 'vue-demi'
 
 export const noop = () => {}
@@ -57,12 +57,14 @@ export function isUnsafeKey(key: PropertyKey): boolean {
   return key === '__proto__'
 }
 
-// Reads a property without reaching the ones inherited from Object.prototype
-function getKey(target: TODO, key: PropertyKey): TODO {
+// Vue refs can implement the root value as an accessor on their prototype.
+// Every segment inside the document must be an own field.
+function getKey(target: TODO, key: PropertyKey, index: number): TODO {
   if (
     target == null ||
-    (key in ObjectPrototype &&
-      !ObjectPrototype.hasOwnProperty.call(target, key))
+    isUnsafeKey(key) ||
+    (!ObjectPrototype.hasOwnProperty.call(target, key) &&
+      !(index === 0 && key === 'value' && isRef(target)))
   )
     return
   return target[key]

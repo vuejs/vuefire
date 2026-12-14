@@ -91,12 +91,21 @@ describe('security hardening', () => {
     expect(({} as Record<string, unknown>).polluted).toBeUndefined()
   })
 
+  it('only traverses document fields owned by the object', () => {
+    const inherited = { prototype: { label: 'original' } }
+    const data = Object.create(inherited)
+    expect(walkGet(data, 'prototype.label')).toBeUndefined()
+    walkSet(data, 'prototype.label', 'changed')
+    expect(inherited.prototype.label).toBe('original')
+    expect(walkGet(JSON.parse('{"__proto__":{}}'), '__proto__')).toBeUndefined()
+  })
+
   it('keeps document fields named constructor and prototype', () => {
     const ref = doc(db, 'teams/1')
     const [data, refs] = extractRefs(
       { constructor: ref, car: { constructor: 'a', prototype: 'b' } },
       undefined,
-      Object.create(null),
+      {},
       firestoreOptionsDefaults
     )
     expect(data).toEqual({
