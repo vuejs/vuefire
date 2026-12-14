@@ -48,12 +48,24 @@ export type UnbindWithReset = (reset?: ResetOption) => void
 export type _Nullable<T> = T | null | undefined
 
 export type TODO = any
+
 /**
- * Checks whether a property key can traverse or mutate Object.prototype.
+ * Checks whether assigning a property key replaces the prototype. Other names like `constructor` are valid fields.
  * @internal
  */
 export function isUnsafeKey(key: PropertyKey): boolean {
-  return key === '__proto__' || key === 'constructor' || key === 'prototype'
+  return key === '__proto__'
+}
+
+// Reads a property without reaching the ones inherited from Object.prototype
+function getKey(target: TODO, key: PropertyKey): TODO {
+  if (
+    target == null ||
+    (key in ObjectPrototype &&
+      !ObjectPrototype.hasOwnProperty.call(target, key))
+  )
+    return
+  return target[key]
 }
 
 /**
@@ -63,10 +75,7 @@ export function isUnsafeKey(key: PropertyKey): boolean {
  * @param path
  */
 export function walkGet(obj: Record<string, TODO>, path: string): TODO {
-  return path.split('.').reduce((target, key) => {
-    if (target == null || isUnsafeKey(key)) return undefined
-    return target[key]
-  }, obj)
+  return path.split('.').reduce(getKey, obj)
 }
 
 /**
@@ -87,21 +96,13 @@ export function walkSet<T extends object = Record<any, unknown>>(
   if (keys.some(isUnsafeKey)) return
   // split produces at least one element
   const key = keys.pop()!
-  const target = keys.reduce(
-    (target, key) =>
-      // @ts-expect-error: FIXME: maybe
-      target && target[key],
-    obj
-  )
+  const target: TODO = keys.reduce(getKey, obj)
 
   if (target == null) return
 
   return Array.isArray(target)
     ? target.splice(Number(key), 1, value)
-    : // @ts-expect-error: FIXME: maybe
-      (target[key] =
-        //
-        value)
+    : (target[key] = value)
 }
 
 /**

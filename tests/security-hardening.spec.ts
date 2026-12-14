@@ -4,6 +4,7 @@ import { afterAll, describe, expect, it, vi } from 'vitest'
 import { createSSRApp } from 'vue'
 import { walkGet, walkSet } from '../src/shared'
 import { extractRefs, firestoreDefaultConverter } from '../src/firestore/utils'
+import { firestoreOptionsDefaults } from '../src/firestore/bind'
 import { getInitialValue, getInitialValueTarget } from '../src/ssr/initialState'
 import { decodeSessionCookie, VueFireAuthServer } from '../src/server/auth'
 import { getCurrentUser, useCurrentUser } from '../src/auth/user'
@@ -63,13 +64,12 @@ describe('security hardening', () => {
     expect(({} as Record<string, unknown>).polluted).toBeUndefined()
     expect(walkGet(obj, '__proto__')).toBeUndefined()
     expect(walkGet(obj, 'constructor.prototype')).toBeUndefined()
+    expect(walkGet(obj, 'safe.toString')).toBeUndefined()
     expect(walkGet(obj, 'safe.value')).toBe(1)
 
-    const ref = doc(db, 'items/1')
     const malicious = JSON.parse(
-      '{"__proto__":{"polluted":"yes"},"constructor":{"prototype":{"nested":true}},"safe":"ok"}'
+      '{"__proto__":{"polluted":"yes"},"nested":{"__proto__":{"polluted":"yes"}},"safe":"ok"}'
     )
-    malicious.constructor.prototype.ref = ref
     const [data, refs] = extractRefs(
       malicious,
       undefined,
@@ -84,9 +84,31 @@ describe('security hardening', () => {
       }
     )
 
-    expect(data).toEqual({ safe: 'ok' })
+    expect(data).toEqual({ nested: {}, safe: 'ok' })
+    expect(data.polluted).toBeUndefined()
+    expect(data.nested.polluted).toBeUndefined()
     expect(refs).toEqual({})
     expect(({} as Record<string, unknown>).polluted).toBeUndefined()
+  })
+
+  it('keeps document fields named constructor and prototype', () => {
+    const ref = doc(db, 'teams/1')
+    const [data, refs] = extractRefs(
+      { constructor: ref, car: { constructor: 'a', prototype: 'b' } },
+      undefined,
+      Object.create(null),
+      firestoreOptionsDefaults
+    )
+    expect(data).toEqual({
+      constructor: ref.path,
+      car: { constructor: 'a', prototype: 'b' },
+    })
+    expect(Object.keys(refs)).toEqual(['constructor'])
+
+    const target = { value: data }
+    walkSet(target, 'value.constructor', { name: 'team' })
+    walkSet(target, 'value.constructor.name', 'renamed')
+    expect(walkGet(target, 'value.constructor')).toEqual({ name: 'renamed' })
   })
 
   it('ignores prototype keys in SSR initial state lookup and target registration', () => {
@@ -96,7 +118,9 @@ describe('security hardening', () => {
       'fallback'
     )
     expect(getInitialValueTarget(ref, '__proto__', fbApp)).toBeUndefined()
-    expect(getInitialValueTarget(ref, 'constructor', fbApp)).toBeUndefined()
+    expect(getInitialValue(ref, 'constructor', 'fallback', fbApp)).toBe(
+      'fallback'
+    )
   })
 
   it('checks existing sessions by default and supports an explicit opt-out', async () => {
