@@ -1,12 +1,25 @@
 import { fileURLToPath } from 'node:url'
-import { describe, it, expect } from 'vitest'
+import { afterAll, describe, it, expect, vi } from 'vitest'
+import { initializeApp, deleteApp } from 'firebase-admin/app'
+import { getAuth } from 'firebase-admin/auth'
 import { setup, $fetch, url } from '@nuxt/test-utils/e2e'
 
 describe('ssr', async () => {
+  vi.stubEnv('VUEFIRE_EMULATORS', 'true')
+  vi.stubEnv('GOOGLE_APPLICATION_CREDENTIALS', undefined)
+  vi.stubEnv('FIREBASE_PRIVATE_KEY', undefined)
+  vi.stubEnv('FIREBASE_AUTH_EMULATOR_HOST', '127.0.0.1:9099')
+  const admin = initializeApp({ projectId: 'demo-vuefire' }, 'session-tests')
+  afterAll(async () => {
+    await deleteApp(admin)
+    vi.unstubAllEnvs()
+  })
   await setup({
     rootDir: fileURLToPath(new URL('./fixtures/basic', import.meta.url)),
     browser: false,
     env: {
+      GOOGLE_APPLICATION_CREDENTIALS: '',
+      FIREBASE_PRIVATE_KEY: '',
       FIREBASE_AUTH_EMULATOR_HOST: '127.0.0.1:9099',
       FIREBASE_CONFIG: JSON.stringify({ projectId: 'demo-vuefire' }),
     },
@@ -89,7 +102,7 @@ describe('ssr', async () => {
     expect(crossReferer.headers.get('set-cookie')).toBeNull()
   })
 
-  it('mints a session from the Auth emulator and clears it on rejection and logout', async () => {
+  async function createSession() {
     const signup = await fetch(
       'http://127.0.0.1:9099/identitytoolkit.googleapis.com/v1/accounts:signUp?key=demo-key',
       {
@@ -99,7 +112,7 @@ describe('ssr', async () => {
       }
     )
     expect(signup.ok).toBe(true)
-    const { idToken } = await signup.json()
+    const { idToken, localId: uid } = await signup.json()
     expect(idToken).toBeTypeOf('string')
 
     const origin = new URL(url('/')).origin
@@ -121,6 +134,60 @@ describe('ssr', async () => {
     expect(cookie).toContain('Max-Age=432000')
     expect(cookie).toContain('HttpOnly')
     expect(cookie).toContain('Secure')
+    return { uid, idToken, cookie: cookie!.split(';')[0], post }
+  }
+
+  async function render(cookie?: string) {
+    const response = await fetch(url('/'), {
+      headers: cookie ? { cookie } : {},
+    })
+    expect(response.status).toBe(200)
+    const html = await response.text()
+    expect(html).not.toContain('stsTokenManager')
+    expect(html).not.toContain('refreshToken')
+    return { html, cache: response.headers.get('cache-control') }
+  }
+
+  it('isolates concurrent authenticated and anonymous SSR requests', async () => {
+    const [a, b] = await Promise.all([createSession(), createSession()])
+    const [first, second, guest] = await Promise.all([
+      render(a.cookie),
+      render(b.cookie),
+      render(),
+    ])
+    expect(first.html).toContain('>' + a.uid + '</div>')
+    expect(first.html).not.toContain(b.uid)
+    expect(second.html).toContain('>' + b.uid + '</div>')
+    expect(second.html).not.toContain(a.uid)
+    expect(first.cache).toContain('no-store')
+    expect(second.cache).toContain('no-store')
+    expect(guest.html).toContain('>anon</div>')
+    expect(guest.html).not.toContain(a.uid)
+    expect(guest.html).not.toContain(b.uid)
+  })
+
+  it.each(['disabled', 'deleted', 'revoked'])(
+    'rejects an existing session after the account is %s',
+    async (action) => {
+      const { uid, cookie } = await createSession()
+      expect((await render(cookie)).html).toContain('>' + uid + '</div>')
+      expect(process.env.FIREBASE_AUTH_EMULATOR_HOST).toBe('127.0.0.1:9099')
+      const auth = getAuth(admin)
+      if (action === 'disabled') await auth.updateUser(uid, { disabled: true })
+      if (action === 'deleted') await auth.deleteUser(uid)
+      if (action === 'revoked') {
+        // Firebase's auth_time and revocation timestamps use whole seconds.
+        await new Promise((resolve) => setTimeout(resolve, 1050))
+        await auth.revokeRefreshTokens(uid)
+      }
+      const guest = await render(cookie)
+      expect(guest.html).toContain('>anon</div>')
+      expect(guest.html).not.toContain(uid)
+    }
+  )
+
+  it('mints a session from the Auth emulator and clears it on rejection and logout', async () => {
+    const { idToken, post } = await createSession()
 
     // Revocation checks also look up the user, who may have been deleted
     // since the client obtained its ID token.

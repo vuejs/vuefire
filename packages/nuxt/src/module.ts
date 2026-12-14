@@ -14,6 +14,7 @@ import {
 // cannot import from firebase/app because the build fails, maybe a nuxt bug?
 import type { FirebaseApp, FirebaseOptions } from 'firebase/app'
 import type { App as FirebaseAdminApp } from 'firebase-admin/app'
+import type { NitroConfig } from 'nitropack'
 import { markRaw } from 'vue'
 import { consola } from 'consola'
 import type {
@@ -179,6 +180,17 @@ export default defineNuxtModule<VueFireNuxtModuleOptions>({
         options.auth.sessionCookie
       ) {
         logger.debug('Enabling session cookie verification endpoint')
+        // Nitro may bundle the Admin SDK's CommonJS require('jsonwebtoken').
+        // Node's namespace wrapper does not expose verify as a named export.
+        const nitro = (nuxt.options.nitro ??= {}) as NitroConfig
+        nitro.commonJS ??= {}
+        const original = nitro.commonJS.requireReturnsDefault
+        nitro.commonJS.requireReturnsDefault = (id) =>
+          id === 'jsonwebtoken'
+            ? 'preferred'
+            : typeof original === 'function'
+              ? original(id)
+              : (original ?? 'auto')
         // Add the session handler than mints a cookie for the user
         addServerHandler({
           route: '/api/__session',

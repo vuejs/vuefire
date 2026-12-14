@@ -121,6 +121,8 @@ describe('App Hosting credentials', () => {
       vi.stubEnv('GOOGLE_APPLICATION_CREDENTIALS', credentials)
       vi.stubEnv('FIREBASE_APPCHECK_DEBUG_TOKEN', undefined)
       const runtimeConfig = { public: {} }
+      const original = vi.fn((_id: string) => 'namespace')
+      const nitro = { commonJS: { requireReturnsDefault: original } }
       await setup(
         {
           config: { projectId: 'demo-vuefire' },
@@ -132,6 +134,7 @@ describe('App Hosting credentials', () => {
         {
           options: {
             ssr: true,
+            nitro,
             runtimeConfig,
             rootDir: '/app',
             build: { transpile: [] },
@@ -163,6 +166,10 @@ describe('App Hosting credentials', () => {
         expect(plugins.some((plugin) => plugin.endsWith(path))).toBe(enabled)
       }
       expect(addServerHandler).toHaveBeenCalledTimes(enabled ? 1 : 0)
+      const resolve = nitro.commonJS.requireReturnsDefault
+      expect(resolve('jsonwebtoken')).toBe(enabled ? 'preferred' : 'namespace')
+      expect(resolve('other-module')).toBe('namespace')
+      expect(original).toHaveBeenCalledWith('other-module')
       expect(runtimeConfig.public).not.toHaveProperty('vuefire.useRole')
       if (!credentials)
         expect(process.env.GOOGLE_APPLICATION_CREDENTIALS).toBe(credentials)
