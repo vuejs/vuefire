@@ -18,8 +18,7 @@ export async function autodetectEmulators(
     options.enabled &&
     // Disable emulators on production unless the user explicitly enables them
     (process.env.NODE_ENV !== 'production' ||
-      (process.env.VUEFIRE_EMULATORS &&
-        process.env.VUEFIRE_EMULATORS !== 'false'))
+      process.env.VUEFIRE_EMULATORS === 'true')
 
   // Avoid even checking the firebase.json
   if (!isEmulatorEnabled) {

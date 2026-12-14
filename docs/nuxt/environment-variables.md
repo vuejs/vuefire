@@ -45,4 +45,4 @@ You can activate these while developing or building locally by setting them befo
 VUEFIRE_EMULATORS=true pnpm run build
 ```
 
-- `VUEFIRE_EMULATORS=true` will activate the Firebase Emulators even in production.
+- For private production-mode tests, only the exact value `VUEFIRE_EMULATORS=true` enables emulator discovery. Setting `vuefire.emulators: false` disables discovery even with this flag. Leave the flag unset for deployed builds.
