@@ -5,7 +5,7 @@ import {
 } from 'firebase-admin/auth'
 import type { FirebaseApp } from 'firebase/app'
 import type { App as AdminApp } from 'firebase-admin/app'
-import { setResponseHeader } from 'h3'
+import { setResponseHeader, type H3Event } from 'h3'
 import { VueFireAuthServer } from 'vuefire/server'
 import { DECODED_ID_TOKEN_SYMBOL, UserSymbol } from '../constants'
 import { logger } from '../logging'
@@ -15,7 +15,7 @@ import { defineNuxtPlugin, useRequestEvent } from '#imports'
  * Setups the auth state based on the cookie.
  */
 export default defineNuxtPlugin(async (nuxtApp) => {
-  const event = useRequestEvent()!
+  const event = useRequestEvent()
   const firebaseApp = nuxtApp.$firebaseApp as FirebaseApp
   const firebaseAdminApp = nuxtApp.$firebaseAdminApp as AdminApp
   const adminAuth = getAdminAuth(firebaseAdminApp)
@@ -55,14 +55,16 @@ export default defineNuxtPlugin(async (nuxtApp) => {
       // we cannot use a symbol to index
       UserSymbol as unknown as string
     ] = user
-    // expose the user to requests
-    // FIXME: should be doable in nitro server routes too
-    // use addServerPlugin
-    event.context.user = user
     // Hydrates only non-secret user profile fields (never stsTokenManager / apiKey)
     nuxtApp.payload.vuefireUser = serializeUserForSSR(user)
-    // Prevent shared caches from storing authenticated SSR HTML
-    setResponseHeader(event, 'cache-control', 'private, no-store')
+    if (event) {
+      // expose the user to requests
+      // FIXME: should be doable in nitro server routes too
+      // use addServerPlugin
+      event.context.user = user
+      // Prevent shared caches from storing authenticated SSR HTML
+      setResponseHeader(event as H3Event, 'cache-control', 'private, no-store')
+    }
   }
 
   // logger.debug('setting up user for app', firebaseApp.name, user?.uid)
