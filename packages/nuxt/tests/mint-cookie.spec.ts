@@ -68,6 +68,24 @@ it.each([
   }
 )
 
+it('discards a delayed token from an earlier sign-in with the same uid', async () => {
+  let finish!: (token: string) => void
+  const old = mintCookie(
+    user(
+      'a',
+      () =>
+        new Promise((resolve) => {
+          finish = resolve
+        })
+    )
+  )
+  await mintCookie(null)
+  await mintCookie(user('a', async () => 'fresh'))
+  finish('stale')
+  await old
+  expect(tokens()).toEqual([undefined, 'fresh'])
+})
+
 it('rejects when the server fails and still sends later requests', async () => {
   post.mockRejectedValueOnce(new Error('failed'))
   await expect(mintCookie(user('a'))).rejects.toThrow('failed')

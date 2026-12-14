@@ -28,7 +28,7 @@ export default defineNuxtPlugin((nuxtApp) => {
   onIdTokenChanged(auth, mintCookie)
 })
 
-let latestUid: string | undefined
+let latestRequest = 0
 let lastRequest: Promise<unknown> = Promise.resolve()
 
 // TODO: should this be throttled to avoid multiple calls
@@ -39,12 +39,12 @@ let lastRequest: Promise<unknown> = Promise.resolve()
  * @param user - the user to mint a cookie for
  */
 async function mintCookie(user: User | null) {
-  const uid = (latestUid = user?.uid)
+  const sequence = ++latestRequest
   const jwtToken = await user?.getIdToken(/* forceRefresh */ true)
   // The last response sets the cookie, so a mint still in flight would restore the session after logging out.
   const request = lastRequest.then(() => {
-    // the user changed while waiting
-    if (uid !== latestUid) return
+    // A new session can have the same UID, even after an intervening logout.
+    if (sequence !== latestRequest) return
     return $fetch(
       // '/api/__session-server',
       '/api/__session',
