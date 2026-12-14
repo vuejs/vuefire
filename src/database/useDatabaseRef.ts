@@ -22,7 +22,7 @@ import {
   noop,
   ResetOption,
 } from '../shared'
-import { getInitialValue } from '../ssr/initialState'
+import { getInitialValue, getInitialValueTarget } from '../ssr/initialState'
 import { addPendingPromise } from '../ssr/plugin'
 import {
   bindAsArray,
@@ -93,6 +93,7 @@ export function _useDatabaseRef(
 
   function bindDatabaseRef() {
     const referenceValue = toValue(reference)
+    error.value = undefined
 
     const newPromise = new Promise<unknown | null>((resolve, reject) => {
       unbind(options.reset)
@@ -107,16 +108,47 @@ export function _useDatabaseRef(
       // this way we ensure, all subsequent calls to bindDatabaseRef will set pending to true
       shouldStartAsPending = true
 
-      if (Array.isArray(data.value)) {
-        unbind = bindAsArray(
-          data as Ref<any>,
-          referenceValue,
-          resolve,
-          reject,
-          options
+      let active = true
+      // A live subscription can lose access after the initial promise resolved.
+      function onError(reason: unknown) {
+        reject(reason)
+        if (
+          !active ||
+          !(reason instanceof Error) ||
+          !('code' in reason) ||
+          reason.code !== 'PERMISSION_DENIED'
         )
-      } else {
-        unbind = bindAsObject(data, referenceValue, resolve, reject, options)
+          return
+        error.value = reason
+        data.value = isList ? [] : null
+        const target = getInitialValueTarget(
+          referenceValue,
+          options.ssrKey,
+          firebaseApp,
+          vueApp
+        )
+        if (target) delete target.initialState[target.key]
+        removePendingPromise()
+        // A synchronous cancellation can run before the SDK returns its unsubscribe handle.
+        queueMicrotask(() => {
+          if (active) {
+            unbind(false)
+            unbind = noop
+          }
+        })
+      }
+      const unsubscribe = Array.isArray(data.value)
+        ? bindAsArray(
+            data as Ref<any>,
+            referenceValue,
+            resolve,
+            onError,
+            options
+          )
+        : bindAsObject(data, referenceValue, resolve, onError, options)
+      unbind = (reset) => {
+        active = false
+        unsubscribe(reset)
       }
     })
       .catch((reason) => {
