@@ -96,7 +96,7 @@ export type PageLink =
 
 const en: Strings = {
   label: 'English',
-  lang: 'en-US',
+  lang: 'en',
   ogLocale: 'en_US',
   description: headDescription,
   nav: {
@@ -174,7 +174,7 @@ const en: Strings = {
 
 const de: Strings = {
   label: 'Deutsch',
-  lang: 'de-DE',
+  lang: 'de',
   ogLocale: 'de_DE',
   description:
     'Mit VueFire, den offiziellen Firebase-Bindings für Vue.js, synchronisierst du Daten aus Firestore und der Realtime Database, verwaltest Anmeldungen und lädst Dateien in Vue und Nuxt hoch.',
@@ -252,7 +252,7 @@ const de: Strings = {
 
 const fr: Strings = {
   label: 'Français',
-  lang: 'fr-FR',
+  lang: 'fr',
   ogLocale: 'fr_FR',
   description:
     'Utilisez VueFire, les liaisons Firebase officielles pour Vue.js, pour synchroniser les données Firestore et Realtime Database, gérer la connexion et téléverser des fichiers dans Vue et Nuxt.',
@@ -333,7 +333,7 @@ const fr: Strings = {
 
 const zh: Strings = {
   label: '简体中文',
-  lang: 'zh-CN',
+  lang: 'zh-Hans',
   ogLocale: 'zh_CN',
   description:
     '使用 VueFire（Vue.js 官方 Firebase 绑定库）在 Vue 和 Nuxt 中同步 Firestore 与 Realtime Database 数据、管理用户登录并上传文件。',
@@ -410,7 +410,7 @@ const zh: Strings = {
 
 const ja: Strings = {
   label: '日本語',
-  lang: 'ja-JP',
+  lang: 'ja',
   ogLocale: 'ja_JP',
   description:
     'Vue.js 公式の Firebase バインディングである VueFire を使って、Vue と Nuxt で Firestore と Realtime Database のデータを同期し、サインインを管理し、ファイルをアップロードできます。',
@@ -492,7 +492,7 @@ const ja: Strings = {
 
 const es: Strings = {
   label: 'Español',
-  lang: 'es-ES',
+  lang: 'es',
   ogLocale: 'es_ES',
   description:
     'Usa VueFire, los bindings oficiales de Firebase para Vue.js, para sincronizar datos de Firestore y Realtime Database, gestionar el inicio de sesión y subir archivos en Vue y Nuxt.',

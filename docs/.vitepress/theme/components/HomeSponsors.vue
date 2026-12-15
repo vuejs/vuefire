@@ -31,13 +31,12 @@ import { useData } from 'vitepress'
 
 const { site } = useData()
 const translations = {
-  en: 'Become a sponsor',
-  'en-US': 'Become a Sponsor!',
-  'zh-CN': '成为赞助者！',
-  'de-DE': 'Sponsor werden!',
-  'fr-FR': 'Devenir sponsor !',
-  'ja-JP': 'スポンサーになる',
-  'es-ES': '¡Hazte patrocinador!',
+  en: 'Become a Sponsor!',
+  'zh-Hans': '成为赞助者！',
+  de: 'Sponsor werden!',
+  fr: 'Devenir sponsor !',
+  ja: 'スポンサーになる',
+  es: '¡Hazte patrocinador!',
 }
 </script>
 

@@ -53,7 +53,7 @@ export const slugify = (str: string): string =>
 const docsDir = fileURLToPath(new URL('../', import.meta.url))
 
 export default defineConfig({
-  lang: 'en-US',
+  lang: 'en',
   title: headTitle,
   description: headDescription,
   transformPageData(page) {

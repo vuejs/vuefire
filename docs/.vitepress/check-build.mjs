@@ -16,11 +16,11 @@ const urls = new Set()
 const descriptions = new Set()
 // Translations live under these folders and mirror the English paths.
 const languages = {
-  de: 'de-DE',
-  fr: 'fr-FR',
-  zh: 'zh-CN',
-  ja: 'ja-JP',
-  es: 'es-ES',
+  de: 'de',
+  fr: 'fr',
+  zh: 'zh-Hans',
+  ja: 'ja',
+  es: 'es',
 }
 const localeOf = (path) =>
   Object.keys(languages).find((locale) => path.startsWith(locale + '/'))
@@ -54,7 +54,7 @@ for (const file of readdirSync(dist, { recursive: true })) {
   const english = locale ? path.slice(locale.length + 1) : path
   const home = english === 'index.html'
   assert.ok(
-    head.includes(`<html lang="${locale ? languages[locale] : 'en-US'}"`),
+    head.includes(`<html lang="${locale ? languages[locale] : 'en'}"`),
     'Wrong language on ' + path
   )
   assert.ok(
