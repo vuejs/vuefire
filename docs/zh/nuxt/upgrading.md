@@ -4,13 +4,15 @@ description: 升级到搭配 VueFire 3.3 的 nuxt-vuefire 1.2，并检查 Node.j
 
 # 升级到 Nuxt VueFire 1.2 %{#Upgrade-to-Nuxt-VueFire-1-2}%
 
-从 `nuxt-vuefire@1.2.0` 升级时，请检查你的 Nuxt 版本。该版本声明的最低要求是 Nuxt 3.1。后续版本需要 **Nuxt 3.6.2 或更高版本**，包括 Nuxt 4。
+请直接检查你的 Nuxt 版本。`nuxt-vuefire@1.2.0` 声明的最低版本为 Nuxt 3.1.0。**Nuxt 3.6.2** 的最低版本检查适用于 `main` 分支上的模块以及包含此更改的发行版。
 
-如果找不到 VueFire 的组合式函数，请在日志中查找 "Module `vuefire` is disabled"。较旧的 Nuxt 版本会禁用该模块并显示警告。模块被禁用后无法注册组合式函数，因此 `import { useCurrentUser } from '#imports'` 这样的显式导入可能导致构建失败。
+如果 Nuxt 版本低于已安装模块声明的最低版本，Nuxt 会禁用 VueFire 并显示 “Module `vuefire` is disabled”。此时，`import { useCurrentUser } from '#imports'` 等显式导入可能导致构建失败。
 
 请在开发环境和生产环境中分别检查你的应用。如果你使用 Firestore，请重新加载一个服务端渲染的页面，并确认在[激活](./ssr.md#What-runs-where)之后时间戳仍然保留着它们的方法。
 
 请同时升级 `nuxt-vuefire` 和 `vuefire`。1.2 版本的模块需要 Node.js 22 或更高版本，以及 3.3.0 及以上的 VueFire 稳定版本。请针对本地、CI 和部署所用的运行时，检查[安装要求](./getting-started.md#Installation)。
+
+从 1.1.x 升级到 1.2.0 时，请安装以下版本。如果已经使用 1.2.0，请跳过此命令。
 
 ```sh
 npm install nuxt-vuefire@1.2.0 vuefire@3.3.0

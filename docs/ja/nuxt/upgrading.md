@@ -4,13 +4,15 @@ description: VueFire 3.3 とともに nuxt-vuefire 1.2 にアップグレード�
 
 # Nuxt VueFire 1.2 へのアップグレード %{#Upgrade-to-Nuxt-VueFire-1-2}%
 
-`nuxt-vuefire@1.2.0` からアップグレードする場合は、Nuxt のバージョンを確認してください。1.2.0 では Nuxt 3.1 が最低要件でした。それより新しいリリースには **Nuxt 3.6.2 以降**（Nuxt 4 を含む）が必要です。
+Nuxt のバージョンを直接確認してください。`nuxt-vuefire@1.2.0` が宣言していた最低バージョンは Nuxt 3.1.0 です。**Nuxt 3.6.2** を最低要件とするチェックは `main` ブランチのモジュールと、この変更を含むリリースに適用されます。
 
-VueFire のコンポーザブルが見つからない場合は、ログで "Module `vuefire` is disabled" を探してください。古いバージョンの Nuxt はモジュールを無効にし、警告を表示します。無効なモジュールはコンポーザブルを登録できないため、`import { useCurrentUser } from '#imports'` のような明示的なインポートでビルドに失敗することがあります。
+Nuxt がインストール済みモジュールの宣言する最低バージョンを下回ると、VueFire は無効になり、「Module `vuefire` is disabled」と表示されます。その場合、`import { useCurrentUser } from '#imports'` などの明示的なインポートでビルドに失敗することがあります。
 
 開発環境と本番環境でアプリを確認してください。Firestore を使っている場合は、サーバーレンダリングされたページを再読み込みし、[ハイドレーション](./ssr.md#What-runs-where)後もタイムスタンプがメソッドを持っていることを確認します。
 
 `nuxt-vuefire` と `vuefire` は一緒にアップグレードしてください。1.2 のモジュールには、Node.js 22 以降と、3.3.0 以降の VueFire の安定版が必要です。ローカル、CI、デプロイの各ランタイムについて、[インストールの要件](./getting-started.md#Installation)を確認してください。
+
+1.1.x から 1.2.0 に移行する場合は、以下のバージョンをインストールしてください。すでに 1.2.0 を使っている場合は、このコマンドを省略してください。
 
 ```sh
 npm install nuxt-vuefire@1.2.0 vuefire@3.3.0
