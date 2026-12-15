@@ -2,7 +2,7 @@
 
 Use the modular Firebase SDK to filter, order and limit results. Pass the resulting query to VueFire to keep the result in sync. For a Nuxt app, see [Realtime data in Nuxt](/nuxt/realtime-data.md).
 
-Start with [the Vue plugin](./getting-started.md#Setup). Give each todo a `text` string and a `done` boolean. Use the database icons to switch between Realtime Database and Firestore.
+Start with [the Vue plugin](./getting-started.md#Setup). Give each todo a `text` string and a `done` boolean. Use the database buttons to switch between Realtime Database and Firestore.
 
 ## Filtering
 
