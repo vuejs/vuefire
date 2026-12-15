@@ -50,21 +50,24 @@ describe('createServerUser', () => {
     })
   })
 
-  it.each(['delete', 'getIdToken', 'getIdTokenResult', 'reload', 'toJSON'])(
-    'throws when User.%s() is called on the server',
-    (name) => {
-      const user = createServerUser(userRecord({}))!
-      expect(() => (user as any)[name]()).toThrow(
-        `The function User.${name}() is not available on the server.`
-      )
-    }
-  )
+  it.each([
+    'delete',
+    'getIdToken',
+    'getIdTokenResult',
+    'reload',
+    'toJSON',
+  ] as const)('throws when User.%s() is called on the server', (name) => {
+    const user = createServerUser(userRecord({}))!
+    expect(() => user[name]()).toThrow(
+      `The function User.${name}() is not available on the server.`
+    )
+  })
 
   it.each([
     ['isAnonymous', false],
     ['refreshToken', ''],
     ['providerId', ''],
-  ] as const)('warns and returns %j for User.%s', (name, fallback) => {
+  ] as const)('warns for User.%s and returns %j', (name, fallback) => {
     const warn = vi.spyOn(console, 'warn').mockImplementation(() => {})
     const user = createServerUser(userRecord({}))!
     expect(user[name]).toBe(fallback)
