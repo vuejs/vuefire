@@ -5,6 +5,7 @@ import { fileURLToPath } from 'node:url'
 import semver, { type ReleaseType } from 'semver'
 import prompts from '@posva/prompts'
 import { spawn } from 'node:child_process'
+import { hasReleaseChanges } from './release-changes.ts'
 
 /**
  * Simple console colors
@@ -572,18 +573,18 @@ async function getChangedPackages(
 
       const lastTag = await getLastTag(pkg.name)
 
-      const hasChanges = (
+      const diff = (
         await run(
           'git',
           [
             'diff',
             '--name-only',
+            '--no-relative',
             lastTag,
             '--',
             // apparently {src,package.json} doesn't work
             join(folder, 'src'),
             join(folder, 'index.js'),
-            // TODO: should not check dev deps and should compare to last tag changes
             join(folder, 'package.json'),
           ],
           { stdio: 'pipe' }
@@ -591,8 +592,29 @@ async function getChangedPackages(
       ).stdout as string
       const relativePath = relative(join(__dirname, '..'), folder)
 
-      if (hasChanges || skipChangeCheck) {
-        const changedFiles = hasChanges.split('\n').filter(Boolean)
+      const changedFiles = diff.split('\n').filter(Boolean)
+      const manifest = join(relativePath, 'package.json').replaceAll('\\', '/')
+      if (
+        !skipChangeCheck &&
+        changedFiles.length === 1 &&
+        changedFiles[0] === manifest
+      ) {
+        try {
+          const { stdout } = await run(
+            'git',
+            ['show', `${lastTag}:${manifest}`],
+            {
+              stdio: 'pipe',
+            }
+          )
+          if (!hasReleaseChanges(stdout as string, pkg)) return null
+        } catch {
+          // A new package may have no manifest at the previous tag.
+          // Keep it in the release list if we cannot compare it.
+        }
+      }
+
+      if (changedFiles.length || skipChangeCheck) {
         console.log(
           c.dimBlue(
             `Found ${changedFiles.length} changed files in "${pkg.name}" since last release (${lastTag})`
