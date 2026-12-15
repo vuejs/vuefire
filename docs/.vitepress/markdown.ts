@@ -99,7 +99,14 @@ function toMarkdown(path: string, source: string) {
         throw new Error('Expected two database examples in ' + path)
       example = undefined
     } else if (line.startsWith(':::')) {
-      if (/^:::\s*tip/.test(line)) lines.push('**Tip**', '')
+      // Keep the meaning of callouts, using the custom title when there is one.
+      const callout = line.match(
+        /^:::+\s*(tip|info|note|warning|danger|caution|details)\b\s*(.*)$/
+      )
+      if (callout) {
+        const [, kind, title] = callout
+        lines.push(`**${title || kind[0].toUpperCase() + kind.slice(1)}**`, '')
+      }
     } else if (!line && lines.at(-1) === '') {
       continue
     } else {
@@ -147,12 +154,16 @@ function createIndex(paths: string[]) {
 }
 
 export async function writeMarkdown({ pages, outDir }: SiteConfig) {
-  // Start with the overview and setup guides. Keep generated symbols last.
+  // Start each section with its introduction, then its setup guide. Keep generated symbols last.
   const order = ['index.md', ...Object.keys(sections)]
   const rank = (path: string) => {
     const section = order.indexOf(path.split('/')[0])
-    const first = /\/(index|getting-started)\.md$/.test(path)
-    return (section < 0 ? order.length : section) * 2 + (first ? 0 : 1)
+    const page = path.endsWith('/index.md')
+      ? 0
+      : path.endsWith('/getting-started.md')
+        ? 1
+        : 2
+    return (section < 0 ? order.length : section) * 3 + page
   }
   const paths = pages
     .filter(isCurrentPage)

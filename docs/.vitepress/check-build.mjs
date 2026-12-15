@@ -75,6 +75,12 @@ for (const path of [
 ]) {
   assert.ok(index.includes(site + path), path)
 }
+// Each section starts with its introduction, then its setup guide.
+assert.ok(
+  index.indexOf(site + 'guide/index.md') <
+    index.indexOf(site + 'guide/getting-started.md'),
+  'llms.txt lists the Vue introduction before its setup guide'
+)
 const setup = read('guide/getting-started.md')
 assert.match(
   setup,
