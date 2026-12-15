@@ -28,7 +28,7 @@ const { data: todos, pending, error } = useCollection(
 </template>
 ```
 
-Realtime Database の場合は、スクリプトを次のものに置き換え、テンプレートはそのまま使います。
+まず [Realtime Database を設定](../guide/getting-started.md#Collections-Lists)し、Firebase の設定に `databaseURL` を追加して、そのデータベースの `todos/first/text` に `Buy milk` を設定します。 Realtime Database の場合は、スクリプトを次のものに置き換え、テンプレートはそのまま使います。
 
 ```vue
 <script setup>

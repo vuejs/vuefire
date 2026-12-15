@@ -28,7 +28,7 @@ const { data: todos, pending, error } = useCollection(
 </template>
 ```
 
-对于 Realtime Database，请将脚本替换为下面的代码，模板保持不变。
+请先[设置实时数据库](../guide/getting-started.md#Collections-Lists)，在 Firebase 配置中添加 `databaseURL`，并在该数据库中将 `todos/first/text` 设为 `Buy milk`。 对于 Realtime Database，请将脚本替换为下面的代码，模板保持不变。
 
 ```vue
 <script setup>

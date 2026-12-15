@@ -28,7 +28,7 @@ const { data: todos, pending, error } = useCollection(
 </template>
 ```
 
-Pour Realtime Database, remplacez le script par le suivant et gardez le template.
+[Configurez d’abord Realtime Database](../guide/getting-started.md#Collections-Lists), ajoutez `databaseURL` à la configuration Firebase et définissez `todos/first/text` sur `Buy milk` dans cette base. Pour Realtime Database, remplacez le script par le suivant et gardez le template.
 
 ```vue
 <script setup>
