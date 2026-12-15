@@ -12,6 +12,8 @@ Use server-side rendering (SSR) when the first HTML response should include Fire
 2. Nuxt VueFire stores the initial state in the current request's payload. State and pending reads belong to that Vue app, even if requests share a Firebase app.
 3. The browser hydrates the component from the payload and listens for updates. When you leave the page, VueFire stops the component's listeners.
 
+Keep Nuxt's rich JSON payloads enabled. VueFire uses them to restore Firestore types in the browser. If a `Timestamp` loses its `toDate()` or `toMillis()` method after a page reload, check your [Nuxt version](./getting-started.md#Installation) and remove any `experimental.renderJsonPayloads: false` setting.
+
 You do not need to call `useSSRInitialState()` or `usePendingPromises()` for these component bindings. Keep user-specific refs inside setup or a composable called from setup. A module-level ref can outlive the request.
 
 ## Choose an SSR key

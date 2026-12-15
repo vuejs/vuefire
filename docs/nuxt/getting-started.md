@@ -10,7 +10,9 @@ New to Firebase? [Try the emulators](./emulators.md) with a demo project. Updati
 
 ## Installation
 
-Use Nuxt 3.14 or newer (including Nuxt 4) and Node.js 22 or newer. Install the module with VueFire and the Firebase JS SDK in your Nuxt project.
+Use a current release of **Nuxt 3 or Nuxt 4** with **Node.js 22 or newer**. Check your Nuxt release's Node.js requirements too.
+
+Install the module with VueFire and the Firebase JS SDK in your Nuxt project.
 
 ::: code-group
 

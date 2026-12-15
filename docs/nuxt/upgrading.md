@@ -4,7 +4,9 @@ description: Upgrade to nuxt-vuefire 1.2 with VueFire 3.3 and check Node.js requ
 
 # Upgrade to Nuxt VueFire 1.2
 
-Upgrade `nuxt-vuefire` and `vuefire` together. The 1.2 module requires Node.js 22 or newer and a stable VueFire release starting at 3.3.0. Update your local, CI and deployment runtimes before installing.
+Check your app in development and production. If you use Firestore, reload a server-rendered page and verify that timestamps still have their methods after [hydration](./ssr.md#What-runs-where).
+
+Upgrade `nuxt-vuefire` and `vuefire` together. The 1.2 module requires Node.js 22 or newer and a stable VueFire release starting at 3.3.0. Check the [installation requirements](./getting-started.md#Installation) for your local, CI and deployment runtimes.
 
 ```sh
 npm install nuxt-vuefire@1.2.0 vuefire@3.3.0
