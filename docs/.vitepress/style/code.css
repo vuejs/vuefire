@@ -1,0 +1,39 @@
+/* Keep the VitePress copy button visible without covering the first line. */
+.vp-doc div[class*='language-'] > button.copy {
+  opacity: 1;
+  top: 4px;
+  right: 8px;
+  background-size: 19px;
+}
+
+.vp-doc div[class*='language-'] > button.copy:focus-visible {
+  outline: 2px solid var(--vp-c-brand-1);
+  outline-offset: 1px;
+}
+
+.vp-doc div[class*='language-'].vp-adaptive-theme > button.copy + span.lang {
+  position: static;
+  display: block;
+  padding: 14px 24px 0;
+  line-height: 20px;
+  color: var(--vp-c-text-2);
+  opacity: 1;
+}
+
+.vp-doc div[class*='language-'] > pre {
+  padding-top: 12px;
+}
+
+/* Keep one-line install commands compact, even on narrow screens. */
+.vp-doc div.language-sh.vp-adaptive-theme > button.copy + span.lang {
+  display: none;
+}
+
+.vp-doc div.language-sh > pre {
+  margin-right: 52px;
+  padding-top: 20px;
+}
+
+.vp-doc div.language-sh > button.copy {
+  top: 12px;
+}
