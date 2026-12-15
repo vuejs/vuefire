@@ -1,6 +1,9 @@
 <script setup lang="ts">
 import {
+  equalTo,
+  orderByChild,
   push,
+  query,
   remove,
   ref as dbRef,
   serverTimestamp,
@@ -12,11 +15,16 @@ import { type Todo } from '~/components/TodoItem.vue'
 
 const db = useDatabase()
 const todosRef = dbRef(db, 'todos')
-// TODO:
-// const finishedTodos = query(todosRef, where('finished', '==', true))
-// const unfinishedTodos = query(todosRef, where('finished', '==', false))
-
-const todos = useDatabaseList<Todo>(todosRef)
+const filter = ref<'all' | 'open' | 'completed'>('all')
+const todos = useDatabaseList<Todo>(() =>
+  filter.value === 'all'
+    ? todosRef
+    : query(
+        todosRef,
+        orderByChild('finished'),
+        equalTo(filter.value === 'completed')
+      )
+)
 
 const newTodoText = ref('')
 
@@ -38,16 +46,18 @@ function updateTodo(id: string, newTodo: Todo) {
 function removeTodo(id: string) {
   remove(dbRef(db, 'todos/' + id))
 }
-
-function toggleTodos() {
-  // TODO:
-}
 </script>
 
 <template>
   <div>
-    <button @click="toggleTodos">Toggle todos</button>
-    <br />
+    <label>
+      Show
+      <select v-model="filter">
+        <option value="all">All todos</option>
+        <option value="open">Open</option>
+        <option value="completed">Completed</option>
+      </select>
+    </label>
     <form @submit.prevent="addTodo">
       <input v-model.trim="newTodoText" placeholder="Add new todo" />
       <button>Add Todo</button>
