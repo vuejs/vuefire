@@ -323,6 +323,8 @@ export function useStorageFile(
   let unsub = noop
   // Different references can point to the same bucket and path.
   const pendingDeletes = new Set<string>()
+  // Switching files detaches the visible task but does not stop its upload.
+  const pendingUploads = new Map<string, Set<UploadTask>>()
   let disposed = false
 
   function upload(
@@ -353,6 +355,10 @@ export function useStorageFile(
 
     if (storageSource) {
       const newTask = uploadBytesResumable(storageSource, newData, newMetadata)
+      const key = storageSource.toString()
+      const uploads = pendingUploads.get(key) ?? new Set<UploadTask>()
+      uploads.add(newTask)
+      pendingUploads.set(key, uploads)
       uploadTask.value = newTask
       snapshot.value = newTask.snapshot
 
@@ -373,6 +379,8 @@ export function useStorageFile(
           return Promise.reject(err)
         })
         .finally(() => {
+          uploads.delete(newTask)
+          if (!uploads.size) pendingUploads.delete(key)
           if (uploadTask.value !== newTask) return
           unsub()
           uploadTask.value = null
@@ -383,13 +391,13 @@ export function useStorageFile(
   async function _deleteObject() {
     const storageSource = toValue(storageRef)
     if (!storageSource) return
-    if (uploadTask.value) {
+    const key = storageSource.toString()
+    if (pendingUploads.has(key)) {
       throw new Error(
         '[VueFire]: Wait for the upload to finish before deleting the file.'
       )
     }
 
-    const key = storageSource.toString()
     if (pendingDeletes.has(key)) {
       throw new Error(
         '[VueFire]: Wait for the deletion to finish before deleting again.'

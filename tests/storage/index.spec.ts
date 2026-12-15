@@ -250,6 +250,25 @@ describe('Storage', () => {
       expect(binding.metadata.value).toMatchObject({ size: 3 })
     })
 
+    it('waits for a detached upload after reselecting the same path', async () => {
+      const file = storageRef('reselected.txt')
+      const source = shallowRef(file)
+      const binding = bind(source)
+      const upload = binding.upload(new Uint8Array([1, 2, 3]))
+      source.value = storageRef('other.txt')
+      await nextTick()
+      source.value = storageRef(file.name)
+      await nextTick()
+      expect(binding.uploadTask.value).toBeNull()
+      await expect(binding.deleteObject()).rejects.toThrow(
+        'Wait for the upload'
+      )
+      await upload
+      await binding.deleteObject()
+      expect(binding.url.value).toBeNull()
+      expect(binding.metadata.value).toBeNull()
+    })
+
     it('keeps a newly selected file when the previous deletion finishes', async () => {
       const first = storageRef('remove-first.txt')
       const second = storageRef('keep-second.txt')
