@@ -80,6 +80,25 @@ onMounted(() => checkBanner(promise.value))
 </template>
 ```
 
+## Eine Datei löschen %{#Deleting-a-file}%
+
+Rufe `deleteObject()` auf derselben Bindung auf, die du zum Hochladen und Anzeigen der Datei verwendest. Warte zuerst, bis ein laufender Upload abgeschlossen ist. Während des Löschens lehnt die Bindung weitere Uploads und Löschanfragen für dieselbe Datei ab. Warte auf `deleteObject()`, bevor du eine Ersatzdatei hochlädst.
+
+```ts
+import { useFirebaseStorage, useStorageFile } from 'vuefire'
+import { ref as storageRef } from 'firebase/storage'
+
+const banner = storageRef(useFirebaseStorage(), 'images/banner.jpg')
+const { deleteObject, uploadTask } = useStorageFile(banner)
+
+async function removeBanner() {
+  if (uploadTask.value) return
+  await deleteObject()
+}
+```
+
+Sobald Firebase das Löschen bestätigt, setzt VueFire die URL, die Metadaten und den Upload-Status der Datei zurück. Schlägt das Löschen fehl, wird das Promise abgelehnt und die bisherigen Werte bleiben erhalten. Ist keine Datei ausgewählt, hat `deleteObject()` keine Wirkung.
+
 ## Dateimetadaten %{#File-metadata}%
 
 Mit `useStorageFileMetadata()` liest du Größe, Content-Type und weitere Metadaten. Für gezielte Änderungen stellt es `refresh()` und `update()` bereit. Das vollständige Composable `useStorageFile()` stellt außerdem `metadata` bereit.

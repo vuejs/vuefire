@@ -80,6 +80,25 @@ onMounted(() => checkBanner(promise.value))
 </template>
 ```
 
+## ファイルを削除する %{#Deleting-a-file}%
+
+ファイルのアップロードと表示に使っているバインディングで `deleteObject()` を呼び出します。アップロード中の場合は、先に完了を待ってください。削除中は、同じファイルのアップロードや重複する削除リクエストが拒否されます。差し替え用のファイルは `deleteObject()` の完了後にアップロードしてください。
+
+```ts
+import { useFirebaseStorage, useStorageFile } from 'vuefire'
+import { ref as storageRef } from 'firebase/storage'
+
+const banner = storageRef(useFirebaseStorage(), 'images/banner.jpg')
+const { deleteObject, uploadTask } = useStorageFile(banner)
+
+async function removeBanner() {
+  if (uploadTask.value) return
+  await deleteObject()
+}
+```
+
+Firebase が削除を確認すると、VueFire はファイルの URL、メタデータ、アップロード状態をクリアします。削除に失敗すると Promise は拒否され、現在の値は保持されます。ファイルが選択されていない場合、`deleteObject()` は何もしません。
+
 ## ファイルのメタデータ %{#File-metadata}%
 
 サイズ、コンテンツタイプ、その他のメタデータを読み取るには、`useStorageFileMetadata()` を使います。明示的に変更するための `refresh()` と `update()` も公開されています。完全版の `useStorageFile()` コンポーザブルも `metadata` を公開しています。

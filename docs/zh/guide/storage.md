@@ -80,6 +80,25 @@ onMounted(() => checkBanner(promise.value))
 </template>
 ```
 
+## 删除文件 %{#Deleting-a-file}%
+
+在用于上传和显示文件的同一个绑定上调用 `deleteObject()`。如果文件仍在上传，请先等待上传完成。删除期间，绑定会拒绝对同一文件的上传和重复删除请求。请等待 `deleteObject()` 完成后再上传替换文件。
+
+```ts
+import { useFirebaseStorage, useStorageFile } from 'vuefire'
+import { ref as storageRef } from 'firebase/storage'
+
+const banner = storageRef(useFirebaseStorage(), 'images/banner.jpg')
+const { deleteObject, uploadTask } = useStorageFile(banner)
+
+async function removeBanner() {
+  if (uploadTask.value) return
+  await deleteObject()
+}
+```
+
+Firebase 确认删除后，VueFire 会清除该文件的 URL、元数据和上传状态。如果删除失败，Promise 会被拒绝，当前值将保留。未选择文件时，调用 `deleteObject()` 不会有任何效果。
+
 ## 文件元数据 %{#File-metadata}%
 
 使用 `useStorageFileMetadata()` 读取文件大小、内容类型及其他元数据。它提供了 `refresh()` 和 `update()`，用于显式地进行更改。完整的 `useStorageFile()` 组合式函数同样暴露了 `metadata`。
