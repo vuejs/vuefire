@@ -86,7 +86,7 @@ L’exemple de fenêtre contextuelle ci-dessus concerne uniquement le navigateur
 
 Si `__session` expire alors que le navigateur reste connecté, utilisez le même bouton pour demander un nouveau cookie sans rouvrir la fenêtre de connexion. Lors d’une déconnexion explicite, enregistrez son heure sur le serveur et exigez une valeur `auth_time` vérifiée postérieure à cette heure avant d’émettre un autre cookie. Un autre onglet peut encore avoir l’utilisateur en cache.
 
-Si le serveur exige une connexion plus récente, proposez un bouton qui appelle `signInWithSession(auth, csrfToken, true)`. Le renouvellement du jeton d’identité seul ne change pas `auth_time`.
+Si le serveur exige une connexion plus récente, proposez un bouton qui appelle `signInWithSession(auth, csrfToken, true)`. Le renouvellement du jeton d’identité seul ne change pas `auth_time`. Firebase mesure le temps en secondes entières. Si la connexion et la déconnexion ont le même horodatage, conservez la comparaison stricte et réessayez de vous authentifier à la seconde suivante.
 
 Dans chaque onglet, gardez le même verrou exclusif jusqu’à la réception du cookie et la fin de la mise à jour d’Auth dans le navigateur. Une deuxième action échoue immédiatement et peut être retentée. Cet exemple nécessite l’API Web Locks dans un contexte sécurisé.
 

@@ -86,7 +86,7 @@ Das Popup-Beispiel oben gilt nur für die Anmeldung im Browser. Ersetze für SSR
 
 Wenn `__session` abläuft und der Browser noch angemeldet ist, fordere mit derselben Wiederholungsfunktion ein neues Cookie ohne weiteres Popup an. Speichere bei einer ausdrücklichen Abmeldung den Zeitpunkt auf dem Server. Stelle ein neues Cookie nur mit einer verifizierten `auth_time` nach diesem Zeitpunkt aus, da ein anderer Tab den Benutzer noch zwischengespeichert haben kann.
 
-Verlangt der Server eine neuere Anmeldung, biete eine Schaltfläche für `signInWithSession(auth, csrfToken, true)` an. Das Aktualisieren des ID-Tokens allein ändert `auth_time` nicht.
+Verlangt der Server eine neuere Anmeldung, biete eine Schaltfläche für `signInWithSession(auth, csrfToken, true)` an. Das Aktualisieren des ID-Tokens allein ändert `auth_time` nicht. Firebase erfasst ganze Sekunden. Fallen An- und Abmeldung in dieselbe Sekunde, behalte den strikten Vergleich bei und wiederhole die Authentifizierung in der nächsten Sekunde.
 
 Verwende in allen Tabs denselben exklusiven Web Lock, bis die Cookie-Antwort und die Änderung in Auth im Browser abgeschlossen sind. Eine zweite Aktion schlägt sofort fehl und kann erneut angeboten werden. Dieses Beispiel benötigt die Web Locks API in einem sicheren Kontext.
 

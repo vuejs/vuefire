@@ -86,7 +86,7 @@ The popup example above handles browser-only sign-in. For SSR, replace its sign-
 
 If `__session` expires while the browser is still signed in, use the same retry to request a new cookie without opening another popup. On explicit sign-out, have the server record the logout time and require a verified `auth_time` after it before issuing another cookie. Another tab may still have a cached user.
 
-If the server requires a more recent sign-in, offer a button that calls `signInWithSession(auth, csrfToken, true)`. Refreshing an ID token alone does not change `auth_time`.
+If the server requires a more recent sign-in, offer a button that calls `signInWithSession(auth, csrfToken, true)`. Refreshing an ID token alone does not change `auth_time`. Firebase records whole seconds. If sign-in and sign-out share a timestamp, keep the strict check and retry reauthentication in the next second.
 
 Use the same exclusive Web Lock in every tab until the cookie response and browser Auth update both finish. A second action fails immediately so you can offer a retry. This example requires the Web Locks API in a secure context.
 
