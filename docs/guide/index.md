@@ -6,7 +6,7 @@ VueFire connects Firebase to Vue's reactivity system. Start with the [Vue guide]
 
 The Firebase JS SDK lets you subscribe to changes in Cloud Firestore or Realtime Database. In a Vue component, you need to store the results in a ref and stop the listener when the component unmounts.
 
-Here is a simple list using the modular Firebase SDK. Both examples assume you have [initialized Firebase](./getting-started.md#setup) in `firebase.js`. Switch between databases using the icons above each example.
+Here is a simple list using the modular Firebase SDK. Both examples assume you have [initialized Firebase](./getting-started.md#Setup) in `firebase.js`. Switch between databases using the icons above each example.
 
 <FirebaseExample id="original">
 
@@ -72,6 +72,6 @@ const todos = useCollection(collection(useFirestore(), 'todos'))
 
 </FirebaseExample>
 
-Use `todos` directly in your template. If the source changes, VueFire switches subscriptions for you. It can also follow [nested Firestore references](./realtime-data.md#references-firestore-only).
+Use `todos` directly in your template. If the source changes, VueFire switches subscriptions for you. It can also follow [nested Firestore references](./realtime-data.md#References-Firestore-only-).
 
 [Build your first list with Vue](./getting-started.md) or [set up Nuxt VueFire](/nuxt/getting-started.md).

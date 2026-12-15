@@ -25,6 +25,8 @@ export const slugify = (str: string): string =>
     .replace(rCombining, '')
     // Remove control characters
     .replace(rControl, '')
+    // TypeDoc links to optional properties without the trailing question mark.
+    .replace(/^([\w$]+)\?$/, '$1')
     // Replace special characters
     .replace(rSpecial, '-')
     // ensure it doesn't start with a number
@@ -187,6 +189,8 @@ function sidebarGuide(): SidebarGroup {
         text: 'Realtime Data',
         link: '/guide/realtime-data',
       },
+      { text: 'Querying Data', link: '/guide/querying' },
+      { text: 'Writing Data', link: '/guide/writing-data' },
       {
         text: 'Authentication',
         link: '/guide/auth',
@@ -211,15 +215,6 @@ function sidebarGuide(): SidebarGroup {
         text: 'Options API',
         link: '/guide/options-api-realtime-data',
       },
-      // NOTE: hide until it works
-      // {
-      //   text: 'Querying the database',
-      //   link: '/guide/querying',
-      // },
-      // {
-      //   text: 'Writing to the database',
-      //   link: '/guide/writing-data',
-      // },
       {
         text: 'Global Options',
         link: '/guide/global-options',

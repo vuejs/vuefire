@@ -150,7 +150,7 @@ db.collection('books').add({
 ## Geopoints
 
 > Geopoints are only supported by Cloud Firestore
-> Refer to [Plugin installation](./getting-started.md#plugin) to retrieve the `Geopoint` class
+> Refer to [Plugin installation](./getting-started.md#Setup) to retrieve the `Geopoint` class
 
 <FirebaseExample disable="0">
 
@@ -174,7 +174,7 @@ await db.collection('cities').add({
 ## Timestamps
 
 > Timestamps are only supported by Cloud Firestore
-> Refer to [Plugin installation](./getting-started.md#plugin) to retrieve the `Timestamp` class
+> Refer to [Plugin installation](./getting-started.md#Setup) to retrieve the `Timestamp` class
 
 <FirebaseExample disable="0">
 

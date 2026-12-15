@@ -40,7 +40,7 @@ export const firebaseApp = initializeApp({
 })
 ```
 
-In Vue 3, register VueFire before mounting your app. If you use Vue 2.7, follow the [Vue 2 setup](#vue-2) instead.
+In Vue 3, register VueFire before mounting your app. If you use Vue 2.7, follow the [Vue 2 setup](#Vue-2) instead.
 
 ```js{3,4,7}
 // src/main.js
@@ -109,6 +109,8 @@ const { data: todos, pending, error } = useDatabaseList(dbRef(db, 'todos'))
 </FirebaseExample>
 
 Run your app. You should see **Buy milk**. Change the text in the Firebase console to **Buy oat milk** and watch the list update without refreshing the page.
+
+Next, [write a todo](./writing-data.md) or [filter the list](./querying.md).
 
 Both composables return a readonly array ref. VueFire manages the subscription and stops listening when the component unmounts. Use the Firebase SDK to write data.
 
