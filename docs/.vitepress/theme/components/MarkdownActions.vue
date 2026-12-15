@@ -63,11 +63,7 @@ async function copyMarkdown() {
         </g>
       </svg>
       <span aria-live="polite">{{
-        state === 'copied'
-          ? t.copied
-          : state === 'copying'
-            ? t.copying
-            : t.copy
+        state === 'copied' ? t.copied : state === 'copying' ? t.copying : t.copy
       }}</span>
     </button>
     <a :href="href" target="_blank" rel="noopener">
