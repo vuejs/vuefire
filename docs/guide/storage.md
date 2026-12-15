@@ -20,7 +20,7 @@ import { useFirebaseStorage, useStorageFile } from 'vuefire'
 import { ref as storageRef } from 'firebase/storage'
 
 const banner = storageRef(useFirebaseStorage(), 'images/banner.jpg')
-const { url, upload, uploadTask, uploadProgress, uploadError } =
+const { url, upload, uploadTask, uploadProgress, uploadError, refresh } =
   useStorageFile(banner)
 
 async function replaceBanner(event) {
@@ -44,6 +44,7 @@ async function replaceBanner(event) {
   <progress v-if="uploadTask" :value="uploadProgress ?? 0" max="1">Uploading</progress>
   <p v-if="uploadError" role="alert">Upload failed. Check Storage write permissions.</p>
   <a v-else-if="url" :href="url">Open banner</a>
+  <button type="button" @click="refresh()">Refresh banner</button>
 </template>
 ```
 
@@ -60,19 +61,22 @@ import { useFirebaseStorage, useStorageFileUrl } from 'vuefire'
 import { ref as storageRef } from 'firebase/storage'
 
 const banner = storageRef(useFirebaseStorage(), 'images/banner.jpg')
-const { url, promise } = useStorageFileUrl(banner)
+const { url, promise, refresh } = useStorageFileUrl(banner)
 const missing = ref(false)
 
-onMounted(async () => {
-  await promise.value
-  missing.value = !url.value
-})
+async function checkBanner(request) {
+  const result = await request
+  if (request === promise.value) missing.value = result === null
+}
+
+onMounted(() => checkBanner(promise.value))
 </script>
 
 <template>
-  <img v-if="url" :src="url" alt="Project banner" />
-  <p v-else-if="missing">Check the file path and Storage read permissions.</p>
+  <p v-if="missing">Check the file path and Storage read permissions.</p>
+  <img v-else-if="url" :src="url" alt="Project banner" />
   <p v-else>Loading banner…</p>
+  <button type="button" @click="checkBanner(refresh())">Refresh banner</button>
 </template>
 ```
 

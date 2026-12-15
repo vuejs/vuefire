@@ -10,6 +10,8 @@ Copy the bucket name from your Firebase web app into `vuefire.config.storageBuck
 
 Upload an image to `images/banner.jpg` in the [Storage emulator](./emulators.md) or a test bucket. Allow the intended user to read the object. Import Firebase's `ref` as `storageRef` to distinguish it from Vue's `ref`.
 
+The file can disappear between server rendering and the browser's first read. Check the result of that read before displaying a URL restored from the server.
+
 ```vue
 <script setup>
 import { ref as storageRef } from 'firebase/storage'
@@ -19,14 +21,13 @@ const { url, promise } = useStorageFileUrl(banner)
 const missing = ref(false)
 
 onMounted(async () => {
-  await promise.value
-  missing.value = !url.value
+  missing.value = (await promise.value) === null
 })
 </script>
 
 <template>
-  <img v-if="url" :src="url" alt="Project banner" />
-  <p v-else-if="missing">Check the file path and Storage read permissions.</p>
+  <p v-if="missing">Check the file path and Storage read permissions.</p>
+  <img v-else-if="url" :src="url" alt="Project banner" />
   <p v-else>Loading banner…</p>
 </template>
 ```
