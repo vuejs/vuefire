@@ -42,7 +42,7 @@ Avec Vue 2.7, en SSR ou avec des applications Firebase nommées, appelez `VueFir
 Ces changements concernent `vuefire/server`, qui s’exécute sur votre serveur.
 
 - **Révocation de session** — `decodeSessionCookie()` vérifie la révocation par défaut. Cela nécessite l’autorisation de lire les utilisateurs Firebase Auth et ajoute une requête pour chaque session valide. Passez `false` comme troisième argument pour ignorer cette vérification ; les sessions révoquées restent alors valides jusqu’à leur expiration.
-- **Ordre des identifiants** — Sur les déploiements Firebase, `ensureAdminApp()` utilise le JSON du compte de service indiqué dans `GOOGLE_APPLICATION_CREDENTIALS`, ou `FIREBASE_PRIVATE_KEY`, avant le compte de service de la plateforme. Supprimez ces variables pour continuer à utiliser les identifiants de la plateforme.
+- **Ordre des identifiants** — `ensureAdminApp()` vérifie d’abord `GOOGLE_APPLICATION_CREDENTIALS`, même pour un chemin de fichier. `FIREBASE_PRIVATE_KEY` ne prime sur le compte de la plateforme Firebase que si cette variable est absente. Supprimez les deux variables pour utiliser les identifiants de la plateforme.
 - **Messages d’erreur** — Les erreurs levées lors de l’initialisation de l’Admin SDK ou de la création d’un jeton App Check n’incluent plus le message ni le code d’origine du SDK. Consultez les journaux et la configuration de votre serveur au lieu de vous fier à ces messages.
 
 Consultez les [notes de version de la 3.3.0](https://github.com/vuejs/vuefire/blob/v3.3.0/CHANGELOG.md) pour la liste complète des changements.

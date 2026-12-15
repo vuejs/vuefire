@@ -42,7 +42,7 @@ await usePendingPromises(firebaseApp, app)
 这些变化会影响在你的服务器上运行的 `vuefire/server`。
 
 - **会话撤销**：`decodeSessionCookie()` 默认会检查会话是否已被撤销。这需要读取 Firebase Auth 用户的权限，并且每个有效会话都会多发出一次请求。传入 `false` 作为第三个参数可以跳过这项检查，这样已撤销的会话在过期之前仍然有效。
-- **凭据顺序**：在 Firebase 部署中，`ensureAdminApp()` 会优先使用 `GOOGLE_APPLICATION_CREDENTIALS` 中的服务账号 JSON 或 `FIREBASE_PRIVATE_KEY`，其次才是平台的服务账号。如果想继续使用平台凭据，请移除这些变量。
+- **凭据顺序** — `ensureAdminApp()` 优先检查 `GOOGLE_APPLICATION_CREDENTIALS`，即使它指向文件路径。只有未设置此变量时，`FIREBASE_PRIVATE_KEY` 才优先于 Firebase 平台服务账号。要使用平台凭据，请取消设置这两个变量。
 - **错误信息**：在初始化 Admin SDK 或创建 App Check 令牌时抛出的错误，不再包含原始的 SDK 错误信息和错误代码。请查看服务器日志和配置，而不要依赖匹配这些信息。
 
 完整的变更请参阅 [3.3.0 更新日志](https://github.com/vuejs/vuefire/blob/v3.3.0/CHANGELOG.md)。

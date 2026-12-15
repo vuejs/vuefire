@@ -42,7 +42,7 @@ Vue 2.7 で SSR や名前付きの Firebase アプリを使う場合は、各ル
 これらの変更は、サーバー上で動作する `vuefire/server` に影響します。
 
 - **セッションの取り消し** — `decodeSessionCookie()` はデフォルトで取り消しを確認します。これには Firebase Auth のユーザーを読み取る権限が必要で、有効なセッションごとにリクエストが 1 回増えます。確認をスキップするには第 3 引数に `false` を渡します。その場合、取り消されたセッションは有効期限まで有効なままになります。
-- **認証情報の優先順位** — Firebase へのデプロイでは、`ensureAdminApp()` はプラットフォームのサービスアカウントよりも先に、`GOOGLE_APPLICATION_CREDENTIALS` のサービスアカウント JSON または `FIREBASE_PRIVATE_KEY` を使います。引き続きプラットフォームの認証情報を使うには、これらの変数を削除してください。
+- **認証情報の優先順位** — `ensureAdminApp()` はファイルパスの場合も含め、最初に `GOOGLE_APPLICATION_CREDENTIALS` を確認します。これが未設定の場合に限り、`FIREBASE_PRIVATE_KEY` が Firebase のプラットフォームアカウントより優先されます。プラットフォームの認証情報を使う場合は両方の変数を解除してください。
 - **エラーメッセージ** — Admin SDK の初期化中や App Check トークンの作成中に投げられるエラーには、元の SDK のメッセージとコードが含まれなくなりました。これらのメッセージで照合するのではなく、サーバーのログと設定を確認してください。
 
 すべての変更点については、[3.3.0 のリリースノート](https://github.com/vuejs/vuefire/blob/v3.3.0/CHANGELOG.md)を参照してください。

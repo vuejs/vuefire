@@ -42,7 +42,7 @@ On Vue 2.7 with SSR or named Firebase apps, call `VueFire(app, { firebaseApp })`
 These changes affect `vuefire/server`, which runs on your server.
 
 - **Session revocation** — `decodeSessionCookie()` checks revocation by default. This needs permission to read Firebase Auth users and adds a request for each valid session. Pass `false` as the third argument to skip the check; revoked sessions then stay valid until they expire.
-- **Credential order** — On Firebase deployments, `ensureAdminApp()` uses the service account JSON in `GOOGLE_APPLICATION_CREDENTIALS`, or `FIREBASE_PRIVATE_KEY`, before the platform's service account. Remove these variables to keep using the platform credentials.
+- **Credential order** — `ensureAdminApp()` checks `GOOGLE_APPLICATION_CREDENTIALS` first, including file paths. Only when it is unset does `FIREBASE_PRIVATE_KEY` take precedence over the Firebase platform account. Unset both to use platform credentials.
 - **Error messages** — Errors thrown while initializing the Admin SDK or creating an App Check token no longer include the original SDK message and code. Check your server logs and configuration instead of matching on those messages.
 
 See the [3.3.0 release notes](https://github.com/vuejs/vuefire/blob/v3.3.0/CHANGELOG.md) for the complete changes.
