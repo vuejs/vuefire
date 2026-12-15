@@ -13,6 +13,7 @@ const firestore = { host: '127.0.0.1', port: 8080 }
 
 beforeEach(() => {
   vi.stubEnv('NODE_ENV', 'development')
+  vi.stubEnv('FIREBASE_AUTH_EMULATOR_HOST', undefined)
   vi.stubEnv('FIRESTORE_EMULATOR_HOST', undefined)
   vi.stubEnv('FIREBASE_STORAGE_EMULATOR_HOST', undefined)
 })
