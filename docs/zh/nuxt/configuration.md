@@ -30,7 +30,7 @@ export default defineNuxtConfig({
 | 选项 | 使用场景 |
 | --- | --- |
 | `config` | 必填。模块会把这个对象传给 `initializeApp()`。 |
-| `auth` | 设置为 `true` 以启用[身份验证](./auth.md)。使用 SSR 时，还需要提供 Admin 凭据或运行模拟器。默认禁用。 |
+| `auth` | 设为 `true` 启用[身份验证](./auth.md)，默认为 `false`。在 SSR 期间识别用户需要 Admin 凭据或模拟器。 |
 | `auth.sessionCookie` | 通过 Auth 选项对象启用[已登录状态下的 SSR](./auth.md#Session-Cookie)。默认禁用。 |
 | `appCheck` | 设置[提供方和网站密钥](./app-check.md)以初始化 App Check。 |
 | `emulators` | 在开发环境中[自动发现正在运行的模拟器](./emulators.md)。设置为 `false` 可以关闭此功能。 |

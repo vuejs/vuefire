@@ -4,7 +4,9 @@ description: Activez Firebase Authentication dans Nuxt et utilisez des cookies d
 
 # Authentification dans Nuxt %{#Authentication-in-Nuxt}%
 
-Utilisez `auth: true` pour suivre la connexion. Le rendu côté serveur est activé par défaut dans Nuxt et, lorsque Auth est activé, le serveur a aussi besoin d’[identifiants pour l’Admin SDK](./getting-started.md#Configuring-the-Admin-SDK) ou d’[émulateurs en cours d’exécution](./emulators.md). Sans l’un ou l’autre, Nuxt VueFire 1.2.0 ne peut pas effectuer le rendu des pages côté serveur. Pour une connexion uniquement dans le navigateur, définissez `ssr: false`. Si une requête directe vers une page privée doit aussi identifier l’utilisateur, [activez les cookies de session](#Session-Cookie). Gardez la configuration web de Firebase décrite dans [Premiers pas](./getting-started.md#Configuration).
+Utilisez `auth: true` pour suivre la connexion. Pour identifier les utilisateurs lors du rendu côté serveur, configurez [les identifiants du SDK Admin](./getting-started.md#Configuring-the-Admin-SDK) ou lancez les [émulateurs](./emulators.md). Sur `main`, sans ces éléments, le serveur effectue un rendu anonyme et la connexion fonctionne dans le navigateur. Avec `nuxt-vuefire@1.2.0`, les identifiants ou les émulateurs sont nécessaires dès que le SSR et `auth` sont tous deux activés.
+
+Si une requête directe vers une page privée doit aussi identifier l’utilisateur, [activez les cookies de session](#Session-Cookie). Gardez la configuration web de Firebase décrite dans [Premiers pas](./getting-started.md#Configuration).
 
 ```ts
 export default defineNuxtConfig({

@@ -90,7 +90,9 @@ export default defineNuxtConfig({
 
 ### 配置 Admin SDK %{#Configuring-the-Admin-SDK}%
 
-服务端身份验证需要 Admin SDK 凭据。在启用 SSR 和 `auth` 的情况下，请提供凭据或运行[模拟器](./emulators.md)：如果两者都没有，Nuxt VueFire 1.2.0 将无法在服务端渲染页面。如果你只需要在浏览器中登录，请设置 `ssr: false`。在 Firebase App Hosting 上，将 `vuefire.useRole` 设置为 `true`，即可使用运行时服务账号启用服务端插件。不要设置 `GOOGLE_APPLICATION_CREDENTIALS`，以便使用应用默认凭据。该选项不会为账号授予任何权限。
+要在 SSR 期间识别用户，请配置 Admin SDK 凭据或运行[模拟器](./emulators.md)。在 `main` 分支上，如果两者都没有，服务端会以匿名方式渲染，用户仍可在浏览器中登录。使用 `nuxt-vuefire@1.2.0` 时，只要同时开启 SSR 和 `auth`，就需要凭据或模拟器。
+
+在 Firebase App Hosting 上，将 `vuefire.useRole` 设置为 `true`，即可使用运行时服务账号启用服务端插件。不要设置 `GOOGLE_APPLICATION_CREDENTIALS`，以便使用应用默认凭据。该选项不会为账号授予任何权限。
 
 ```ts
 export default defineNuxtConfig({

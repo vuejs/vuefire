@@ -30,7 +30,7 @@ Copia los valores de tu app web de Firebase. Omite `databaseURL` y `storageBucke
 | Opción | Cuándo usarla |
 | --- | --- |
 | `config` | Obligatoria. El módulo pasa este objeto a `initializeApp()`. |
-| `auth` | Establécela en `true` para la [autenticación](./auth.md). Con SSR, proporciona también credenciales de Admin o ejecuta los emuladores. Desactivada de forma predeterminada. |
+| `auth` | Activa la [autenticación](./auth.md) con `true` (`false` por defecto). El SSR autenticado requiere credenciales de Admin o emuladores. |
 | `auth.sessionCookie` | Activa el [SSR para usuarios autenticados](./auth.md#Session-Cookie) con un objeto de opciones de Auth. Desactivada de forma predeterminada. |
 | `appCheck` | Define un [proveedor y una clave de sitio](./app-check.md) para inicializar App Check. |
 | `emulators` | [Detecta los emuladores en ejecución](./emulators.md) durante el desarrollo. Establécela en `false` para desactivarla. |

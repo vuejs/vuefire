@@ -4,7 +4,9 @@ description: 在 Nuxt 中启用 Firebase Authentication，并使用会话 cookie
 
 # Nuxt 中的身份验证 %{#Authentication-in-Nuxt}%
 
-使用 `auth: true` 来跟踪登录状态。Nuxt 默认开启服务端渲染，而启用 Auth 后，服务器还需要 [Admin SDK 凭据](./getting-started.md#Configuring-the-Admin-SDK)或[正在运行的模拟器](./emulators.md)。如果两者都没有，Nuxt VueFire 1.2.0 将无法在服务端渲染页面。如果只需要在浏览器中登录，请设置 `ssr: false`。如果对私有页面的直接请求也必须识别出用户，请[启用会话 cookie](#Session-Cookie)。请保留[快速开始](./getting-started.md#Configuration)中的 Firebase Web 配置。
+使用 `auth: true` 来跟踪登录状态。 要在 SSR 期间识别用户，请配置 [Admin SDK 凭据](./getting-started.md#Configuring-the-Admin-SDK)或运行[模拟器](./emulators.md)。在 `main` 分支上，如果两者都没有，服务端会以匿名方式渲染，用户仍可在浏览器中登录。使用 `nuxt-vuefire@1.2.0` 时，只要同时开启 SSR 和 `auth`，就需要凭据或模拟器。
+
+如果对私有页面的直接请求也必须识别出用户，请[启用会话 cookie](#Session-Cookie)。请保留[快速开始](./getting-started.md#Configuration)中的 Firebase Web 配置。
 
 ```ts
 export default defineNuxtConfig({

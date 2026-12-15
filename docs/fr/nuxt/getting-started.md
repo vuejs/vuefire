@@ -90,7 +90,9 @@ Ajoutez `databaseURL` à `vuefire.config` et suivez l’[exemple Realtime Databa
 
 ### Configurer l’Admin SDK %{#Configuring-the-Admin-SDK}%
 
-L’authentification côté serveur nécessite des identifiants pour l’Admin SDK. Avec le SSR et `auth` activés, fournissez des identifiants ou lancez les [émulateurs](./emulators.md) : sans l’un ou l’autre, Nuxt VueFire 1.2.0 ne peut pas effectuer le rendu des pages côté serveur. Définissez `ssr: false` si vous n’avez besoin de la connexion que dans le navigateur. Sur Firebase App Hosting, définissez `vuefire.useRole` à `true` pour activer les plugins serveur avec le compte de service d’exécution. Ne définissez pas `GOOGLE_APPLICATION_CREDENTIALS` pour utiliser les identifiants par défaut de l’application. Cette option n’accorde aucune autorisation au compte.
+Pour identifier les utilisateurs lors du rendu côté serveur, configurez les identifiants du SDK Admin ou lancez les [émulateurs](./emulators.md). Sur `main`, sans ces éléments, le serveur effectue un rendu anonyme et la connexion fonctionne dans le navigateur. Avec `nuxt-vuefire@1.2.0`, les identifiants ou les émulateurs sont nécessaires dès que le SSR et `auth` sont tous deux activés.
+
+Sur Firebase App Hosting, définissez `vuefire.useRole` à `true` pour activer les plugins serveur avec le compte de service d’exécution. Ne définissez pas `GOOGLE_APPLICATION_CREDENTIALS` pour utiliser les identifiants par défaut de l’application. Cette option n’accorde aucune autorisation au compte.
 
 ```ts
 export default defineNuxtConfig({

@@ -30,7 +30,7 @@ Kopiere die Werte aus deiner Firebase-Web-App. Lass `databaseURL` und `storageBu
 | Option | Wann du sie verwendest |
 | --- | --- |
 | `config` | Pflicht. Das Modul übergibt dieses Objekt an `initializeApp()`. |
-| `auth` | Setze sie für die [Authentifizierung](./auth.md) auf `true`. Gib mit SSR außerdem Admin-Zugangsdaten an oder starte die Emulatoren. Standardmäßig deaktiviert. |
+| `auth` | Aktiviere die [Authentifizierung](./auth.md) mit `true` (Standard `false`). Für SSR mit angemeldeten Benutzern brauchst du Admin-Zugangsdaten oder Emulatoren. |
 | `auth.sessionCookie` | Aktiviert [SSR für angemeldete Benutzer](./auth.md#Session-Cookie) über ein Objekt mit Auth-Optionen. Standardmäßig deaktiviert. |
 | `appCheck` | Lege einen [Anbieter und Websiteschlüssel](./app-check.md) fest, um App Check zu initialisieren. |
 | `emulators` | [Erkennt laufende Emulatoren](./emulators.md) in der Entwicklung. Setze sie auf `false`, um das abzuschalten. |

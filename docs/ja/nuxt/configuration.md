@@ -30,7 +30,7 @@ export default defineNuxtConfig({
 | オプション | 使う場面 |
 | --- | --- |
 | `config` | 必須です。モジュールはこのオブジェクトを `initializeApp()` に渡します。 |
-| `auth` | [認証](./auth.md)を使う場合は `true` に設定します。SSR では、Admin の認証情報も指定するか、エミュレーターを実行してください。デフォルトでは無効です。 |
+| `auth` | `true` で[認証](./auth.md)を有効にします（デフォルトは `false`）。認証付きの SSR には Admin の認証情報またはエミュレーターが必要です。 |
 | `auth.sessionCookie` | Auth のオプションオブジェクトで[サインイン状態での SSR](./auth.md#Session-Cookie) を有効にします。デフォルトでは無効です。 |
 | `appCheck` | App Check を初期化するには、[プロバイダーとサイトキー](./app-check.md)を設定します。 |
 | `emulators` | 開発中に[実行中のエミュレーターを検出](./emulators.md)します。無効にするには `false` を設定します。 |

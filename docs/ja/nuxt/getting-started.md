@@ -90,7 +90,9 @@ export default defineNuxtConfig({
 
 ### Admin SDK の設定 %{#Configuring-the-Admin-SDK}%
 
-サーバーサイドでの認証には Admin SDK の認証情報が必要です。SSR と `auth` を有効にしている場合は、認証情報を指定するか、[エミュレーター](./emulators.md)を実行してください。どちらもない場合、Nuxt VueFire 1.2.0 はサーバー上でページをレンダリングできません。ブラウザーでのサインインだけが必要な場合は `ssr: false` を設定してください。Firebase App Hosting では、`vuefire.useRole` を `true` に設定すると、ランタイムのサービスアカウントでサーバープラグインが有効になります。アプリケーションのデフォルト認証情報を使うには、`GOOGLE_APPLICATION_CREDENTIALS` を設定しないでおきます。このオプションはアカウントに権限を付与するものではありません。
+SSR でユーザーを識別するには、Admin SDK の認証情報を設定するか、[エミュレーター](./emulators.md)を起動します。`main` ブランチでは、どちらもない場合は匿名でレンダリングし、ブラウザーでサインインできます。`nuxt-vuefire@1.2.0` で SSR と `auth` の両方を有効にする場合は、必ず認証情報かエミュレーターを用意してください。
+
+Firebase App Hosting では、`vuefire.useRole` を `true` に設定すると、ランタイムのサービスアカウントでサーバープラグインが有効になります。アプリケーションのデフォルト認証情報を使うには、`GOOGLE_APPLICATION_CREDENTIALS` を設定しないでおきます。このオプションはアカウントに権限を付与するものではありません。
 
 ```ts
 export default defineNuxtConfig({

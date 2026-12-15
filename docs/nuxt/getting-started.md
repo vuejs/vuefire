@@ -90,10 +90,9 @@ Add `databaseURL` to `vuefire.config` and follow the [Realtime Database example]
 
 ### Configuring the Admin SDK
 
-Server-side authentication needs Admin SDK credentials. With SSR and `auth` enabled,
-provide credentials or run the [emulators](./emulators.md): without either,
-Nuxt VueFire 1.2.0 cannot render pages on the server. Set `ssr: false` if you only
-need sign-in in the browser. On Firebase App Hosting,
+To identify users during SSR, configure Admin SDK credentials or run the [emulators](./emulators.md). On `main`, without either, the server renders anonymously and sign-in works in the browser. With `nuxt-vuefire@1.2.0`, provide credentials or emulators whenever SSR and `auth` are both enabled.
+
+On Firebase App Hosting,
 set `vuefire.useRole` to `true` to enable the server plugins with the runtime service
 account. Leave `GOOGLE_APPLICATION_CREDENTIALS` unset to use application default
 credentials. This option does not grant permissions to the account.
