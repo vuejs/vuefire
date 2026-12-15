@@ -8,7 +8,7 @@ Lege Standardwerte fest, bevor du Bindungen erstellst. Sie wirken sich sowohl au
 
 ## Eigenes `serialize`/`converter` %{#Custom-serialize-converter}%
 
-Behalte die ursprüngliche `id`, damit VueFire Datensätze identifizieren kann. Standardmäßig haben Firestore-Dokumente und Objekte der Realtime Database eine nicht aufzählbare `id`, sodass sie beim Spread des Objekts verloren geht. Für primitive Werte der Realtime Database gibt der Serializer `{ $value, id }` zurück, und ein Spread behält beide Eigenschaften.
+VueFire ergänzt die Dokument-ID oder den Datenbankschlüssel standardmäßig als nicht aufzählbare `id`. Beim Kopieren per Spread entfällt diese neue Eigenschaft. Hat das gespeicherte Objekt bereits eine aufzählbare `id`, ersetzt VueFire deren Wert und Spread behält sie bei. Bei primitiven Werten der Realtime Database kopiert Spread beide Felder von `{ $value, id }`. Wähle die Felder zum Zurückschreiben explizit aus.
 
 Die Beispiele unten fügen dem zurückgegebenen Objekt direkt eine Anzeigebeschriftung hinzu, damit seine `id` erhalten bleibt.
 

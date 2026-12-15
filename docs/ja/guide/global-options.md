@@ -8,7 +8,7 @@ description: Vue の Composition API と Options API で使う、Firestore と R
 
 ## カスタムの `serialize`/`converter` %{#Custom-serialize-converter}%
 
-VueFire がレコードを識別できるように、元の `id` を残してください。デフォルトでは、Firestore のドキュメントと Realtime Database のオブジェクトは列挙不可の `id` を持つため、オブジェクトをスプレッドすると `id` は失われます。Realtime Database のプリミティブ値の場合、シリアライザーは `{ $value, id }` を返すので、スプレッドしても両方のプロパティが残ります。
+デフォルトでは、VueFire はドキュメント ID またはデータベースのキーを列挙不可の `id` として追加します。スプレッド構文ではこの新しいプロパティは省略されます。保存済みのオブジェクトに列挙可能な `id` がある場合、VueFire は値を置き換え、スプレッド構文でも `id` が残ります。Realtime Database のプリミティブ値では `{ $value, id }` の両方のフィールドが残ります。書き戻すフィールドを明示的に選択してください。
 
 以下の例では、`id` を保持するために、返されたオブジェクトに表示用のラベルを直接追加しています。
 

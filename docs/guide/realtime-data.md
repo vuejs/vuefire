@@ -137,7 +137,7 @@ VueFire adds a few properties to the data snapshot to make it easier to work wit
 
 ### Document's `id`
 
-VueFire exposes the document ID or database key as a non-enumerable `id` property. Spreading the object omits this property.
+By default, VueFire adds a non-enumerable `id` for the document ID or database key. A spread omits this new property. If the stored object already has an enumerable `id`, VueFire replaces its value and a spread keeps it. A spread also keeps both fields of `{ $value, id }` for primitive Realtime Database values. Map fields explicitly to control what you write back.
 
 <FirebaseExample>
 

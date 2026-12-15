@@ -137,7 +137,7 @@ VueFire añade algunas propiedades al snapshot de datos para que sea más fácil
 
 ### El `id` del documento %{#Document-s-id}%
 
-VueFire expone el ID del documento o la clave de la base de datos como una propiedad `id` no enumerable. Al hacer spread del objeto, esta propiedad se omite.
+Por defecto, VueFire añade el ID del documento o la clave de la base de datos como propiedad `id` no enumerable. El operador de propagación omite esta nueva propiedad. Si el objeto almacenado ya tiene un `id` enumerable, VueFire sustituye su valor y la propagación lo conserva. Para valores primitivos de Realtime Database se conservan ambos campos de `{ $value, id }`. Elige explícitamente qué campos volver a escribir.
 
 <FirebaseExample>
 

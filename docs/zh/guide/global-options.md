@@ -8,7 +8,7 @@ description: 为 Vue 组合式 API 和选项式 API 设置 Firestore 与 Realtim
 
 ## 自定义 `serialize`/`converter` %{#Custom-serialize-converter}%
 
-请保留原始的 `id`，以便 VueFire 识别记录。默认情况下，Firestore 文档和 Realtime Database 对象带有一个不可枚举的 `id`，因此展开对象时它会丢失。对于 Realtime Database 中的原始值，序列化器会返回 `{ $value, id }`，展开时两个属性都会保留。
+默认情况下，VueFire 会将文档 ID 或数据库键添加为不可枚举的 `id` 属性。展开对象时，这个新增属性会被省略。如果存储的对象已有可枚举的 `id`，VueFire 会覆盖它的值，展开后仍会保留该属性。对于实时数据库中的原始值，展开 `{ $value, id }` 会保留两个字段。请明确选择要写回的字段。
 
 下面的示例直接在返回的对象上添加一个用于显示的标签，以保留其 `id`。
 

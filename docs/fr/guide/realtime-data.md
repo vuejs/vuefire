@@ -137,7 +137,7 @@ VueFire ajoute quelques propriétés au snapshot de données pour le rendre plus
 
 ### L’`id` du document %{#Document-s-id}%
 
-VueFire expose l’ID du document ou la clé de la base de données sous la forme d’une propriété `id` non énumérable. La décomposition de l’objet omet cette propriété.
+Par défaut, VueFire ajoute l’identifiant du document ou la clé de la base sous forme de propriété `id` non énumérable. La décomposition par spread omet cette nouvelle propriété. Si l’objet stocké possède déjà un `id` énumérable, VueFire en remplace la valeur et le spread le conserve. Pour les valeurs primitives de Realtime Database, le spread conserve les deux champs de `{ $value, id }`. Choisissez explicitement les champs à réécrire.
 
 <FirebaseExample>
 

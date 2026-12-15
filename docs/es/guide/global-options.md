@@ -8,7 +8,7 @@ Define los valores predeterminados antes de crear las vinculaciones. Afectan tan
 
 ## `serialize`/`converter` personalizados %{#Custom-serialize-converter}%
 
-Conserva el `id` original para que VueFire pueda identificar los registros. De forma predeterminada, los documentos de Firestore y los objetos de Realtime Database tienen un `id` no enumerable, así que al hacer spread del objeto se pierde. Para los valores primitivos de Realtime Database, el serializador devuelve `{ $value, id }` y un spread conserva ambas propiedades.
+Por defecto, VueFire añade el ID del documento o la clave de la base de datos como propiedad `id` no enumerable. El operador de propagación omite esta nueva propiedad. Si el objeto almacenado ya tiene un `id` enumerable, VueFire sustituye su valor y la propagación lo conserva. Para valores primitivos de Realtime Database se conservan ambos campos de `{ $value, id }`. Elige explícitamente qué campos volver a escribir.
 
 Los ejemplos siguientes añaden una etiqueta de visualización directamente al objeto devuelto para conservar su `id`.
 

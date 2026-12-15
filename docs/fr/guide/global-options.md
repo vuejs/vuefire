@@ -8,7 +8,7 @@ Définissez les valeurs par défaut avant de créer des liaisons. Elles s’appl
 
 ## `serialize`/`converter` personnalisé %{#Custom-serialize-converter}%
 
-Conservez l’`id` d’origine pour que VueFire puisse identifier les enregistrements. Par défaut, les documents Firestore et les objets Realtime Database ont un `id` non énumérable, si bien que la décomposition de l’objet le supprime. Pour les valeurs primitives de Realtime Database, le serializer renvoie `{ $value, id }` et une décomposition conserve les deux propriétés.
+Par défaut, VueFire ajoute l’identifiant du document ou la clé de la base sous forme de propriété `id` non énumérable. La décomposition par spread omet cette nouvelle propriété. Si l’objet stocké possède déjà un `id` énumérable, VueFire en remplace la valeur et le spread le conserve. Pour les valeurs primitives de Realtime Database, le spread conserve les deux champs de `{ $value, id }`. Choisissez explicitement les champs à réécrire.
 
 Les exemples ci-dessous ajoutent un libellé d’affichage directement à l’objet renvoyé afin de conserver son `id`.
 

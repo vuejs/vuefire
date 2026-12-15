@@ -137,7 +137,7 @@ VueFire fügt dem Daten-Snapshot einige Eigenschaften hinzu, damit du einfacher 
 
 ### Die `id` eines Dokuments %{#Document-s-id}%
 
-VueFire stellt die Dokument-ID bzw. den Datenbankschlüssel als nicht aufzählbare Eigenschaft `id` bereit. Wenn du das Objekt mit Spread kopierst, fehlt diese Eigenschaft.
+VueFire ergänzt die Dokument-ID oder den Datenbankschlüssel standardmäßig als nicht aufzählbare `id`. Beim Kopieren per Spread entfällt diese neue Eigenschaft. Hat das gespeicherte Objekt bereits eine aufzählbare `id`, ersetzt VueFire deren Wert und Spread behält sie bei. Bei primitiven Werten der Realtime Database kopiert Spread beide Felder von `{ $value, id }`. Wähle die Felder zum Zurückschreiben explizit aus.
 
 <FirebaseExample>
 
