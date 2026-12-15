@@ -10,25 +10,35 @@ Copy the bucket name from your Firebase web app into `vuefire.config.storageBuck
 
 Upload an image to `images/banner.jpg` in the [Storage emulator](./emulators.md) or a test bucket. Allow the intended user to read the object. Import Firebase's `ref` as `storageRef` to distinguish it from Vue's `ref`.
 
-The file can disappear between server rendering and the browser's first read. Check the result of that read before displaying a URL restored from the server.
+The file can disappear between server rendering and the browser's first read. Render the same loading message on the server and during hydration. After mounting, show the image only if the browser's read succeeds. If it fails, `refresh()` starts a new request.
 
 ```vue
 <script setup>
 import { ref as storageRef } from 'firebase/storage'
 
 const banner = storageRef(useFirebaseStorage(), 'images/banner.jpg')
-const { url, promise } = useStorageFileUrl(banner)
-const missing = ref(false)
+const { promise, refresh } = useStorageFileUrl(banner)
+const loading = ref(true)
+const bannerUrl = ref(null)
 
-onMounted(async () => {
-  missing.value = (await promise.value) === null
-})
+async function loadBanner(request) {
+  loading.value = true
+  bannerUrl.value = await request
+  loading.value = false
+}
+
+onMounted(() => loadBanner(promise.value))
 </script>
 
 <template>
-  <p v-if="missing">Check the file path and Storage read permissions.</p>
-  <img v-else-if="url" :src="url" alt="Project banner" />
-  <p v-else>Loading banner…</p>
+  <p v-if="loading">Loading banner…</p>
+  <img v-else-if="bannerUrl" :src="bannerUrl" alt="Project banner" />
+  <div v-else>
+    <p role="alert">
+      Could not load the banner. Check your connection, the file path and Storage read permissions.
+    </p>
+    <button type="button" @click="loadBanner(refresh())">Try again</button>
+  </div>
 </template>
 ```
 
