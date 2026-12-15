@@ -1,3 +1,7 @@
+---
+description: Install nuxt-vuefire, configure Firebase and render a live todo list with Firestore or Realtime Database in a Nuxt page.
+---
+
 # Getting Started with Nuxt
 
 The Nuxt module initializes Firebase, registers VueFire and auto-imports VueFire composables. If you use Vue without Nuxt, follow the [Vue setup guide](/guide/getting-started.md).

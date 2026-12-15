@@ -1,3 +1,7 @@
+---
+description: Use Firestore for a shared todo list and Realtime Database for a status message in the same Vue app.
+---
+
 # Use both Firebase databases in Vue
 
 An app can use Firestore for a shared todo list and Realtime Database for a separate status message. Both SDKs use the same Firebase app. They have independent data and Security Rules.

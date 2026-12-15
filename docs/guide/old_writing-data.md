@@ -1,3 +1,7 @@
+---
+description: Find the current examples for writing Firestore and Realtime Database data with the modular Firebase SDK.
+---
+
 # Writing to the database
 
 This page covered the older namespaced Firebase SDK. Use the [modular write examples](./writing-data.md) for VueFire 3.

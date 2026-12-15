@@ -1,3 +1,7 @@
+---
+description: Declare Firebase bindings in Vue components with the Options API or bind and unbind a source from a method.
+---
+
 # Options API Realtime Data
 
 With the Options API, declare a fixed source in `firebase` or `firestore`, or bind it from a method when the source changes. Both approaches keep the component's data in sync until unmount. Use the [Firebase SDK to write changes](./writing-data.md).

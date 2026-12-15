@@ -1,3 +1,7 @@
+---
+description: Connect Nuxt VueFire to the Firebase Local Emulator Suite and test authentication, data and Security Rules locally.
+---
+
 # Local emulators
 
 Use the Firebase Local Emulator Suite to try sign-in, edit test data and exercise Security Rules. Nuxt VueFire discovers running services during module setup. It does not start the emulators.

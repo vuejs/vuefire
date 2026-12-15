@@ -1,3 +1,7 @@
+---
+description: Register VueFireAuth, sign users in and out, read the current Firebase user and protect Vue Router routes.
+---
+
 # Firebase Authentication
 
 Use `VueFireAuth()` to track the signed-in user and Firebase Auth methods to change the session. For Nuxt, [enable Auth in the module](/nuxt/auth.md) and use the request-aware helpers.

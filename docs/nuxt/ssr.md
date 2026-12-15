@@ -1,3 +1,7 @@
+---
+description: Load Firebase data during Nuxt server rendering, assign keys to queries and hydrate bindings for signed-in users.
+---
+
 # Server-side rendering in Nuxt
 
 Use server-side rendering (SSR) when the first HTML response should include Firebase data. Nuxt VueFire registers the VueFire plugin for each Vue app and transfers the initial data to the browser. You can use the same component for server rendering and live updates.

@@ -1,3 +1,7 @@
+---
+description: Upgrade from VueFire 3.2 to 3.3 and check request state, named Firebase apps and permission errors in existing bindings.
+---
+
 # Upgrade to VueFire 3.3
 
 For a Vue app on VueFire 3.2, install the stable release and check the behavior below. Firebase JS SDK 13 is now supported. If you already use a supported Firebase version, you can upgrade VueFire separately.

@@ -1,3 +1,7 @@
+---
+description: Keep a Firebase binding in a Vue component and commit changes to a Vuex store with a mutation.
+---
+
 # Use VueFire with Vuex
 
 A VueFire binding can live in a component while a Vuex mutation stores the result. This approach works with Vuex strict mode because the listener updates its own ref and the store changes through a mutation.

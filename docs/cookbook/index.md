@@ -1,3 +1,7 @@
+---
+description: Find VueFire recipes for local emulators, loading states, using both Firebase databases and sharing data with Pinia or Vuex.
+---
+
 # Cookbook
 
 ## Vue recipes

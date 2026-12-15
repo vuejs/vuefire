@@ -1,10 +1,10 @@
 import { defineConfig, DefaultTheme } from 'vitepress'
 import { version } from '../../package.json'
+import { addPageMetadata, isCurrentPage } from './seo'
 import {
   twitter,
   headTitle,
   headDescription,
-  ogImage,
   ogUrl,
   contributing,
   github,
@@ -36,6 +36,11 @@ export default defineConfig({
   lang: 'en-US',
   title: headTitle,
   description: headDescription,
+  transformPageData: addPageMetadata,
+  sitemap: {
+    hostname: ogUrl,
+    transformItems: (items) => items.filter(({ url }) => isCurrentPage(url)),
+  },
 
   markdown: {
     theme: {
@@ -72,20 +77,6 @@ export default defineConfig({
         content: `Eduardo San Martin Morote (@posva) and contributors`,
       },
     ],
-    [
-      'meta',
-      {
-        name: 'keywords',
-        content:
-          'Vue.js, Vue, Firebase, Firestore, Realtime Database, VueFire, pinia, authentication',
-      },
-    ],
-    ['meta', { property: 'og:title', content: headTitle }],
-    ['meta', { property: 'og:description', content: headDescription }],
-    ['meta', { property: 'og:url', content: ogUrl }],
-    ['meta', { property: 'og:image', content: ogImage }],
-    ['meta', { name: 'twitter:title', content: headTitle }],
-    ['meta', { name: 'twitter:description', content: headDescription }],
     ['link', { rel: 'mask-icon', href: '/logo.svg', color: '#ffffff' }],
     [
       'link',

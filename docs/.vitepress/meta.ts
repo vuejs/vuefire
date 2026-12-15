@@ -3,7 +3,8 @@
 /* Texts */
 export const headTitle = 'VueFire'
 export const headSubtitle = 'VueFire'
-export const headDescription = 'Official Firebase bindings for Vue.js'
+export const headDescription =
+  'Use VueFire, the official Firebase bindings for Vue.js, to sync Firestore and Realtime Database data, manage sign-in and upload files in Vue and Nuxt.'
 
 /* CDN fonts and styles */
 export const googleapis = 'https://fonts.googleapis.com'
@@ -12,7 +13,7 @@ export const font = `${googleapis}/css2?family=Readex+Pro:wght@200;400;600&displ
 
 /* vitepress head */
 export const ogUrl = 'https://vuefire.vuejs.org/'
-export const ogImage = `${ogUrl}og.png`
+export const ogImage = `${ogUrl}logo.png`
 
 /* GitHub and social links */
 export const github = 'https://github.com/vuejs/vuefire'

@@ -1,3 +1,7 @@
+---
+description: Set default Firestore and Realtime Database binding options for the Vue Composition API and Options API.
+---
+
 # Firestore and Database global Options
 
 Set defaults before creating bindings. They affect both the Composition API and Options API. Change an individual binding's options when only one component needs different behavior. In SSR apps, keep shared defaults independent of the current user.

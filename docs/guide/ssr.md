@@ -1,3 +1,7 @@
+---
+description: Render Firebase data on the server in Vue, wait for pending bindings and hydrate the client with the initial state.
+---
+
 # Server Side Rendering (SSR)
 
 :::tip

@@ -1,3 +1,7 @@
+---
+description: Bind Firestore documents and collections or Realtime Database paths to Vue refs, change sources and stop listeners.
+---
+
 # Realtime Data
 
 VueFire binds a Firebase source to a Vue ref. Call the composable during component setup, use the ref in your template and let VueFire manage the listener. [Nuxt users can use auto-imports](/nuxt/realtime-data.md). For component options, see the [Options API](./options-api-realtime-data.md).

@@ -1,3 +1,7 @@
+---
+description: Pass an existing Vue ref as a VueFire binding target and manage the subscription lifetime in a Pinia store.
+---
+
 # Bind Firebase data to an existing ref
 
 To reuse a Vue ref, pass it as the `target` of a binding. VueFire updates the ref when the source changes. The listener belongs to the scope where you create it.

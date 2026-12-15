@@ -1,3 +1,7 @@
+---
+description: Filter, order and limit Firebase queries in Vue. Pass a reactive query to VueFire to update results when filters change.
+---
+
 # Query Firebase data
 
 Use the modular Firebase SDK to filter, order and limit results. Pass the resulting query to VueFire to keep the result in sync. For a Nuxt app, see [Realtime data in Nuxt](/nuxt/realtime-data.md).

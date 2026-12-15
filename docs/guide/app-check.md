@@ -1,3 +1,7 @@
+---
+description: Configure Firebase App Check for a Vue app with VueFire and test verified requests during local development.
+---
+
 # Firebase App Check
 
 [App Check](https://firebase.google.com/docs/app-check) helps Firebase verify requests from your app. Use Authentication to identify users and Security Rules to authorize their actions. In Nuxt, [configure the module](/nuxt/app-check.md).

@@ -1,3 +1,7 @@
+---
+description: Enable Firebase Authentication in Nuxt and use session cookies to identify signed-in users during server rendering.
+---
+
 # Authentication in Nuxt
 
 Use `auth: true` to track sign-in in the browser. If a direct request to a private page must also identify the user, [enable session cookies](#Session-Cookie). Keep the Firebase web configuration from [Getting Started](./getting-started.md#Configuration).

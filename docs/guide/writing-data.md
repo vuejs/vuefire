@@ -1,3 +1,7 @@
+---
+description: Add, update and delete data with the modular Firebase SDK and see the changes in your VueFire bindings.
+---
+
 # Write Firebase data
 
 VueFire keeps a readonly ref in sync with Firebase. Make changes through the Firebase SDK. The active listener updates the list, including changes from other clients.

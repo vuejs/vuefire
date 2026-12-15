@@ -1,3 +1,7 @@
+---
+description: Run Firestore and Realtime Database emulators with a demo project and connect a Vue 3 app using Vite.
+---
+
 # Use Firebase emulators with Vue
 
 Run Firestore and Realtime Database locally with a demo project. This recipe uses Vue 3 and Vite. For Nuxt, follow [automatic emulator discovery](/nuxt/emulators.md).

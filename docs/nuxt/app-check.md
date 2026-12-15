@@ -1,3 +1,7 @@
+---
+description: Set up Firebase App Check in Nuxt VueFire, choose a reCAPTCHA provider and test the integration locally.
+---
+
 # App Check in Nuxt
 
 [Firebase App Check](https://firebase.google.com/docs/app-check) helps Firebase services identify requests from your app. Use it alongside Authentication and Security Rules. A valid App Check token does not identify the signed-in user.

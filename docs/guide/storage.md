@@ -1,3 +1,7 @@
+---
+description: Upload files to Firebase Cloud Storage from Vue, track progress and display download URLs and file metadata.
+---
+
 # Firebase Storage
 
 Use VueFire to display files, monitor uploads and read metadata. In Nuxt, follow [Cloud Storage in Nuxt](/nuxt/storage.md).

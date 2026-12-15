@@ -1,3 +1,7 @@
+---
+description: Separate public Firebase web settings from server credentials and configure environment variables for Nuxt VueFire.
+---
+
 # Environment variables
 
 Nuxt VueFire uses public settings to initialize the Firebase web app and separate server settings for the Admin SDK. Set deployment variables on the host. Nuxt does not read a local `.env` file when you start a built server.

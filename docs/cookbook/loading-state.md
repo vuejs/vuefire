@@ -1,3 +1,7 @@
+---
+description: Distinguish an initial load from an empty Firebase result or a failed read using the pending and error refs in VueFire.
+---
+
 # Loading, empty and error states
 
 A collection starts with an empty array. Check `pending` and `error` before deciding whether to display an empty state. This example assumes you have [registered VueFire](/guide/getting-started.md#Setup) and created a Firestore collection called `todos`.

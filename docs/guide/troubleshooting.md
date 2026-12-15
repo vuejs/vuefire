@@ -1,3 +1,7 @@
+---
+description: Diagnose empty results, denied reads, sign-in issues and hydration problems in VueFire using a small local example.
+---
+
 # Troubleshoot VueFire
 
 Start with a small component and a known record. Reproduce the problem with the [local emulators](/cookbook/prototyping.md) or a test project before changing rules or credentials.
