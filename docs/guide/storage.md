@@ -1,5 +1,7 @@
 # Firebase Storage
 
+For Nuxt, see [displaying and uploading files](/nuxt/storage.md) with the module’s auto-imports.
+
 [Firebase Storage](https://firebase.google.com/docs/storage/web/start) is a cloud storage service for Firebase. It allows you to store and serve user-generated content like images, audio, video, and other files. While most of the APIs can be used as you would normally do with Firebase, VueFire exposes a few composables to integrate better with Vue. These not only give you access to reactive variables, but also to some actions like `upload()` which updates a file while also keeping the reactive variable up to date.
 
 ## Installation

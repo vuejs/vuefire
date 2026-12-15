@@ -1,5 +1,7 @@
 # Firebase Authentication
 
+In Nuxt, [enable Auth in the module](/nuxt/auth.md) and use its auto-imported user helpers. The Nuxt guide also covers route middleware and session cookies.
+
 [Firebase Authentication](https://firebase.google.com/docs/auth/web/start) makes it really easy to add different kind of authentications to your app and integrate with security rules for Firestore and Database.
 Most of the APIs can be used as you would normally do with Firebase, VueFire exposes a few composables to integrate better with Vue:
 

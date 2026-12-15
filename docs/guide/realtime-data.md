@@ -1,5 +1,7 @@
 # Realtime Data
 
+Using Nuxt? See [queries, writes and reactive routes](/nuxt/realtime-data.md) for examples with auto-imports and SSR keys.
+
 ::: info
 If you are looking for the VueFire Options API guide, make sure to **also check** the [dedicated page](./options-api-realtime-data.md). This page still includes a more information than the Options API page, which focuses more on its syntax.
 :::

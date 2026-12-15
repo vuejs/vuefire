@@ -1,6 +1,13 @@
-# What is the Cookbook
+# Cookbook
 
-Here are some recipes that you may find useful. If you find a use-case that is missing, you can check if it isn't yet on [the roadmap](https://github.com/vuejs/vuefire/issues/145) or open an issue. You could also directly open a Pull request, but I recommend you to open an issue first so you don't end up wasting your time writing something that won't get published.
+## Nuxt recipes
+
+- [Show one Firestore document as the route changes](/nuxt/realtime-data.md#Follow-a-route-parameter)
+- [Add a todo and update a filtered list](/nuxt/realtime-data.md#Add-a-todo)
+- [Protect an account page with middleware](/nuxt/auth.md#Protect-a-route)
+- [Replace an image in Cloud Storage](/nuxt/storage.md#Replace-the-image)
+- [Test with local emulators](/nuxt/emulators.md)
+- [Initialize Analytics in a client plugin](/guide/other-firebase-services.md#Nuxt)
 
 ## Recipes
 
@@ -8,8 +15,4 @@ Here are some recipes that you may find useful. If you find a use-case that is m
 - [Vuex](./vuex.md)
 - [Binding to existing refs](./subscriptions-external.md)
 
-## Useful links
-
-Here are some useful links like articles or videos that are free and can help you
-
-## Built with Vuefire/Vuexfire
+Have a recipe to share? [Open an issue](https://github.com/vuejs/vuefire/issues) to discuss it with the maintainers.

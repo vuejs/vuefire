@@ -1,5 +1,7 @@
 # Firebase App Check
 
+Using Nuxt? [Configure the provider in the Nuxt module](/nuxt/app-check.md) instead of registering a second plugin.
+
 [Firebase App Check](https://firebase.google.com/docs/app-check#web) helps protect your API resources from abuse by preventing unauthorized clients from accessing your backend resources. It works with both Firebase services, Google Cloud services, and your own APIs to keep your resources safe.
 
 ## Installation

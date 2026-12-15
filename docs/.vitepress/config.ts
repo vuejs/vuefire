@@ -129,6 +129,7 @@ export default defineConfig({
 
     nav: [
       { text: 'Guide', link: '/guide/' },
+      { text: 'Nuxt', link: '/nuxt/getting-started', activeMatch: '^/nuxt/' },
       { text: 'API', link: '/api/', activeMatch: '^/api/' },
       {
         text: `v${version}`,
@@ -150,6 +151,12 @@ export default defineConfig({
     ],
 
     sidebar: {
+      '/nuxt/': [
+        sidebarNuxt(),
+        sidebarGuide(),
+        sidebarCookbook(),
+        sidebarApi(),
+      ],
       '/': [
         //
         sidebarGuide(),
@@ -226,30 +233,17 @@ function sidebarNuxt(): SidebarGroup {
     collapsed: false,
     text: 'Nuxt',
     items: [
-      {
-        text: 'Getting Started',
-        link: '/nuxt/getting-started',
-      },
-      {
-        text: 'Authentication',
-        link: '/nuxt/auth',
-      },
-      {
-        text: 'App Check',
-        link: '/nuxt/app-check',
-      },
-      {
-        text: 'Server Side Rendering',
-        link: '/nuxt/ssr',
-      },
-      {
-        text: 'Deployment',
-        link: '/nuxt/deployment',
-      },
-      {
-        text: 'Environment Variables',
-        link: '/nuxt/environment-variables',
-      },
+      { text: 'Getting Started', link: '/nuxt/getting-started' },
+      { text: 'Module Configuration', link: '/nuxt/configuration' },
+      { text: 'Realtime Data', link: '/nuxt/realtime-data' },
+      { text: 'Authentication', link: '/nuxt/auth' },
+      { text: 'Cloud Storage', link: '/nuxt/storage' },
+      { text: 'App Check', link: '/nuxt/app-check' },
+      { text: 'Server-Side Rendering', link: '/nuxt/ssr' },
+      { text: 'Local Emulators', link: '/nuxt/emulators' },
+      { text: 'Environment Variables', link: '/nuxt/environment-variables' },
+      { text: 'Deployment', link: '/nuxt/deployment' },
+      { text: 'Upgrade to 1.2', link: '/nuxt/upgrading' },
     ],
   }
 }
@@ -282,7 +276,7 @@ function sidebarApi(): SidebarGroup {
       { text: 'Package List', link: '/api/' },
       {
         text: 'nuxt-vuefire',
-        link: '/api/packages/nuxt/src/module/',
+        link: '/api/nuxt-vuefire/',
       },
       { text: 'vuefire', link: '/api/vuefire/' },
     ],

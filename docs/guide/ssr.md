@@ -1,7 +1,7 @@
 # Server Side Rendering (SSR)
 
 :::tip
-Manually doing Server Side Rendering can get really complex, it is recommended to use Nuxt. Read the [Nuxt guide](/nuxt/getting-started.md), most of the things are already configured for you.
+Using Nuxt? The [Nuxt SSR guide](/nuxt/ssr.md) covers automatic hydration, query keys and signed-in pages. The manual integration below is for other Vue setups.
 :::
 
 ## SSR with Vitesse
@@ -98,7 +98,7 @@ export const createApp = ViteSSG(
 ```
 
 ::: tip
-This is handled out of the box with the [`nuxt-vuefire` plugin in Nuxt projects](../nuxt/getting-started.md).
+This is handled out of the box with the [`nuxt-vuefire` plugin in Nuxt projects](../nuxt/ssr.md).
 :::
 
 Web Security is a broad topic that we cannot cover here. We recommend you to read these resources to dive deeper:
