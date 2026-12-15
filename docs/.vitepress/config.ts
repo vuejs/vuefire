@@ -59,6 +59,12 @@ export default defineConfig({
   // Git dates for the sitemap's <lastmod> and the page footer.
   lastUpdated: true,
   transformPageData(page) {
+    // The language menu should open a locale home for English-only pages.
+    if (
+      page.relativePath.startsWith('api/') ||
+      !isCurrentPage(page.relativePath)
+    )
+      page.frontmatter.englishOnly = true
     // The API reference is generated on each build, so git has no useful date for it.
     if (page.relativePath.startsWith('api/')) delete page.lastUpdated
     addPageMetadata(page)

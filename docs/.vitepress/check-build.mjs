@@ -52,6 +52,15 @@ for (const file of readdirSync(dist, { recursive: true })) {
 
   const locale = localeOf(path)
   const english = locale ? path.slice(locale.length + 1) : path
+  // Same-origin clicks use the client router and bypass Hosting redirects.
+  for (const [, href] of body.matchAll(/<a\b[^>]*\bhref="(\/[^"]*)"/g)) {
+    const target = new URL(href, site).pathname.replace(/\/$/, '/index.html')
+    if (target.endsWith('.html'))
+      assert.ok(
+        existsSync(join(dist, target)),
+        `${path} links to missing ${href}`
+      )
+  }
   const home = english === 'index.html'
   assert.ok(
     head.includes(`<html lang="${locale ? languages[locale] : 'en'}"`),
