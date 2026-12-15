@@ -80,6 +80,37 @@ async function toggleSession() {
 
 ブラウザーでは `VueFireAuth()` でサインインを追跡します。ガードに `app` を渡しても、ブラウザーのセッションはサーバーには届きません。SSR ではリクエストごとに Vue アプリとルーターを作成します。検証済みのユーザーをリスナーが上書きしないように、サーバーでは `VueFireAuth()` を**含めずに** VueFire をインストールします。`firebase-admin` と `consola` をインストールし、Admin の認証情報と `__session` という名前の [Firebase セッション Cookie](https://firebase.google.com/docs/auth/admin/manage-cookies) を設定してください。
 
+上のポップアップの例はブラウザーだけで認証する場合のものです。SSR ではサインインとサインアウトの呼び出しを以下の関数に置き換え、サーバーが発行した CSRF トークンを渡します。Cookie への交換後も `VueFireAuth()` とクライアント側のガードがユーザーを識別できるよう、ブラウザーのサインイン状態を維持します。両方の処理が完了してから移動し、失敗した場合はエラーを表示して再試行できるようにします。 ポップアップでのサインイン後に Cookie の作成に失敗した場合は、現在のユーザーで `signInWithSession` を再実行する専用の再試行ボタンを用意します。元の切り替えボタンを押すとサインアウトしてしまいます。
+
+```js
+// client/session.js
+import { GoogleAuthProvider, signInWithPopup, signOut } from 'firebase/auth'
+
+async function updateCookie(idToken, csrfToken) {
+  const response = await fetch('/api/session', {
+    method: 'POST',
+    credentials: 'same-origin',
+    headers: { 'Content-Type': 'application/json', 'X-CSRF-Token': csrfToken },
+    body: JSON.stringify({ idToken }),
+  })
+  if (!response.ok) throw new Error('Could not update the server session')
+}
+
+export async function signInWithSession(auth, csrfToken) {
+  const user = auth.currentUser ?? (await signInWithPopup(auth, new GoogleAuthProvider())).user
+  await updateCookie(await user.getIdToken(), csrfToken)
+}
+
+export async function signOutWithSession(auth, csrfToken) {
+  await updateCookie(null, csrfToken)
+  await signOut(auth)
+}
+```
+
+アプリに `POST /api/session` を実装し、リクエストのオリジンと CSRF トークンを検証します。直近のサインインで発行された検証済みの ID トークンから Admin SDK でセッション Cookie を作成し、`__session` に `HttpOnly`、`Secure`、`SameSite=Lax`、`Path=/` を設定します。`idToken: null` の場合は、元のパスとドメインを使い、`Max-Age=0` で同じ Cookie を失効させます。Cookie の設定または削除が完了してから成功を返します。
+
+サーバーのエントリーポイントでリクエストごとに検証済みのユーザーを取得します。
+
 ```js
 // server/auth.js
 import { getAuth } from 'firebase-admin/auth'

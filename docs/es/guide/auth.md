@@ -80,6 +80,37 @@ Usa el [usuario actual como fuente reactiva](./realtime-data.md#Switch-subscript
 
 En el navegador, conserva `VueFireAuth()` para seguir la sesión. Pasar `app` al guard no transfiere la sesión al servidor. Con SSR, crea una aplicación Vue y un router por solicitud. En el servidor, instala VueFire **sin** `VueFireAuth()` para evitar que su listener sobrescriba el usuario verificado. Instala `firebase-admin` y `consola`, configura las credenciales de Admin y usa una [cookie de sesión de Firebase](https://firebase.google.com/docs/auth/admin/manage-cookies) llamada `__session`.
 
+El ejemplo anterior con ventana emergente solo gestiona la sesión del navegador. Para SSR, sustituye las llamadas de inicio y cierre de sesión por las siguientes funciones y pasa un token CSRF de tu servidor. Mantén la sesión del navegador abierta después del intercambio de la cookie para que `VueFireAuth()` y el guard del cliente reconozcan al usuario. Espera a que terminen ambos pasos antes de navegar. Si falla alguno, muestra el error y permite reintentarlo. Si falla la creación de la cookie tras iniciar sesión, ofrece un botón aparte que vuelva a llamar a `signInWithSession` con el usuario actual. El botón anterior cerraría la sesión.
+
+```js
+// client/session.js
+import { GoogleAuthProvider, signInWithPopup, signOut } from 'firebase/auth'
+
+async function updateCookie(idToken, csrfToken) {
+  const response = await fetch('/api/session', {
+    method: 'POST',
+    credentials: 'same-origin',
+    headers: { 'Content-Type': 'application/json', 'X-CSRF-Token': csrfToken },
+    body: JSON.stringify({ idToken }),
+  })
+  if (!response.ok) throw new Error('Could not update the server session')
+}
+
+export async function signInWithSession(auth, csrfToken) {
+  const user = auth.currentUser ?? (await signInWithPopup(auth, new GoogleAuthProvider())).user
+  await updateCookie(await user.getIdToken(), csrfToken)
+}
+
+export async function signOutWithSession(auth, csrfToken) {
+  await updateCookie(null, csrfToken)
+  await signOut(auth)
+}
+```
+
+Implementa `POST /api/session` en tu aplicación. Valida el origen de la solicitud y el token CSRF. Para un token de ID verificado de un inicio de sesión reciente, crea una cookie de sesión con el SDK de Admin y establece `__session` con `HttpOnly`, `Secure`, `SameSite=Lax` y `Path=/`. Para `idToken: null`, haz que caduque la misma cookie con `Max-Age=0`, conservando la ruta y el dominio. Confirma el éxito solo después de establecer o eliminar la cookie.
+
+En la entrada del servidor, obtén el usuario verificado para cada solicitud.
+
 ```js
 // server/auth.js
 import { getAuth } from 'firebase-admin/auth'

@@ -80,6 +80,37 @@ async function toggleSession() {
 
 在浏览器中保留 `VueFireAuth()` 来跟踪登录状态。向守卫传入 `app` 不会将浏览器会话传给服务端。使用 SSR 时，请为每个请求创建独立的 Vue 应用和路由器。在服务端安装 VueFire 时**不要**添加 `VueFireAuth()`，以免其监听器覆盖已验证的用户。安装 `firebase-admin` 和 `consola`，配置 Admin 凭据并使用名为 `__session` 的 [Firebase 会话 Cookie](https://firebase.google.com/docs/auth/admin/manage-cookies)。
 
+上面的弹窗示例只处理浏览器登录。使用 SSR 时，请改用下面的函数登录和退出，并传入服务端提供的 CSRF 令牌。换取 Cookie 后请保留浏览器登录状态，以便 `VueFireAuth()` 和客户端守卫识别用户。两个步骤均成功后再导航。若有失败，请显示错误并允许重试。 如果弹窗登录成功后创建 Cookie 失败，请提供单独的重试按钮，用当前用户再次调用 `signInWithSession`。此时点击原来的切换按钮会退出登录。
+
+```js
+// client/session.js
+import { GoogleAuthProvider, signInWithPopup, signOut } from 'firebase/auth'
+
+async function updateCookie(idToken, csrfToken) {
+  const response = await fetch('/api/session', {
+    method: 'POST',
+    credentials: 'same-origin',
+    headers: { 'Content-Type': 'application/json', 'X-CSRF-Token': csrfToken },
+    body: JSON.stringify({ idToken }),
+  })
+  if (!response.ok) throw new Error('Could not update the server session')
+}
+
+export async function signInWithSession(auth, csrfToken) {
+  const user = auth.currentUser ?? (await signInWithPopup(auth, new GoogleAuthProvider())).user
+  await updateCookie(await user.getIdToken(), csrfToken)
+}
+
+export async function signOutWithSession(auth, csrfToken) {
+  await updateCookie(null, csrfToken)
+  await signOut(auth)
+}
+```
+
+请在应用中实现 `POST /api/session`，验证请求来源和 CSRF 令牌。对于已验证且来自近期登录的 ID 令牌，使用 Admin SDK 创建会话 Cookie，并为 `__session` 设置 `HttpOnly`、`Secure`、`SameSite=Lax` 和 `Path=/`。收到 `idToken: null` 时，请使用原有路径和域名，设置 `Max-Age=0` 使同一 Cookie 过期。只有在设置或清除 Cookie 后才返回成功。
+
+在服务端入口中，为每个请求读取经过验证的用户。
+
 ```js
 // server/auth.js
 import { getAuth } from 'firebase-admin/auth'
