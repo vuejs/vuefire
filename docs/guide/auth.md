@@ -88,7 +88,7 @@ If `__session` expires while the browser is still signed in, use the same retry 
 
 If the server requires a more recent sign-in, offer a button that calls `signInWithSession(auth, csrfToken, true)`. Refreshing an ID token alone does not change `auth_time`. Firebase records whole seconds. If sign-in and sign-out share a timestamp, keep the strict check and retry reauthentication in the next second.
 
-Use the same exclusive Web Lock in every tab until the cookie response and browser Auth update both finish. A second action fails immediately so you can offer a retry. This example requires the Web Locks API in a secure context.
+Use the same exclusive Web Lock in every tab until the cookie response and browser Auth update both finish. A second action fails immediately so you can offer a retry. This example requires the Web Locks API in a secure context. If the request times out, get a fresh CSRF token before retrying because the server may already have committed the change.
 
 ```js
 // client/session.js
@@ -97,6 +97,7 @@ import { GoogleAuthProvider, reauthenticateWithPopup, signInWithPopup, signOut }
 async function updateCookie(idToken, csrfToken) {
   const response = await fetch('/api/session', {
     method: 'POST',
+    signal: AbortSignal.timeout(10_000),
     credentials: 'same-origin',
     headers: { 'Content-Type': 'application/json', 'X-CSRF-Token': csrfToken },
     body: JSON.stringify({ idToken }),

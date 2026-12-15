@@ -88,7 +88,7 @@ async function toggleSession() {
 
 サーバーが直近のログインを要求した場合は、`signInWithSession(auth, csrfToken, true)` を呼び出すボタンを用意します。ID トークンを更新するだけでは `auth_time` は変わりません。 Firebase の時刻は秒単位です。ログアウトとログインが同じ秒に発生した場合は、厳密な比較を維持し、次の秒に再認証してください。
 
-すべてのタブで同じ排他ロックを使い、Cookie の応答とブラウザーの Auth 更新が両方完了するまで保持します。競合する操作は即座に失敗するため、再試行を案内できます。この例ではセキュアコンテキストで Web Locks API を使用します。
+すべてのタブで同じ排他ロックを使い、Cookie の応答とブラウザーの Auth 更新が両方完了するまで保持します。競合する操作は即座に失敗するため、再試行を案内できます。この例ではセキュアコンテキストで Web Locks API を使用します。 タイムアウトした場合、サーバーで変更が確定している可能性があるため、新しい CSRF トークンを取得してから再試行してください。
 
 ```js
 // client/session.js
@@ -97,6 +97,7 @@ import { GoogleAuthProvider, reauthenticateWithPopup, signInWithPopup, signOut }
 async function updateCookie(idToken, csrfToken) {
   const response = await fetch('/api/session', {
     method: 'POST',
+    signal: AbortSignal.timeout(10_000),
     credentials: 'same-origin',
     headers: { 'Content-Type': 'application/json', 'X-CSRF-Token': csrfToken },
     body: JSON.stringify({ idToken }),

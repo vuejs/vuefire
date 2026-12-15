@@ -88,7 +88,7 @@ async function toggleSession() {
 
 如果服务器要求用户最近曾登录，请提供一个调用 `signInWithSession(auth, csrfToken, true)` 的按钮。仅刷新 ID 令牌不会改变 `auth_time`。 Firebase 时间戳的精度为秒。如果登录和退出发生在同一秒内，请保留严格的时间比较，等到下一秒再重新进行身份验证。
 
-所有标签页都应使用同一把独占锁，直到收到 Cookie 响应且浏览器完成 Auth 更新后才释放。第二个并发操作会立即失败，此时可提示用户重试。本示例要求在安全上下文中使用 Web Locks API。
+所有标签页都应使用同一把独占锁，直到收到 Cookie 响应且浏览器完成 Auth 更新后才释放。第二个并发操作会立即失败，此时可提示用户重试。本示例要求在安全上下文中使用 Web Locks API。 如果请求超时，服务器可能已经提交了更改，请在重试前获取新的 CSRF 令牌。
 
 ```js
 // client/session.js
@@ -97,6 +97,7 @@ import { GoogleAuthProvider, reauthenticateWithPopup, signInWithPopup, signOut }
 async function updateCookie(idToken, csrfToken) {
   const response = await fetch('/api/session', {
     method: 'POST',
+    signal: AbortSignal.timeout(10_000),
     credentials: 'same-origin',
     headers: { 'Content-Type': 'application/json', 'X-CSRF-Token': csrfToken },
     body: JSON.stringify({ idToken }),
