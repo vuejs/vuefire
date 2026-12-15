@@ -45,7 +45,7 @@
   "funding": "https://github.com/sponsors/posva",
   "scripts": {
     "docs": "vitepress dev docs --port 3000",
-    "docs:build": "pnpm run docs:api:build && vitepress build docs",
+    "docs:build": "pnpm run docs:api:build && vitepress build docs && node docs/.vitepress/check-build.mjs",
     "docs:api:build": "node ./scripts/run-typedoc.mjs",
     "build": "unbuild",
     "size": "node scripts/size-check.mjs",

@@ -1,25 +1,29 @@
 <template>
   <div class="tab-container vp-adaptive-theme" :id="id">
-    <nav ref="nav">
+    <nav ref="nav" aria-label="Example database">
       <button
         :id="id + '_rtdb'"
         :class="!selectedTab && 'is-selected'"
         title="Realtime Database example"
+        :aria-pressed="selectedTab === 0"
         @focus="selectOnFocus(0, $event)"
         @click="select(0)"
         :disabled="disable == 0"
       >
-        <rtdb-logo />
+        <rtdb-logo aria-hidden="true" />
+        Realtime Database
       </button>
       <button
         :id="id + '_firestore'"
         :class="selectedTab && 'is-selected'"
         title="Firestore example"
+        :aria-pressed="selectedTab === 1"
         @focus="selectOnFocus(1, $event)"
         @click="select(1)"
         :disabled="disable == 1"
       >
-        <firestore-logo />
+        <firestore-logo aria-hidden="true" />
+        Firestore
       </button>
     </nav>
     <section>
@@ -92,7 +96,7 @@ export default {
   display: flex;
   align-items: flex-end;
   justify-content: flex-end;
-  height: 2.5rem;
+  min-height: 2.75rem;
 }
 
 .tab-content [class^='language-'] {
@@ -108,80 +112,47 @@ export default {
 .tab-container > nav > button {
   display: flex;
   align-items: center;
-  height: 100%;
-  /* padding: 4.6rem 0.7rem 0; */
-  padding: 0 0.7rem;
-  margin: 0;
-  border: solid 1px var(--vp-code-block-bg);
-  border-bottom: none;
-  /* filter: brightness(1.1); */
-  /* background-color: lighten(var(--code-bg-color), 10%); */
-  background-color: var(--vp-code-copy-code-hover-bg);
+  min-height: 2.75rem;
+  gap: 0.375rem;
+  padding: 0 0.75rem;
+  font-size: 0.875rem;
+  font-weight: 500;
+  color: var(--vp-c-text-2);
+  border-radius: 6px 6px 0 0;
 }
 
 .tab-container > nav > button svg {
-  width: 32px;
-  height: 32px;
-  /* margin-top: -3.5rem; */
-  fill: var(--vp-code-block-color);
-  /* filter: brightness(0.8); */
+  width: 20px;
+  height: 20px;
+  fill: currentColor;
 }
 
-.tab-container > nav > button:not(:first-child) {
-  border-left: none;
+.tab-container > nav > button:focus-visible {
+  outline: 2px solid var(--vp-c-brand-1);
+  outline-offset: -2px;
 }
 
-.tab-container > nav > button:not(:last-child) {
-  border-right: none;
+.tab-container > nav > button:enabled:hover {
+  color: var(--vp-c-brand-1);
 }
 
-.tab-container > nav > button:first-child {
-  border-radius: 6px 0 0;
-}
-
-.tab-container > nav > button:last-child {
-  border-radius: 0 6px 0 0;
-}
-
-.tab-container > nav > button:not([disabled]):not(.is-selected):hover {
-  cursor: pointer;
-  /* background-color: lighten(var(--code-bg-color), 30%); */
-  background-color: var(--vp-code-copy-code-hover-bg);
-  /* filter: brightness(1.3); */
-}
-
-.tab-container > nav > button:not([disabled]):hover svg {
-  fill: var(--vp-code-block-color);
-}
-
-.tab-container > nav > button:not([disabled]):hover svg {
-  fill: var(--vp-code-block-color);
-}
-
-.tab-container > nav > button svg {
-  opacity: 0.7;
-}
-.tab-container > nav > button.is-selected svg {
-  opacity: 1;
-}
-
-.tab-container > nav > button[disabled] {
-  /* border-color: lighten(var(--vp-code-block-bg), 60%); */
-  border-color: var(--vp-code-block-bg);
-  /* filter: brightness(1.6); */
-}
-
-.tab-container > nav > button[disabled] svg {
-  fill: var(--vp-code-block-bg);
-  /* filter: brightness(1.6); */
+.tab-container > nav > button:disabled {
+  opacity: 0.55;
 }
 
 .tab-container > nav > button.is-selected {
   background-color: var(--vp-code-block-bg);
+  color: var(--vp-c-brand-1);
+  box-shadow: inset 0 2px var(--vp-c-brand-1);
 }
 
-.tab-container > nav > button.is-selected svg {
-  fill: var(--vp-code-block-color);
+@media (max-width: 359px) {
+  .tab-container > nav > button {
+    padding: 0 0.5rem;
+  }
+  .tab-container > nav > button svg {
+    display: none;
+  }
 }
 
 @media (min-width: 420px) {

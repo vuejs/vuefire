@@ -1,12 +1,22 @@
+---
+description: Render Firebase data on the server in Vue, wait for pending bindings and hydrate the client with the initial state.
+---
+
 # Server Side Rendering (SSR)
 
 :::tip
-Manually doing Server Side Rendering can get really complex, it is recommended to use Nuxt. Read the [Nuxt guide](/nuxt/getting-started.md), most of the things are already configured for you.
+Using Nuxt? The [Nuxt SSR guide](/nuxt/ssr.md) covers automatic hydration, query keys and signed-in pages. The manual integration below is for other Vue setups.
 :::
+
+## Request isolation in VueFire 3.3
+
+Create a Vue app for each request. A Firebase app can be shared, but each Vue app owns its pending reads, initial state and current user. Install VueFire before registering bindings. Keep request data out of module-level refs.
+
+For manual integrations, call `useSSRInitialState(undefined, firebaseApp, app)` before rendering. Serialize the populated state with your framework's safe serializer. On the client pass the restored state to `useSSRInitialState(state, firebaseApp, app)` before mounting. For component bindings, VueFire registers the prefetch hook. For other bindings, [wait for pending reads](#Usage-outside-of-components).
 
 ## SSR with Vitesse
 
-When doing SSR (Server Side Rendering) you want to wait for the data on the server to serialize it and retrieve it on the client side where it will displayed. VueFire already waits for the data for you if you use the composables within components:
+Vue waits for component bindings during server rendering. Both examples read a quiz document and let VueFire register the prefetch hook.
 
 <FirebaseExample>
 
@@ -16,18 +26,18 @@ import { ref as dbRef } from 'firebase/database'
 import { useDatabaseObject, useDatabase } from 'vuefire'
 
 const db = useDatabase()
-// automatically waits for the data to be loaded on the server
+const quizId = 'first'
 const quizResults = useDatabaseObject(dbRef(db, 'quizzes/' + quizId))
 </script>
 ```
 
 ```vue
 <script setup>
-import { doc, getDoc } from 'firebase/firestore'
+import { doc } from 'firebase/firestore'
 import { useDocument, useFirestore } from 'vuefire'
 
 const db = useFirestore()
-// automatically waits for the data to be loaded on the server
+const quizId = 'first'
 const quizResults = useDocument(doc(db, 'quizzes', quizId))
 </script>
 ```
@@ -73,7 +83,7 @@ Note that by default, vite-ssg (used by Vitesse) uses `JSON.stringify()` to seri
 ```ts{6-9,18-22}
 // src/main.ts
 // https://github.com/Rich-Harris/devalue#usage
-import devalue from 'devalue'
+import * as devalue from 'devalue'
 import { ViteSSG } from 'vite-ssg'
 import App from './App.vue'
 import {
@@ -98,7 +108,7 @@ export const createApp = ViteSSG(
 ```
 
 ::: tip
-This is handled out of the box with the [`nuxt-vuefire` plugin in Nuxt projects](../nuxt/getting-started.md).
+This is handled out of the box with the [`nuxt-vuefire` plugin in Nuxt projects](../nuxt/ssr.md).
 :::
 
 Web Security is a broad topic that we cannot cover here. We recommend you to read these resources to dive deeper:
@@ -133,6 +143,7 @@ If you are using VueFire composables outside of components, e.g. using `useDocum
 
 ```vue
 <script setup>
+import { onServerPrefetch } from 'vue'
 import { useQuizStore } from '~/stores/quiz'
 import { usePendingPromises } from 'vuefire'
 
@@ -158,46 +169,3 @@ const quizStore = useQuizStore()
 await usePendingPromises()
 </script>
 ```
-
-<!--
-TODO: implement
-
-## Exclude from hydration
-
-You can exclude data from hydration by passing `false` to the `ssrKey` option. This is useful when there is no point in waiting for the data to be fetched on the server, e.g. when the data is not being rendered on the server.
-
-```ts
-useDocument(..., { ssrKey: false })
-useDatabaseList(..., { ssrKey: false })
-// etc
-```
-
-This only works if you avoid rendering on server these documents or collections. **If you still render them on the server, you will get a hydration error on client**.
-
--->
-
-<!-- TODO: I wonder if we could attach effect scopes to applications so `onServerPrefetch()` is still awaited when attached -->
-
-<!--
-
-## Vue Router Data Loaders
-
-Get the data once only on server
-
-```vue
-<script lang="ts">
-export const useUserList = defineLoader(async () => {
-  const { data: users, promise } = useCollection(collection(db, 'users'), { once: true })
-  await promise.value
-  // or
-  // const users = await useCollectionOnce(collection(db, 'users'))
-  return users
-})
-</script>
-
-<script setup lang="ts">
-const { data: users } = useUserList()
-</script>
-```
-
--->

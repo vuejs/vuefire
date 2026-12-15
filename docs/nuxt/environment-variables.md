@@ -1,48 +1,68 @@
-# Environment Variables
+---
+description: Separate public Firebase web settings from server credentials and configure environment variables for Nuxt VueFire.
+---
 
-Nuxt VueFire automatically picks up a few environment variables to configure Firebase from your `.env` file. These usually take precedence over other options defined in `nuxt.config.ts`. They usually try to support the existing Firebase environment variables better.
+# Environment variables
 
-Since VueFire config is treated as _Public Runtime Config_, it can also be overridden with [env variables by following the Nuxt convention](https://nuxt.com/docs/guide/going-further/runtime-config#environment-variables). For example, an environment variable named `NUXT_PUBLIC_VUEFIRE_CONFIG_API_KEY=xyz` will override the `config.apiKey`.
-Note you still need to provide empty string values to each `config` property that is defined this way.
+Nuxt VueFire uses public settings to initialize the Firebase web app and separate server settings for the Admin SDK. Set deployment variables on the host. Nuxt does not read a local `.env` file when you start a built server.
+
+## Public web app settings
+
+Declare the fields that Nuxt should override. Empty strings below are placeholders. Supply the matching values before starting the app.
+
+```ts
+export default defineNuxtConfig({
+  modules: ['nuxt-vuefire'],
+  vuefire: {
+    config: {
+      apiKey: '',
+      authDomain: '',
+      projectId: '',
+      appId: '',
+    },
+  },
+})
+```
+
+```dotenv
+NUXT_PUBLIC_VUEFIRE_CONFIG_API_KEY=your-web-api-key
+NUXT_PUBLIC_VUEFIRE_CONFIG_AUTH_DOMAIN=your-project.firebaseapp.com
+NUXT_PUBLIC_VUEFIRE_CONFIG_PROJECT_ID=your-project
+NUXT_PUBLIC_VUEFIRE_CONFIG_APP_ID=your-web-app-id
+```
+
+Nuxt exposes these values through `useRuntimeConfig().public.vuefire.config`. For a generated static site, supply them at build time and regenerate the site after changes. See [Nuxt runtime config](https://nuxt.com/docs/4.x/guide/going-further/runtime-config).
 
 ## Admin SDK
 
-During development, if you are doing SSR, you must provide the `GOOGLE_APPLICATION_CREDENTIALS` environment variable with the path to the service account file. This is usually a JSON file you can download from the Firebase Console > Project Settings > Service Accounts > Generate new private key.
+For [SSR sessions](./auth.md#Session-Cookie) or [server App Check](./app-check.md#Server-rendering), the module decides which plugins to include during setup. Provide a credential path at build time and make the credential available on the running server, or configure the runtime role on App Hosting. Merely adding a variable after a build cannot add a missing plugin.
 
-```
-GOOGLE_APPLICATION_CREDENTIALS=service-account.json
-```
+- **Local development** — Prefer the [emulators](./emulators.md). If you need a service account, point `GOOGLE_APPLICATION_CREDENTIALS` to a private file outside your repository. The module resolves relative paths from the Nuxt project root.
+- **Firebase App Hosting** — Set `vuefire.useRole: true` and leave `GOOGLE_APPLICATION_CREDENTIALS` unset to use Application Default Credentials. The runtime account still needs permission for the operations you enable.
+- **Other hosts** — Use a mounted credential file or supply one-line service account JSON as `GOOGLE_APPLICATION_CREDENTIALS` through your host's secret manager. Inline JSON takes precedence over platform credentials.
 
-Ensure **to exclude the `.env` and `service-account.json` files from your version control system**. On Firebase App Hosting, set [`vuefire.useRole: true`](/nuxt/getting-started.html#configuring-the-admin-sdk) and leave `GOOGLE_APPLICATION_CREDENTIALS` unset to use the runtime service account via Application Default Credentials. Explicit inline JSON credentials still take precedence when provided.
-
-::: tip
-
-When deploying to something other than Firebase or Google Cloud, the `GOOGLE_APPLICATION_CREDENTIALS` environment variable must be set manually. Instead of setting it to the path of the service account file, you can set it to the content of the file itself. Note it will have to fit in **one single line**:
-
-```
-GOOGLE_APPLICATION_CREDENTIALS='{"type":"service_account","project_id":"...","private_key_id":"...","private_key":"-----BEGIN PRIVATE KEY-----\n[redacted]\n-----END PRIVATE KEY-----\n"}'
+```dotenv
+GOOGLE_APPLICATION_CREDENTIALS=/path/to/private/service-account.json
 ```
 
-:::
+Never put service account data in `NUXT_PUBLIC_*`, `vuefire.config` or client code. Keep local `.env` and credential files out of version control.
 
 ## AppCheck
 
-If you are using AppCheck, you can specify the `FIREBASE_APPCHECK_DEBUG_TOKEN` environment variable to use a debug token in development. This is useful in **protected** CI environments or if you run multiple Firebase projects on your machine and don't want to rely on the local generation of the debug token.
-
-```
-FIREBASE_APPCHECK_DEBUG_TOKEN=********-****-****-****-************
-```
-
-These can be generated on the Firebase Console > AppCheck > Apps > Manage Debug Tokens.
-
-Production builds disable App Check debugging, including inline debug values and the former `VUEFIRE_APPCHECK_DEBUG` override. Use debug tokens only in private development environments. Never place a debug token in public runtime configuration.
+In development, `FIREBASE_APPCHECK_DEBUG_TOKEN` supplies a [registered debug token](./app-check.md#Debug-Tokens) if `appCheck.debug` is unset or `true`. Use it only in a private environment. Explicit `debug: false` disables this override. Production builds disable debugging.
 
 ## Debugging utilities
 
-You can activate these while developing or building locally by setting them before running the command:
+[Emulator discovery](./emulators.md) runs by default in development. In a production-mode test, set `VUEFIRE_EMULATORS=true` before the build. No other value enables discovery and `vuefire.emulators: false` always wins.
 
-```bash
-VUEFIRE_EMULATORS=true pnpm run build
-```
+For services reported by the Hub, the following variables can override the discovered addresses. Use the format `host:port` without a URL scheme.
 
-- For private production-mode tests, only the exact value `VUEFIRE_EMULATORS=true` enables emulator discovery. Setting `vuefire.emulators: false` disables discovery even with this flag. Leave the flag unset for deployed builds.
+| Service | Variable |
+| --- | --- |
+| Firestore | `FIRESTORE_EMULATOR_HOST` |
+| Realtime Database | `FIREBASE_DATABASE_EMULATOR_HOST` |
+| Authentication | `FIREBASE_AUTH_EMULATOR_HOST` |
+| Storage | `FIREBASE_STORAGE_EMULATOR_HOST` |
+| Functions | `FIREBASE_FUNCTIONS_EMULATOR_HOST` |
+
+Remove test overrides before building and deploying a live app.

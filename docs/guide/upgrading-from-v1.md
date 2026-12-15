@@ -1,3 +1,7 @@
+---
+description: Review the changes to Realtime Database bindings and Firestore support when migrating a legacy VueFire 1 app to version 2.
+---
+
 # Upgrading from Vuefire v1.x to v2.0
 
 In 2017, _Firebase_ introduced _Firestore_. To support the new realtime database, a [new version was released as an alpha](https://github.com/vuejs/vuefire/releases/tag/2.0.0-alpha.0) on November 2017. At first, this version was supposed to **only support Firestore**, but with time we realised, the RTDB wasn't being deprecated, so we added **support for RTDB alongside Firestore** to the v2 of Vuefire. Because of that, there were some breaking changes during the alpha itself and the exported module format has totally changed.

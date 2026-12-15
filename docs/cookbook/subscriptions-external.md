@@ -1,26 +1,42 @@
-# Binding Firebase Reference to existing Vue Refs
+---
+description: Pass an existing Vue ref as a VueFire binding target and manage the subscription lifetime in a Pinia store.
+---
 
-Sometimes, you might want to reuse an existing `ref()`. This might be because you want to write the Firebase data to a _custom ref_ coming from a composable or because the ref comes from an existing reactivity source like a Vuex/Pinia store. This can be achieved by passing the `ref()` to the `target` option of the composable:
+# Bind Firebase data to an existing ref
 
-```ts
-todos // given an existing Ref<Todo[]>
-const { pending } = useCollection(todoListRef, { target: todos })
+To reuse a Vue ref, pass it as the `target` of a binding. VueFire updates the ref when the source changes. The listener belongs to the scope where you create it.
+
+```vue
+<script setup>
+import { ref } from 'vue'
+import { collection } from 'firebase/firestore'
+import { useCollection, useFirestore } from 'vuefire'
+
+const todos = ref([])
+const source = collection(useFirestore(), 'todos')
+const { pending, error } = useCollection(source, { target: todos })
+</script>
+
+<template>
+  <p v-if="error">Could not load todos.</p>
+  <p v-else-if="pending">Loading…</p>
+  <p v-else>{{ todos.length }} todos</p>
+</template>
 ```
-
-When passing a target ref, the composable will not create a new `ref()` for you, but will instead use the one you passed. It will also not return the `ref()` as a result, but instead return an object with some useful properties. You can find more about this in [the declarative subscriptions](../guide/realtime-data.md) section.
 
 ## Pinia
 
-If you are using [Pinia](https://pinia.vuejs.org), you can directly use the `useCollection()` function within [setup stores](https://pinia.vuejs.org/cookbook/composables.html#setup-stores):
+Create one binding in a [Pinia setup store](https://pinia.vuejs.org/cookbook/composables.html#setup-stores) to share a list between components. Install VueFire and Pinia before using the store.
 
-```ts
+```js
 import { defineStore } from 'pinia'
+import { collection } from 'firebase/firestore'
+import { useCollection, useFirestore } from 'vuefire'
 
 export const useTodoStore = defineStore('todos', () => {
-  const todos = useCollection(todoListRef)
-
+  const todos = useCollection(collection(useFirestore(), 'todos'))
   return { todos }
 })
 ```
 
-Note you will still have to follow the [Firebase API](https://firebase.google.com/docs/firestore/manage-data/structure-data) (e.g. `addDoc()`, `updateDoc()`, etc) to update the data and you will also need [to wait for the data to be loaded on the server](../guide/ssr.md#usage-outside-of-components).
+The store can outlive individual components. For user-specific data, use a [reactive source](../guide/realtime-data.md#Switch-subscriptions) that becomes `null` on sign-out, and pass `{ reset: true }` so the store doesn't keep the previous user's data. Use the [Firebase SDK for writes](../guide/writing-data.md) and [await pending reads](../guide/ssr.md#Usage-outside-of-components) when rendering outside a component.

@@ -1,15 +1,25 @@
-# What is the Cookbook
+---
+description: Find VueFire recipes for local emulators, loading states, using both Firebase databases and sharing data with Pinia or Vuex.
+---
 
-Here are some recipes that you may find useful. If you find a use-case that is missing, you can check if it isn't yet on [the roadmap](https://github.com/vuejs/vuefire/issues/145) or open an issue. You could also directly open a Pull request, but I recommend you to open an issue first so you don't end up wasting your time writing something that won't get published.
+# Cookbook
 
-## Recipes
+## Vue recipes
 
-- [Migration from VueFire 2](./migration-v2-v3.md)
-- [Vuex](./vuex.md)
-- [Binding to existing refs](./subscriptions-external.md)
+- [Connect a Vue app to the Firebase emulators](./prototyping.md)
+- [Display loading, empty and error states](./loading-state.md)
+- [Use Firestore and Realtime Database together](./rtdb-and-firestore.md)
+- [Share a binding with Pinia or an existing ref](./subscriptions-external.md)
+- [Update a Vuex store in strict mode](./vuex.md)
+- [Migrate from VueFire 2](./migration-v2-v3.md)
 
-## Useful links
+## Nuxt recipes
 
-Here are some useful links like articles or videos that are free and can help you
+- [Show one Firestore document as the route changes](/nuxt/realtime-data.md#Follow-a-route-parameter)
+- [Add a todo and update a filtered list](/nuxt/realtime-data.md#Add-a-todo)
+- [Protect an account page with middleware](/nuxt/auth.md#Protect-a-route)
+- [Replace an image in Cloud Storage](/nuxt/storage.md#Replace-the-image)
+- [Test with local emulators](/nuxt/emulators.md)
+- [Initialize Analytics in a client plugin](/guide/other-firebase-services.md#Nuxt)
 
-## Built with Vuefire/Vuexfire
+Have a recipe to share? [Open an issue](https://github.com/vuejs/vuefire/issues) to discuss it with the maintainers.

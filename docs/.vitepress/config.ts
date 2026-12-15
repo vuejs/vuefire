@@ -1,10 +1,16 @@
 import { defineConfig, DefaultTheme } from 'vitepress'
 import { version } from '../../package.json'
+import { addPageMetadata, isCurrentPage } from './seo'
+import {
+  captureMarkdown,
+  linkMarkdown,
+  markdownPreview,
+  writeMarkdown,
+} from './markdown'
 import {
   twitter,
   headTitle,
   headDescription,
-  ogImage,
   ogUrl,
   contributing,
   github,
@@ -25,6 +31,8 @@ export const slugify = (str: string): string =>
     .replace(rCombining, '')
     // Remove control characters
     .replace(rControl, '')
+    // TypeDoc links to optional properties without the trailing question mark.
+    .replace(/^([\w$]+)\?$/, '$1')
     // Replace special characters
     .replace(rSpecial, '-')
     // ensure it doesn't start with a number
@@ -34,8 +42,19 @@ export default defineConfig({
   lang: 'en-US',
   title: headTitle,
   description: headDescription,
+  transformPageData(page) {
+    addPageMetadata(page)
+    linkMarkdown(page)
+  },
+  buildEnd: writeMarkdown,
+  vite: { plugins: [markdownPreview] },
+  sitemap: {
+    hostname: ogUrl,
+    transformItems: (items) => items.filter(({ url }) => isCurrentPage(url)),
+  },
 
   markdown: {
+    config: captureMarkdown,
     theme: {
       dark: 'one-dark-pro',
       light: 'github-light',
@@ -70,20 +89,6 @@ export default defineConfig({
         content: `Eduardo San Martin Morote (@posva) and contributors`,
       },
     ],
-    [
-      'meta',
-      {
-        name: 'keywords',
-        content:
-          'Vue.js, Vue, Firebase, Firestore, Realtime Database, VueFire, pinia, authentication',
-      },
-    ],
-    ['meta', { property: 'og:title', content: headTitle }],
-    ['meta', { property: 'og:description', content: headDescription }],
-    ['meta', { property: 'og:url', content: ogUrl }],
-    ['meta', { property: 'og:image', content: ogImage }],
-    ['meta', { name: 'twitter:title', content: headTitle }],
-    ['meta', { name: 'twitter:description', content: headDescription }],
     ['link', { rel: 'mask-icon', href: '/logo.svg', color: '#ffffff' }],
     [
       'link',
@@ -129,6 +134,7 @@ export default defineConfig({
 
     nav: [
       { text: 'Guide', link: '/guide/' },
+      { text: 'Nuxt', link: '/nuxt/getting-started', activeMatch: '^/nuxt/' },
       { text: 'API', link: '/api/', activeMatch: '^/api/' },
       {
         text: `v${version}`,
@@ -150,6 +156,12 @@ export default defineConfig({
     ],
 
     sidebar: {
+      '/nuxt/': [
+        sidebarNuxt(),
+        sidebarGuide(),
+        sidebarCookbook(),
+        sidebarApi(),
+      ],
       '/': [
         //
         sidebarGuide(),
@@ -180,6 +192,8 @@ function sidebarGuide(): SidebarGroup {
         text: 'Realtime Data',
         link: '/guide/realtime-data',
       },
+      { text: 'Querying Data', link: '/guide/querying' },
+      { text: 'Writing Data', link: '/guide/writing-data' },
       {
         text: 'Authentication',
         link: '/guide/auth',
@@ -204,19 +218,12 @@ function sidebarGuide(): SidebarGroup {
         text: 'Options API',
         link: '/guide/options-api-realtime-data',
       },
-      // NOTE: hide until it works
-      // {
-      //   text: 'Querying the database',
-      //   link: '/guide/querying',
-      // },
-      // {
-      //   text: 'Writing to the database',
-      //   link: '/guide/writing-data',
-      // },
       {
         text: 'Global Options',
         link: '/guide/global-options',
       },
+      { text: 'Troubleshooting', link: '/guide/troubleshooting' },
+      { text: 'Upgrade to 3.3', link: '/guide/upgrading' },
     ],
   }
 }
@@ -226,30 +233,17 @@ function sidebarNuxt(): SidebarGroup {
     collapsed: false,
     text: 'Nuxt',
     items: [
-      {
-        text: 'Getting Started',
-        link: '/nuxt/getting-started',
-      },
-      {
-        text: 'Authentication',
-        link: '/nuxt/auth',
-      },
-      {
-        text: 'App Check',
-        link: '/nuxt/app-check',
-      },
-      {
-        text: 'Server Side Rendering',
-        link: '/nuxt/ssr',
-      },
-      {
-        text: 'Deployment',
-        link: '/nuxt/deployment',
-      },
-      {
-        text: 'Environment Variables',
-        link: '/nuxt/environment-variables',
-      },
+      { text: 'Getting Started', link: '/nuxt/getting-started' },
+      { text: 'Module Configuration', link: '/nuxt/configuration' },
+      { text: 'Realtime Data', link: '/nuxt/realtime-data' },
+      { text: 'Authentication', link: '/nuxt/auth' },
+      { text: 'Cloud Storage', link: '/nuxt/storage' },
+      { text: 'App Check', link: '/nuxt/app-check' },
+      { text: 'Server-Side Rendering', link: '/nuxt/ssr' },
+      { text: 'Local Emulators', link: '/nuxt/emulators' },
+      { text: 'Environment Variables', link: '/nuxt/environment-variables' },
+      { text: 'Deployment', link: '/nuxt/deployment' },
+      { text: 'Upgrade to 1.2', link: '/nuxt/upgrading' },
     ],
   }
 }
@@ -263,12 +257,16 @@ function sidebarCookbook(): SidebarGroup {
         text: 'Cookbook Index',
         link: '/cookbook/',
       },
+      { text: 'Local Emulators with Vue', link: '/cookbook/prototyping' },
+      { text: 'Loading and Errors', link: '/cookbook/loading-state' },
+      { text: 'Using Both Databases', link: '/cookbook/rtdb-and-firestore' },
+      { text: 'Vuex', link: '/cookbook/vuex' },
       {
         text: 'Migration from VueFire 2',
         link: '/cookbook/migration-v2-v3',
       },
       {
-        text: 'Binding to existing refs',
+        text: 'Pinia and Existing Refs',
         link: '/cookbook/subscriptions-external',
       },
     ],
@@ -282,7 +280,7 @@ function sidebarApi(): SidebarGroup {
       { text: 'Package List', link: '/api/' },
       {
         text: 'nuxt-vuefire',
-        link: '/api/packages/nuxt/src/module/',
+        link: '/api/nuxt-vuefire/',
       },
       { text: 'vuefire', link: '/api/vuefire/' },
     ],

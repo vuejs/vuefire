@@ -1,12 +1,16 @@
+---
+description: Access Firebase services with VueFire composables and initialize browser-only services such as Analytics in Vue and Nuxt.
+---
+
 # Firebase Services
 
-VueFire provides a set of composable functions to access some of the different Firebase services. These are all exposed as composables starting with the word _use_:
+Call a service composable in component setup to access the Firebase instance configured by the VueFire plugin. For Auth, [enable the Auth module](./auth.md) first.
 
 ```vue
 <script setup>
 import {
   useFirebaseApp,
-  useAuth,
+  useFirebaseAuth,
   useDatabase,
   useFirestore,
   useFirebaseStorage,
@@ -14,23 +18,14 @@ import {
 } from 'vuefire'
 
 const firebaseApp = useFirebaseApp()
-const auth = useAuth()
+const auth = useFirebaseAuth()
 const database = useDatabase()
 const firestore = useFirestore()
 const storage = useFirebaseStorage()
 </script>
 ```
 
-As [all composables](https://vuejs.org/guide/reusability/composables.html), these must be called within _Injectable Contexts_ like the _setup_ of a component, a Pinia store, or a Router navigation guard. However, you can call these specific Firebase Services composables anywhere in your application as long as you pass the **Firebase App name as the parameter**.
-
-::: tip
-The Firebase Name parameter is only needed when using the composable outside of _setup_ and one of these condition are met:
-
-- You are doing SSR
-- You have multiple Firebase Apps
-
-**Omit the name in all other scenarios**, it's just not needed.
-:::
+Call these composables in setup. In Nuxt, use the [module's auto-imports](/nuxt/configuration.md#Auto-imports) to access the current app. For multiple Firebase apps, pass the desired Firebase app to the relevant SDK function, such as `getFirestore(app)`.
 
 ## Other Firebase Services
 
@@ -69,52 +64,29 @@ const messaging = useFirebaseMessaging()
 
 :::
 
-In the case of Services that require initialization, you should do it alongside the initialization of the Firebase App:
+Use browser-only services such as Messaging and Analytics in supported browser environments. For example, initialize Analytics in your client entry point after checking browser support.
 
 ```ts
-import { initializeApp } from 'firebase/app'
-import { initializeAnalytics } from 'firebase/analytics'
+import { getAnalytics, isSupported } from 'firebase/analytics'
+import { firebaseApp } from './firebase'
 
-export const firebaseApp = initializeApp({
-  // config
+isSupported().then((supported) => {
+  if (supported) getAnalytics(firebaseApp)
 })
-initializeAnalytics(firebaseApp)
 ```
 
 ## Nuxt
 
-In the context of Nuxt, you can create a plugin in the `plugins/` folder, it will be picked up automatically by Nuxt:
+For browser-only services such as Analytics, use a client plugin after [configuring Nuxt VueFire](/nuxt/getting-started.md). Put this file in `app/plugins/analytics.client.ts` (`plugins/analytics.client.ts` in Nuxt 3). The `.client` suffix keeps the plugin out of server rendering.
 
-::: code-group
-
-```ts [plugins/analytics.client.ts]
-import {
-  type Analytics,
-  initializeAnalytics,
-  isSupported,
-} from 'firebase/analytics'
+```ts
+import { getAnalytics, isSupported } from 'firebase/analytics'
 
 export default defineNuxtPlugin(async () => {
-  const firebaseApp = useFirebaseApp()
-
-  console.log('Loading analytics')
-
-  let analytics: Analytics | null = null
-  if (await isSupported()) {
-    analytics = initializeAnalytics(firebaseApp)
-    console.log('Loaded analytics')
-  } else {
-    console.log('Analytics not supported')
-  }
-
-  return {
-    provide: {
-      analytics,
-    },
-  }
+  const app = useFirebaseApp()
+  const analytics = (await isSupported()) ? getAnalytics(app) : null
+  return { provide: { analytics } }
 })
 ```
 
-:::
-
-The `.client` suffix is important for services that only run on the client, like analytics. See the [Nuxt docs](https://nuxt.com/docs/guide/directory-structure/plugins) for more information.
+Read `useNuxtApp().$analytics` in client code. Check that it is available before logging events. See [Nuxt plugins](https://nuxt.com/docs/4.x/guide/directory-structure/app/plugins) for registration and ordering.

@@ -1,10 +1,16 @@
-# Getting Started
+---
+description: Install VueFire in a Vue app, register Firebase and display a live todo list from Firestore or Realtime Database.
+---
 
-Before using VueFire, make sure you have a Firebase account and a project setup by following the instructions at _[Create a Cloud Firestore project](https://firebase.google.com/docs/firestore/quickstart)_. Keep in mind there are two different databases: _Database_ and _Firestore_. If you have never read about them, you should first read _[Choose a Database](https://firebase.google.com/docs/database/rtdb-vs-firestore)_ in Firebase documentation. VueFire supports using one or both database on the same project. Throughout the docs you will often find snippets showing both, _Database_(<RtdbLogo width="24" style="display: inline; fill: currentColor;" />) and _Firestore_ (<FirestoreLogo height="24" style="display: inline; fill: currentColor;" />) examples. Click on them to switch code samples, they are often very similar.
+# Getting Started with Vue
+
+This guide connects a Vue app to Firebase and displays a list of todos. **Using Nuxt?** Follow the [Nuxt setup guide](/nuxt/getting-started.md) instead. The Nuxt module registers VueFire for you.
+
+To try the examples without a live Firebase project, [start the local emulators](/cookbook/prototyping.md).
 
 ## Installation
 
-In order to get started make sure to install the latest version of `vuefire` as well as `firebase`:
+Install VueFire and the modular Firebase JS SDK in your Vue project. VueFire supports Vue 2.7 and Vue 3.2+ with Firebase 9–13.
 
 ::: code-group
 
@@ -22,106 +28,46 @@ npm i vuefire firebase
 
 :::
 
-::: warning
-
-VueFire requires Firebase JS SDK >= 9 but **is compatible with Vue 2 and Vue 3**.
-
-:::
-
 ## Usage
-
-VueFire expects you to use the existing APIs from Firebase as much as possible. It doesn't expose any configs to initialize your app or get the database/firestore instances. You should follow the official Firebase documentation for that. We do have [a Nuxt module](/nuxt/getting-started.md) that makes it even easier to use VueFire with Nuxt.
-
-Most of the time, you should gather collection references in one of your files and export them but **to keep examples short, we will always create the database references whenever necessary** instead of gathering them in one place. We will also consider that we have access to some globals (you usually import them from the file where you initialize your Firebase app):
-
-<FirebaseExample>
-
-```js
-import { initializeApp } from 'firebase/app'
-import { getDatabase, ref as dbRef } from 'firebase/database'
-// ... other firebase imports
-
-export const firebaseApp = initializeApp({
-  // your application settings
-})
-
-// used for the databas refs
-const db = getDatabase(firebaseApp)
-
-// here we can export reusable database references
-export const todosRef = dbRef(db, 'todos')
-```
-
-```js
-import { initializeApp } from 'firebase/app'
-import { getFirestore, collection } from 'firebase/firestore'
-// ... other firebase imports
-
-export const firebaseApp = initializeApp({
-  // your application settings
-})
-
-// used for the firestore refs
-const db = getFirestore(firebaseApp)
-
-// here we can export reusable database references
-export const todosRef = collection(db, 'todos')
-```
-
-</FirebaseExample>
-
-Note that exporting Database and Firestore isn't necessary as you can always access Firebase services within your components with `useFirebaseApp()` and other composables.
-
-::: tip
-Note that we will refer to `database` and `firestore` as `db` in examples where only one of them is used.
-:::
 
 ### Setup
 
-First, install the VueFire Vue plugin. It will allow you to add extra modules like [AppCheck](./app-check.md) or [Auth](./auth.md) to your app.
+[Register a web app in your Firebase project](https://firebase.google.com/docs/web/setup#register-app). Copy its Firebase configuration object into `src/firebase.js`, replacing the example values below.
 
-```ts{2,8-15}
-import { createApp } from 'vue'
-import { VueFire, VueFireAuth } from 'vuefire'
-import App from './App.vue'
-// the file we created above with `database`, `firestore` and other exports
-import { firebaseApp } from './firebase'
+```js
+// src/firebase.js
+import { initializeApp } from 'firebase/app'
 
-const app = createApp(App)
-app.use(VueFire, {
-  // imported above but could also just be created here
-  firebaseApp,
-  modules: [
-    // we will see other modules later on
-    VueFireAuth(),
-  ],
+export const firebaseApp = initializeApp({
+  apiKey: '...',
+  authDomain: '...',
+  projectId: '...',
+  appId: '...',
 })
-
-app.mount('#app')
 ```
 
-This will give you access to some convenient composables like `useFirebaseApp()`, `useFirestore()` and `useDatabase()` in your components:
+In Vue 3, register VueFire before mounting your app. If you use Vue 2.7, follow the [Vue 2 setup](#Vue-2) instead.
 
-```vue{2-3}
-<script setup>
-import { useFirestore } from 'vuefire'
-const db = useFirestore()
-</script>
+```js{3,4,7}
+// src/main.js
+import { createApp } from 'vue'
+import { VueFire } from 'vuefire'
+import { firebaseApp } from './firebase'
+import App from './App.vue'
 
-<template>
-  <div>...</div>
-</template>
+createApp(App).use(VueFire, { firebaseApp }).mount('#app')
 ```
+
+You can now call `useFirestore()` or `useDatabase()` in your components. Add [Authentication](./auth.md) or [App Check](./app-check.md) modules only if your app needs them.
 
 #### Vue 2
 
 For Vue 2.7, use `createApp()` from `vue-demi` and call `VueFire` directly on the returned app. In Vue 2, `app.use()` delegates to the global `Vue.use()` and loses the individual app's injection context. This can cause a named Firebase app to fall back to the default app.
 
-```ts{1,8-9}
+```ts{1,7-8}
 import { createApp, h } from 'vue-demi'
 import { VueFire } from 'vuefire'
 import App from './App.vue'
-// the file we created above with `database`, `firestore` and other exports
 import { firebaseApp } from './firebase'
 
 // Vue 2 makes provided values available to children of the root.
@@ -132,53 +78,47 @@ app.mount('#app')
 
 ### Composition API
 
-VueFire exposes a few [composables](https://vuejs.org/guide/reusability/composables.html#composables) to create reactive variables from Firebase references.
-
 #### Collections/Lists
 
-You can retrieve a reactive collection (Firestore) or list (Realtime Database) with the `useCollection()`/`useDatabaseList()` composable:
+Choose [Cloud Firestore or Realtime Database](https://firebase.google.com/docs/database/rtdb-vs-firestore). VueFire supports both. Use the buttons above the code to switch examples.
+
+- **Firestore** <FirestoreLogo height="24" style="display: inline; fill: currentColor;" /> — [Create a database](https://firebase.google.com/docs/firestore/quickstart), then add a document to the `todos` collection with a string field named `text` and the value `Buy milk`.
+- **Realtime Database** <RtdbLogo width="24" style="display: inline; fill: currentColor;" /> — [Create a database](https://firebase.google.com/docs/database/web/start), include its `databaseURL` in `src/firebase.js`, and set `todos/first/text` to `Buy milk`.
+
+Make sure your app has permission to read `todos`. Replace the contents of `src/App.vue` with the example for your database.
 
 <FirebaseExample>
 
 ```vue
 <script setup>
-import { useDatabaseList } from 'vuefire'
 import { ref as dbRef } from 'firebase/database'
+import { useDatabase, useDatabaseList } from 'vuefire'
 
-const todos = useDatabaseList(dbRef(db, 'todos'))
+const db = useDatabase()
+const { data: todos, pending, error } = useDatabaseList(dbRef(db, 'todos'))
 </script>
 
 <template>
-  <ul>
-    <li v-for="todo in todos" :key="todo.id">
-      <span>{{ todo.text }}</span>
-    </li>
+  <p v-if="error">
+    Could not load todos. Check your connection and database read permissions.
+  </p>
+  <p v-else-if="pending">Loading todos…</p>
+  <p v-else-if="!todos.length">No todos yet.</p>
+  <ul v-else>
+    <li v-for="todo in todos" :key="todo.id">{{ todo.text }}</li>
   </ul>
 </template>
 ```
 
-```vue
-<script setup>
-import { useCollection } from 'vuefire'
-import { collection } from 'firebase/firestore'
-
-const todos = useCollection(collection(db, 'todos'))
-</script>
-
-<template>
-  <ul>
-    <li v-for="todo in todos" :key="todo.id">
-      <span>{{ todo.text }}</span>
-    </li>
-  </ul>
-</template>
-```
+<!--@include: ../../README.md#firestore-todos-->
 
 </FirebaseExample>
 
-In both scenarios, `todos` will be a `ref()` of an array. Note **this is a readonly array**, but it will be automatically updated when the data changes anywhere.
+Run your app. You should see **Buy milk**. Change the text in the Firebase console to **Buy oat milk** and watch the list update without refreshing the page.
 
-If you want to change the data, you should use the Firebase API (e.g. `addDoc()`, `updateDoc()`, `push()` etc) to update the data:
+If the list stays empty, [check the data source and permissions](./troubleshooting.md). Next, [write a todo](./writing-data.md) or [filter the list](./querying.md).
+
+Both composables return a readonly array ref. VueFire manages the subscription and stops listening when the component unmounts. Use the Firebase SDK to write data.
 
 - [Firestore Documentation](https://firebase.google.com/docs/firestore/manage-data/add-data)
 - [Realtime Database Documentation](https://firebase.google.com/docs/database/web/read-and-write)
@@ -191,25 +131,25 @@ Similarly, you can retrieve a reactive document (Firestore) or object (Realtime 
 
 ```vue
 <script setup>
-import { useDatabaseObject } from 'vuefire'
+import { useDatabase, useDatabaseObject } from 'vuefire'
 import { ref as dbRef } from 'firebase/database'
 
-const settings = useDatabaseObject(dbRef(db, 'settings', 'some_id'))
+const settings = useDatabaseObject(dbRef(useDatabase(), 'settings/some_id'))
 </script>
 ```
 
 ```vue
 <script setup>
-import { useDocument } from 'vuefire'
+import { useDocument, useFirestore } from 'vuefire'
 import { doc } from 'firebase/firestore'
 
-const settings = useDocument(doc(db, 'settings', 'some_id'))
+const settings = useDocument(doc(useFirestore(), 'settings', 'some_id'))
 </script>
 ```
 
 </FirebaseExample>
 
-In both scenarios, `settings` becomes a reactive object. Note **this is a readonly object**, but it will be automatically updated when the data changes anywhere.
+The `settings` ref updates when the document or object changes.
 
 If you want to change the data, you should use the Firebase API (e.g. `setDoc()`, `updateDoc()`, `set()` etc) to update the data:
 
@@ -218,43 +158,40 @@ If you want to change the data, you should use the Firebase API (e.g. `setDoc()`
 
 ### Options API
 
-VueFire can also be used with the Options API, while less flexible, it's still a valid way to use VueFire. First, you need to install the options plugin:
-
-- Add the `VueFireFirestoreOptionsAPI` module to use _Firestore_
-- Add the `VueFireDatabaseOptionsAPI` module to use Firebase _Database_
+If you prefer the [Options API](./options-api-realtime-data.md), add the module for your database when you register VueFire.
 
 <FirebaseExample>
 
-```js{2,7-10}
+```js{2,9}
 import { createApp } from 'vue'
 import { VueFire, VueFireDatabaseOptionsAPI } from 'vuefire'
+import { firebaseApp } from './firebase'
+import App from './App.vue'
 
 const app = createApp(App)
 app.use(VueFire, {
-  // ...
-  modules: [
-    // Add any modules you want to use here
-    VueFireDatabaseOptionsAPI(),
-  ],
+  firebaseApp,
+  modules: [VueFireDatabaseOptionsAPI()],
 })
+app.mount('#app')
 ```
 
-```js{2,7-10}
+```js{2,9}
 import { createApp } from 'vue'
 import { VueFire, VueFireFirestoreOptionsAPI } from 'vuefire'
+import { firebaseApp } from './firebase'
+import App from './App.vue'
 
 const app = createApp(App)
 app.use(VueFire, {
-  // ...
-  modules: [
-    // Add any modules you want to use here
-    VueFireFirestoreOptionsAPI(),
-  ],
+  firebaseApp,
+  modules: [VueFireFirestoreOptionsAPI()],
 })
+app.mount('#app')
 ```
 
 </FirebaseExample>
 
 ### Which API should I use?
 
-The composition API is the recommended way to use VueFire. At the moment its API is more stable and it's easier to use with TypeScript. However, the Options API is still a valid way to use VueFire. The main difference is that the Options API is more verbose and requires you to install the plugin, also being slightly heavier than the composables.
+We recommend the Composition API for new projects. It works well with TypeScript and needs no extra VueFire modules. Continue with [Realtime Data](./realtime-data.md) to learn how to bind queries and react to changes in the data source.
