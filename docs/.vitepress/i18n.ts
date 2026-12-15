@@ -1,3 +1,4 @@
+import type { DefaultTheme } from 'vitepress'
 import { headDescription } from './meta'
 
 /**
@@ -40,6 +41,9 @@ export interface Strings {
   }
   examples: { label: string; database: string; firestore: string }
   search: { button: string; placeholder: string }
+  searchModal?: NonNullable<
+    DefaultTheme.AlgoliaSearchOptions['translations']
+  >['modal']
   markdown: {
     copy: string
     copying: string
@@ -181,6 +185,42 @@ const en: Strings = {
 }
 
 const de: Strings = {
+  searchModal: {
+    searchBox: {
+      resetButtonTitle: 'Suche leeren',
+      cancelButtonText: 'Abbrechen',
+      resetButtonAriaLabel: 'Suche leeren',
+      cancelButtonAriaLabel: 'Abbrechen',
+    },
+    footer: {
+      selectText: 'Auswählen',
+      selectKeyAriaLabel: 'Eingabetaste',
+      navigateText: 'Navigieren',
+      navigateUpKeyAriaLabel: 'Pfeil nach oben',
+      navigateDownKeyAriaLabel: 'Pfeil nach unten',
+      closeText: 'Schließen',
+      closeKeyAriaLabel: 'Escape-Taste',
+      searchByText: 'Suche mit',
+    },
+    errorScreen: {
+      titleText: 'Keine Ergebnisse verfügbar',
+      helpText: 'Überprüfe deine Internetverbindung.',
+    },
+    startScreen: {
+      recentSearchesTitle: 'Letzte Suchanfragen',
+      noRecentSearchesText: 'Keine letzten Suchanfragen',
+      saveRecentSearchButtonTitle: 'Suchanfrage speichern',
+      removeRecentSearchButtonTitle: 'Suchanfrage entfernen',
+      favoriteSearchesTitle: 'Favoriten',
+      removeFavoriteSearchButtonTitle: 'Aus Favoriten entfernen',
+    },
+    noResultsScreen: {
+      noResultsText: 'Keine Ergebnisse für',
+      suggestedQueryText: 'Versuche es mit',
+      reportMissingResultsText: 'Fehlt etwas?',
+      reportMissingResultsLinkText: 'Fehlendes Ergebnis melden',
+    },
+  },
   examples: {
     label: 'Datenbank für das Beispiel',
     database: 'Beispiel für Realtime Database',
@@ -265,6 +305,42 @@ const de: Strings = {
 }
 
 const fr: Strings = {
+  searchModal: {
+    searchBox: {
+      resetButtonTitle: 'Effacer la recherche',
+      cancelButtonText: 'Annuler',
+      resetButtonAriaLabel: 'Effacer la recherche',
+      cancelButtonAriaLabel: 'Annuler',
+    },
+    footer: {
+      selectText: 'Sélectionner',
+      selectKeyAriaLabel: 'Touche Entrée',
+      navigateText: 'Naviguer',
+      navigateUpKeyAriaLabel: 'Flèche vers le haut',
+      navigateDownKeyAriaLabel: 'Flèche vers le bas',
+      closeText: 'Fermer',
+      closeKeyAriaLabel: 'Touche Échap',
+      searchByText: 'Recherche avec',
+    },
+    errorScreen: {
+      titleText: 'Résultats indisponibles',
+      helpText: 'Vérifiez votre connexion Internet.',
+    },
+    startScreen: {
+      recentSearchesTitle: 'Recherches récentes',
+      noRecentSearchesText: 'Aucune recherche récente',
+      saveRecentSearchButtonTitle: 'Enregistrer cette recherche',
+      removeRecentSearchButtonTitle: 'Supprimer cette recherche',
+      favoriteSearchesTitle: 'Favoris',
+      removeFavoriteSearchButtonTitle: 'Retirer des favoris',
+    },
+    noResultsScreen: {
+      noResultsText: 'Aucun résultat pour',
+      suggestedQueryText: 'Essayez plutôt',
+      reportMissingResultsText: 'Vous ne trouvez pas ce que vous cherchez ?',
+      reportMissingResultsLinkText: 'Signaler un résultat manquant',
+    },
+  },
   examples: {
     label: 'Base de données de l’exemple',
     database: 'Exemple avec Realtime Database',
@@ -352,6 +428,42 @@ const fr: Strings = {
 }
 
 const zh: Strings = {
+  searchModal: {
+    searchBox: {
+      resetButtonTitle: '清空搜索',
+      cancelButtonText: '取消',
+      resetButtonAriaLabel: '清空搜索',
+      cancelButtonAriaLabel: '取消',
+    },
+    footer: {
+      selectText: '选择',
+      selectKeyAriaLabel: '回车键',
+      navigateText: '导航',
+      navigateUpKeyAriaLabel: '向上键',
+      navigateDownKeyAriaLabel: '向下键',
+      closeText: '关闭',
+      closeKeyAriaLabel: '退出键',
+      searchByText: '搜索服务提供方',
+    },
+    errorScreen: {
+      titleText: '无法获取搜索结果',
+      helpText: '请检查网络连接。',
+    },
+    startScreen: {
+      recentSearchesTitle: '最近搜索',
+      noRecentSearchesText: '暂无搜索记录',
+      saveRecentSearchButtonTitle: '保存这条搜索记录',
+      removeRecentSearchButtonTitle: '删除这条搜索记录',
+      favoriteSearchesTitle: '收藏的搜索',
+      removeFavoriteSearchButtonTitle: '取消收藏',
+    },
+    noResultsScreen: {
+      noResultsText: '未找到相关结果',
+      suggestedQueryText: '试试搜索',
+      reportMissingResultsText: '没有找到想要的内容？',
+      reportMissingResultsLinkText: '报告缺失的结果',
+    },
+  },
   examples: {
     label: '示例数据库',
     database: 'Realtime Database 示例',
@@ -435,6 +547,42 @@ const zh: Strings = {
 }
 
 const ja: Strings = {
+  searchModal: {
+    searchBox: {
+      resetButtonTitle: '検索をクリア',
+      cancelButtonText: 'キャンセル',
+      resetButtonAriaLabel: '検索をクリア',
+      cancelButtonAriaLabel: 'キャンセル',
+    },
+    footer: {
+      selectText: '選択',
+      selectKeyAriaLabel: 'Enter キー',
+      navigateText: '移動',
+      navigateUpKeyAriaLabel: '上矢印キー',
+      navigateDownKeyAriaLabel: '下矢印キー',
+      closeText: '閉じる',
+      closeKeyAriaLabel: 'Esc キー',
+      searchByText: '検索サービス提供元',
+    },
+    errorScreen: {
+      titleText: '検索結果を取得できません',
+      helpText: 'インターネット接続を確認してください。',
+    },
+    startScreen: {
+      recentSearchesTitle: '最近の検索',
+      noRecentSearchesText: '最近の検索はありません',
+      saveRecentSearchButtonTitle: '検索を保存',
+      removeRecentSearchButtonTitle: '検索履歴から削除',
+      favoriteSearchesTitle: 'お気に入り',
+      removeFavoriteSearchButtonTitle: 'お気に入りから削除',
+    },
+    noResultsScreen: {
+      noResultsText: '検索結果がありません',
+      suggestedQueryText: '次の語句をお試しください',
+      reportMissingResultsText: 'お探しの情報が見つかりませんか？',
+      reportMissingResultsLinkText: '不足している検索結果を報告',
+    },
+  },
   examples: {
     label: 'サンプルで使用するデータベース',
     database: 'Realtime Database の例',
@@ -523,6 +671,42 @@ const ja: Strings = {
 }
 
 const es: Strings = {
+  searchModal: {
+    searchBox: {
+      resetButtonTitle: 'Borrar la búsqueda',
+      cancelButtonText: 'Cancelar',
+      resetButtonAriaLabel: 'Borrar la búsqueda',
+      cancelButtonAriaLabel: 'Cancelar',
+    },
+    footer: {
+      selectText: 'Seleccionar',
+      selectKeyAriaLabel: 'Tecla Intro',
+      navigateText: 'Navegar',
+      navigateUpKeyAriaLabel: 'Flecha arriba',
+      navigateDownKeyAriaLabel: 'Flecha abajo',
+      closeText: 'Cerrar',
+      closeKeyAriaLabel: 'Tecla Esc',
+      searchByText: 'Búsqueda con',
+    },
+    errorScreen: {
+      titleText: 'No se pueden obtener resultados',
+      helpText: 'Comprueba tu conexión a Internet.',
+    },
+    startScreen: {
+      recentSearchesTitle: 'Búsquedas recientes',
+      noRecentSearchesText: 'No hay búsquedas recientes',
+      saveRecentSearchButtonTitle: 'Guardar esta búsqueda',
+      removeRecentSearchButtonTitle: 'Eliminar esta búsqueda',
+      favoriteSearchesTitle: 'Favoritos',
+      removeFavoriteSearchButtonTitle: 'Quitar de favoritos',
+    },
+    noResultsScreen: {
+      noResultsText: 'Sin resultados para',
+      suggestedQueryText: 'Prueba con',
+      reportMissingResultsText: '¿No encuentras lo que buscas?',
+      reportMissingResultsLinkText: 'Informar de un resultado que falta',
+    },
+  },
   examples: {
     label: 'Base de datos del ejemplo',
     database: 'Ejemplo con Realtime Database',

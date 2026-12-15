@@ -169,6 +169,7 @@ export default defineConfig({
             {
               placeholder: strings.search.placeholder,
               translations: {
+                modal: strings.searchModal,
                 button: {
                   buttonText: strings.search.button,
                   buttonAriaLabel: strings.search.button,
