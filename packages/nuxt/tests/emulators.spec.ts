@@ -18,6 +18,7 @@ it.each([
   async (flag, enabled, allowed) => {
     vi.stubEnv('NODE_ENV', 'production')
     vi.stubEnv('VUEFIRE_EMULATORS', flag)
+    vi.stubEnv('FIREBASE_AUTH_EMULATOR_HOST', undefined)
     vi.stubEnv('FIRESTORE_EMULATOR_HOST', undefined)
     const services = { firestore: { host: '127.0.0.1', port: 8080 } }
     const discover = vi.fn(async () => Response.json(services))

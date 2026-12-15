@@ -60,7 +60,8 @@ const SLEEP_TIME = 30
 
 // Storage
 export function setupStorageRefs() {
-  const bucket = `tests/${Date.now()}-${_id++}/`
+  // Parallel Vitest workers can start in the same millisecond with the same counter.
+  const bucket = `tests/${crypto.randomUUID()}/`
   function _storageRef(
     storageRefOrPath?: string | StorageReference,
     path?: string
