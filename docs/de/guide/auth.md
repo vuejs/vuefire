@@ -80,6 +80,8 @@ Verwende den [aktuellen Benutzer als reaktive Quelle](./realtime-data.md#Switch-
 
 Im Browser verfolgt `VueFireAuth()` die Anmeldung. Die Übergabe von `app` an den Guard überträgt die Browsersitzung nicht auf den Server. Erstelle für SSR pro Request eine Vue-App und einen Router. Installiere VueFire im Server-Einstiegspunkt **ohne** `VueFireAuth()`, damit dessen Listener den verifizierten Benutzer nicht überschreibt. Installiere `firebase-admin` und `consola`, konfiguriere Admin-Zugangsdaten und verwende ein [Firebase-Session-Cookie](https://firebase.google.com/docs/auth/admin/manage-cookies) namens `__session`.
 
+Alle Tabs teilen sich `__session`. Nutze lokale Auth-Persistenz für dasselbe Konto in allen Tabs. Verwende `browserSessionPersistence` nicht mit diesem SSR-Ablauf.
+
 Das Popup-Beispiel oben gilt nur für die Anmeldung im Browser. Ersetze für SSR die Aufrufe zum An- und Abmelden durch die folgenden Funktionen und übergib ein CSRF-Token deines Servers. Lass den Benutzer nach dem Cookie-Austausch im Browser angemeldet, damit `VueFireAuth()` und der clientseitige Guard ihn erkennen. Warte vor der Navigation auf beide Schritte. Zeige Fehler an und ermögliche einen erneuten Versuch. Schlägt das Setzen des Cookies nach erfolgreicher Anmeldung fehl, biete einen separaten Button an, der `signInWithSession` mit dem aktuellen Benutzer erneut aufruft. Der Umschaltbutton würde den Benutzer abmelden.
 
 Verlangt der Server eine neuere Anmeldung, biete eine Schaltfläche für `signInWithSession(auth, csrfToken, true)` an. Das Aktualisieren des ID-Tokens allein ändert `auth_time` nicht.
@@ -161,6 +163,8 @@ Ein Guard läuft bei der Navigation. Um auf einer bereits geöffneten Seite auf 
 ## Auth-Abhängigkeiten anpassen %{#Customize-Auth-dependencies}%
 
 Ersetze `VueFireAuth()` im Array `modules` durch `VueFireAuthWithDependencies()`, wenn du die Persistenz oder den Popup-Resolver selbst steuern musst. Um zum Beispiel eine Browser-Sitzung auf einen Tab zu beschränken, importierst du diese Abhängigkeiten und verwendest `authModule` im Array.
+
+Nutze dieses Beispiel nur für rein clientseitige Authentifizierung. Bei getrennten Konten pro Tab kann SSR über das gemeinsame Cookie Daten eines anderen Nutzers anzeigen.
 
 ```js
 import { VueFireAuthWithDependencies } from 'vuefire'

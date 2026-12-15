@@ -80,6 +80,8 @@ Use the [current user as a reactive source](./realtime-data.md#Switch-subscripti
 
 In the browser, keep `VueFireAuth()` to track sign-in. Passing `app` to a guard does not transfer the browser session to the server. For SSR, create a Vue app and router per request. In the server entry, install VueFire **without** `VueFireAuth()` so its listener cannot overwrite the verified user. Install `firebase-admin` and `consola`, configure Admin credentials and use a [Firebase session cookie](https://firebase.google.com/docs/auth/admin/manage-cookies) named `__session`.
 
+All tabs share `__session`. Keep the same account across tabs with local Auth persistence. Do not use `browserSessionPersistence` with this SSR flow.
+
 The popup example above handles browser-only sign-in. For SSR, replace its sign-in and sign-out calls with the functions below and pass a CSRF token from your server. Keep the browser signed in after the cookie exchange so `VueFireAuth()` and the client guard can still see the user. Await both steps before navigating. If either fails, report the error and allow a retry. If cookie creation fails after the popup succeeds, offer a separate retry button that calls `signInWithSession` again with the current user. The toggle would sign that user out.
 
 If the server requires a more recent sign-in, offer a button that calls `signInWithSession(auth, csrfToken, true)`. Refreshing an ID token alone does not change `auth_time`.
@@ -161,6 +163,8 @@ A guard runs on navigation. To react to logout on an already open page, watch `u
 ## Customize Auth dependencies
 
 Replace `VueFireAuth()` in the modules array with `VueFireAuthWithDependencies()` if you need control over persistence or the popup resolver. For example, to keep a browser session in one tab, import these dependencies and use `authModule` in the array.
+
+Use this example only for client-side Auth. Separate tab accounts can cause SSR to render another user’s data from the shared cookie.
 
 ```js
 import { VueFireAuthWithDependencies } from 'vuefire'

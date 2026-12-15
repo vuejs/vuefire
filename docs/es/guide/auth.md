@@ -80,6 +80,8 @@ Usa el [usuario actual como fuente reactiva](./realtime-data.md#Switch-subscript
 
 En el navegador, conserva `VueFireAuth()` para seguir la sesión. Pasar `app` al guard no transfiere la sesión al servidor. Con SSR, crea una aplicación Vue y un router por solicitud. En el servidor, instala VueFire **sin** `VueFireAuth()` para evitar que su listener sobrescriba el usuario verificado. Instala `firebase-admin` y `consola`, configura las credenciales de Admin y usa una [cookie de sesión de Firebase](https://firebase.google.com/docs/auth/admin/manage-cookies) llamada `__session`.
 
+Todas las pestañas comparten `__session`. Usa la persistencia local de Auth para mantener la misma cuenta en todas ellas. No uses `browserSessionPersistence` con este flujo de SSR.
+
 El ejemplo anterior con ventana emergente solo gestiona la sesión del navegador. Para SSR, sustituye las llamadas de inicio y cierre de sesión por las siguientes funciones y pasa un token CSRF de tu servidor. Mantén la sesión del navegador abierta después del intercambio de la cookie para que `VueFireAuth()` y el guard del cliente reconozcan al usuario. Espera a que terminen ambos pasos antes de navegar. Si falla alguno, muestra el error y permite reintentarlo. Si falla la creación de la cookie tras iniciar sesión, ofrece un botón aparte que vuelva a llamar a `signInWithSession` con el usuario actual. El botón anterior cerraría la sesión.
 
 Si el servidor exige un inicio de sesión más reciente, ofrece un botón que llame a `signInWithSession(auth, csrfToken, true)`. Renovar el token de ID por sí solo no cambia `auth_time`.
@@ -161,6 +163,8 @@ Un guard se ejecuta al navegar. Para reaccionar a un cierre de sesión en una p�
 ## Personalizar las dependencias de Auth %{#Customize-Auth-dependencies}%
 
 Sustituye `VueFireAuth()` en el array de módulos por `VueFireAuthWithDependencies()` si necesitas controlar la persistencia o el resolver de ventanas emergentes. Por ejemplo, para mantener la sesión del navegador en una sola pestaña, importa estas dependencias y usa `authModule` en el array.
+
+Usa este ejemplo solo para la autenticación del lado del cliente. Con cuentas distintas por pestaña, la cookie compartida puede hacer que el servidor muestre datos de otro usuario.
 
 ```js
 import { VueFireAuthWithDependencies } from 'vuefire'

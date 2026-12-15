@@ -80,6 +80,8 @@ Utilisez l’[utilisateur courant comme source réactive](./realtime-data.md#Swi
 
 Dans le navigateur, gardez `VueFireAuth()` pour suivre la connexion. Passer `app` à la garde ne transmet pas la session au serveur. En SSR, créez une application Vue et un routeur par requête. Côté serveur, installez VueFire **sans** `VueFireAuth()` pour éviter que son écouteur ne remplace l’utilisateur vérifié. Installez `firebase-admin` et `consola`, configurez les identifiants Admin et utilisez un [cookie de session Firebase](https://firebase.google.com/docs/auth/admin/manage-cookies) nommé `__session`.
 
+Tous les onglets partagent `__session`. Utilisez la persistance locale d’Auth pour garder le même compte dans tous les onglets. N’utilisez pas `browserSessionPersistence` avec ce flux SSR.
+
 L’exemple de fenêtre contextuelle ci-dessus concerne uniquement le navigateur. En SSR, remplacez les appels de connexion et de déconnexion par les fonctions suivantes et passez un jeton CSRF fourni par votre serveur. Gardez la session du navigateur ouverte après l’échange du cookie pour que `VueFireAuth()` et la garde côté client reconnaissent l’utilisateur. Attendez la fin des deux étapes avant de naviguer. En cas d’échec, affichez une erreur et proposez de réessayer. Si la création du cookie échoue après la connexion, proposez un bouton distinct qui rappelle `signInWithSession` avec l’utilisateur actuel. Le bouton à bascule le déconnecterait.
 
 Si le serveur exige une connexion plus récente, proposez un bouton qui appelle `signInWithSession(auth, csrfToken, true)`. Le renouvellement du jeton d’identité seul ne change pas `auth_time`.
@@ -161,6 +163,8 @@ Une garde s’exécute lors de la navigation. Pour réagir à une déconnexion s
 ## Personnaliser les dépendances d’Auth %{#Customize-Auth-dependencies}%
 
 Remplacez `VueFireAuth()` dans le tableau des modules par `VueFireAuthWithDependencies()` si vous devez contrôler la persistance ou le résolveur de pop-up. Par exemple, pour garder une session navigateur limitée à un onglet, importez ces dépendances et utilisez `authModule` dans le tableau.
+
+Réservez cet exemple à l’authentification côté client. Si les comptes diffèrent selon les onglets, le cookie partagé peut amener le serveur à afficher les données d’un autre utilisateur.
 
 ```js
 import { VueFireAuthWithDependencies } from 'vuefire'

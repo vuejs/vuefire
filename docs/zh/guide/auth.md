@@ -80,6 +80,8 @@ async function toggleSession() {
 
 在浏览器中保留 `VueFireAuth()` 来跟踪登录状态。向守卫传入 `app` 不会将浏览器会话传给服务端。使用 SSR 时，请为每个请求创建独立的 Vue 应用和路由器。在服务端安装 VueFire 时**不要**添加 `VueFireAuth()`，以免其监听器覆盖已验证的用户。安装 `firebase-admin` 和 `consola`，配置 Admin 凭据并使用名为 `__session` 的 [Firebase 会话 Cookie](https://firebase.google.com/docs/auth/admin/manage-cookies)。
 
+所有标签页共享 `__session`。请使用 Auth 的本地持久化功能让各标签页使用同一账号。此 SSR 流程不能使用 `browserSessionPersistence`。
+
 上面的弹窗示例只处理浏览器登录。使用 SSR 时，请改用下面的函数登录和退出，并传入服务端提供的 CSRF 令牌。换取 Cookie 后请保留浏览器登录状态，以便 `VueFireAuth()` 和客户端守卫识别用户。两个步骤均成功后再导航。若有失败，请显示错误并允许重试。 如果弹窗登录成功后创建 Cookie 失败，请提供单独的重试按钮，用当前用户再次调用 `signInWithSession`。此时点击原来的切换按钮会退出登录。
 
 如果服务器要求用户最近曾登录，请提供一个调用 `signInWithSession(auth, csrfToken, true)` 的按钮。仅刷新 ID 令牌不会改变 `auth_time`。
@@ -161,6 +163,8 @@ router.beforeEach(async (to) => {
 ## 自定义 Auth 依赖 %{#Customize-Auth-dependencies}%
 
 如果你需要控制持久化方式或弹出窗口解析器，请将 modules 数组中的 `VueFireAuth()` 替换为 `VueFireAuthWithDependencies()`。例如，如果要把浏览器会话限制在单个标签页内，请导入以下依赖，并在数组中使用 `authModule`。
+
+此示例仅适用于纯客户端身份验证。如果各标签页使用不同账号，SSR 可能会根据共享的 Cookie 显示其他用户的数据。
 
 ```js
 import { VueFireAuthWithDependencies } from 'vuefire'

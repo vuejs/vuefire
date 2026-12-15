@@ -80,6 +80,8 @@ async function toggleSession() {
 
 ブラウザーでは `VueFireAuth()` でサインインを追跡します。ガードに `app` を渡しても、ブラウザーのセッションはサーバーには届きません。SSR ではリクエストごとに Vue アプリとルーターを作成します。検証済みのユーザーをリスナーが上書きしないように、サーバーでは `VueFireAuth()` を**含めずに** VueFire をインストールします。`firebase-admin` と `consola` をインストールし、Admin の認証情報と `__session` という名前の [Firebase セッション Cookie](https://firebase.google.com/docs/auth/admin/manage-cookies) を設定してください。
 
+すべてのタブで `__session` を共有します。Auth のローカル永続化を使い、全タブで同じアカウントを使用してください。この SSR フローでは `browserSessionPersistence` を使わないでください。
+
 上のポップアップの例はブラウザーだけで認証する場合のものです。SSR ではサインインとサインアウトの呼び出しを以下の関数に置き換え、サーバーが発行した CSRF トークンを渡します。Cookie への交換後も `VueFireAuth()` とクライアント側のガードがユーザーを識別できるよう、ブラウザーのサインイン状態を維持します。両方の処理が完了してから移動し、失敗した場合はエラーを表示して再試行できるようにします。 ポップアップでのサインイン後に Cookie の作成に失敗した場合は、現在のユーザーで `signInWithSession` を再実行する専用の再試行ボタンを用意します。元の切り替えボタンを押すとサインアウトしてしまいます。
 
 サーバーが直近のログインを要求した場合は、`signInWithSession(auth, csrfToken, true)` を呼び出すボタンを用意します。ID トークンを更新するだけでは `auth_time` は変わりません。
@@ -161,6 +163,8 @@ router.beforeEach(async (to) => {
 ## Auth の依存関係をカスタマイズする %{#Customize-Auth-dependencies}%
 
 永続化やポップアップリゾルバーを制御する必要がある場合は、modules 配列の `VueFireAuth()` を `VueFireAuthWithDependencies()` に置き換えます。たとえば、ブラウザーのセッションを 1 つのタブ内に保つには、次の依存関係をインポートし、配列で `authModule` を使います。
+
+この例はクライアント側だけで認証する場合に限ります。タブごとに異なるアカウントを使うと、共有 Cookie によって SSR で別のユーザーのデータが表示されるおそれがあります。
 
 ```js
 import { VueFireAuthWithDependencies } from 'vuefire'
