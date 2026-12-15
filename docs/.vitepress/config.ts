@@ -17,6 +17,7 @@ import {
   nuxtPages,
   type LocaleKey,
   type PageLink,
+  type Strings,
 } from './i18n'
 import {
   twitter,
@@ -286,7 +287,10 @@ function localeThemeConfig(locale: LocaleKey) {
       linkLabel: s.theme.notFoundLink,
       linkText: s.theme.notFoundLink,
     },
-    // Read by MarkdownActions.vue.
+    examples: s.examples,
     markdownActions: s.markdown,
-  } satisfies DefaultTheme.Config & { markdownActions: unknown }
+  } satisfies DefaultTheme.Config & {
+    examples: Strings['examples']
+    markdownActions: Strings['markdown']
+  }
 }

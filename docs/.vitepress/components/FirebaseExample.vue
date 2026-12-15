@@ -1,10 +1,10 @@
 <template>
   <div class="tab-container vp-adaptive-theme" :id="id">
-    <nav ref="nav" aria-label="Example database">
+    <nav ref="nav" :aria-label="theme.examples.label">
       <button
         :id="id + '_rtdb'"
         :class="!selectedTab && 'is-selected'"
-        title="Realtime Database example"
+        :title="theme.examples.database"
         :aria-pressed="selectedTab === 0"
         @focus="selectOnFocus(0, $event)"
         @click="select(0)"
@@ -16,7 +16,7 @@
       <button
         :id="id + '_firestore'"
         :class="selectedTab && 'is-selected'"
-        title="Firestore example"
+        :title="theme.examples.firestore"
         :aria-pressed="selectedTab === 1"
         @focus="selectOnFocus(1, $event)"
         @click="select(1)"
@@ -40,6 +40,7 @@
 
 <script>
 import 'focus-visible'
+import { useData } from 'vitepress'
 import RtdbLogo from './RtdbLogo.vue'
 import FirestoreLogo from './FirestoreLogo.vue'
 
@@ -50,6 +51,10 @@ const sharedState = {
 let id = 0
 
 export default {
+  setup() {
+    const { theme } = useData()
+    return { theme }
+  },
   props: {
     id: {
       type: String,

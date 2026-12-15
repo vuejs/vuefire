@@ -38,6 +38,7 @@ export interface Strings {
     notFoundQuote: string
     notFoundLink: string
   }
+  examples: { label: string; database: string; firestore: string }
   search: { button: string; placeholder: string }
   markdown: {
     copy: string
@@ -96,6 +97,11 @@ export type PageLink =
   | '/api/'
 
 const en: Strings = {
+  examples: {
+    label: 'Example database',
+    database: 'Realtime Database example',
+    firestore: 'Firestore example',
+  },
   label: 'English',
   lang: 'en',
   ogLocale: 'en_US',
@@ -175,6 +181,11 @@ const en: Strings = {
 }
 
 const de: Strings = {
+  examples: {
+    label: 'Datenbank für das Beispiel',
+    database: 'Beispiel für Realtime Database',
+    firestore: 'Beispiel für Firestore',
+  },
   label: 'Deutsch',
   lang: 'de',
   ogLocale: 'de_DE',
@@ -254,6 +265,11 @@ const de: Strings = {
 }
 
 const fr: Strings = {
+  examples: {
+    label: 'Base de données de l’exemple',
+    database: 'Exemple avec Realtime Database',
+    firestore: 'Exemple avec Firestore',
+  },
   label: 'Français',
   lang: 'fr',
   ogLocale: 'fr_FR',
@@ -336,6 +352,11 @@ const fr: Strings = {
 }
 
 const zh: Strings = {
+  examples: {
+    label: '示例数据库',
+    database: 'Realtime Database 示例',
+    firestore: 'Firestore 示例',
+  },
   label: '简体中文',
   lang: 'zh-Hans',
   ogLocale: 'zh_CN',
@@ -414,6 +435,11 @@ const zh: Strings = {
 }
 
 const ja: Strings = {
+  examples: {
+    label: 'サンプルで使用するデータベース',
+    database: 'Realtime Database の例',
+    firestore: 'Firestore の例',
+  },
   label: '日本語',
   lang: 'ja',
   ogLocale: 'ja_JP',
@@ -497,6 +523,11 @@ const ja: Strings = {
 }
 
 const es: Strings = {
+  examples: {
+    label: 'Base de datos del ejemplo',
+    database: 'Ejemplo con Realtime Database',
+    firestore: 'Ejemplo con Firestore',
+  },
   label: 'Español',
   lang: 'es',
   ogLocale: 'es_ES',
