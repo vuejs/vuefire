@@ -48,6 +48,8 @@ watchEffect(() => {
 </template>
 ```
 
-El mapeo explícito conserva el `id` no enumerable de VueFire. La suscripción se detiene cuando este componente se desmonta. Coloca la vinculación en tu componente raíz si debe seguir activa entre rutas. Borra del store los datos específicos del usuario al cerrar sesión.
+El mapeo explícito conserva el `id` no enumerable de VueFire. La suscripción se detiene cuando este componente se desmonta. Coloca la vinculación en tu componente raíz si debe seguir activa entre rutas.
+
+Para datos de usuario, detén la vinculación con `todos.stop()` antes de vaciar el store al cerrar sesión. De lo contrario, la próxima actualización podría volver a guardar datos privados. Crea una nueva vinculación para el siguiente usuario.
 
 Para guardar las ediciones, [escribe en Firebase](/es/guide/writing-data.md). Para Pinia o refs de Vue existentes, consulta [cómo vincular a un destino](./subscriptions-external.md).

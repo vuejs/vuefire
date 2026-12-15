@@ -48,6 +48,8 @@ watchEffect(() => {
 </template>
 ```
 
-The explicit mapping preserves VueFire's non-enumerable `id`. The subscription stops when this component unmounts. Place the binding in your root component if it should stay active across routes. Clear any user-specific data from the store on sign-out.
+The explicit mapping preserves VueFire's non-enumerable `id`. The subscription stops when this component unmounts. Place the binding in your root component if it should stay active across routes.
+
+For user-specific data, stop the binding with `todos.stop()` before clearing the store on sign-out. Otherwise the next update can put private data back into the store. Create a new binding for the next user.
 
 To save edits, [write to Firebase](/guide/writing-data.md). For Pinia or existing Vue refs, see [binding to a target](./subscriptions-external.md).

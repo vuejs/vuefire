@@ -48,6 +48,8 @@ watchEffect(() => {
 </template>
 ```
 
-Le mappage explicite conserve l’`id` non énumérable de VueFire. L’abonnement s’arrête lorsque ce composant est démonté. Placez la liaison dans votre composant racine si elle doit rester active d’une route à l’autre. Effacez du store toutes les données propres à l’utilisateur lors de la déconnexion.
+Le mappage explicite conserve l’`id` non énumérable de VueFire. L’abonnement s’arrête lorsque ce composant est démonté. Placez la liaison dans votre composant racine si elle doit rester active d’une route à l’autre.
+
+Pour les données personnelles, arrêtez la liaison avec `todos.stop()` avant de vider le store à la déconnexion. Sinon, la mise à jour suivante peut y rétablir les données privées. Créez une nouvelle liaison pour le prochain utilisateur.
 
 Pour enregistrer des modifications, [écrivez dans Firebase](/fr/guide/writing-data.md). Pour Pinia ou des refs Vue existantes, consultez [la liaison à une cible](./subscriptions-external.md).

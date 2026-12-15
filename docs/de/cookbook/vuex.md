@@ -48,6 +48,8 @@ watchEffect(() => {
 </template>
 ```
 
-Das explizite Mapping erhält die nicht aufzählbare `id` von VueFire. Das Abonnement endet, wenn diese Komponente ausgehängt wird. Lege die Bindung in deine Root-Komponente, wenn sie über Routen hinweg aktiv bleiben soll. Entferne beim Abmelden alle benutzerspezifischen Daten aus dem Store.
+Das explizite Mapping erhält die nicht aufzählbare `id` von VueFire. Das Abonnement endet, wenn diese Komponente ausgehängt wird. Lege die Bindung in deine Root-Komponente, wenn sie über Routen hinweg aktiv bleiben soll.
+
+Beende bei benutzerspezifischen Daten zuerst die Bindung mit `todos.stop()` und leere dann beim Abmelden den Store. Sonst kann das nächste Update private Daten wieder in den Store schreiben. Erstelle für den nächsten Benutzer eine neue Bindung.
 
 Um Änderungen zu speichern, [schreibst du in Firebase](/de/guide/writing-data.md). Für Pinia oder bestehende Vue-Refs sieh dir das [Binden an ein Ziel](./subscriptions-external.md) an.
