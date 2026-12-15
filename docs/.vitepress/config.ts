@@ -64,7 +64,22 @@ export default defineConfig({
   vite: { plugins: [markdownPreview] },
   sitemap: {
     hostname: ogUrl,
-    transformItems: (items) => items.filter(({ url }) => isCurrentPage(url)),
+    transformItems: (items) =>
+      items
+        .filter(({ url }) => isCurrentPage(url))
+        .map((item) => {
+          // Show the English page to readers of any other language.
+          const english = item.links?.find(({ lang }) => lang === 'en')
+          return english
+            ? {
+                ...item,
+                links: [
+                  ...item.links!,
+                  { lang: 'x-default', url: english.url },
+                ],
+              }
+            : item
+        }),
   },
 
   markdown: {

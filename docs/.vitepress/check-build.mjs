@@ -89,6 +89,18 @@ for (const file of readdirSync(dist, { recursive: true })) {
 }
 
 assert.equal(sitemap.length, urls.size)
+// Every page with translations points readers of other languages to English.
+const xml = read('sitemap.xml')
+assert.equal(
+  (xml.match(/hreflang="x-default"/g) || []).length,
+  (xml.match(/hreflang="en"/g) || []).length,
+  'Every translated page needs an x-default alternate'
+)
+for (const [, url] of xml.matchAll(/hreflang="x-default" href="([^"]+)"/g))
+  assert.ok(
+    !localeOf(url.slice(site.length)),
+    'x-default must be English: ' + url
+  )
 assert.deepEqual(new Set(sitemap), urls)
 
 for (const path of [
