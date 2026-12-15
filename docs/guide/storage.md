@@ -66,7 +66,7 @@ async function refreshBanner() {
     <input type="file" accept="image/jpeg" :disabled="!!uploadTask || refreshing" @change="replaceBanner" />
   </label>
   <progress v-if="uploadTask" :value="uploadProgress ?? 0" max="1">Uploading</progress>
-  <p v-if="uploadFailed" role="alert">Upload failed. Try again after any pending deletion finishes.</p>
+  <p v-if="uploadFailed" role="alert">Upload failed. Check the connection and write permissions, then retry.</p>
   <p v-if="uploaded">Upload complete.</p>
   <p v-if="refreshing">Checking download link…</p>
   <p v-else-if="lookupFailed" role="status">
@@ -113,7 +113,9 @@ onMounted(() => checkBanner(promise.value))
 
 ## Deleting a file
 
-Call `deleteObject()` on the same binding you use to upload and display the file. Wait for any active upload to finish first. While deletion is pending, the binding rejects uploads and additional deletes for the same file. Await `deleteObject()` before uploading a replacement.
+**VueFire 3.3.0** does not expose `deleteObject` on the binding. Import `deleteObject` from `firebase/storage` and call `await deleteObject(banner)` with the Storage reference. Prevent concurrent uploads and remove the file from the UI after deletion succeeds.
+
+**On `main`**, the binding includes a deletion helper. Call `deleteObject()` on the same binding you use to upload and display the file. Wait for any active upload to finish first. While deletion is pending, the binding rejects uploads and additional deletes for the same file. Await `deleteObject()` before uploading a replacement.
 
 ```ts
 import { useFirebaseStorage, useStorageFile } from 'vuefire'

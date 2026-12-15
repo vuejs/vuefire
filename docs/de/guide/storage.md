@@ -66,7 +66,7 @@ async function refreshBanner() {
     <input type="file" accept="image/jpeg" :disabled="!!uploadTask || refreshing" @change="replaceBanner" />
   </label>
   <progress v-if="uploadTask" :value="uploadProgress ?? 0" max="1">Uploading</progress>
-  <p v-if="uploadFailed" role="alert">Upload failed. Try again after any pending deletion finishes.</p>
+  <p v-if="uploadFailed" role="alert">Upload failed. Check the connection and write permissions, then retry.</p>
   <p v-if="uploaded">Upload complete.</p>
   <p v-if="refreshing">Checking download link…</p>
   <p v-else-if="lookupFailed" role="status">
@@ -113,7 +113,9 @@ onMounted(() => checkBanner(promise.value))
 
 ## Eine Datei löschen %{#Deleting-a-file}%
 
-Rufe `deleteObject()` auf derselben Bindung auf, die du zum Hochladen und Anzeigen der Datei verwendest. Warte zuerst, bis ein laufender Upload abgeschlossen ist. Während des Löschens lehnt die Bindung weitere Uploads und Löschanfragen für dieselbe Datei ab. Warte auf `deleteObject()`, bevor du eine Ersatzdatei hochlädst.
+**VueFire 3.3.0** stellt `deleteObject` nicht über die Bindung bereit. Importiere `deleteObject` aus `firebase/storage` und rufe `await deleteObject(banner)` mit der Storage-Referenz auf. Verhindere gleichzeitige Uploads und entferne die Datei nach erfolgreichem Löschen aus der Anzeige.
+
+**Auf `main`** bietet die Bindung eine Löschfunktion. Rufe `deleteObject()` auf derselben Bindung auf, die du zum Hochladen und Anzeigen der Datei verwendest. Warte zuerst, bis ein laufender Upload abgeschlossen ist. Während des Löschens lehnt die Bindung weitere Uploads und Löschanfragen für dieselbe Datei ab. Warte auf `deleteObject()`, bevor du eine Ersatzdatei hochlädst.
 
 ```ts
 import { useFirebaseStorage, useStorageFile } from 'vuefire'

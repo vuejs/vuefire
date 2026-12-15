@@ -66,7 +66,7 @@ async function refreshBanner() {
     <input type="file" accept="image/jpeg" :disabled="!!uploadTask || refreshing" @change="replaceBanner" />
   </label>
   <progress v-if="uploadTask" :value="uploadProgress ?? 0" max="1">Uploading</progress>
-  <p v-if="uploadFailed" role="alert">Upload failed. Try again after any pending deletion finishes.</p>
+  <p v-if="uploadFailed" role="alert">Upload failed. Check the connection and write permissions, then retry.</p>
   <p v-if="uploaded">Upload complete.</p>
   <p v-if="refreshing">Checking download link…</p>
   <p v-else-if="lookupFailed" role="status">
@@ -113,7 +113,9 @@ onMounted(() => checkBanner(promise.value))
 
 ## ファイルを削除する %{#Deleting-a-file}%
 
-ファイルのアップロードと表示に使っているバインディングで `deleteObject()` を呼び出します。アップロード中の場合は、先に完了を待ってください。削除中は、同じファイルのアップロードや重複する削除リクエストが拒否されます。差し替え用のファイルは `deleteObject()` の完了後にアップロードしてください。
+**VueFire 3.3.0** のバインディングでは `deleteObject` を利用できません。`firebase/storage` から `deleteObject` をインポートし、Storage 参照を渡して `await deleteObject(banner)` を実行します。同時アップロードを防ぎ、削除が成功したら画面からファイルを取り除きます。
+
+**`main` ブランチ**ではバインディングに削除用のメソッドがあります。 ファイルのアップロードと表示に使っているバインディングで `deleteObject()` を呼び出します。アップロード中の場合は、先に完了を待ってください。削除中は、同じファイルのアップロードや重複する削除リクエストが拒否されます。差し替え用のファイルは `deleteObject()` の完了後にアップロードしてください。
 
 ```ts
 import { useFirebaseStorage, useStorageFile } from 'vuefire'

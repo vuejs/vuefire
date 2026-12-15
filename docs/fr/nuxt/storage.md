@@ -96,7 +96,7 @@ async function refreshBanner() {
     <input type="file" accept="image/jpeg" :disabled="!!uploadTask || refreshing" @change="replaceBanner" />
   </label>
   <progress v-if="uploadTask" :value="uploadProgress ?? 0" max="1">Uploading</progress>
-  <p v-if="uploadFailed" role="alert">Upload failed. Try again after any pending deletion finishes.</p>
+  <p v-if="uploadFailed" role="alert">Upload failed. Check the connection and write permissions, then retry.</p>
   <p v-if="uploaded">Upload complete.</p>
   <p v-if="refreshing">Checking download link…</p>
   <p v-else-if="lookupFailed" role="status">

@@ -66,7 +66,7 @@ async function refreshBanner() {
     <input type="file" accept="image/jpeg" :disabled="!!uploadTask || refreshing" @change="replaceBanner" />
   </label>
   <progress v-if="uploadTask" :value="uploadProgress ?? 0" max="1">Uploading</progress>
-  <p v-if="uploadFailed" role="alert">Upload failed. Try again after any pending deletion finishes.</p>
+  <p v-if="uploadFailed" role="alert">Upload failed. Check the connection and write permissions, then retry.</p>
   <p v-if="uploaded">Upload complete.</p>
   <p v-if="refreshing">Checking download link…</p>
   <p v-else-if="lookupFailed" role="status">
@@ -113,7 +113,9 @@ onMounted(() => checkBanner(promise.value))
 
 ## Eliminar un archivo %{#Deleting-a-file}%
 
-Llama a `deleteObject()` en la misma vinculación que usas para subir y mostrar el archivo. Espera a que termine cualquier subida en curso. Durante la eliminación, la vinculación rechaza nuevas subidas y solicitudes de eliminación del mismo archivo. Espera a que termine `deleteObject()` antes de subir un archivo de reemplazo.
+**VueFire 3.3.0** no expone `deleteObject` en la vinculación. Importa `deleteObject` de `firebase/storage` y llama a `await deleteObject(banner)` con la referencia de Storage. Evita las subidas simultáneas y retira el archivo de la interfaz cuando se confirme la eliminación.
+
+**En `main`**, la vinculación incluye un método de eliminación. Llama a `deleteObject()` en la misma vinculación que usas para subir y mostrar el archivo. Espera a que termine cualquier subida en curso. Durante la eliminación, la vinculación rechaza nuevas subidas y solicitudes de eliminación del mismo archivo. Espera a que termine `deleteObject()` antes de subir un archivo de reemplazo.
 
 ```ts
 import { useFirebaseStorage, useStorageFile } from 'vuefire'
