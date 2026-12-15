@@ -43,6 +43,8 @@ The extra label is for display. When [writing changes](./writing-data.md), send 
 
 To expose snapshot metadata in a client app, add a non-enumerable field in the Firestore converter. This keeps it out of object spreads without changing the default converter.
 
+If your documents already use `$meta`, choose a different name for the metadata. This example preserves an existing field.
+
 ```js
 import { collection } from 'firebase/firestore'
 import { firestoreDefaultConverter, useCollection, useFirestore } from 'vuefire'
@@ -51,10 +53,11 @@ const converter = {
   toFirestore: firestoreDefaultConverter.toFirestore,
   fromFirestore(snapshot, options) {
     const data = firestoreDefaultConverter.fromFirestore(snapshot, options)
-    if (data) {
+    if (data && !Object.prototype.hasOwnProperty.call(data, '$meta')) {
       Object.defineProperty(data, '$meta', {
         value: snapshot.metadata,
         configurable: true,
+        enumerable: false,
       })
     }
     return data

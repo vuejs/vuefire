@@ -43,6 +43,8 @@ Die zusätzliche Beschriftung dient nur der Anzeige. Wenn du [Änderungen schrei
 
 Um Snapshot-Metadaten in einer Client-App zu nutzen, füge im Firestore-Konverter ein nicht aufzählbares Feld hinzu. So bleibt es beim Kopieren mit dem Spread-Operator außen vor und der Standardkonverter bleibt unverändert.
 
+Wenn deine Dokumente bereits `$meta` verwenden, wähle für die Metadaten einen anderen Namen. Dieses Beispiel behält ein vorhandenes Feld bei.
+
 ```js
 import { collection } from 'firebase/firestore'
 import { firestoreDefaultConverter, useCollection, useFirestore } from 'vuefire'
@@ -51,10 +53,11 @@ const converter = {
   toFirestore: firestoreDefaultConverter.toFirestore,
   fromFirestore(snapshot, options) {
     const data = firestoreDefaultConverter.fromFirestore(snapshot, options)
-    if (data) {
+    if (data && !Object.prototype.hasOwnProperty.call(data, '$meta')) {
       Object.defineProperty(data, '$meta', {
         value: snapshot.metadata,
         configurable: true,
+        enumerable: false,
       })
     }
     return data

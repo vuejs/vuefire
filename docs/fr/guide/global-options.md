@@ -43,6 +43,8 @@ Ce libellé supplémentaire sert uniquement à l’affichage. Lorsque vous [écr
 
 Pour accéder aux métadonnées du snapshot côté client, ajoutez un champ non énumérable dans le convertisseur Firestore. La syntaxe de décomposition ignore ce champ et le convertisseur par défaut reste inchangé.
 
+Si vos documents utilisent déjà `$meta`, choisissez un autre nom pour les métadonnées. Cet exemple conserve le champ existant.
+
 ```js
 import { collection } from 'firebase/firestore'
 import { firestoreDefaultConverter, useCollection, useFirestore } from 'vuefire'
@@ -51,10 +53,11 @@ const converter = {
   toFirestore: firestoreDefaultConverter.toFirestore,
   fromFirestore(snapshot, options) {
     const data = firestoreDefaultConverter.fromFirestore(snapshot, options)
-    if (data) {
+    if (data && !Object.prototype.hasOwnProperty.call(data, '$meta')) {
       Object.defineProperty(data, '$meta', {
         value: snapshot.metadata,
         configurable: true,
+        enumerable: false,
       })
     }
     return data
