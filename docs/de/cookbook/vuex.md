@@ -29,7 +29,7 @@ Installiere den Store mit `app.use(store)`, bevor du deine [Vue-App](/de/guide/g
 
 ```vue
 <script setup>
-import { watchEffect } from 'vue'
+import { onBeforeUnmount, watchEffect } from 'vue'
 import { useStore } from 'vuex'
 import { collection } from 'firebase/firestore'
 import { useCollection, useFirestore } from 'vuefire'
@@ -42,12 +42,16 @@ const stopCopy = watchEffect(() => {
   store.commit('replaceTodos', rows)
 })
 
+let cleared = false
 function clearUserTodos() {
+  if (cleared) return
+  cleared = true
   stopCopy()
   todos.stop()
   store.commit('replaceTodos', [])
 }
 
+onBeforeUnmount(clearUserTodos)
 defineExpose({ clearUserTodos })
 </script>
 
