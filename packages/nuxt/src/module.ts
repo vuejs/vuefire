@@ -150,11 +150,10 @@ export default defineNuxtModule<VueFireNuxtModuleOptions>({
         }
 
         addPlugin(resolve(runtimeDir, 'app-check/plugin.client'))
-        // TODO: With emulators a different plugin should be used, one that doesn't instantiate app check as it will error on the server anyway
-        if (hasServiceAccount || emulatorsConfig) {
-          // this is needed by the api endpoint to properly work if no service account is provided, otherwise, the projectId is within the service account
+        // Emulator-only setups without credentials were excluded above.
+        if (hasServiceAccount) {
           addPlugin(resolve(runtimeDir, 'app-check/plugin.server'))
-        } else if (nuxt.options.ssr && !emulatorsConfig) {
+        } else if (nuxt.options.ssr) {
           logger.warn(
             'You activated both SSR and app-check but you are not providing a service account for the admin SDK. See https://vuefire.vuejs.org/nuxt/getting-started.html#Configuring-the-Admin-SDK.'
           )
