@@ -210,8 +210,6 @@ export function _useDatabaseRef(
     unbind(reset)
   }
 
-  // TODO: warn if the data has already any property set (use a symbol to check in dev)
-
   return Object.defineProperties(data as _RefDatabase<unknown>, {
     // allow destructuring without interfering with the ref itself
     data: { get: () => data },

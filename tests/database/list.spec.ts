@@ -103,14 +103,16 @@ describe('Database lists', () => {
     ])
   })
 
-  it('warns if target is the result of useDocument', async () => {
+  it('warns if target is the result of useDatabaseList', async () => {
     const target = ref()
     const { data, listRef } = factory({ options: { target } })
 
     expect(data).toBe(target)
 
     expect(() => useDatabaseList(listRef, { target })).not.toThrow()
-    expect(/FAIL/).toHaveBeenWarned()
+    expect(
+      'the passed "options.target" is already the returned value'
+    ).toHaveBeenWarned()
   })
 
   it('add items to the list', async () => {
