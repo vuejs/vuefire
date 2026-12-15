@@ -8,8 +8,11 @@ on:
       - main
     paths:
       - 'docs/**'
+      - 'README.md' # shared example
       - 'src/**' # for api changes
+      - 'packages/nuxt/src/**'
       - 'package.json' # for version changes
+      - 'packages/nuxt/package.json'
       - '.github/workflows/docs.yml'
 
 jobs:

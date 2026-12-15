@@ -1,0 +1,95 @@
+// Check the actual output served by Firebase Hosting, including generated TypeDoc pages.
+import assert from 'node:assert/strict'
+import { readFileSync, readdirSync } from 'node:fs'
+import { join } from 'node:path'
+import { fileURLToPath } from 'node:url'
+
+const dist = fileURLToPath(new URL('./dist/', import.meta.url))
+const read = (path) => readFileSync(join(dist, path), 'utf8')
+const site = 'https://vuefire.vuejs.org/'
+const index = read('llms.txt')
+const full = read('llms-full.txt')
+const sitemap = [...read('sitemap.xml').matchAll(/<loc>(.*?)<\/loc>/g)].map(
+  (match) => match[1]
+)
+const urls = new Set()
+const descriptions = new Set()
+
+assert.ok(read('robots.txt').includes('Sitemap: ' + site + 'sitemap.xml'))
+assert.ok(index.includes(site + 'llms-full.txt'))
+
+for (const file of readdirSync(dist, { recursive: true })) {
+  const path = file.replaceAll('\\', '/')
+  if (!path.endsWith('.html') || path === '404.html') continue
+
+  const head = read(path).split('</head>')[0]
+  const url = site + path.replace(/(^|\/)index\.html$/, '$1')
+  const description = head.match(
+    /<meta name="description" content="([^"]+)"/
+  )?.[1]
+  assert.ok(
+    description && !descriptions.has(description),
+    'Missing or duplicate description on ' + path
+  )
+  descriptions.add(description)
+  assert.ok(head.includes(`rel="canonical" href="${url}"`), path)
+  assert.ok(head.includes(`property="og:url" content="${url}"`), path)
+  const schema = head.match(
+    /<script type="application\/ld\+json">(.*?)<\/script>/
+  )?.[1]
+  assert.ok(schema, path)
+  assert.equal(JSON.parse(schema).url, url, path)
+
+  if (head.includes('name="robots" content="noindex"')) continue
+  urls.add(url)
+  const md = path.replace(/\.html$/, '.md')
+  const content = read(md)
+  assert.ok(
+    head.includes(`rel="alternate" type="text/markdown" href="${site}${md}"`),
+    path
+  )
+  assert.ok(
+    head.includes(`rel="describedby" type="text/plain" href="${site}llms.txt"`),
+    path
+  )
+  assert.doesNotMatch(
+    content,
+    /<!--\s*@include:|^<\/?FirebaseExample|^:::/m,
+    md
+  )
+  assert.ok(full.includes(content), md)
+}
+
+assert.equal(sitemap.length, urls.size)
+assert.deepEqual(new Set(sitemap), urls)
+
+for (const path of [
+  'guide/getting-started.md',
+  'nuxt/getting-started.md',
+  'api/vuefire/index.md',
+  'api/nuxt-vuefire/index.md',
+]) {
+  assert.ok(index.includes(site + path), path)
+}
+const setup = read('guide/getting-started.md')
+assert.match(
+  setup,
+  /\*\*Realtime Database\*\*\n\n```vue[\s\S]*?useDatabaseList\(/
+)
+assert.match(setup, /\*\*Firestore\*\*\n\n```vue[\s\S]*?useCollection\(/)
+const readme = readFileSync(new URL('../../README.md', import.meta.url), 'utf8')
+const example = readme
+  .replaceAll('\r\n', '\n')
+  .match(
+    /<!-- #region firestore-todos -->([\s\S]*?)<!-- #endregion firestore-todos -->/
+  )?.[1]
+  .trim()
+assert.ok(example, 'Missing shared Firestore example in README.md')
+assert.ok(setup.includes(example), 'Vue setup lost the shared example')
+assert.ok(
+  read('nuxt/getting-started.md').includes(example),
+  'Nuxt setup lost the shared example'
+)
+console.log(
+  `Checked ${descriptions.size} HTML pages and ${urls.size} Markdown exports.`
+)
