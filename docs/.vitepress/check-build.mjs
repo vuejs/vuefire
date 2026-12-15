@@ -1,8 +1,9 @@
 // Check the actual output served by Firebase Hosting, including generated TypeDoc pages.
 import assert from 'node:assert/strict'
 import { existsSync, readFileSync, readdirSync } from 'node:fs'
+import { createRequire } from 'node:module'
 import { join } from 'node:path'
-import { fileURLToPath } from 'node:url'
+import { fileURLToPath, pathToFileURL } from 'node:url'
 
 const dist = fileURLToPath(new URL('./dist/', import.meta.url))
 const read = (path) => readFileSync(join(dist, path), 'utf8')
@@ -143,6 +144,33 @@ for (const [entry, url] of xml.matchAll(
   )
 }
 assert.deepEqual(new Set(sitemap), urls)
+
+// Use the same MiniSearch version that VitePress used to build each index.
+const MiniSearch = createRequire(import.meta.resolve('vitepress'))('minisearch')
+const chunks = join(dist, 'assets/chunks')
+const files = readdirSync(chunks)
+for (const locale of ['root', ...Object.keys(languages)]) {
+  const file = files.find(
+    (name) =>
+      name.startsWith(`@localSearchIndex${locale}.`) && name.endsWith('.js')
+  )
+  assert.ok(file, `Missing search index for ${locale}`)
+  const { default: data } = await import(pathToFileURL(join(chunks, file)))
+  const search = MiniSearch.loadJSON(data, {
+    fields: ['title', 'titles', 'text'],
+    storeFields: ['title', 'titles'],
+  })
+  const prefix = locale === 'root' ? '' : locale + '/'
+  const setupPath = prefix + 'nuxt/getting-started.html'
+  const result = search
+    .search('nuxt')
+    .find(({ id }) => id.startsWith('/' + setupPath + '#'))
+  assert.ok(result, `Searching for nuxt should find ${setupPath}`)
+  assert.ok(
+    headings(read(setupPath)).includes(result.id.split('#')[1]),
+    result.id
+  )
+}
 
 for (const path of [
   'guide/index.md',
