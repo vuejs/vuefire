@@ -120,7 +120,7 @@ La sécurité web est un vaste sujet que nous ne pouvons pas couvrir ici. Nous v
 
 VueFire déduit automatiquement, quand c’est possible, une clé SSR à partir du chemin du document ou de la collection. Dans certains cas, **vous devez donc fournir un `ssrKey` manuellement** :
 
-- Lorsque vous utilisez des requêtes Firestore
+- Lorsque vous utilisez des requêtes. Une requête Firestore n’a pas de chemin, et une requête Realtime Database partage son chemin avec toutes les autres requêtes sur les mêmes données.
 - Lorsque vous liez plusieurs fois le même document
 
 Dans ces cas, passez le `ssrKey` comme deuxième argument à `useDocument()`, `useCollection()`, etc. :

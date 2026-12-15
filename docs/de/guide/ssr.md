@@ -120,7 +120,7 @@ Websicherheit ist ein weites Feld, das wir hier nicht abdecken können. Wir empf
 
 VueFire leitet nach Möglichkeit automatisch einen SSR-Schlüssel aus dem Pfad des Dokuments oder der Collection ab. Es gibt daher einige Fälle, in denen **du manuell einen `ssrKey` angeben musst**:
 
-- Wenn du Firestore-Abfragen verwendest
+- Wenn du Abfragen verwendest. Eine Firestore-Abfrage hat keinen Pfad, und eine Realtime-Database-Abfrage teilt ihren Pfad mit allen anderen Abfragen auf dieselben Daten.
 - Wenn du dasselbe Dokument mehrmals bindest
 
 Gib in diesen Fällen den `ssrKey` als zweites Argument an `useDocument()`, `useCollection()` usw. an:

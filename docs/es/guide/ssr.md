@@ -120,7 +120,7 @@ La seguridad web es un tema amplio que no podemos cubrir aquí. Te recomendamos 
 
 Siempre que es posible, VueFire infiere automáticamente una clave de SSR a partir de la ruta del documento o de la colección. Esto significa que hay algunos casos en los que **tienes que proporcionar un `ssrKey` manual**:
 
-- Al usar consultas de Firestore
+- Al usar consultas. Una consulta de Firestore no tiene ruta, y una consulta de Realtime Database comparte su ruta con todas las demás consultas sobre los mismos datos.
 - Al vincular el mismo documento varias veces
 
 En estos casos, pasa el `ssrKey` como segundo argumento a `useDocument()`, `useCollection()`, etc.:

@@ -120,7 +120,7 @@ Web Security is a broad topic that we cannot cover here. We recommend you to rea
 
 VueFire automatically infers an SSR key based on the path of the document or collection whenever possible. This means there are some scenarios where **you have to provide a manual `ssrKey`**:
 
-- When using Firestore Queries
+- When using queries. A Firestore query has no path, and a Realtime Database query shares its path with every other query on the same data.
 - When binding the same document multiple times
 
 In these scenarios, provide the `ssrKey` as a second argument to `useDocument()`, `useCollection()`, etc:

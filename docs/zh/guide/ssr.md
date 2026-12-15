@@ -120,7 +120,7 @@ Web 安全是一个很宽泛的话题，我们无法在这里全面介绍。推�
 
 只要条件允许，VueFire 会根据文档或集合的路径自动推断出 SSR 键。这意味着在某些场景下，**你必须手动提供 `ssrKey`**：
 
-- 使用 Firestore 查询时
+- 使用查询时。Firestore 查询没有路径，而 Realtime Database 查询会与同一数据上的所有其他查询共用同一路径。
 - 多次绑定同一个文档时
 
 在这些场景中，请把 `ssrKey` 作为第二个参数传给 `useDocument()`、`useCollection()` 等函数：
