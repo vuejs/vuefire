@@ -84,7 +84,11 @@ All tabs share `__session`. Keep the same account across tabs with local Auth pe
 
 The popup example above handles browser-only sign-in. For SSR, replace its sign-in and sign-out calls with the functions below and pass a CSRF token from your server. Keep the browser signed in after the cookie exchange so `VueFireAuth()` and the client guard can still see the user. Await both steps before navigating. If either fails, report the error and allow a retry. If cookie creation fails after the popup succeeds, offer a separate retry button that calls `signInWithSession` again with the current user. The toggle would sign that user out.
 
+If `__session` expires while the browser is still signed in, use the same retry to request a new cookie without opening another popup. On explicit sign-out, have the server record the logout time and require a verified `auth_time` after it before issuing another cookie. Another tab may still have a cached user.
+
 If the server requires a more recent sign-in, offer a button that calls `signInWithSession(auth, csrfToken, true)`. Refreshing an ID token alone does not change `auth_time`.
+
+Use the same exclusive Web Lock in every tab until the cookie response and browser Auth update both finish. A second action fails immediately so you can offer a retry. This example requires the Web Locks API in a secure context.
 
 ```js
 // client/session.js
@@ -100,20 +104,31 @@ async function updateCookie(idToken, csrfToken) {
   if (!response.ok) throw new Error('Could not update the server session')
 }
 
+function withSessionLock(action) {
+  return navigator.locks.request('vuefire-session', { ifAvailable: true }, (lock) => {
+    if (!lock) throw new Error('A session change is in progress')
+    return action()
+  })
+}
+
 export async function signInWithSession(auth, csrfToken, reauthenticate = false) {
-  const provider = new GoogleAuthProvider()
-  let user = auth.currentUser
-  if (!user) {
-    user = (await signInWithPopup(auth, provider)).user
-  } else if (reauthenticate) {
-    await reauthenticateWithPopup(user, provider)
-  }
-  await updateCookie(await user.getIdToken(reauthenticate), csrfToken)
+  return withSessionLock(async () => {
+    const provider = new GoogleAuthProvider()
+    let user = auth.currentUser
+    if (!user) {
+      user = (await signInWithPopup(auth, provider)).user
+    } else if (reauthenticate) {
+      await reauthenticateWithPopup(user, provider)
+    }
+    await updateCookie(await user.getIdToken(reauthenticate), csrfToken)
+  })
 }
 
 export async function signOutWithSession(auth, csrfToken) {
-  await updateCookie(null, csrfToken)
-  await signOut(auth)
+  return withSessionLock(async () => {
+    await updateCookie(null, csrfToken)
+    await signOut(auth)
+  })
 }
 ```
 

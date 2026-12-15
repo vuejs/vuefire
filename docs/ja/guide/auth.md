@@ -84,7 +84,11 @@ async function toggleSession() {
 
 上のポップアップの例はブラウザーだけで認証する場合のものです。SSR ではサインインとサインアウトの呼び出しを以下の関数に置き換え、サーバーが発行した CSRF トークンを渡します。Cookie への交換後も `VueFireAuth()` とクライアント側のガードがユーザーを識別できるよう、ブラウザーのサインイン状態を維持します。両方の処理が完了してから移動し、失敗した場合はエラーを表示して再試行できるようにします。 ポップアップでのサインイン後に Cookie の作成に失敗した場合は、現在のユーザーで `signInWithSession` を再実行する専用の再試行ボタンを用意します。元の切り替えボタンを押すとサインアウトしてしまいます。
 
+ブラウザーでログイン中に `__session` が期限切れになった場合は、同じ再試行ボタンでポップアップを開かずに新しい Cookie を要求できます。 明示的なログアウト時はサーバーにその時刻を記録します。他のタブにユーザーがキャッシュされている可能性があるため、検証済みの `auth_time` がログアウト時刻より後の場合にのみ新しい Cookie を発行してください。
+
 サーバーが直近のログインを要求した場合は、`signInWithSession(auth, csrfToken, true)` を呼び出すボタンを用意します。ID トークンを更新するだけでは `auth_time` は変わりません。
+
+すべてのタブで同じ排他ロックを使い、Cookie の応答とブラウザーの Auth 更新が両方完了するまで保持します。競合する操作は即座に失敗するため、再試行を案内できます。この例ではセキュアコンテキストで Web Locks API を使用します。
 
 ```js
 // client/session.js
@@ -100,20 +104,31 @@ async function updateCookie(idToken, csrfToken) {
   if (!response.ok) throw new Error('Could not update the server session')
 }
 
+function withSessionLock(action) {
+  return navigator.locks.request('vuefire-session', { ifAvailable: true }, (lock) => {
+    if (!lock) throw new Error('A session change is in progress')
+    return action()
+  })
+}
+
 export async function signInWithSession(auth, csrfToken, reauthenticate = false) {
-  const provider = new GoogleAuthProvider()
-  let user = auth.currentUser
-  if (!user) {
-    user = (await signInWithPopup(auth, provider)).user
-  } else if (reauthenticate) {
-    await reauthenticateWithPopup(user, provider)
-  }
-  await updateCookie(await user.getIdToken(reauthenticate), csrfToken)
+  return withSessionLock(async () => {
+    const provider = new GoogleAuthProvider()
+    let user = auth.currentUser
+    if (!user) {
+      user = (await signInWithPopup(auth, provider)).user
+    } else if (reauthenticate) {
+      await reauthenticateWithPopup(user, provider)
+    }
+    await updateCookie(await user.getIdToken(reauthenticate), csrfToken)
+  })
 }
 
 export async function signOutWithSession(auth, csrfToken) {
-  await updateCookie(null, csrfToken)
-  await signOut(auth)
+  return withSessionLock(async () => {
+    await updateCookie(null, csrfToken)
+    await signOut(auth)
+  })
 }
 ```
 
