@@ -278,31 +278,33 @@ const settings = useDocument<Settings>(
 
 </FirebaseExample>
 
-Note this is only a type annotation, it does not perform any runtime validation. If you want a runtime validation, you can use the `withConverter()` method as shown below.
+Type annotations only help at compile time. Use `withConverter()` to check fields when reading Firestore documents.
 
 ### Firestore `.withConverter()`
 
-A converter can check incoming data at runtime. Here the converter rejects a todo with a missing or incorrectly typed field. The VueFire default converter supplies the document ID.
+Avoid throwing from a live collection's converter. An exception can interrupt the initial snapshot and leave the binding pending, including during server rendering.
+
+This example displays `Untitled todo` for missing or invalid text and treats only the boolean `true` as complete. These defaults apply to the displayed data. They don't change the stored document.
 
 ```ts
-import { collection, type DocumentData, type FirestoreDataConverter } from 'firebase/firestore'
-import { firestoreDefaultConverter, useCollection, useFirestore } from 'vuefire'
+import { collection, type FirestoreDataConverter } from 'firebase/firestore'
+import { useCollection, useFirestore } from 'vuefire'
 
 interface Todo {
   text: string
   done: boolean
 }
 
-function isTodo(data: DocumentData | null): data is Todo {
-  return typeof data?.text === 'string' && typeof data.done === 'boolean'
-}
-
 const converter: FirestoreDataConverter<Todo> = {
   toFirestore: (todo) => todo,
   fromFirestore(snapshot, options) {
-    const data = firestoreDefaultConverter.fromFirestore(snapshot, options)
-    if (!isTodo(data)) throw new Error('Invalid todo ' + snapshot.id)
-    return data
+    const data = snapshot.data(options)
+    const todo = {
+      text: typeof data.text === 'string' ? data.text : 'Untitled todo',
+      done: data.done === true,
+    }
+    // Keep the document ID non-enumerable, as VueFire does by default.
+    return Object.defineProperty(todo, 'id', { value: snapshot.id })
   },
 }
 
