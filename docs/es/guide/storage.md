@@ -37,6 +37,8 @@ async function replaceBanner(event) {
     await upload(file)
   } catch {
     uploadFailed.value = true
+    showLink.value = !!url.value
+    if (!showLink.value) await refreshBanner()
     return
   } finally {
     event.target.value = ''
