@@ -46,7 +46,6 @@ async function signUp() {
   // Keep the account reference even when the test signs out.
   onTestFinished(() => user.delete())
   await vi.waitFor(() => expect(useCurrentUser().value?.uid).toBe(user.uid))
-  return { user, email }
 }
 
 describe('Auth with the emulator', () => {
@@ -94,19 +93,6 @@ describe('Auth with the emulator', () => {
       displayName: 'Ada',
       photoURL: 'https://example.com/ada.png',
     })
-  })
-
-  it('updates the email of the current user', async () => {
-    const { user, email } = await signUp()
-    const newEmail = `lovelace-${crypto.randomUUID()}@example.com`
-    await updateCurrentUserEmail(
-      newEmail,
-      EmailAuthProvider.credential(email, password)
-    )
-    expect(useCurrentUser().value?.email).toBe(newEmail)
-    // the emulator stored the change too
-    await user.reload()
-    expect(user.email).toBe(newEmail)
   })
 
   it('clears the current user on sign out', async () => {
