@@ -74,22 +74,30 @@ Both examples exclude records without a boolean `done` field. If the list stays 
 
 ## Sorting
 
-Use these expressions in place of the filtered query to display up to ten todos in alphabetical order. Import the functions shown alongside your other Firebase imports.
+To display up to ten todos in alphabetical order, replace the contents of `<script setup>` in the filtering example with the matching code below. Remove the checkbox label from the template. The binding now uses `firstTen` in place of `filtered` and still provides `todos`, `pending` and `error`.
 
 <FirebaseExample>
 
 ```js
-import { limitToFirst, orderByChild, query } from 'firebase/database'
+import { limitToFirst, orderByChild, query, ref as dbRef } from 'firebase/database'
+import { useDatabase, useDatabaseList } from 'vuefire'
 
+const source = dbRef(useDatabase(), 'todos')
 const firstTen = query(source, orderByChild('text'), limitToFirst(10))
-const todos = useDatabaseList(firstTen, { ssrKey: 'first-ten' })
+const { data: todos, pending, error } = useDatabaseList(firstTen, {
+  ssrKey: 'first-ten',
+})
 ```
 
 ```js
-import { limit, orderBy, query } from 'firebase/firestore'
+import { collection, limit, orderBy, query } from 'firebase/firestore'
+import { useCollection, useFirestore } from 'vuefire'
 
+const source = collection(useFirestore(), 'todos')
 const firstTen = query(source, orderBy('text'), limit(10))
-const todos = useCollection(firstTen, { ssrKey: 'first-ten' })
+const { data: todos, pending, error } = useCollection(firstTen, {
+  ssrKey: 'first-ten',
+})
 ```
 
 </FirebaseExample>
