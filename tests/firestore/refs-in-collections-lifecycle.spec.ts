@@ -206,6 +206,28 @@ describe('Firestore nested reference lifecycle', () => {
     stop()
   })
 
+  it.each([true, false])(
+    'drops the previous nested owner as soon as its path changes (wait: %s)',
+    async (wait) => {
+      const { target, promise, stop } = bindMessages({ wait })
+      const row = (path: string) => ({
+        items: [{ owner: documentReference(path) }],
+      })
+      emitCollection([messageChange('added', row('agents/a1'))])
+      emitDocument('agents/a1', { name: 'Ada' })
+      await promise
+      expect(target.value).toEqual([{ items: [{ owner: { name: 'Ada' } }] }])
+
+      emitCollection([messageChange('modified', row('agents/a2'))])
+      expect(target.value).toEqual([{ items: [{ owner: 'agents/a2' }] }])
+      emitDocument('agents/a1', { name: 'Old' })
+      expect(target.value).toEqual([{ items: [{ owner: 'agents/a2' }] }])
+      emitDocument('agents/a2', { name: 'Bob' })
+      expect(target.value).toEqual([{ items: [{ owner: { name: 'Bob' } }] }])
+      stop()
+    }
+  )
+
   it('waits for a new reference after replacing an already resolved one', async () => {
     const { promise, stop, resolvedWith } = bindMessages()
     const owner = documentReference('members/owner')

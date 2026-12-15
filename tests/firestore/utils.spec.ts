@@ -243,6 +243,24 @@ describe('Firestore and Database utils', () => {
     })
   })
 
+  it('checks both the nested array position and the document path before reusing data', () => {
+    const next = doc()
+    const previous = { name: 'Ada' }
+    const [data, refs] = extractRefs(
+      { items: [{ owner: next }, { owner: docRef }, { owner: next }] },
+      {
+        'items.0.owner': { path: docRef.path, data: () => previous },
+        'items.1.owner': { path: docRef.path, data: () => previous },
+        'items.2.owner': { path: next.path, data: () => null },
+      },
+      globalFirestoreOptions
+    )
+    expect(data.items[0].owner).toBe(next.path)
+    expect(data.items[1].owner).toBe(previous)
+    expect(data.items[2].owner).toBeNull()
+    expect(refs['items.0.owner'].path).toBe(next.path)
+  })
+
   it('extracts refs from array', async () => {
     const docRef2 = await addDoc(collectionRef, {})
     const [noRefsDoc, refs] = extractRefs(

@@ -7,7 +7,7 @@ import {
   FirestoreDataConverter,
   Timestamp,
 } from 'firebase/firestore'
-import { isDocumentRef, TODO, isPOJO, isUnsafeKey } from '../shared'
+import { isDocumentRef, isPOJO, isUnsafeKey } from '../shared'
 import { serializeFirestoreValue, parseFirestoreValue } from './ssr'
 import { VueFirestoreDocumentData } from '.'
 import type { _UseFirestoreRefOptions } from './useFirestoreRef'
@@ -64,15 +64,6 @@ export function extractRefs(
 
   const dataAndRefs: [DocumentData, ExtractedRefs] = [{}, {}]
 
-  const subsByPath = Object.keys(subs).reduce(
-    (resultSubs, subKey) => {
-      const sub = subs[subKey]
-      resultSubs[sub.path] = sub.data()
-      return resultSubs
-    },
-    {} as Record<string, DocumentData | null>
-  )
-
   function recursiveExtract(
     doc: DocumentData,
     path: string,
@@ -100,17 +91,12 @@ export function extractRefs(
       } else if (isDocumentRef(ref)) {
         // key for the subscription
         const refSubKey = path + key
-        // allow values to be null (like non-existent refs)
-        // TODO: better typing since this isObject shouldn't be necessary but it doesn't work
-        data[key] =
-          // if the ref was already bound, keep the same object
-          // otherwise set the path as a string so it can be bound later
-          // https://github.com/vuejs/vuefire/issues/831
-          // https://github.com/vuejs/vuefire/pull/1223
-          Object.prototype.hasOwnProperty.call(subs, refSubKey)
-            ? subs[refSubKey].data()
-            : ref.path
-        // TODO: handle subpathes?
+        // A nested array can change documents at the same index. Preserve
+        // resolved values (including null) only for the same document.
+        const sub = Object.prototype.hasOwnProperty.call(subs, refSubKey)
+          ? subs[refSubKey]
+          : undefined
+        data[key] = sub?.path === ref.path ? sub.data() : ref.path
         refs[refSubKey] = ref.converter
           ? ref
           : ref.withConverter(
@@ -118,13 +104,6 @@ export function extractRefs(
             )
       } else if (Array.isArray(ref)) {
         data[key] = Array(ref.length)
-        // fill existing refs into data but leave the rest empty
-        for (let i = 0; i < ref.length; i++) {
-          const newRef: TODO = ref[i]
-          // TODO: this only works with array of primitives but not with nested properties like objects with References
-          if (newRef && newRef.path in subsByPath)
-            data[key][i] = subsByPath[newRef.path]
-        }
         recursiveExtract(ref, path + key + '.', [data[key], refs])
       } else if (isPOJO(ref)) {
         // dive into nested refs, class instances (Timestamp, Bytes, BSON types...) are values
