@@ -6,6 +6,7 @@ import type {
   Query as FirestoreQuery,
 } from 'firebase/firestore'
 import { StorageReference } from 'firebase/storage'
+import * as VueDemi from 'vue-demi'
 import { getCurrentInstance, inject, isRef, isVue2, unref } from 'vue-demi'
 import type {
   App,
@@ -294,8 +295,8 @@ export interface _ResolveRejectFn {
   (value: unknown): void
 }
 
-// NOTE: copied from vue core, avoids importing it since it only exists in Vue 3
-const ssrContextKey = Symbol.for('v-scx')
+// Vue 3.2 uses a runtime-local symbol. Vue 2 has no named ssrContextKey export.
+const ssrContextKey = VueDemi.ssrContextKey
 
 /**
  * Check if we are in an SSR environment within a composable. Used to force `options.once` to `true`.
