@@ -10,9 +10,9 @@ El módulo de Nuxt inicializa Firebase, registra VueFire e importa automáticame
 
 ## Instalación %{#Installation}%
 
-Nuxt VueFire requiere **Nuxt 3.6.2 o posterior** (incluido Nuxt 4) y **Node.js 22 o posterior**. Comprueba también los requisitos de Node.js de tu versión de Nuxt.
+Usa **Nuxt 3.6.2 o posterior** (incluido Nuxt 4). El módulo de `main` y las versiones con la nueva comprobación exigen 3.6.2. La versión publicada `nuxt-vuefire@1.2.0` declara Nuxt 3.1.0 como mínimo, así que comprueba directamente tu versión de Nuxt.
 
-Comprueba tu versión de Nuxt directamente. `nuxt-vuefire@1.2.0` declaraba Nuxt 3.1.0 como mínimo. La comprobación de **Nuxt 3.6.2** se aplica al módulo de la rama `main` y a las versiones que incluyen este cambio.
+Instala **Node.js 22 o posterior** y comprueba también los requisitos de tu versión de Nuxt.
 
 Si la versión de Nuxt es inferior al mínimo declarado por el módulo instalado, Nuxt desactiva VueFire y muestra «Module `vuefire` is disabled». Una importación explícita como `import { useCurrentUser } from '#imports'` puede hacer que falle la compilación.
 

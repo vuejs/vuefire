@@ -10,9 +10,9 @@ New to Firebase? [Try the emulators](./emulators.md) with a demo project. Updati
 
 ## Installation
 
-Nuxt VueFire requires **Nuxt 3.6.2 or newer** (including Nuxt 4) and **Node.js 22 or newer**. Check your Nuxt release's Node.js requirements too.
+Use **Nuxt 3.6.2 or newer** (including Nuxt 4). The module on `main` and releases with the new check require 3.6.2. The published `nuxt-vuefire@1.2.0` declares Nuxt 3.1.0 as its minimum, so check your Nuxt version directly.
 
-Check your Nuxt version directly. `nuxt-vuefire@1.2.0` declared Nuxt 3.1.0 as its minimum. The **Nuxt 3.6.2** check applies to the module on `main` and releases that include that change.
+Install **Node.js 22 or newer** and check your Nuxt release’s Node.js requirements too.
 
 If Nuxt is below the minimum declared by the installed module, it disables VueFire and logs "Module `vuefire` is disabled". An explicit import such as `import { useCurrentUser } from '#imports'` can then fail the build.
 
