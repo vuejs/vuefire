@@ -82,14 +82,26 @@ function getOrInitializeAdminApp(
           logger.debug(
             'Parsing GOOGLE_APPLICATION_CREDENTIALS env variable as JSON'
           )
-          const certObject = JSON.parse(GOOGLE_APPLICATION_CREDENTIALS)
-          // TODO: some dev only warning about format
-          // replace `\` and `n` character pairs w/ single `\n` character
-          certObject.private_key = certObject.private_key?.replace(/\\n/g, '\n')
-          if (!certObject.private_key) {
-            throw new Error(
-              'private_key is missing in GOOGLE_APPLICATION_CREDENTIALS json'
+          let certObject
+          try {
+            certObject = JSON.parse(GOOGLE_APPLICATION_CREDENTIALS)
+            if (
+              typeof certObject.private_key !== 'string' ||
+              !certObject.private_key
+            ) {
+              throw new Error('Missing private key')
+            }
+            certObject.private_key = certObject.private_key.replace(
+              /\\n/g,
+              '\n'
             )
+          } catch (error) {
+            if (process.env.NODE_ENV === 'development') {
+              logger.warn(
+                'Expected GOOGLE_APPLICATION_CREDENTIALS to contain service account JSON with a non-empty private_key string.'
+              )
+            }
+            throw error
           }
           credential = cert(certObject)
         } else {
