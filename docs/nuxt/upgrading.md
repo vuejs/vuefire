@@ -4,7 +4,7 @@ description: Upgrade to nuxt-vuefire 1.2 with VueFire 3.3 and check Node.js requ
 
 # Upgrade to Nuxt VueFire 1.2
 
-When upgrading from `nuxt-vuefire@1.2.0`, check your Nuxt version. That release declared Nuxt 3.1 as its minimum. Newer releases require **Nuxt 3.6.2 or later**, including Nuxt 4.
+When upgrading from `nuxt-vuefire@1.2.0`, check your Nuxt version. That release declared Nuxt 3.1 as its minimum. Newer releases require **Nuxt 3.6.2 or later**, including Nuxt 4. On an older Nuxt release, Nuxt does not fail the build: it disables the module and logs a warning, so look for "Module `vuefire` is disabled" in the output if VueFire composables are suddenly missing.
 
 Check your app in development and production. If you use Firestore, reload a server-rendered page and verify that timestamps still have their methods after [hydration](./ssr.md#What-runs-where).
 
