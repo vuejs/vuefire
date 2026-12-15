@@ -1,0 +1,111 @@
+---
+description: Registriere VueFireAuth, melde Benutzer an und ab, lies den aktuellen Firebase-Benutzer und schütze Routen in Vue Router.
+---
+
+# Authentifizierung mit Firebase
+
+Mit `VueFireAuth()` verfolgst du den angemeldeten Benutzer, und mit den Methoden von Firebase Auth änderst du die Sitzung. In Nuxt [aktivierst du Auth im Modul](/de/nuxt/auth.md) und nutzt die Helfer, die den Request berücksichtigen.
+
+## Installation %{#Installation}%
+
+Aktiviere in Firebase Authentication einen Anmeldeanbieter. Füge in einer Vue-3-App das Auth-Modul hinzu, wenn du [VueFire registrierst](./getting-started.md#Setup).
+
+```js
+// src/main.js
+import { createApp } from 'vue'
+import { VueFire, VueFireAuth } from 'vuefire'
+import { firebaseApp } from './firebase'
+import App from './App.vue'
+
+const app = createApp(App)
+app.use(VueFire, { firebaseApp, modules: [VueFireAuth()] })
+app.mount('#app')
+```
+
+## Auth-Instanz %{#Auth-instance}%
+
+Mit `useFirebaseAuth()` greifst du innerhalb von `setup` auf Auth zu. Auf dem Server gibt es `null` zurück. Rufe Anmeldemethoden im Browser als Reaktion auf eine Benutzeraktion auf.
+
+### Anbieter %{#Providers}%
+
+Für die [Anmeldung mit Google](https://firebase.google.com/docs/auth/web/google-signin) aktivierst du den Google-Anbieter und autorisierst die Domain deiner Website. Diese Komponente verwendet ein Popup.
+
+```vue
+<script setup>
+import { ref } from 'vue'
+import { GoogleAuthProvider, signInWithPopup, signOut } from 'firebase/auth'
+import { useCurrentUser, useFirebaseAuth } from 'vuefire'
+
+const auth = useFirebaseAuth()
+const user = useCurrentUser()
+const message = ref('')
+
+async function toggleSession() {
+  if (!auth) return
+  message.value = ''
+  try {
+    if (user.value) await signOut(auth)
+    else await signInWithPopup(auth, new GoogleAuthProvider())
+  } catch {
+    message.value = 'Could not update your session. Please try again.'
+  }
+}
+</script>
+
+<template>
+  <p v-if="user === undefined">Checking sign-in…</p>
+  <template v-else>
+    <p v-if="user">Hello {{ user.displayName || user.email || user.uid }}</p>
+    <button @click="toggleSession">{{ user ? 'Sign out' : 'Sign in with Google' }}</button>
+  </template>
+  <p v-if="message" role="alert">{{ message }}</p>
+</template>
+```
+
+Für Weiterleitungen importierst du `signInWithRedirect` und `getRedirectResult` aus `firebase/auth`. Starte die Weiterleitung im Klick-Handler und lies ihr Ergebnis, sobald der Browser zurückkehrt. Sieh dir dazu die [Empfehlungen von Firebase zu Weiterleitungen](https://firebase.google.com/docs/auth/web/redirect-best-practices) an.
+
+## Aktueller Benutzer %{#Current-User}%
+
+`useCurrentUser()` gibt ein Ref zurück. Verwende `user.value` in JavaScript und `user` direkt in Templates.
+
+| Wert | Was du anzeigst |
+| --- | --- |
+| `undefined` | Firebase ermittelt noch die anfängliche Sitzung. |
+| `null` | Der Benutzer ist abgemeldet. Biete die Anmeldung an. |
+| Ein Benutzerobjekt | Verwende `uid` für die Identität und `displayName` oder `email` als Beschriftung. |
+
+Verwende den [aktuellen Benutzer als reaktive Quelle](./realtime-data.md#Switch-subscriptions), um Listener zu starten und zu beenden, wenn sich das Konto ändert.
+
+### Warten, bis der Benutzer geladen ist %{#Wait-for-the-user-to-be-loaded}%
+
+`getCurrentUser()` wartet, bis der anfängliche Zustand feststeht. Registriere einen Guard für Vue Router nach der Installation von VueFire und vor `app.use(router)`, damit er die erste Navigation abdeckt. Das Beispiel setzt einen konfigurierten Router und eine öffentliche Seite `/login` voraus.
+
+```js
+import { getCurrentUser } from 'vuefire'
+
+router.beforeEach(async (to) => {
+  if (!to.meta.requiresAuth) return
+  const user = await getCurrentUser()
+  if (!user) return '/login'
+})
+```
+
+Ein Guard läuft bei der Navigation. Um auf einer bereits geöffneten Seite auf ein Abmelden zu reagieren, beobachte `useCurrentUser()` in dieser Seite oder in einem Layout. Setze Datenberechtigungen mit [Firebase Security Rules](https://firebase.google.com/docs/rules) durch.
+
+## Auth-Abhängigkeiten anpassen %{#Customize-Auth-dependencies}%
+
+Ersetze `VueFireAuth()` im Array `modules` durch `VueFireAuthWithDependencies()`, wenn du die Persistenz oder den Popup-Resolver selbst steuern musst. Um zum Beispiel eine Browser-Sitzung auf einen Tab zu beschränken, importierst du diese Abhängigkeiten und verwendest `authModule` im Array.
+
+```js
+import { VueFireAuthWithDependencies } from 'vuefire'
+import { browserPopupRedirectResolver, browserSessionPersistence } from 'firebase/auth'
+
+const authModule = VueFireAuthWithDependencies({
+  dependencies: {
+    persistence: [browserSessionPersistence],
+    popupRedirectResolver: browserPopupRedirectResolver,
+  },
+})
+```
+
+Für andere Umgebungen sieh dir die [Abhängigkeiten von Firebase Auth](https://firebase.google.com/docs/auth/web/custom-dependencies) an.

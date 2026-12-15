@@ -1,0 +1,70 @@
+---
+description: Konfiguriere das Nuxt-VueFire-Modul in nuxt.config.ts und wähle aus, welche Firebase-Funktionen du in deiner App aktivierst.
+---
+
+# Modulkonfiguration
+
+Registriere `nuxt-vuefire` einmal in `nuxt.config.ts`. Lege die Einstellungen deiner Firebase-Web-App unter `vuefire.config` ab und die gewünschten Funktionen daneben. Wenn du ein neues Projekt beginnst, [installiere zuerst die Pakete](./getting-started.md#Installation).
+
+```ts
+export default defineNuxtConfig({
+  modules: ['nuxt-vuefire'],
+  vuefire: {
+    config: {
+      apiKey: '...',
+      authDomain: '...',
+      projectId: '...',
+      appId: '...',
+      databaseURL: '...',
+      storageBucket: '...',
+    },
+    auth: true,
+  },
+})
+```
+
+Kopiere die Werte aus deiner Firebase-Web-App. Lass `databaseURL` und `storageBucket` weg, wenn du diese Dienste nicht nutzt. Das Modul macht `config` im Browser verfügbar. Behalte die Zugangsdaten von Dienstkonten auf dem Server.
+
+## Die benötigten Funktionen wählen %{#Choose-the-features-you-need}%
+
+| Option | Wann du sie verwendest |
+| --- | --- |
+| `config` | Pflicht. Das Modul übergibt dieses Objekt an `initializeApp()`. |
+| `auth` | Setze sie für die [Authentifizierung](./auth.md) auf `true`. Gib mit SSR außerdem Admin-Zugangsdaten an oder starte die Emulatoren. Standardmäßig deaktiviert. |
+| `auth.sessionCookie` | Aktiviert [SSR für angemeldete Benutzer](./auth.md#Session-Cookie) über ein Objekt mit Auth-Optionen. Standardmäßig deaktiviert. |
+| `appCheck` | Lege einen [Anbieter und Websiteschlüssel](./app-check.md) fest, um App Check zu initialisieren. |
+| `emulators` | [Erkennt laufende Emulatoren](./emulators.md) in der Entwicklung. Setze sie auf `false`, um das abzuschalten. |
+| `useRole` | Aktiviert Server-Plugins mit einem [Dienstkonto der Laufzeitumgebung](./environment-variables.md#Admin-SDK). Standardwert ist `false`. |
+| `admin.options` | Übergibt reine Server-Initialisierungsoptionen wie `projectId` an das Admin SDK. Zugangsdaten konfigurierst du separat. |
+
+Die vollständigen Signaturen findest du in den [Typen der Moduloptionen](/api/nuxt-vuefire/interfaces/VueFireNuxtModuleOptions.md). Starte Nuxt neu, nachdem du Moduloptionen geändert hast.
+
+## Auto-Imports %{#Auto-imports}%
+
+In einer Nuxt-App mit aktivierten Auto-Imports verwendest du diese Funktionen direkt im Setup einer Komponente. Firebase-SDK-Funktionen wie `collection`, `doc` und `signOut` importierst du aus ihren Firebase-Paketen.
+
+| Dienst | Verfügbare Funktionen |
+| --- | --- |
+| Firebase-App | `useFirebaseApp()` |
+| Firestore | `useFirestore()`, `useCollection()`, `useDocument()` |
+| Realtime Database | `useDatabase()`, `useDatabaseList()`, `useDatabaseObject()` |
+| Cloud Storage | `useFirebaseStorage()`, `useStorageFile()`, `useStorageFileUrl()`, `useStorageFileMetadata()` |
+| Authentifizierung, wenn aktiviert | `useFirebaseAuth()`, `useCurrentUser()`, `getCurrentUser()` |
+
+Für explizite Imports verwendest du `#imports` für die Nuxt-Wrapper. Die Benutzer-Helfer nutzen die aktuelle Nuxt-App, um beim SSR den richtigen Request zu finden.
+
+```vue
+<script setup>
+import { useFirebaseApp } from '#imports'
+
+const projectId = useFirebaseApp().options.projectId
+</script>
+
+<template>
+  <p>Connected to {{ projectId }}</p>
+</template>
+```
+
+## Einen weiteren Firebase-Dienst hinzufügen %{#Add-another-Firebase-service}%
+
+Verwende die initialisierte App, die `useFirebaseApp()` zurückgibt. Für reine Browser-SDKs erstellst du ein [Client-Plugin für Analytics](/de/guide/other-firebase-services.md#Nuxt). Ein zweiter Aufruf von `initializeApp()` oder `app.use(VueFire)` ist nicht nötig.

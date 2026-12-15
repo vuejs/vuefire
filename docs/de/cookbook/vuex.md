@@ -1,0 +1,53 @@
+---
+description: Halte eine Firebase-Bindung in einer Vue-Komponente und übertrage Änderungen per Mutation in einen Vuex-Store.
+---
+
+# VueFire mit Vuex nutzen
+
+Eine VueFire-Bindung kann in einer Komponente leben, während eine Vuex-Mutation das Ergebnis speichert. Dieser Ansatz funktioniert im Strict Mode von Vuex, weil der Listener sein eigenes Ref aktualisiert und sich der Store über eine Mutation ändert.
+
+## Den Store erstellen %{#Create-the-store}%
+
+```js
+// src/store.js
+import { createStore } from 'vuex'
+
+export const store = createStore({
+  strict: true,
+  state: () => ({ todos: [] }),
+  mutations: {
+    replaceTodos(state, todos) {
+      state.todos = todos
+    },
+  },
+})
+```
+
+Installiere den Store mit `app.use(store)`, bevor du deine [Vue-App](/de/guide/getting-started.md#Setup) einhängst.
+
+## Die benötigten Felder in den Store kopieren %{#Copy-the-fields-your-store-needs}%
+
+```vue
+<script setup>
+import { watchEffect } from 'vue'
+import { useStore } from 'vuex'
+import { collection } from 'firebase/firestore'
+import { useCollection, useFirestore } from 'vuefire'
+
+const store = useStore()
+const todos = useCollection(collection(useFirestore(), 'todos'))
+
+watchEffect(() => {
+  const rows = todos.value.map(({ id, text }) => ({ id, text }))
+  store.commit('replaceTodos', rows)
+})
+</script>
+
+<template>
+  <p>{{ store.state.todos.length }} todos</p>
+</template>
+```
+
+Das explizite Mapping erhält die nicht aufzählbare `id` von VueFire. Das Abonnement endet, wenn diese Komponente ausgehängt wird. Lege die Bindung in deine Root-Komponente, wenn sie über Routen hinweg aktiv bleiben soll. Entferne beim Abmelden alle benutzerspezifischen Daten aus dem Store.
+
+Um Änderungen zu speichern, [schreibst du in Firebase](/de/guide/writing-data.md). Für Pinia oder bestehende Vue-Refs sieh dir das [Binden an ein Ziel](./subscriptions-external.md) an.
