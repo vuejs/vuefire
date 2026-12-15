@@ -15,17 +15,51 @@ type Vue2Instance = ComponentPublicInstance & {
   _provided: Record<symbol, Vue2Binding | undefined>
 }
 
+type Vue2ProvideMerge = (
+  parent: unknown,
+  child: Vue2Instance['_provided'] | undefined,
+  vm?: Vue2Instance,
+  option?: string
+) => unknown
+
 // vue-demi's Vue 2.7 createApp() shares Vue.mixin across all roots. Keep
 // request-specific methods and hooks in the root's provides, never on Vue.
-function vue2Mixin(key: symbol) {
+function vue2Mixin(app: App, key: symbol) {
+  // vue-demi puts app provides in the root's mount options. A global mixin
+  // can merge them into a function that Vue calls only after immediate
+  // watchers. Capture just our entry without evaluating any user provides.
+  const bindings = new WeakMap<Vue2Instance, Vue2Binding>()
+  const strategies = app.config.optionMergeStrategies as Record<
+    string,
+    Vue2ProvideMerge
+  >
+  const merge = strategies.provide
+  strategies.provide = function (...args) {
+    const [, child, vm] = args
+    const binding = child?.[key]
+    if (vm && binding) bindings.set(vm, binding)
+    return merge.apply(this, args)
+  }
+
+  function prepare(vm: Vue2Instance, binding: Vue2Binding) {
+    Object.assign(vm, binding.methods)
+    binding.hooks.beforeCreate.call(vm)
+  }
+
   return {
+    beforeCreate(this: Vue2Instance) {
+      // Children already inherit their parent's provides.
+      const binding = this._provided[key] || bindings.get(this)
+      if (!binding) return
+      bindings.set(this, binding)
+      prepare(this, binding)
+    },
     created(this: Vue2Instance) {
-      // Vue 2 initializes provides just before created. Unlike inject(), this
-      // also sees bindings installed on the root component itself.
       const binding = this._provided[key]
       if (!binding) return
-      Object.assign(this, binding.methods)
-      binding.hooks.beforeCreate.call(this)
+      // Another plugin may have replaced the merge strategy. Fall back to
+      // Vue's resolved provides without resetting an early watcher's refs.
+      if (!bindings.delete(this)) prepare(this, binding)
       binding.hooks.created.call(this)
     },
     beforeDestroy(this: Vue2Instance) {
@@ -48,7 +82,7 @@ export function createOptionsInstaller() {
       app.provide(key, { methods, hooks })
       if (!installed) {
         installed = true
-        app.mixin(vue2Mixin(key))
+        app.mixin(vue2Mixin(app, key))
       }
     }
   }
