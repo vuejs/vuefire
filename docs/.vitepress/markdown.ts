@@ -3,6 +3,7 @@ import { join } from 'node:path'
 import type { MarkdownRenderer, PageData, Plugin, SiteConfig } from 'vitepress'
 import { version } from '../../package.json'
 import { version as nuxtVersion } from '../../packages/nuxt/package.json'
+import { englishPath, localeOf } from './i18n'
 import { headDescription, ogUrl } from './meta'
 import { isCurrentPage, pageUrl } from './seo'
 
@@ -15,16 +16,31 @@ const sections = {
   api: 'API reference',
 }
 
+// Translated headings keep the English ID with `%{#id}%`, so links and the
+// language menu land on the same section in every language.
+const headingId = /\s*%\{#[\w-]+\}%\s*$/
+
+// A home page in another language is a landing page, without a Markdown copy.
+const isLocaleHome = (path: string) =>
+  localeOf(path) !== 'root' && englishPath(path) === 'index.md'
+
 // VitePress has expanded @include regions and removed frontmatter at this point.
 export function captureMarkdown(md: MarkdownRenderer) {
   md.core.ruler.before('block', 'vuefire-markdown', ({ src, env }) => {
     if (env.relativePath && !env.isExcerpt) sources.set(env.relativePath, src)
   })
+  // Keep the ID syntax out of the permalink label.
+  md.core.ruler.before('anchor', 'vuefire-heading-id', ({ tokens }) => {
+    tokens.forEach((token, i) => {
+      if (token.type === 'heading_open')
+        tokens[i + 1].content = tokens[i + 1].content.replace(headingId, '')
+    })
+  })
 }
 
 export function linkMarkdown(page: PageData) {
   const path = page.relativePath
-  if (!isCurrentPage(path)) return
+  if (!isCurrentPage(path) || isLocaleHome(path)) return
   page.frontmatter.markdownPath = '/' + path
   const href = new URL(path, ogUrl).href
   page.frontmatter.head.push(
@@ -112,6 +128,7 @@ function toMarkdown(path: string, source: string) {
     } else {
       lines.push(
         line
+          .replace(headingId, '')
           .replace(/<(?:Firestore|Rtdb)Logo\b[^>]*\/> /g, '')
           .replace(
             /\]\(([^)\s]+)\)/g,
@@ -166,10 +183,12 @@ export async function writeMarkdown({ pages, outDir }: SiteConfig) {
     return (section < 0 ? order.length : section) * 3 + page
   }
   const paths = pages
-    .filter(isCurrentPage)
+    .filter((path) => isCurrentPage(path) && !isLocaleHome(path))
     .sort()
     .sort((a, b) => rank(a) - rank(b))
-  const index = createIndex(paths)
+  // The AI indexes list the English pages, the translations only get a Markdown copy.
+  const english = paths.filter((path) => localeOf(path) === 'root')
+  const index = createIndex(english)
   const documents = paths.map((path) => {
     const source = sources.get(path)
     if (source == null || !summaries.has(path))
@@ -177,9 +196,9 @@ export async function writeMarkdown({ pages, outDir }: SiteConfig) {
     const content = path === 'index.md' ? index : toMarkdown(path, source)
     return { path, content }
   })
-  const full = documents.map(
-    ({ path, content }) => `${content}\nSource: ${pageUrl(path)}\n`
-  )
+  const full = documents
+    .filter(({ path }) => localeOf(path) === 'root')
+    .map(({ path, content }) => `${content}\nSource: ${pageUrl(path)}\n`)
   await Promise.all([
     ...documents.map(({ path, content }) =>
       writeFile(join(outDir, path), content)

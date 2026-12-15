@@ -34,6 +34,10 @@ const translations = {
   en: 'Become a sponsor',
   'en-US': 'Become a Sponsor!',
   'zh-CN': '成为赞助者！',
+  'de-DE': 'Sponsor werden!',
+  'fr-FR': 'Devenir sponsor !',
+  'ja-JP': 'スポンサーになる',
+  'es-ES': '¡Hazte patrocinador!',
 }
 </script>
 

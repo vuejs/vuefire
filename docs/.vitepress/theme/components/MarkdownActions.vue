@@ -1,7 +1,11 @@
 <script setup lang="ts">
 import { onUnmounted, ref } from 'vue'
+import { useData } from 'vitepress'
 
 const props = defineProps<{ path: string }>()
+// Labels for the current language, from the locales in config.ts.
+const { theme } = useData()
+const t = theme.value.markdownActions
 const href = props.path + (import.meta.env.DEV ? '?vuefire-markdown' : '')
 const state = ref<'ready' | 'copying' | 'copied' | 'error'>('ready')
 let timer: ReturnType<typeof setTimeout>
@@ -60,14 +64,14 @@ async function copyMarkdown() {
       </svg>
       <span aria-live="polite">{{
         state === 'copied'
-          ? 'Copied!'
+          ? t.copied
           : state === 'copying'
-            ? 'Copying…'
-            : 'Copy Markdown'
+            ? t.copying
+            : t.copy
       }}</span>
     </button>
     <a :href="href" target="_blank" rel="noopener">
-      View Markdown
+      {{ t.view }}
       <svg viewBox="0 0 24 24" aria-hidden="true">
         <path
           d="M14 4h6v6M20 4 10 14M10 5H5a2 2 0 0 0-2 2v12a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2v-5"
@@ -75,7 +79,7 @@ async function copyMarkdown() {
       </svg>
     </a>
     <p v-if="state === 'error'" role="alert">
-      Couldn’t copy this page. Open View Markdown to copy the text manually.
+      {{ t.error }}
     </p>
   </div>
 </template>
