@@ -8,7 +8,8 @@ export default defineNuxtPlugin(() => {
 
   const firebaseAdminApp = ensureAdminApp(vuefire?.admin?.options)
 
-  // TODO: Is this accessible within middlewares and api routes? or should we use a middleware to add it
+  // This runs while rendering a Nuxt app. Standalone Nitro API routes and
+  // earlier server middleware cannot rely on this plugin having run.
   if (event) {
     event.context.firebaseApp = firebaseAdminApp
   }
@@ -24,8 +25,7 @@ export default defineNuxtPlugin(() => {
 declare module 'h3' {
   interface H3EventContext {
     /**
-     * Firebase Admin User Record. `null` if the user is not logged in or their token is no longer valid and requires a
-     * refresh.
+     * Firebase Admin app attached by the Nuxt SSR plugin during rendering.
      * @experimental This API is experimental and may change in future releases.
      */
     firebaseApp: AdminApp
