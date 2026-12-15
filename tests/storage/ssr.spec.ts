@@ -69,6 +69,32 @@ it('does not restore a deleted file from an earlier refresh', async () => {
   }
 })
 
+it('clears a file deleted in the same tick as its selection', async () => {
+  const selected = shallowRef(source)
+  const next = storageRef(storage, 'ssr/next.png')
+  url.mockResolvedValueOnce('first').mockResolvedValueOnce('next')
+  metadata
+    .mockResolvedValueOnce({ name: 'first' })
+    .mockResolvedValueOnce({ name: 'next' })
+  vi.mocked(deleteObject).mockResolvedValueOnce(undefined)
+  const { binding, pending, state, scope } = setup(() =>
+    useStorageFile(selected)
+  )
+  try {
+    await pending()
+    selected.value = next
+    await binding.deleteObject()
+    expect(deleteObject).toHaveBeenLastCalledWith(next)
+    await pending()
+    expect(binding.url.value).toBeNull()
+    expect(binding.metadata.value).toBeNull()
+    expect(state).not.toHaveProperty([next.toString()])
+    expect(state).not.toHaveProperty(['m ' + next.toString()])
+  } finally {
+    scope.stop()
+  }
+})
+
 it('hydrates the latest URL when a refresh replaces the first request', async () => {
   url.mockResolvedValueOnce('first').mockResolvedValueOnce('second')
   const { binding, state, pending } = setup(() => useStorageFileUrl(source))

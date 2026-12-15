@@ -321,8 +321,7 @@ export function useStorageFile(
   let unsub = noop
   // Different references can point to the same bucket and path.
   const pendingDeletes = new Set<string>()
-  // A completed delete must not reset a later upload or a different selection.
-  let revision = 0
+  let disposed = false
 
   function upload(
     newData: Blob | Uint8Array | ArrayBuffer,
@@ -351,7 +350,6 @@ export function useStorageFile(
     unsub()
 
     if (storageSource) {
-      revision++
       const newTask = uploadBytesResumable(storageSource, newData, newMetadata)
       uploadTask.value = newTask
       snapshot.value = newTask.snapshot
@@ -395,14 +393,14 @@ export function useStorageFile(
         '[VueFire]: Wait for the deletion to finish before deleting again.'
       )
     }
-    const currentRevision = revision
     pendingDeletes.add(key)
     try {
       await deleteObject(storageSource)
     } finally {
       pendingDeletes.delete(key)
     }
-    if (currentRevision !== revision) return
+    // A queued watcher may still belong to a change made before deletion.
+    if (disposed || toValue(storageRef)?.toString() !== key) return
 
     // Supersede pending reads so a late response cannot restore a deleted file.
     urlRequest.value = Promise.resolve(null)
@@ -419,7 +417,6 @@ export function useStorageFile(
 
   if (isRef(storageRef) || typeof storageRef === 'function') {
     watch(storageRef, (storageSource) => {
-      revision++
       // The URL and metadata composables already refresh on source changes.
       unsub()
       if (!storageSource) uploadTask.value?.cancel()
@@ -432,7 +429,7 @@ export function useStorageFile(
   // remove the task subscription
   if (getCurrentScope()) {
     onScopeDispose(() => {
-      revision++
+      disposed = true
       unsub()
       uploadTask.value = null
     })
