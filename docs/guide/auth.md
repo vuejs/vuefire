@@ -78,14 +78,14 @@ Use the [current user as a reactive source](./realtime-data.md#Switch-subscripti
 
 ### Wait for the user to be loaded
 
-`getCurrentUser()` waits until the initial state resolves. Register a Vue Router guard after installing VueFire and before `app.use(router)` so it covers the first navigation. The example assumes a configured router and a public `/login` page.
+`getCurrentUser()` waits until the initial state resolves. Register a Vue Router guard after installing VueFire and before `app.use(router)` so it covers the first navigation. The example assumes a configured router and a public `/login` page. Pass the Vue app created for this request so the guard can find its Firebase app even outside an injection context.
 
 ```js
 import { getCurrentUser } from 'vuefire'
 
 router.beforeEach(async (to) => {
   if (!to.meta.requiresAuth) return
-  const user = await getCurrentUser()
+  const user = await getCurrentUser(undefined, app)
   if (!user) return '/login'
 })
 ```

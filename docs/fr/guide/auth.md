@@ -78,14 +78,14 @@ Utilisez l’[utilisateur courant comme source réactive](./realtime-data.md#Swi
 
 ### Attendre le chargement de l’utilisateur %{#Wait-for-the-user-to-be-loaded}%
 
-`getCurrentUser()` attend que l’état initial soit déterminé. Enregistrez une garde Vue Router après avoir installé VueFire et avant `app.use(router)`, pour qu’elle couvre la première navigation. L’exemple suppose un routeur configuré et une page publique `/login`.
+`getCurrentUser()` attend que l’état initial soit déterminé. Enregistrez une garde Vue Router après avoir installé VueFire et avant `app.use(router)`, pour qu’elle couvre la première navigation. L’exemple suppose un routeur configuré et une page publique `/login`. Passez l’application Vue créée pour cette requête afin que la garde retrouve la bonne application Firebase même sans contexte d’injection.
 
 ```js
 import { getCurrentUser } from 'vuefire'
 
 router.beforeEach(async (to) => {
   if (!to.meta.requiresAuth) return
-  const user = await getCurrentUser()
+  const user = await getCurrentUser(undefined, app)
   if (!user) return '/login'
 })
 ```

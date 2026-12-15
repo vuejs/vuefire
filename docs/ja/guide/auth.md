@@ -78,14 +78,14 @@ async function toggleSession() {
 
 ### ユーザーの読み込みを待つ %{#Wait-for-the-user-to-be-loaded}%
 
-`getCurrentUser()` は初期状態が解決されるまで待機します。最初のナビゲーションも対象にするため、Vue Router のガードは VueFire をインストールした後、`app.use(router)` の前に登録してください。この例では、設定済みのルーターと公開の `/login` ページがあることを前提としています。
+`getCurrentUser()` は初期状態が解決されるまで待機します。最初のナビゲーションも対象にするため、Vue Router のガードは VueFire をインストールした後、`app.use(router)` の前に登録してください。この例では、設定済みのルーターと公開の `/login` ページがあることを前提としています。 このリクエスト用に作成した Vue アプリを渡すと、インジェクションコンテキストがなくてもガードが対応する Firebase アプリを取得できます。
 
 ```js
 import { getCurrentUser } from 'vuefire'
 
 router.beforeEach(async (to) => {
   if (!to.meta.requiresAuth) return
-  const user = await getCurrentUser()
+  const user = await getCurrentUser(undefined, app)
   if (!user) return '/login'
 })
 ```

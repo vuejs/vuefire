@@ -78,14 +78,14 @@ async function toggleSession() {
 
 ### 等待用户加载完成 %{#Wait-for-the-user-to-be-loaded}%
 
-`getCurrentUser()` 会一直等待，直到初始状态解析完成。请在安装 VueFire 之后、`app.use(router)` 之前注册 Vue Router 导航守卫，使它能覆盖首次导航。该示例假设已经配置好了路由器，并且有一个公开的 `/login` 页面。
+`getCurrentUser()` 会一直等待，直到初始状态解析完成。请在安装 VueFire 之后、`app.use(router)` 之前注册 Vue Router 导航守卫，使它能覆盖首次导航。该示例假设已经配置好了路由器，并且有一个公开的 `/login` 页面。 传入本次请求创建的 Vue 应用，以便守卫在没有注入上下文时也能找到对应的 Firebase 应用。
 
 ```js
 import { getCurrentUser } from 'vuefire'
 
 router.beforeEach(async (to) => {
   if (!to.meta.requiresAuth) return
-  const user = await getCurrentUser()
+  const user = await getCurrentUser(undefined, app)
   if (!user) return '/login'
 })
 ```
