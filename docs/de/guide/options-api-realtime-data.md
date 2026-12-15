@@ -138,6 +138,8 @@ this.$firestoreUnbind('documents')
 
 </FirebaseExample>
 
+Jeder der folgenden Aufrufe ist eine Alternative. Binde die Eigenschaft vor jedem weiteren Versuch erneut, da der erste Aufruf die Bindung entfernt.
+
 Standardmäßig **setzt VueFire eine gebundene Eigenschaft nicht zurück**, aber du kannst dieses Verhalten anpassen, indem du `$databaseUnbind()` oder `$firestoreUnbind()` ein zweites Argument übergibst:
 
 <FirebaseExample>

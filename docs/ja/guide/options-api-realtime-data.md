@@ -138,6 +138,8 @@ this.$firestoreUnbind('documents')
 
 </FirebaseExample>
 
+以下の呼び出しはそれぞれ別の選択肢です。最初の呼び出しでバインディングが解除されるので、次を試す前にプロパティを再度バインドしてください。
+
 デフォルトでは、VueFire はバインドされたプロパティを**リセットしません**が、`$databaseUnbind()` または `$firestoreUnbind()` に第 2 引数を渡すことでこの挙動をカスタマイズできます。
 
 <FirebaseExample>

@@ -138,6 +138,8 @@ this.$firestoreUnbind('documents')
 
 </FirebaseExample>
 
+Each call below is an alternative. Bind the property again before trying another call, since the first one removes the binding.
+
 By default, VueFire **does not reset** a bound property but you can customize this behavior by providing a second argument to `$databaseUnbind()` or `$firestoreUnbind()`:
 
 <FirebaseExample>

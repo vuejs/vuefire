@@ -138,6 +138,8 @@ this.$firestoreUnbind('documents')
 
 </FirebaseExample>
 
+Cada llamada es una alternativa. Vuelve a vincular la propiedad antes de probar otra llamada, ya que la primera elimina la vinculación.
+
 De forma predeterminada, VueFire **no restablece** una propiedad vinculada, pero puedes personalizar este comportamiento pasando un segundo argumento a `$databaseUnbind()` o `$firestoreUnbind()`:
 
 <FirebaseExample>

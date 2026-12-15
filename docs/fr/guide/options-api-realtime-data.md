@@ -138,6 +138,8 @@ this.$firestoreUnbind('documents')
 
 </FirebaseExample>
 
+Les appels suivants sont des alternatives. Rétablissez la liaison de la propriété avant chaque nouvel essai, car le premier appel la supprime.
+
 Par défaut, VueFire **ne réinitialise pas** une propriété liée, mais vous pouvez personnaliser ce comportement en passant un deuxième argument à `$databaseUnbind()` ou `$firestoreUnbind()` :
 
 <FirebaseExample>

@@ -138,6 +138,8 @@ this.$firestoreUnbind('documents')
 
 </FirebaseExample>
 
+以下调用是不同的可选方案。第一次调用就会解除绑定，因此尝试其他调用前，请重新绑定该属性。
+
 默认情况下，VueFire **不会重置**已绑定的属性，但你可以通过向 `$databaseUnbind()` 或 `$firestoreUnbind()` 传入第二个参数来自定义这一行为：
 
 <FirebaseExample>
