@@ -117,6 +117,8 @@ export async function signOutWithSession(auth, csrfToken) {
 
 アプリに `POST /api/session` を実装し、リクエストのオリジンと CSRF トークンを検証します。直近のサインインで発行された検証済みの ID トークンから Admin SDK でセッション Cookie を作成し、`__session` に `HttpOnly`、`Secure`、`SameSite=Lax`、`Path=/` を設定します。`idToken: null` の場合は、元のパスとドメインを使い、`Max-Age=0` で同じ Cookie を失効させます。Cookie の設定または削除が完了してから成功を返します。
 
+リクエスト中は両方の操作を無効にします。遅延した応答でセッションが復活しないよう、別の `HttpOnly` Cookie に不透明なブラウザー ID を保存し、ログアウト後も保持します。CSRF トークンをこの ID とサーバー側のバージョンに関連付けます。確定時にはバージョンを検証してから増やし、この ID と新しいバージョンに対応する `__session` Cookie のハッシュ値を保存する処理をアトミックに行います（ログアウト時はハッシュ値を削除します）。古いリクエストは拒否し、次の操作前に新しい CSRF トークンを取得します。`installServerAuth` を呼び出す前に、ミドルウェアでハッシュ値がそのブラウザーの現在の記録と一致しない Cookie を無視してください。
+
 サーバーのエントリーポイントでリクエストごとに検証済みのユーザーを取得します。
 
 ```js

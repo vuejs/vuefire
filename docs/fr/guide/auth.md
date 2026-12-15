@@ -117,6 +117,8 @@ export async function signOutWithSession(auth, csrfToken) {
 
 Implémentez `POST /api/session` dans votre application. Vérifiez l’origine de la requête et le jeton CSRF. Pour un jeton d’identité vérifié issu d’une connexion récente, créez un cookie de session avec le SDK Admin et définissez `__session` avec `HttpOnly`, `Secure`, `SameSite=Lax` et `Path=/`. Pour `idToken: null`, faites expirer le même cookie avec `Max-Age=0` en conservant le chemin et le domaine. Ne confirmez le succès qu’après la création ou la suppression du cookie.
 
+Désactivez les deux actions pendant la requête. Pour éviter qu’une réponse tardive ne rétablisse la session, conservez un identifiant opaque du navigateur dans un cookie `HttpOnly` distinct après la déconnexion. Liez le jeton CSRF à cet identifiant et à une version côté serveur. En une seule opération atomique, vérifiez puis incrémentez la version et enregistrez l’empreinte du nouveau cookie `__session` pour cet identifiant et cette version. Effacez l’empreinte à la déconnexion. Refusez les requêtes obsolètes et obtenez un nouveau jeton CSRF avant la prochaine action. Avant `installServerAuth`, le middleware doit ignorer tout cookie dont l’empreinte ne correspond pas à la valeur actuelle pour ce navigateur.
+
 Dans le point d’entrée serveur, récupérez l’utilisateur vérifié pour chaque requête.
 
 ```js

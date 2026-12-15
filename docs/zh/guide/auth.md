@@ -117,6 +117,8 @@ export async function signOutWithSession(auth, csrfToken) {
 
 请在应用中实现 `POST /api/session`，验证请求来源和 CSRF 令牌。对于已验证且来自近期登录的 ID 令牌，使用 Admin SDK 创建会话 Cookie，并为 `__session` 设置 `HttpOnly`、`Secure`、`SameSite=Lax` 和 `Path=/`。收到 `idToken: null` 时，请使用原有路径和域名，设置 `Max-Age=0` 使同一 Cookie 过期。只有在设置或清除 Cookie 后才返回成功。
 
+请求期间禁用这两个操作。为防止延迟响应恢复会话，请在独立的 `HttpOnly` Cookie 中保存不透明的浏览器标识符，退出后仍保留它。将 CSRF 令牌绑定到此标识符和服务器端的版本号。提交时，在同一原子操作中校验并递增版本号，然后按标识符和新版本号保存新 `__session` Cookie 的哈希值（退出时清除该值）。拒绝过期的请求，在下次操作前获取新的 CSRF 令牌。调用 `installServerAuth` 前，中间件必须忽略哈希值与该浏览器当前记录不匹配的 Cookie。
+
 在服务端入口中，为每个请求读取经过验证的用户。
 
 ```js

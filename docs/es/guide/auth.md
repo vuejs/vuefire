@@ -117,6 +117,8 @@ export async function signOutWithSession(auth, csrfToken) {
 
 Implementa `POST /api/session` en tu aplicación. Valida el origen de la solicitud y el token CSRF. Para un token de ID verificado de un inicio de sesión reciente, crea una cookie de sesión con el SDK de Admin y establece `__session` con `HttpOnly`, `Secure`, `SameSite=Lax` y `Path=/`. Para `idToken: null`, haz que caduque la misma cookie con `Max-Age=0`, conservando la ruta y el dominio. Confirma el éxito solo después de establecer o eliminar la cookie.
 
+Desactiva ambas acciones durante la solicitud. Para que una respuesta tardía no restaure la sesión, conserva un identificador opaco del navegador en una cookie `HttpOnly` independiente incluso después de cerrar sesión. Vincula el token CSRF a ese identificador y a una versión del servidor. En una operación atómica, comprueba e incrementa la versión y guarda el hash de la nueva cookie `__session` para ese identificador y esa versión. Elimina el hash al cerrar sesión. Rechaza las solicitudes obsoletas y obtén un token CSRF nuevo antes de la siguiente acción. Antes de llamar a `installServerAuth`, el middleware debe ignorar las cookies cuyo hash no coincida con el registro actual del navegador.
+
 En la entrada del servidor, obtén el usuario verificado para cada solicitud.
 
 ```js
