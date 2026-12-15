@@ -139,19 +139,27 @@ useCollection(queryRef, { ssrKey: 'my-quiz' })
 
 ## Verwendung außerhalb von Komponenten %{#Usage-outside-of-components}%
 
-Wenn du VueFire-Composables außerhalb von Komponenten verwendest, z. B. `useDocument()` in einem [Pinia](https://pinia.vuejs.org)-Store, musst du auf dem Server selbst darauf warten, dass die Daten geladen sind. VueFire kann `onServerPrefetch()` dann nicht für dich aufrufen, also musst du das manuell tun. VueFire stellt eine Funktion bereit, die alle ausstehenden Promises der verschiedenen Composables (`useDocument()`, `useDatabaseObject()` usw.) liefert. Du musst sie in **jeder Komponente verwenden, die die Daten nutzt**:
+Wenn ein [Pinia](https://pinia.vuejs.org)-Store die Bindung verwaltet, gib die aktuelle Promise über eine Funktion zurück. So kann jede Komponente, die das Quiz anzeigt, auf denselben Lesevorgang warten. `usePendingPromises()` leert die Liste ausstehender Lesevorgänge des Requests. Eine zweite Komponente könnte dadurch zu früh rendern.
+
+```js
+// stores/quiz.js
+import { defineStore } from 'pinia'
+import { doc } from 'firebase/firestore'
+import { useDocument, useFirestore } from 'vuefire'
+
+export const useQuizStore = defineStore('quiz', () => {
+  const { data: quiz, promise } = useDocument(doc(useFirestore(), 'quizzes', 'first'))
+  return { quiz, waitForQuiz: () => promise.value }
+})
+```
 
 ```vue
 <script setup>
 import { onServerPrefetch } from 'vue'
 import { useQuizStore } from '~/stores/quiz'
-import { usePendingPromises } from 'vuefire'
 
-// dieser Store ruft beim Erstellen intern `useDocument()` auf
 const quizStore = useQuizStore()
-
-// `useDocument()` wurde in `useQuizStore()` aufgerufen, aber diese Komponente weiß nichts davon
-onServerPrefetch(() => usePendingPromises())
+onServerPrefetch(() => quizStore.waitForQuiz())
 </script>
 ```
 
@@ -160,12 +168,8 @@ Empfohlen ist zwar `onServerPrefetch()`, du kannst aber auch [`<Suspense>` verwe
 ```vue
 <script setup>
 import { useQuizStore } from '~/stores/quiz'
-import { usePendingPromises } from 'vuefire'
 
-// dieser Store ruft beim Erstellen intern `useDocument()` auf
 const quizStore = useQuizStore()
-
-// da `useDocument()` aufgerufen wurde
-await usePendingPromises()
+await quizStore.waitForQuiz()
 </script>
 ```

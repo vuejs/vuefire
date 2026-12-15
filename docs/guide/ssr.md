@@ -139,19 +139,27 @@ useCollection(queryRef, { ssrKey: 'my-quiz' })
 
 ## Usage outside of components
 
-If you are using VueFire composables outside of components, e.g. using `useDocument()` within a [Pinia](https://pinia.vuejs.org) store, you need to manually wait for the data to be loaded on the server as VueFire cannot call `onServerPrefetch()` for you and you will have to manually call it yourself. VueFire exposes a function to retrieve all pending promises created by the different composables (`useDocument()`, `useDatabaseObject()`, etc). You will need to use it inside of **any component that uses the data**:
+When a [Pinia](https://pinia.vuejs.org) store owns the binding, expose a function that returns its current promise. Each component that displays the quiz can wait for the same read. `usePendingPromises()` consumes the request’s pending list, so a second component could otherwise render too early.
+
+```js
+// stores/quiz.js
+import { defineStore } from 'pinia'
+import { doc } from 'firebase/firestore'
+import { useDocument, useFirestore } from 'vuefire'
+
+export const useQuizStore = defineStore('quiz', () => {
+  const { data: quiz, promise } = useDocument(doc(useFirestore(), 'quizzes', 'first'))
+  return { quiz, waitForQuiz: () => promise.value }
+})
+```
 
 ```vue
 <script setup>
 import { onServerPrefetch } from 'vue'
 import { useQuizStore } from '~/stores/quiz'
-import { usePendingPromises } from 'vuefire'
 
-// this store internally calls `useDocument()` when created
 const quizStore = useQuizStore()
-
-// `useDocument()` has been called within `useQuizStore()` but this component isn't aware of it
-onServerPrefetch(() => usePendingPromises())
+onServerPrefetch(() => quizStore.waitForQuiz())
 </script>
 ```
 
@@ -160,12 +168,8 @@ While the recommended approach is to use `onServerPrefetch()`, another possibili
 ```vue
 <script setup>
 import { useQuizStore } from '~/stores/quiz'
-import { usePendingPromises } from 'vuefire'
 
-// this store internally calls `useDocument()` when created
 const quizStore = useQuizStore()
-
-// since `useDocument()` has been called
-await usePendingPromises()
+await quizStore.waitForQuiz()
 </script>
 ```

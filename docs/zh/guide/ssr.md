@@ -139,19 +139,27 @@ useCollection(queryRef, { ssrKey: 'my-quiz' })
 
 ## 在组件之外使用 %{#Usage-outside-of-components}%
 
-如果你在组件之外使用 VueFire 的组合式函数，例如在 [Pinia](https://pinia.vuejs.org) store 中使用 `useDocument()`，就需要在服务端手动等待数据加载完成。因为 VueFire 无法替你调用 `onServerPrefetch()`，你必须自己手动调用它。VueFire 提供了一个函数，用于获取由各个组合式函数（`useDocument()`、`useDatabaseObject()` 等）创建的所有未完成的 promise。你需要在**任何使用这些数据的组件**中使用它：
+当绑定由 [Pinia](https://pinia.vuejs.org) store 管理时，暴露一个函数来返回绑定当前的 Promise。这样，每个展示测验的组件就都可以等待同一次读取。`usePendingPromises()` 会清空本次请求的待读取列表，导致第二个组件可能过早渲染。
+
+```js
+// stores/quiz.js
+import { defineStore } from 'pinia'
+import { doc } from 'firebase/firestore'
+import { useDocument, useFirestore } from 'vuefire'
+
+export const useQuizStore = defineStore('quiz', () => {
+  const { data: quiz, promise } = useDocument(doc(useFirestore(), 'quizzes', 'first'))
+  return { quiz, waitForQuiz: () => promise.value }
+})
+```
 
 ```vue
 <script setup>
 import { onServerPrefetch } from 'vue'
 import { useQuizStore } from '~/stores/quiz'
-import { usePendingPromises } from 'vuefire'
 
-// 这个 store 在创建时会在内部调用 `useDocument()`
 const quizStore = useQuizStore()
-
-// `useDocument()` 已在 `useQuizStore()` 中被调用，但这个组件并不知道
-onServerPrefetch(() => usePendingPromises())
+onServerPrefetch(() => quizStore.waitForQuiz())
 </script>
 ```
 
@@ -160,12 +168,8 @@ onServerPrefetch(() => usePendingPromises())
 ```vue
 <script setup>
 import { useQuizStore } from '~/stores/quiz'
-import { usePendingPromises } from 'vuefire'
 
-// 这个 store 在创建时会在内部调用 `useDocument()`
 const quizStore = useQuizStore()
-
-// 因为 `useDocument()` 已经被调用
-await usePendingPromises()
+await quizStore.waitForQuiz()
 </script>
 ```

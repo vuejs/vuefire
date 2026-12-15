@@ -139,19 +139,27 @@ useCollection(queryRef, { ssrKey: 'my-quiz' })
 
 ## コンポーネント外での使用 %{#Usage-outside-of-components}%
 
-[Pinia](https://pinia.vuejs.org) ストア内で `useDocument()` を使うなど、コンポーネントの外で VueFire のコンポーザブルを使う場合は、サーバー上でデータが読み込まれるのを手動で待つ必要があります。VueFire が代わりに `onServerPrefetch()` を呼び出すことはできないため、自分で呼び出さなければなりません。VueFire は、各コンポーザブル（`useDocument()`、`useDatabaseObject()` など）が作成した保留中の Promise をすべて取得する関数を公開しています。これは、**そのデータを使うすべてのコンポーネント**の中で使う必要があります。
+[Pinia](https://pinia.vuejs.org) ストアでバインディングを管理する場合は、現在の Promise を返す関数を公開します。クイズを表示する各コンポーネントで同じ読み取りを待てます。`usePendingPromises()` はリクエストの保留リストを空にするので、2 つ目のコンポーネントが早くレンダリングされる可能性があります。
+
+```js
+// stores/quiz.js
+import { defineStore } from 'pinia'
+import { doc } from 'firebase/firestore'
+import { useDocument, useFirestore } from 'vuefire'
+
+export const useQuizStore = defineStore('quiz', () => {
+  const { data: quiz, promise } = useDocument(doc(useFirestore(), 'quizzes', 'first'))
+  return { quiz, waitForQuiz: () => promise.value }
+})
+```
 
 ```vue
 <script setup>
 import { onServerPrefetch } from 'vue'
 import { useQuizStore } from '~/stores/quiz'
-import { usePendingPromises } from 'vuefire'
 
-// このストアは作成時に内部で `useDocument()` を呼び出す
 const quizStore = useQuizStore()
-
-// `useDocument()` は `useQuizStore()` 内で呼び出されているが、このコンポーネントはそれを認識していない
-onServerPrefetch(() => usePendingPromises())
+onServerPrefetch(() => quizStore.waitForQuiz())
 </script>
 ```
 
@@ -160,12 +168,8 @@ onServerPrefetch(() => usePendingPromises())
 ```vue
 <script setup>
 import { useQuizStore } from '~/stores/quiz'
-import { usePendingPromises } from 'vuefire'
 
-// このストアは作成時に内部で `useDocument()` を呼び出す
 const quizStore = useQuizStore()
-
-// `useDocument()` が呼び出されているため
-await usePendingPromises()
+await quizStore.waitForQuiz()
 </script>
 ```
