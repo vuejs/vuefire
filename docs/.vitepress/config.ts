@@ -252,12 +252,16 @@ function sidebarCookbook(): SidebarGroup {
         text: 'Cookbook Index',
         link: '/cookbook/',
       },
+      { text: 'Local Emulators with Vue', link: '/cookbook/prototyping' },
+      { text: 'Loading and Errors', link: '/cookbook/loading-state' },
+      { text: 'Using Both Databases', link: '/cookbook/rtdb-and-firestore' },
+      { text: 'Vuex', link: '/cookbook/vuex' },
       {
         text: 'Migration from VueFire 2',
         link: '/cookbook/migration-v2-v3',
       },
       {
-        text: 'Binding to existing refs',
+        text: 'Pinia and Existing Refs',
         link: '/cookbook/subscriptions-external',
       },
     ],

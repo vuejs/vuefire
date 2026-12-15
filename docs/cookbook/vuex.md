@@ -1,42 +1,49 @@
-# Usage with Vuex
+# Use VueFire with Vuex
 
-Vuex is supported but due to its nature with mutations, it's a bit more verbose to use than Pinia. It's recommended to use Pinia instead of Vuex if you can, your DX will also improve.
+A VueFire binding can live in a component while a Vuex mutation stores the result. This approach works with Vuex strict mode because the listener updates its own ref and the store changes through a mutation.
 
-You must set the `strict` option to `false` in order to use Vuex with VueFire.
+## Create the store
 
-You can can call `useCollection()` and other composables from VueFire within your components to connect to your store:
+```js
+// src/store.js
+import { createStore } from 'vuex'
 
-```ts
-import { doc } from 'firebase/firestore'
-import { toRef } from 'vue'
+export const store = createStore({
+  strict: true,
+  state: () => ({ todos: [] }),
+  mutations: {
+    replaceTodos(state, todos) {
+      state.todos = todos
+    },
+  },
+})
+```
+
+Install the store with `app.use(store)` before mounting your [Vue app](/guide/getting-started.md#Setup).
+
+## Copy the fields your store needs
+
+```vue
+<script setup>
+import { watchEffect } from 'vue'
 import { useStore } from 'vuex'
-import { useDocument } from 'vuefire'
+import { collection } from 'firebase/firestore'
+import { useCollection, useFirestore } from 'vuefire'
 
 const store = useStore()
-const userDataRef = doc(firestore, 'users', userId)
+const todos = useCollection(collection(useFirestore(), 'todos'))
 
-const user = toRef(store.state, 'user')
-
-useDocument(userDataRef, { target: user })
-```
-
-In this scenario, the Firebase subscription will stop when the component is unmounted. In order to keep the subscription alive after the component gets unmounted, use [an `effectScope()`](https://vuejs.org/api/reactivity-advanced.html#effectscope) within an action:
-
-```ts
-// create and export a detached effect scope next to where you create your store
-export const scope = effectScope(true)
-
-export store = createStore({
-  // ...
+watchEffect(() => {
+  const rows = todos.value.map(({ id, text }) => ({ id, text }))
+  store.commit('replaceTodos', rows)
 })
+</script>
+
+<template>
+  <p>{{ store.state.todos.length }} todos</p>
+</template>
 ```
 
-Then you must call the `useDocument()`, `useCollection()` and other composables from VueFire within that effect scope like this:
+The explicit mapping preserves VueFire's non-enumerable `id`. The subscription stops when this component unmounts. Place the binding in your root component if it should stay active across routes. Clear any user-specific data from the store on sign-out.
 
-```ts
-scope.run(() => {
-  useDocument(userDataRef, { target: user })
-})
-```
-
-The good thing is you can call this **anywhere in your app**, you are not limited to doing this inside `setup()`.
+To save edits, [write to Firebase](/guide/writing-data.md). For Pinia or existing Vue refs, see [binding to a target](./subscriptions-external.md).
