@@ -68,9 +68,9 @@ export function VueFireAppCheck(options: VueFireAppCheckOptions) {
   }
 }
 
-// TODO: remove this as getAppCheck() already kinda does this
 /**
- * To retrieve the current app check
+ * The modular Web SDK exposes initializeAppCheck but no getAppCheck.
+ * Keep the instance for each Firebase app so lookups never initialize it.
  * @internal
  */
 export const AppCheckMap = new WeakMap<FirebaseApp, AppCheck>()
