@@ -14,7 +14,12 @@ import {
 import { createOptionsInstaller } from '../optionsApi'
 import { FirestoreRefOptions } from './bind'
 import { _useFirestoreRef } from './useFirestoreRef'
-import { ResetOption, UnbindWithReset, _FirestoreDataSource } from '../shared'
+import {
+  isDocumentRef,
+  ResetOption,
+  UnbindWithReset,
+  _FirestoreDataSource,
+} from '../shared'
 import { FirebaseApp } from 'firebase/app'
 import { getGlobalScope } from '../globals'
 import { useFirebaseApp } from '../app'
@@ -143,12 +148,13 @@ export const firestorePlugin = function firestorePlugin(
         typeof firestore === 'function' ? firestore.call(this) : firestore
       if (!refs) return
       for (const key in refs) {
-        this[bindName as '$firestoreBind'](
-          key,
-          // @ts-expect-error: FIXME: there is probably a wrong type in global properties
-          refs[key],
-          globalOptions
-        )
+        const source = refs[key]
+        // Resolve the two public overloads without widening their return types.
+        if (isDocumentRef<unknown>(source)) {
+          this[bindName as '$firestoreBind'](key, source, globalOptions)
+        } else {
+          this[bindName as '$firestoreBind'](key, source, globalOptions)
+        }
       }
     },
 
