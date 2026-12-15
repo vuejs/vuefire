@@ -1,4 +1,4 @@
-import { defineComponent } from 'vue'
+import { defineComponent, ref } from 'vue'
 import { mount } from '@vue/test-utils'
 import { describe, expect, it, vi } from 'vitest'
 import {
@@ -59,6 +59,30 @@ describe('RTDB: plugin options', () => {
       await push(items, { text: 'foo' })
       await vm.$databaseBind('itemList', items)
       expect(vm.itemList).toEqual([{ text: 'foo' }])
+    })
+
+    it('keeps a plugin-level list target an array on a denied read', async () => {
+      const target = ref([{ text: 'previous' }])
+      const { vm } = factory({ target })
+      const forbidden = _databaseRef(database, 'forbidden')
+
+      await expect(vm.$databaseBind('item', forbidden)).rejects.toThrow()
+      expect(target.value).toEqual([])
+      expect(vm.item).toBeNull()
+    })
+
+    it('uses the per-binding target instead of the plugin target on a denied read', async () => {
+      const pluginTarget = ref([{ text: 'untouched' }])
+      const { vm } = factory({ target: pluginTarget })
+      const target = ref({ text: 'previous' })
+      const forbidden = _databaseRef(database, 'forbidden')
+
+      await expect(
+        vm.$databaseBind('itemList', forbidden, { target })
+      ).rejects.toThrow()
+      expect(target.value).toBeNull()
+      expect(pluginTarget.value).toEqual([{ text: 'untouched' }])
+      expect(vm.itemList).toEqual([])
     })
 
     it('calls custom serialize function with a ref', async () => {
