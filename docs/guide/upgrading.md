@@ -32,7 +32,7 @@ On Vue 2.7 with SSR or named Firebase apps, call `VueFire(app, { firebaseApp })`
 
 ## Check changes in your components
 
-- **Read access** — When access is denied, lists become empty. Documents, objects, Storage URLs and metadata become `null`. [Handle read failures](/cookbook/loading-state.md) before displaying an empty state.
+- **Read access** — Denied reads clear Firestore collections and `useDatabaseList()` to `[]`. With VueFire 3.3.0, Realtime Database lists bound through the Options API can become `null` instead. On `main` these lists also reset to `[]`. Documents, objects, Storage URLs and metadata become `null`. [Handle read failures](/cookbook/loading-state.md) before displaying an empty state.
 - **Named Firebase apps** — Passing a name to `useFirebaseApp`, `useFirestore`, `useDatabase` or `useFirebaseStorage` selects that exact app, including in components. A missing name throws. Omit the argument for the installed app.
 - **Firestore converters** — VueFire preserves nested class instances and does not traverse references inside them. Return plain objects for fields that contain references you want VueFire to follow.
 - **App Check** — Production builds ignore the debug option. Verify the deployed provider before enforcing App Check.

@@ -32,7 +32,7 @@ Rufe unter Vue 2.7 mit SSR oder benannten Firebase-Apps `VueFire(app, { firebase
 
 ## Änderungen in deinen Komponenten prüfen %{#Check-changes-in-your-components}%
 
-- **Lesezugriff** — Wird der Zugriff verweigert, werden Listen leer. Dokumente, Objekte, Storage-URLs und Metadaten werden zu `null`. [Behandle Lesefehler](/de/cookbook/loading-state.md), bevor du einen leeren Zustand anzeigst.
+- **Lesezugriff** — Bei verweigertem Zugriff werden Firestore-Sammlungen und `useDatabaseList()` auf `[]` zurückgesetzt. In VueFire 3.3.0 können über die Options API gebundene Realtime-Database-Listen stattdessen `null` werden. Auf `main` werden auch diese Listen auf `[]` zurückgesetzt. Dokumente, Objekte, Storage-URLs und Metadaten werden zu `null`. [Behandle Lesefehler](/de/cookbook/loading-state.md), bevor du einen leeren Zustand anzeigst.
 - **Benannte Firebase-Apps** — Übergibst du `useFirebaseApp`, `useFirestore`, `useDatabase` oder `useFirebaseStorage` einen Namen, wird genau diese App ausgewählt, auch in Komponenten. Ein fehlender Name wirft einen Fehler. Lass das Argument weg, um die installierte App zu verwenden.
 - **Firestore-Converter** — VueFire erhält verschachtelte Klasseninstanzen und durchläuft keine Referenzen darin. Gib einfache Objekte für Felder zurück, die Referenzen enthalten, denen VueFire folgen soll.
 - **App Check** — Produktions-Builds ignorieren die Option `debug`. Überprüfe den deployten Anbieter, bevor du App Check erzwingst.
