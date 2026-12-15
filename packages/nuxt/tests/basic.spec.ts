@@ -200,10 +200,13 @@ describe('ssr', async () => {
           : route.abort()
       })
       const errors: string[] = []
+      // Only used to explain failures. Blocked requests also log errors.
+      const consoleErrors: string[] = []
       page.on('pageerror', (error) => errors.push(error.name))
       page.on('console', (message) => {
         if (/hydration.*mismatch/i.test(message.text()))
           errors.push('hydration mismatch')
+        if (message.type() === 'error') consoleErrors.push(message.text())
       })
       const session = (status: number) =>
         page.waitForResponse(
@@ -219,6 +222,16 @@ describe('ssr', async () => {
       const signOut = page.getByRole('button', { name: 'Sign out' })
       const identity = page.locator('[data-uid]')
       await Promise.all([session(204), page.goto(url('/'))])
+      // Verify that hydration restored the Timestamp prototype. Without it, toMillis() throws and the element never
+      // renders, so fail quickly with the page's errors instead of waiting for the test timeout.
+      const timestamp = page.locator('[data-timestamp]')
+      await timestamp.waitFor({ timeout: 10_000 }).catch(() => {
+        throw new Error(
+          'The hydrated Timestamp did not render: ' +
+            JSON.stringify([...errors, ...consoleErrors])
+        )
+      })
+      expect(await timestamp.textContent()).toBe('1234')
       await Promise.all([session(201), signIn.click()])
       await expect.poll(() => identity.textContent()).not.toBe('anon')
       const uid = await identity.textContent()
