@@ -319,6 +319,8 @@ export function useStorageFile(
 
   // unsubscribe from the task
   let unsub = noop
+  // Different references can point to the same bucket and path.
+  const pendingDeletes = new Set<string>()
   // A completed delete must not reset a later upload or a different selection.
   let revision = 0
 
@@ -327,6 +329,13 @@ export function useStorageFile(
     newMetadata?: UploadMetadata
   ) {
     const storageSource = toValue(storageRef)
+    if (storageSource && pendingDeletes.has(storageSource.toString())) {
+      return Promise.reject(
+        new Error(
+          '[VueFire]: Wait for the deletion to finish before uploading.'
+        )
+      )
+    }
     const currentTask = toValue(uploadTask)
 
     // cancel previous task
@@ -380,8 +389,19 @@ export function useStorageFile(
       )
     }
 
+    const key = storageSource.toString()
+    if (pendingDeletes.has(key)) {
+      throw new Error(
+        '[VueFire]: Wait for the deletion to finish before deleting again.'
+      )
+    }
     const currentRevision = revision
-    await deleteObject(storageSource)
+    pendingDeletes.add(key)
+    try {
+      await deleteObject(storageSource)
+    } finally {
+      pendingDeletes.delete(key)
+    }
     if (currentRevision !== revision) return
 
     // Supersede pending reads so a late response cannot restore a deleted file.

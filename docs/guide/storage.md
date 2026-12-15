@@ -82,7 +82,7 @@ onMounted(() => checkBanner(promise.value))
 
 ## Deleting a file
 
-Call `deleteObject()` on the same binding you use to upload and display the file. Wait for any active upload to finish first.
+Call `deleteObject()` on the same binding you use to upload and display the file. Wait for any active upload to finish first. While deletion is pending, the binding rejects uploads and additional deletes for the same file. Await `deleteObject()` before uploading a replacement.
 
 ```ts
 import { useFirebaseStorage, useStorageFile } from 'vuefire'

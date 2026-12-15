@@ -193,6 +193,21 @@ describe('Storage', () => {
       expect(binding.uploadProgress.value).toBeNull()
     })
 
+    it('blocks replacement uploads and duplicate deletes until deletion finishes', async () => {
+      const file = storageRef('replace.txt')
+      await uploadString(file, 'old', 'raw')
+      const binding = bind(file)
+      const deletion = binding.deleteObject()
+      const data = new Uint8Array([1, 2])
+      await Promise.all([
+        expect(binding.upload(data)).rejects.toThrow('Wait for the deletion'),
+        expect(binding.deleteObject()).rejects.toThrow('Wait for the deletion'),
+        deletion,
+      ])
+      await binding.upload(data)
+      expect(binding.metadata.value?.size).toBe(2)
+    })
+
     it('keeps the current values when deletion fails', async () => {
       const file = storageRef('already-deleted.txt')
       await uploadString(file, 'keep', 'raw')
@@ -207,6 +222,8 @@ describe('Storage', () => {
       })
       expect(binding.url.value).toBe(url)
       expect(binding.metadata.value).toBe(metadata)
+      await binding.upload(new Uint8Array([1]))
+      expect(binding.metadata.value?.size).toBe(1)
     })
 
     it('removes deleted URLs and metadata from the SSR payload', async () => {
