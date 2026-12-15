@@ -79,7 +79,6 @@ export function databasePlugin(
     userOptions?: _DatabaseRefOptions
   ) {
     const options = Object.assign({}, globalOptions, userOptions)
-    const target = toRef(this.$data as any, key)
     if (!databaseUnbinds.has(this)) {
       databaseUnbinds.set(this, {})
     }
@@ -104,9 +103,13 @@ export function databasePlugin(
       effectScope()
     )!
 
+    // Use the same target for binding and for resetting after a denied read.
+    options.target ??= toRef(this.$data as any, key)
+    const isList = Array.isArray(options.target.value)
+
     // add access to global inject
     const { promise, stop: _unbind } = app.runWithContext(
-      () => scope.run(() => _useDatabaseRef(source, { target, ...options }))!
+      () => scope.run(() => _useDatabaseRef(source, options, isList))!
     )
 
     // override the unbind to also free th variables created

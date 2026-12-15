@@ -1,4 +1,6 @@
-import MyModule from '../../../src/module'
+// Exercise the package built before the integration tests. Loading the source
+// through Nuxt as well as Vitest gives V8 two different maps for the same file.
+import MyModule from '../../../dist/module.mjs'
 
 export default defineNuxtConfig({
   modules: [

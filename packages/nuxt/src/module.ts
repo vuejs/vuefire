@@ -156,7 +156,7 @@ export default defineNuxtModule<VueFireNuxtModuleOptions>({
           addPlugin(resolve(runtimeDir, 'app-check/plugin.server'))
         } else if (nuxt.options.ssr && !emulatorsConfig) {
           logger.warn(
-            'You activated both SSR and app-check but you are not providing a service account for the admin SDK. See https://vuefire.vuejs.org/nuxt/getting-started.html#configuring-the-admin-sdk.'
+            'You activated both SSR and app-check but you are not providing a service account for the admin SDK. See https://vuefire.vuejs.org/nuxt/getting-started.html#Configuring-the-Admin-SDK.'
           )
         }
       }
@@ -176,7 +176,7 @@ export default defineNuxtModule<VueFireNuxtModuleOptions>({
     if (options.auth.enabled) {
       if (nuxt.options.ssr && !hasServiceAccount && !emulatorsConfig) {
         logger.warn(
-          'You activated both SSR and auth but you are not providing a service account for the admin SDK. See https://vuefire.vuejs.org/nuxt/getting-started.html#configuring-the-admin-sdk.'
+          'You activated both SSR and auth but you are not providing a service account for the admin SDK. See https://vuefire.vuejs.org/nuxt/getting-started.html#Configuring-the-Admin-SDK.'
         )
       }
 
@@ -289,10 +289,11 @@ export default defineNuxtModule<VueFireNuxtModuleOptions>({
         addPlugin(resolve(runtimeDir, 'admin/plugin.server'))
 
         // We need the projectId to be explicitly set for the admin SDK to work
+        // The admin plugin reads its options from the runtime config, which was filled in before emulators were detected
         if (emulatorsConfig) {
-          options.admin ??= {}
-          options.admin.options ??= {}
-          options.admin.options.projectId ??= options.config.projectId
+          const admin = (nuxt.options.runtimeConfig.vuefire.admin ??= {})
+          admin.options ??= {}
+          admin.options.projectId ??= options.config.projectId
         }
       }
     }

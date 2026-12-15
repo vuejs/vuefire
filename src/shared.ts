@@ -339,7 +339,7 @@ export function checkWrittenTarget(
 ): boolean {
   if (Object.getOwnPropertyDescriptor(data, 'data')?.get?.() === data) {
     console.warn(`[VueFire] the passed "options.target" is already the returned value of "${fnName}". If you want to subscribe to a different data source, pass a reactive variable to "${fnName}" instead:
-https://vuefire.vuejs.org/guide/realtime-data.html#declarative-realtime-data
+https://vuefire.vuejs.org/guide/realtime-data.html#Declarative-realtime-data
 This will FAIL in production.`)
     return true
   }
