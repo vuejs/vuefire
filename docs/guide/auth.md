@@ -82,9 +82,11 @@ In the browser, keep `VueFireAuth()` to track sign-in. Passing `app` to a guard 
 
 The popup example above handles browser-only sign-in. For SSR, replace its sign-in and sign-out calls with the functions below and pass a CSRF token from your server. Keep the browser signed in after the cookie exchange so `VueFireAuth()` and the client guard can still see the user. Await both steps before navigating. If either fails, report the error and allow a retry. If cookie creation fails after the popup succeeds, offer a separate retry button that calls `signInWithSession` again with the current user. The toggle would sign that user out.
 
+If the server requires a more recent sign-in, offer a button that calls `signInWithSession(auth, csrfToken, true)`. Refreshing an ID token alone does not change `auth_time`.
+
 ```js
 // client/session.js
-import { GoogleAuthProvider, signInWithPopup, signOut } from 'firebase/auth'
+import { GoogleAuthProvider, reauthenticateWithPopup, signInWithPopup, signOut } from 'firebase/auth'
 
 async function updateCookie(idToken, csrfToken) {
   const response = await fetch('/api/session', {
@@ -96,9 +98,15 @@ async function updateCookie(idToken, csrfToken) {
   if (!response.ok) throw new Error('Could not update the server session')
 }
 
-export async function signInWithSession(auth, csrfToken) {
-  const user = auth.currentUser ?? (await signInWithPopup(auth, new GoogleAuthProvider())).user
-  await updateCookie(await user.getIdToken(), csrfToken)
+export async function signInWithSession(auth, csrfToken, reauthenticate = false) {
+  const provider = new GoogleAuthProvider()
+  let user = auth.currentUser
+  if (!user) {
+    user = (await signInWithPopup(auth, provider)).user
+  } else if (reauthenticate) {
+    await reauthenticateWithPopup(user, provider)
+  }
+  await updateCookie(await user.getIdToken(reauthenticate), csrfToken)
 }
 
 export async function signOutWithSession(auth, csrfToken) {

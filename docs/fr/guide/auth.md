@@ -82,9 +82,11 @@ Dans le navigateur, gardez `VueFireAuth()` pour suivre la connexion. Passer `app
 
 L’exemple de fenêtre contextuelle ci-dessus concerne uniquement le navigateur. En SSR, remplacez les appels de connexion et de déconnexion par les fonctions suivantes et passez un jeton CSRF fourni par votre serveur. Gardez la session du navigateur ouverte après l’échange du cookie pour que `VueFireAuth()` et la garde côté client reconnaissent l’utilisateur. Attendez la fin des deux étapes avant de naviguer. En cas d’échec, affichez une erreur et proposez de réessayer. Si la création du cookie échoue après la connexion, proposez un bouton distinct qui rappelle `signInWithSession` avec l’utilisateur actuel. Le bouton à bascule le déconnecterait.
 
+Si le serveur exige une connexion plus récente, proposez un bouton qui appelle `signInWithSession(auth, csrfToken, true)`. Le renouvellement du jeton d’identité seul ne change pas `auth_time`.
+
 ```js
 // client/session.js
-import { GoogleAuthProvider, signInWithPopup, signOut } from 'firebase/auth'
+import { GoogleAuthProvider, reauthenticateWithPopup, signInWithPopup, signOut } from 'firebase/auth'
 
 async function updateCookie(idToken, csrfToken) {
   const response = await fetch('/api/session', {
@@ -96,9 +98,15 @@ async function updateCookie(idToken, csrfToken) {
   if (!response.ok) throw new Error('Could not update the server session')
 }
 
-export async function signInWithSession(auth, csrfToken) {
-  const user = auth.currentUser ?? (await signInWithPopup(auth, new GoogleAuthProvider())).user
-  await updateCookie(await user.getIdToken(), csrfToken)
+export async function signInWithSession(auth, csrfToken, reauthenticate = false) {
+  const provider = new GoogleAuthProvider()
+  let user = auth.currentUser
+  if (!user) {
+    user = (await signInWithPopup(auth, provider)).user
+  } else if (reauthenticate) {
+    await reauthenticateWithPopup(user, provider)
+  }
+  await updateCookie(await user.getIdToken(reauthenticate), csrfToken)
 }
 
 export async function signOutWithSession(auth, csrfToken) {

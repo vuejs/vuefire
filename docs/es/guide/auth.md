@@ -82,9 +82,11 @@ En el navegador, conserva `VueFireAuth()` para seguir la sesión. Pasar `app` al
 
 El ejemplo anterior con ventana emergente solo gestiona la sesión del navegador. Para SSR, sustituye las llamadas de inicio y cierre de sesión por las siguientes funciones y pasa un token CSRF de tu servidor. Mantén la sesión del navegador abierta después del intercambio de la cookie para que `VueFireAuth()` y el guard del cliente reconozcan al usuario. Espera a que terminen ambos pasos antes de navegar. Si falla alguno, muestra el error y permite reintentarlo. Si falla la creación de la cookie tras iniciar sesión, ofrece un botón aparte que vuelva a llamar a `signInWithSession` con el usuario actual. El botón anterior cerraría la sesión.
 
+Si el servidor exige un inicio de sesión más reciente, ofrece un botón que llame a `signInWithSession(auth, csrfToken, true)`. Renovar el token de ID por sí solo no cambia `auth_time`.
+
 ```js
 // client/session.js
-import { GoogleAuthProvider, signInWithPopup, signOut } from 'firebase/auth'
+import { GoogleAuthProvider, reauthenticateWithPopup, signInWithPopup, signOut } from 'firebase/auth'
 
 async function updateCookie(idToken, csrfToken) {
   const response = await fetch('/api/session', {
@@ -96,9 +98,15 @@ async function updateCookie(idToken, csrfToken) {
   if (!response.ok) throw new Error('Could not update the server session')
 }
 
-export async function signInWithSession(auth, csrfToken) {
-  const user = auth.currentUser ?? (await signInWithPopup(auth, new GoogleAuthProvider())).user
-  await updateCookie(await user.getIdToken(), csrfToken)
+export async function signInWithSession(auth, csrfToken, reauthenticate = false) {
+  const provider = new GoogleAuthProvider()
+  let user = auth.currentUser
+  if (!user) {
+    user = (await signInWithPopup(auth, provider)).user
+  } else if (reauthenticate) {
+    await reauthenticateWithPopup(user, provider)
+  }
+  await updateCookie(await user.getIdToken(reauthenticate), csrfToken)
 }
 
 export async function signOutWithSession(auth, csrfToken) {

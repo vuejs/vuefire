@@ -82,9 +82,11 @@ async function toggleSession() {
 
 上のポップアップの例はブラウザーだけで認証する場合のものです。SSR ではサインインとサインアウトの呼び出しを以下の関数に置き換え、サーバーが発行した CSRF トークンを渡します。Cookie への交換後も `VueFireAuth()` とクライアント側のガードがユーザーを識別できるよう、ブラウザーのサインイン状態を維持します。両方の処理が完了してから移動し、失敗した場合はエラーを表示して再試行できるようにします。 ポップアップでのサインイン後に Cookie の作成に失敗した場合は、現在のユーザーで `signInWithSession` を再実行する専用の再試行ボタンを用意します。元の切り替えボタンを押すとサインアウトしてしまいます。
 
+サーバーが直近のログインを要求した場合は、`signInWithSession(auth, csrfToken, true)` を呼び出すボタンを用意します。ID トークンを更新するだけでは `auth_time` は変わりません。
+
 ```js
 // client/session.js
-import { GoogleAuthProvider, signInWithPopup, signOut } from 'firebase/auth'
+import { GoogleAuthProvider, reauthenticateWithPopup, signInWithPopup, signOut } from 'firebase/auth'
 
 async function updateCookie(idToken, csrfToken) {
   const response = await fetch('/api/session', {
@@ -96,9 +98,15 @@ async function updateCookie(idToken, csrfToken) {
   if (!response.ok) throw new Error('Could not update the server session')
 }
 
-export async function signInWithSession(auth, csrfToken) {
-  const user = auth.currentUser ?? (await signInWithPopup(auth, new GoogleAuthProvider())).user
-  await updateCookie(await user.getIdToken(), csrfToken)
+export async function signInWithSession(auth, csrfToken, reauthenticate = false) {
+  const provider = new GoogleAuthProvider()
+  let user = auth.currentUser
+  if (!user) {
+    user = (await signInWithPopup(auth, provider)).user
+  } else if (reauthenticate) {
+    await reauthenticateWithPopup(user, provider)
+  }
+  await updateCookie(await user.getIdToken(reauthenticate), csrfToken)
 }
 
 export async function signOutWithSession(auth, csrfToken) {

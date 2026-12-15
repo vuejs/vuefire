@@ -82,9 +82,11 @@ async function toggleSession() {
 
 上面的弹窗示例只处理浏览器登录。使用 SSR 时，请改用下面的函数登录和退出，并传入服务端提供的 CSRF 令牌。换取 Cookie 后请保留浏览器登录状态，以便 `VueFireAuth()` 和客户端守卫识别用户。两个步骤均成功后再导航。若有失败，请显示错误并允许重试。 如果弹窗登录成功后创建 Cookie 失败，请提供单独的重试按钮，用当前用户再次调用 `signInWithSession`。此时点击原来的切换按钮会退出登录。
 
+如果服务器要求用户最近曾登录，请提供一个调用 `signInWithSession(auth, csrfToken, true)` 的按钮。仅刷新 ID 令牌不会改变 `auth_time`。
+
 ```js
 // client/session.js
-import { GoogleAuthProvider, signInWithPopup, signOut } from 'firebase/auth'
+import { GoogleAuthProvider, reauthenticateWithPopup, signInWithPopup, signOut } from 'firebase/auth'
 
 async function updateCookie(idToken, csrfToken) {
   const response = await fetch('/api/session', {
@@ -96,9 +98,15 @@ async function updateCookie(idToken, csrfToken) {
   if (!response.ok) throw new Error('Could not update the server session')
 }
 
-export async function signInWithSession(auth, csrfToken) {
-  const user = auth.currentUser ?? (await signInWithPopup(auth, new GoogleAuthProvider())).user
-  await updateCookie(await user.getIdToken(), csrfToken)
+export async function signInWithSession(auth, csrfToken, reauthenticate = false) {
+  const provider = new GoogleAuthProvider()
+  let user = auth.currentUser
+  if (!user) {
+    user = (await signInWithPopup(auth, provider)).user
+  } else if (reauthenticate) {
+    await reauthenticateWithPopup(user, provider)
+  }
+  await updateCookie(await user.getIdToken(reauthenticate), csrfToken)
 }
 
 export async function signOutWithSession(auth, csrfToken) {
