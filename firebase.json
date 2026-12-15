@@ -12,8 +12,8 @@
     "public": "docs/.vitepress/dist",
     "redirects": [
       {
-        "regex": "^/(?:de|fr|zh|ja|es)/api/(?P<path>.*)$",
-        "destination": "/api/:path",
+        "regex": "^/(de|fr|zh|ja|es)/(api/.*)$",
+        "destination": "/:2",
         "type": 301
       }
     ]
