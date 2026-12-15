@@ -24,7 +24,7 @@ Official Firebase bindings for Vue.js. Bind a Firestore collection or a Realtime
 npm install firebase vuefire
 ```
 
-**[Nuxt](https://vuefire.vuejs.org/nuxt/getting-started.html)** — Use Nuxt 3 or 4 with Node.js 22 or newer. Add `nuxt-vuefire` to `modules` in `nuxt.config.ts` and set `vuefire.config` to your Firebase web app configuration. The module registers the plugin for you. See the [Nuxt guide](https://vuefire.vuejs.org/nuxt/getting-started.html#Installation) for runtime requirements and SSR dependencies.
+**[Nuxt](https://vuefire.vuejs.org/nuxt/getting-started.html)** — Use Nuxt 3.6.2 or newer (including Nuxt 4) and Node.js 22 or newer. Add `nuxt-vuefire` to `modules` in `nuxt.config.ts` and set `vuefire.config` to your Firebase web app configuration. The module registers the plugin for you. See the [Nuxt guide](https://vuefire.vuejs.org/nuxt/getting-started.html#Installation) for runtime requirements and SSR dependencies.
 
 ```sh
 npm install firebase vuefire nuxt-vuefire
