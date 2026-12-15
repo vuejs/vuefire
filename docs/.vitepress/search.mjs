@@ -3,16 +3,18 @@
 export function tokenize(text) {
   // Keep MiniSearch's default word boundaries for Latin text and API names.
   const words = text.split(/[\n\r\p{Z}\p{P}]+/u)
-  const cjk = /[\p{Script=Han}\p{Script=Hiragana}\p{Script=Katakana}]/u
-  if (!cjk.test(text) || !Intl.Segmenter) return words
+  const cjk = /([\p{Script=Han}\p{Script=Hiragana}\p{Script=Katakana}ー]+)/u
+  if (!cjk.test(text)) return words
 
-  const japanese = /[\p{Script=Hiragana}\p{Script=Katakana}]/u.test(text)
-  const segmenter = new Intl.Segmenter(japanese ? 'ja' : 'zh', {
-    granularity: 'word',
-  })
+  // Keep whole phrases and index overlapping character pairs so words
+  // inside unspaced text match even on browsers without Intl.Segmenter.
   return words.flatMap((word) =>
-    cjk.test(word)
-      ? Array.from(segmenter.segment(word), (part) => part.segment)
-      : word
+    word.split(cjk).flatMap((part) => {
+      if (!part) return []
+      if (!cjk.test(part)) return part
+      const chars = Array.from(part)
+      if (chars.length <= 2) return part
+      return [part, ...chars.slice(1).map((char, i) => chars[i] + char)]
+    })
   )
 }

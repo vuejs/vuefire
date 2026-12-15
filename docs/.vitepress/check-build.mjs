@@ -169,18 +169,28 @@ for (const locale of ['root', ...Object.keys(languages)]) {
     },
   })
   const prefix = locale === 'root' ? '' : locale + '/'
-  function checkResult(query, page) {
+  function checkResult(query, page, anchor = '') {
     const path = prefix + page
+    const target = '/' + path + '#'
     const result = search
       .search(query)
       .slice(0, 16)
-      .find(({ id }) => id.startsWith('/' + path + '#'))
+      .find(({ id }) =>
+        anchor ? id === target + anchor : id.startsWith(target)
+      )
     assert.ok(result, `Searching for ${query} should find ${path}`)
     assert.ok(headings(read(path)).includes(result.id.split('#')[1]), result.id)
   }
   checkResult('nuxt', 'nuxt/getting-started.html')
   if (locale === 'zh') checkResult('重定向', 'nuxt/auth.html')
-  if (locale === 'ja') checkResult('認証', 'nuxt/auth.html')
+  if (locale === 'ja') {
+    checkResult('認証', 'nuxt/auth.html')
+    checkResult(
+      'ユーザーの読み込みを待つ',
+      'guide/auth.html',
+      'Wait-for-the-user-to-be-loaded'
+    )
+  }
 }
 
 for (const path of [
