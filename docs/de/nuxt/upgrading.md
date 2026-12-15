@@ -4,6 +4,10 @@ description: Aktualisiere auf nuxt-vuefire 1.2 mit VueFire 3.3 und prüfe Node.j
 
 # Upgrade auf Nuxt VueFire 1.2
 
+Prüfe beim Upgrade von `nuxt-vuefire@1.2.0` deine Nuxt-Version. Diese Version gab Nuxt 3.1 als Mindestversion an. Neuere Releases setzen **Nuxt 3.6.2 oder neuer** voraus und unterstützen auch Nuxt 4.
+
+Fehlen VueFire-Composables, suche in der Ausgabe nach "Module `vuefire` is disabled". Ältere Nuxt-Versionen deaktivieren das Modul und geben eine Warnung aus. Dadurch fehlen die Composables in `#imports`, sodass der Build beispielsweise bei `import { useCurrentUser } from '#imports'` fehlschlagen kann.
+
 Prüfe deine App in der Entwicklung und in Produktion. Wenn du Firestore verwendest, lade eine serverseitig gerenderte Seite neu und prüfe, ob Timestamps nach der [Hydration](./ssr.md#What-runs-where) noch ihre Methoden haben.
 
 Aktualisiere `nuxt-vuefire` und `vuefire` gemeinsam. Das Modul 1.2 setzt Node.js 22 oder neuer und ein stabiles VueFire-Release ab 3.3.0 voraus. Prüfe die [Installationsvoraussetzungen](./getting-started.md#Installation) für deine lokalen, CI- und Deployment-Laufzeitumgebungen.

@@ -10,7 +10,9 @@ Vous découvrez Firebase ? [Essayez les émulateurs](./emulators.md) avec un p
 
 ## Installation %{#Installation}%
 
-Utilisez une version récente de **Nuxt 3 ou Nuxt 4** avec **Node.js 22 ou plus récent**. Vérifiez aussi la version de Node.js requise par votre version de Nuxt.
+Nuxt VueFire nécessite **Nuxt 3.6.2 ou une version ultérieure** (y compris Nuxt 4) et **Node.js 22 ou une version ultérieure**. Vérifiez aussi la version de Node.js requise par votre version de Nuxt.
+
+Les versions antérieures de Nuxt désactivent le module et affichent un avertissement de compatibilité. Les composables comme `useCurrentUser()` ne sont alors plus importés automatiquement. Un import explicite depuis `#imports` peut faire échouer la compilation.
 
 Installez le module avec VueFire et le SDK JS de Firebase dans votre projet Nuxt.
 

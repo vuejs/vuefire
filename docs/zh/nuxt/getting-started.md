@@ -10,7 +10,9 @@ Nuxt 模块会初始化 Firebase、注册 VueFire，并自动导入 VueFire 的�
 
 ## 安装 %{#Installation}%
 
-请使用 **Nuxt 3 或 Nuxt 4** 的当前版本，以及 **Node.js 22 或更高版本**。同时也请查看你所用 Nuxt 版本对 Node.js 的要求。
+Nuxt VueFire 需要 **Nuxt 3.6.2 或更高版本**（包括 Nuxt 4）和 **Node.js 22 或更高版本**。请同时检查所用 Nuxt 版本对 Node.js 的要求。
+
+较旧的 Nuxt 版本会禁用该模块并显示兼容性警告。此时，`useCurrentUser()` 等组合式函数不会自动导入，从 `#imports` 显式导入它们可能导致构建失败。
 
 在你的 Nuxt 项目中安装该模块，以及 VueFire 和 Firebase JS SDK。
 

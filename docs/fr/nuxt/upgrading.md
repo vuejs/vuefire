@@ -4,6 +4,10 @@ description: Passez à nuxt-vuefire 1.2 avec VueFire 3.3 et vérifiez la version
 
 # Passer à Nuxt VueFire 1.2
 
+Si vous utilisez `nuxt-vuefire@1.2.0`, vérifiez votre version de Nuxt avant la mise à niveau. Ce module indiquait Nuxt 3.1 comme version minimale. Les versions suivantes nécessitent **Nuxt 3.6.2 ou une version ultérieure**, y compris Nuxt 4.
+
+Si des composables VueFire sont introuvables, recherchez "Module `vuefire` is disabled" dans les journaux. Les versions antérieures de Nuxt désactivent le module et affichent un avertissement. Le module ne peut donc pas enregistrer ses composables et un import explicite comme `import { useCurrentUser } from '#imports'` peut faire échouer la compilation.
+
 Vérifiez votre application en développement et en production. Si vous utilisez Firestore, rechargez une page rendue côté serveur et vérifiez que les timestamps ont toujours leurs méthodes après l’[hydratation](./ssr.md#What-runs-where).
 
 Mettez à jour `nuxt-vuefire` et `vuefire` ensemble. Le module 1.2 nécessite Node.js 22 ou plus récent, ainsi qu’une version stable de VueFire à partir de la 3.3.0. Vérifiez les [prérequis d’installation](./getting-started.md#Installation) pour vos environnements d’exécution en local, en CI et en déploiement.
