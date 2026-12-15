@@ -98,11 +98,12 @@ function bindFileUrl(
     )
   }
 
-  function clear(source: StorageReference) {
-    // Discard earlier SSR reads before a synchronous watcher can stop the binding.
-    removePendingPromise('denied')
+  function clear(source: StorageReference, clearBinding = true) {
     const target = getInitialValueTarget(source, undefined, firebaseApp, vueApp)
     if (target) delete target.initialState[target.key]
+    if (!clearBinding) return
+    // Discard earlier SSR reads before a synchronous watcher can stop the binding.
+    removePendingPromise('denied')
     valueSource = undefined
     url.value = null
   }
@@ -209,8 +210,7 @@ function bindFileMetadata(
     )
   }
 
-  function clear(source: StorageReference) {
-    removePendingPromise('denied')
+  function clear(source: StorageReference, clearBinding = true) {
     const target = getInitialValueTarget(
       source,
       'm ' + source.toString(),
@@ -218,6 +218,8 @@ function bindFileMetadata(
       vueApp
     )
     if (target) delete target.initialState[target.key]
+    if (!clearBinding) return
+    removePendingPromise('denied')
     valueSource = undefined
     metadata.value = null
   }
@@ -400,7 +402,13 @@ export function useStorageFile(
       pendingDeletes.delete(key)
     }
     // A queued watcher may still belong to a change made before deletion.
-    if (disposed || toValue(storageRef)?.toString() !== key) return
+    const current = !disposed && toValue(storageRef)?.toString() === key
+    if (!current) {
+      // Only evict the deleted file from SSR. The live reads belong to another file.
+      clearUrl(storageSource, false)
+      clearMetadata(storageSource, false)
+      return
+    }
 
     // Supersede pending reads so a late response cannot restore a deleted file.
     urlRequest.value = Promise.resolve(null)
