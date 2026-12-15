@@ -67,3 +67,5 @@ const converter = {
 const source = collection(useFirestore(), 'todos').withConverter(converter)
 const todos = useCollection(source)
 ```
+
+L’écouteur de la collection ignore les modifications qui touchent uniquement les métadonnées. Même après la confirmation d’une écriture locale par le serveur, `$meta.hasPendingWrites` peut rester à `true` jusqu’à la prochaine modification des données du document.

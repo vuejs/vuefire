@@ -67,3 +67,5 @@ const converter = {
 const source = collection(useFirestore(), 'todos').withConverter(converter)
 const todos = useCollection(source)
 ```
+
+Der Listener der Sammlung überspringt Änderungen, die nur Metadaten betreffen. Auch nachdem der Server einen lokalen Schreibvorgang bestätigt hat, kann `$meta.hasPendingWrites` bis zur nächsten Änderung der Dokumentdaten auf `true` bleiben.

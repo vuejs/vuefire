@@ -67,3 +67,5 @@ const converter = {
 const source = collection(useFirestore(), 'todos').withConverter(converter)
 const todos = useCollection(source)
 ```
+
+コレクションのリスナーはメタデータだけの変更を通知しません。サーバーがローカルの書き込みを確認した後も、ドキュメントのデータが次に変わるまで `$meta.hasPendingWrites` が `true` のままになることがあります。

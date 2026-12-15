@@ -67,3 +67,5 @@ const converter = {
 const source = collection(useFirestore(), 'todos').withConverter(converter)
 const todos = useCollection(source)
 ```
+
+El listener de la colección omite los cambios que solo afectan a los metadatos. Cuando el servidor confirma una escritura local, `$meta.hasPendingWrites` puede seguir en `true` hasta que vuelvan a cambiar los datos del documento.

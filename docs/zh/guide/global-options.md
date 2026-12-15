@@ -67,3 +67,5 @@ const converter = {
 const source = collection(useFirestore(), 'todos').withConverter(converter)
 const todos = useCollection(source)
 ```
+
+集合监听器会忽略仅涉及元数据的更改。即使服务器已确认本地写入，`$meta.hasPendingWrites` 也可能一直为 `true`，直到文档数据再次发生变化。
