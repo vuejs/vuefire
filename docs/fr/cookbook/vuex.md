@@ -37,10 +37,16 @@ import { useCollection, useFirestore } from 'vuefire'
 const store = useStore()
 const todos = useCollection(collection(useFirestore(), 'todos'))
 
-watchEffect(() => {
+const stopCopy = watchEffect(() => {
   const rows = todos.value.map(({ id, text }) => ({ id, text }))
   store.commit('replaceTodos', rows)
 })
+
+function clearUserTodos() {
+  stopCopy()
+  todos.stop()
+  store.commit('replaceTodos', [])
+}
 </script>
 
 <template>
@@ -50,6 +56,6 @@ watchEffect(() => {
 
 Le mappage explicite conserve l’`id` non énumérable de VueFire. L’abonnement s’arrête lorsque ce composant est démonté. Placez la liaison dans votre composant racine si elle doit rester active d’une route à l’autre.
 
-Pour les données personnelles, arrêtez la liaison avec `todos.stop()` avant de vider le store à la déconnexion. Sinon, la mise à jour suivante peut y rétablir les données privées. Créez une nouvelle liaison pour le prochain utilisateur.
+Pour les données personnelles, appelez `clearUserTodos()` à la déconnexion et avant de changer de compte. Arrêtez d’abord l’effet de copie pour éviter qu’une mise à jour en attente rétablisse les données de l’utilisateur précédent. Créez une liaison et un effet pour le nouvel utilisateur.
 
 Pour enregistrer des modifications, [écrivez dans Firebase](/fr/guide/writing-data.md). Pour Pinia ou des refs Vue existantes, consultez [la liaison à une cible](./subscriptions-external.md).

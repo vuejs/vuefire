@@ -37,10 +37,16 @@ import { useCollection, useFirestore } from 'vuefire'
 const store = useStore()
 const todos = useCollection(collection(useFirestore(), 'todos'))
 
-watchEffect(() => {
+const stopCopy = watchEffect(() => {
   const rows = todos.value.map(({ id, text }) => ({ id, text }))
   store.commit('replaceTodos', rows)
 })
+
+function clearUserTodos() {
+  stopCopy()
+  todos.stop()
+  store.commit('replaceTodos', [])
+}
 </script>
 
 <template>
@@ -50,6 +56,6 @@ watchEffect(() => {
 
 El mapeo explícito conserva el `id` no enumerable de VueFire. La suscripción se detiene cuando este componente se desmonta. Coloca la vinculación en tu componente raíz si debe seguir activa entre rutas.
 
-Para datos de usuario, detén la vinculación con `todos.stop()` antes de vaciar el store al cerrar sesión. De lo contrario, la próxima actualización podría volver a guardar datos privados. Crea una nueva vinculación para el siguiente usuario.
+Para datos de usuario, llama a `clearUserTodos()` al cerrar sesión y antes de cambiar de cuenta. Detén primero el efecto de copia para que una actualización pendiente no restaure los datos del usuario anterior. Crea una vinculación y un efecto nuevos para el siguiente usuario.
 
 Para guardar las ediciones, [escribe en Firebase](/es/guide/writing-data.md). Para Pinia o refs de Vue existentes, consulta [cómo vincular a un destino](./subscriptions-external.md).

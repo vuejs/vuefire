@@ -37,10 +37,16 @@ import { useCollection, useFirestore } from 'vuefire'
 const store = useStore()
 const todos = useCollection(collection(useFirestore(), 'todos'))
 
-watchEffect(() => {
+const stopCopy = watchEffect(() => {
   const rows = todos.value.map(({ id, text }) => ({ id, text }))
   store.commit('replaceTodos', rows)
 })
+
+function clearUserTodos() {
+  stopCopy()
+  todos.stop()
+  store.commit('replaceTodos', [])
+}
 </script>
 
 <template>
@@ -50,6 +56,6 @@ watchEffect(() => {
 
 明示的にマッピングすることで、VueFire の列挙不可の `id` が保持されます。購読は、このコンポーネントのアンマウント時に停止します。ルートをまたいで有効にしておきたい場合は、バインディングをルートコンポーネントに置いてください。
 
-ユーザー固有のデータを扱う場合は、サインアウト時に `todos.stop()` でバインディングを停止してからストアを空にします。そうしないと、次の更新で個人データがストアに戻る可能性があります。次のユーザーには新しいバインディングを作成してください。
+ユーザー固有のデータを扱う場合は、サインアウト時やアカウントを切り替える前に `clearUserTodos()` を呼び出します。保留中の更新で前のユーザーのデータが復元されないように、まずコピー処理を停止します。次のユーザーには新しいバインディングとエフェクトを作成します。
 
 編集を保存するには、[Firebase に書き込みます](/ja/guide/writing-data.md)。Pinia や既存の Vue の ref については、[ターゲットへのバインド](./subscriptions-external.md)を参照してください。

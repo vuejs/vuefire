@@ -37,10 +37,16 @@ import { useCollection, useFirestore } from 'vuefire'
 const store = useStore()
 const todos = useCollection(collection(useFirestore(), 'todos'))
 
-watchEffect(() => {
+const stopCopy = watchEffect(() => {
   const rows = todos.value.map(({ id, text }) => ({ id, text }))
   store.commit('replaceTodos', rows)
 })
+
+function clearUserTodos() {
+  stopCopy()
+  todos.stop()
+  store.commit('replaceTodos', [])
+}
 </script>
 
 <template>
@@ -50,6 +56,6 @@ watchEffect(() => {
 
 The explicit mapping preserves VueFire's non-enumerable `id`. The subscription stops when this component unmounts. Place the binding in your root component if it should stay active across routes.
 
-For user-specific data, stop the binding with `todos.stop()` before clearing the store on sign-out. Otherwise the next update can put private data back into the store. Create a new binding for the next user.
+For user-specific data, call `clearUserTodos()` on sign-out and before switching accounts. Stop the copy effect first so a queued update cannot restore the previous user’s rows. Create a new binding and effect for the next user.
 
 To save edits, [write to Firebase](/guide/writing-data.md). For Pinia or existing Vue refs, see [binding to a target](./subscriptions-external.md).

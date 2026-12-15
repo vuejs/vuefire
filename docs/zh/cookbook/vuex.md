@@ -37,10 +37,16 @@ import { useCollection, useFirestore } from 'vuefire'
 const store = useStore()
 const todos = useCollection(collection(useFirestore(), 'todos'))
 
-watchEffect(() => {
+const stopCopy = watchEffect(() => {
   const rows = todos.value.map(({ id, text }) => ({ id, text }))
   store.commit('replaceTodos', rows)
 })
+
+function clearUserTodos() {
+  stopCopy()
+  todos.stop()
+  store.commit('replaceTodos', [])
+}
 </script>
 
 <template>
@@ -50,6 +56,6 @@ watchEffect(() => {
 
 显式的映射会保留 VueFire 中不可枚举的 `id`。当这个组件卸载时，订阅就会停止。如果希望绑定在不同路由之间保持活跃，请把它放在根组件中。
 
-对于用户专属数据，退出登录时先调用 `todos.stop()` 停止绑定，再清空 store。否则，下次更新可能会将隐私数据重新写入 store。请为下一位用户创建新的绑定。
+对于用户专属数据，退出登录或切换账号前请调用 `clearUserTodos()`。先停止复制数据的副作用，避免排队中的更新恢复上一位用户的数据。请为下一位用户创建新的绑定和副作用。
 
 如果要保存编辑，请[写入 Firebase](/zh/guide/writing-data.md)。关于 Pinia 或已有的 Vue ref，请参阅[绑定到目标](./subscriptions-external.md)。
