@@ -3,10 +3,10 @@ import type { Nuxt } from '@nuxt/schema'
 import { afterEach, describe, expect, it, vi } from 'vitest'
 import setup from '../src/module'
 
-const log = vi.hoisted(() => vi.fn())
+const warn = vi.hoisted(() => vi.fn())
 vi.mock('consola', () => ({
   consola: {
-    withTag: () => ({ debug: log, warn: log, info: log, error: log }),
+    withTag: () => ({ debug: vi.fn(), warn, info: vi.fn(), error: vi.fn() }),
   },
 }))
 
@@ -104,15 +104,15 @@ describe('module setup', () => {
 
   it('warns when SSR and auth run without Admin credentials', async () => {
     await run({ auth: true })
-    expect(JSON.stringify(log.mock.calls)).toContain(
-      'You activated both SSR and auth'
+    expect(warn).toHaveBeenCalledWith(
+      expect.stringContaining('You activated both SSR and auth')
     )
   })
 
   it('warns that admin options are unused without SSR', async () => {
     await run({ admin: { options: {} } }, { ssr: false })
-    expect(JSON.stringify(log.mock.calls)).toContain(
-      'The \\"admin\\" option is only used during SSR'
+    expect(warn).toHaveBeenCalledWith(
+      expect.stringContaining('The "admin" option is only used during SSR')
     )
   })
 
