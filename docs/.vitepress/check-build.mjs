@@ -96,6 +96,13 @@ assert.equal(
   (xml.match(/hreflang="en"/g) || []).length,
   'Every translated page needs an x-default alternate'
 )
+// Hand-written pages have git dates; generated API pages are not in git.
+for (const [entry, url] of xml.matchAll(/<url><loc>([^<]+)<\/loc>.*?<\/url>/g))
+  assert.equal(
+    entry.includes('<lastmod>'),
+    !url.startsWith(site + 'api/'),
+    'Unexpected <lastmod> on ' + url
+  )
 for (const [, url] of xml.matchAll(/hreflang="x-default" href="([^"]+)"/g))
   assert.ok(
     !localeOf(url.slice(site.length)),

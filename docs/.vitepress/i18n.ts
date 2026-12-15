@@ -21,6 +21,7 @@ export interface Strings {
   pages: Record<PageLink, string>
   theme: {
     editLink: string
+    lastUpdated: string
     footerMessage: string
     footerCopyright: string
     outline: string
@@ -143,6 +144,7 @@ const en: Strings = {
   },
   theme: {
     editLink: 'Suggest changes to this page',
+    lastUpdated: 'Last updated',
     footerMessage: 'Released under the MIT License.',
     footerCopyright:
       'Copyright © 2016-present Eduardo San Martin Morote and VueFire contributors',
@@ -222,6 +224,7 @@ const de: Strings = {
   },
   theme: {
     editLink: 'Änderungen an dieser Seite vorschlagen',
+    lastUpdated: 'Zuletzt aktualisiert',
     footerMessage: 'Veröffentlicht unter der MIT-Lizenz.',
     footerCopyright:
       'Copyright © 2016–heute Eduardo San Martin Morote und VueFire-Mitwirkende',
@@ -300,6 +303,7 @@ const fr: Strings = {
   },
   theme: {
     editLink: 'Suggérer des modifications pour cette page',
+    lastUpdated: 'Dernière mise à jour',
     footerMessage: 'Publié sous licence MIT.',
     footerCopyright:
       'Copyright © 2016-aujourd’hui Eduardo San Martin Morote et les contributeurs de VueFire',
@@ -381,6 +385,7 @@ const zh: Strings = {
   },
   theme: {
     editLink: '为此页面提出修改建议',
+    lastUpdated: '最后更新于',
     footerMessage: '基于 MIT 许可发布。',
     footerCopyright:
       '版权所有 © 2016-至今 Eduardo San Martin Morote 与 VueFire 贡献者',
@@ -462,6 +467,7 @@ const ja: Strings = {
   },
   theme: {
     editLink: 'このページの修正を提案する',
+    lastUpdated: '最終更新日',
     footerMessage: 'MIT ライセンスの下で公開されています。',
     footerCopyright:
       'Copyright © 2016-present Eduardo San Martin Morote と VueFire コントリビューター',
@@ -540,6 +546,7 @@ const es: Strings = {
   },
   theme: {
     editLink: 'Sugerir cambios en esta página',
+    lastUpdated: 'Última actualización',
     footerMessage: 'Publicado bajo la licencia MIT.',
     footerCopyright:
       'Copyright © 2016-presente Eduardo San Martin Morote y colaboradores de VueFire',

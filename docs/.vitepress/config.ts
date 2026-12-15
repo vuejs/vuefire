@@ -56,7 +56,11 @@ export default defineConfig({
   lang: 'en',
   title: headTitle,
   description: headDescription,
+  // Git dates for the sitemap's <lastmod> and the page footer.
+  lastUpdated: true,
   transformPageData(page) {
+    // The API reference is generated on each build, so git has no useful date for it.
+    if (page.relativePath.startsWith('api/')) delete page.lastUpdated
     addPageMetadata(page)
     linkMarkdown(page)
   },
@@ -67,6 +71,9 @@ export default defineConfig({
     transformItems: (items) =>
       items
         .filter(({ url }) => isCurrentPage(url))
+        .map(({ lastmod, ...item }) =>
+          item.url.startsWith('api/') ? item : { ...item, lastmod }
+        )
         .map((item) => {
           // Show the English page to readers of any other language.
           const english = item.links?.find(({ lang }) => lang === 'en')
@@ -259,6 +266,7 @@ function localeThemeConfig(locale: LocaleKey) {
     },
     outline: { level: [2, 3], label: s.theme.outline },
     docFooter: { prev: s.theme.prev, next: s.theme.next },
+    lastUpdated: { text: s.theme.lastUpdated },
     returnToTopLabel: s.theme.returnToTop,
     sidebarMenuLabel: s.theme.sidebarMenu,
     darkModeSwitchLabel: s.theme.darkMode,

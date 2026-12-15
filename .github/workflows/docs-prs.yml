@@ -20,6 +20,9 @@ jobs:
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v3
+        with:
+          # Full history, so each page gets its own last updated date.
+          fetch-depth: 0
       - run: corepack enable
       - name: Install Node.js
         uses: actions/setup-node@v3
