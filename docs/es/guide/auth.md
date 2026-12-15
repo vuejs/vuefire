@@ -88,7 +88,7 @@ Si `__session` caduca mientras la sesión del navegador sigue activa, usa el mis
 
 Si el servidor exige un inicio de sesión más reciente, ofrece un botón que llame a `signInWithSession(auth, csrfToken, true)`. Renovar el token de ID por sí solo no cambia `auth_time`. Firebase usa segundos enteros. Si ambas acciones coinciden en el mismo segundo, mantén la comparación estricta y vuelve a autenticarte en el segundo siguiente.
 
-Usa el mismo bloqueo exclusivo en todas las pestañas hasta que terminen la respuesta de la cookie y la actualización de Auth en el navegador. Una segunda acción falla de inmediato y se puede reintentar. Este ejemplo requiere la API Web Locks en un contexto seguro. Si se agota el tiempo de espera, obtén un token CSRF nuevo antes de reintentar la operación, ya que el servidor podría haber guardado el cambio.
+Usa el mismo bloqueo exclusivo en todas las pestañas hasta que terminen la respuesta de la cookie y la actualización de Auth en el navegador. Una segunda acción falla de inmediato y se puede reintentar. Este ejemplo requiere la API Web Locks y `AbortSignal.timeout()` en un contexto seguro. Si se agota el tiempo de espera, obtén un token CSRF nuevo antes de reintentar la operación, ya que el servidor podría haber guardado el cambio.
 
 ```js
 // client/session.js

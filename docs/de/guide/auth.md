@@ -88,7 +88,7 @@ Wenn `__session` abläuft und der Browser noch angemeldet ist, fordere mit derse
 
 Verlangt der Server eine neuere Anmeldung, biete eine Schaltfläche für `signInWithSession(auth, csrfToken, true)` an. Das Aktualisieren des ID-Tokens allein ändert `auth_time` nicht. Firebase erfasst ganze Sekunden. Fallen An- und Abmeldung in dieselbe Sekunde, behalte den strikten Vergleich bei und wiederhole die Authentifizierung in der nächsten Sekunde.
 
-Verwende in allen Tabs denselben exklusiven Web Lock, bis die Cookie-Antwort und die Änderung in Auth im Browser abgeschlossen sind. Eine zweite Aktion schlägt sofort fehl und kann erneut angeboten werden. Dieses Beispiel benötigt die Web Locks API in einem sicheren Kontext. Hole nach einer Zeitüberschreitung vor dem nächsten Versuch ein neues CSRF-Token. Der Server könnte die Änderung bereits gespeichert haben.
+Verwende in allen Tabs denselben exklusiven Web Lock, bis die Cookie-Antwort und die Änderung in Auth im Browser abgeschlossen sind. Eine zweite Aktion schlägt sofort fehl und kann erneut angeboten werden. Dieses Beispiel benötigt die Web Locks API und `AbortSignal.timeout()` in einem sicheren Kontext. Hole nach einer Zeitüberschreitung vor dem nächsten Versuch ein neues CSRF-Token. Der Server könnte die Änderung bereits gespeichert haben.
 
 ```js
 // client/session.js
