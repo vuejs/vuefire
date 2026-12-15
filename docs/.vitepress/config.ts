@@ -1,7 +1,12 @@
 import { defineConfig, DefaultTheme } from 'vitepress'
 import { version } from '../../package.json'
 import { addPageMetadata, isCurrentPage } from './seo'
-import { captureMarkdown, linkMarkdown, writeMarkdown } from './markdown'
+import {
+  captureMarkdown,
+  linkMarkdown,
+  markdownPreview,
+  writeMarkdown,
+} from './markdown'
 import {
   twitter,
   headTitle,
@@ -42,6 +47,7 @@ export default defineConfig({
     linkMarkdown(page)
   },
   buildEnd: writeMarkdown,
+  vite: { plugins: [markdownPreview] },
   sitemap: {
     hostname: ogUrl,
     transformItems: (items) => items.filter(({ url }) => isCurrentPage(url)),

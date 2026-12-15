@@ -22,7 +22,7 @@ for (const file of readdirSync(dist, { recursive: true })) {
   const path = file.replaceAll('\\', '/')
   if (!path.endsWith('.html') || path === '404.html') continue
 
-  const head = read(path).split('</head>')[0]
+  const [head, body] = read(path).split('</head>')
   const url = site + path.replace(/(^|\/)index\.html$/, '$1')
   const description = head.match(
     /<meta name="description" content="([^"]+)"/
@@ -40,9 +40,13 @@ for (const file of readdirSync(dist, { recursive: true })) {
   assert.ok(schema, path)
   assert.equal(JSON.parse(schema).url, url, path)
 
-  if (head.includes('name="robots" content="noindex"')) continue
+  const archived = head.includes('name="robots" content="noindex"')
+  const hasActions = body.includes('class="markdown-actions"')
+  assert.equal(hasActions, !archived && path !== 'index.html', path)
+  if (archived) continue
   urls.add(url)
   const md = path.replace(/\.html$/, '.md')
+  if (hasActions) assert.ok(body.includes(`href="/${md}"`), path)
   const content = read(md)
   assert.ok(
     head.includes(`rel="alternate" type="text/markdown" href="${site}${md}"`),

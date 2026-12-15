@@ -1,6 +1,6 @@
 import { writeFile } from 'node:fs/promises'
 import { join } from 'node:path'
-import type { MarkdownRenderer, PageData, SiteConfig } from 'vitepress'
+import type { MarkdownRenderer, PageData, Plugin, SiteConfig } from 'vitepress'
 import { version } from '../../package.json'
 import { version as nuxtVersion } from '../../packages/nuxt/package.json'
 import { headDescription, ogUrl } from './meta'
@@ -25,6 +25,7 @@ export function captureMarkdown(md: MarkdownRenderer) {
 export function linkMarkdown(page: PageData) {
   const path = page.relativePath
   if (!isCurrentPage(path)) return
+  page.frontmatter.markdownPath = '/' + path
   const href = new URL(path, ogUrl).href
   page.frontmatter.head.push(
     ['link', { rel: 'alternate', type: 'text/markdown', href }],
@@ -38,6 +39,26 @@ export function linkMarkdown(page: PageData) {
     ]
   )
   summaries.set(path, `- [${page.title}](${href}): ${page.description}`)
+}
+
+// In dev, Vite normally treats .md as a Vue module. Serve only pages already
+// rendered by VitePress, using the same conversion as the production build.
+export const markdownPreview: Plugin = {
+  name: 'vuefire-markdown-preview',
+  apply: 'serve',
+  configureServer(server) {
+    server.middlewares.use((req, res, next) => {
+      if (!req.url?.endsWith('.md?vuefire-markdown')) return next()
+      const path = req.url.slice(1).split('?')[0]
+      const source = sources.get(path)
+      if (!source || !isCurrentPage(path)) {
+        res.statusCode = 404
+        return res.end()
+      }
+      res.setHeader('Content-Type', 'text/markdown; charset=utf-8')
+      res.end(toMarkdown(path, source))
+    })
+  },
 }
 
 // Fragments use VitePress's case-sensitive heading IDs, so link to the HTML
