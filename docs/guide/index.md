@@ -78,6 +78,8 @@ const todos = useCollection(collection(useFirestore(), 'todos'))
 
 </FirebaseExample>
 
-Use `todos` directly in your template. If the source changes, VueFire switches subscriptions for you. It can also follow [nested Firestore references](./realtime-data.md#References-Firestore-only-).
+Use `todos` directly in your template. The examples above subscribe to a fixed database reference. Reassigning a variable that holds that reference won't switch subscriptions.
+
+To switch subscriptions when the source changes, pass a getter, a computed ref or a `shallowRef` to the composable. VueFire can also follow [nested Firestore references](./realtime-data.md#References-Firestore-only-).
 
 [Build your first list with Vue](./getting-started.md) or [set up Nuxt VueFire](/nuxt/getting-started.md).
