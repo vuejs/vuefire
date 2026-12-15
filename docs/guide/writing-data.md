@@ -8,7 +8,9 @@ VueFire keeps a readonly ref in sync with Firebase. Make changes through the Fir
 
 ## Add, update and delete todos
 
-After [registering VueFire](./getting-started.md#Setup), use this component in `src/App.vue`. Choose your database with the buttons above the example. Use an emulator or test project where your app can read and write `todos`. The delete button removes a real record from the selected database.
+After [registering VueFire](./getting-started.md#Setup), follow the [setup instructions for your database](./getting-started.md#Collections-Lists). For Realtime Database, include its `databaseURL` in `src/firebase.js`.
+
+Choose your database with the buttons above the example and use the component in `src/App.vue`. Use an emulator or test project where your app can read and write `todos`. The delete button removes a real record from the selected database.
 
 <FirebaseExample>
 
