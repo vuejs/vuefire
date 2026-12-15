@@ -7,6 +7,7 @@ on:
     branches:
       - main
     paths:
+      - 'firebase.json' # Hosting redirects
       - 'docs/**'
       - 'README.md' # shared example
       - 'src/**' # for api changes
