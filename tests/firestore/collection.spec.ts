@@ -497,27 +497,28 @@ describe('Firestore collections', { retry: process.env.CI ? 3 : 1 }, () => {
     expectType<string>(
       useCollection<unknown>(collection(db, 'todos')).value[0].id
     )
-    useCollection(
-      collection(db, 'todos').withConverter<TodoI, DocumentData>({
-        fromFirestore: (snapshot) => {
-          const data = snapshot.data()
-          return { text: data.text, finished: data.finished }
-        },
-        toFirestore: (todo) => todo,
-      })
-      // @ts-expect-error: no id with custom converter
-    ).value[0].id
+    const typedTodos = collection(db, 'todos').withConverter<
+      TodoI,
+      DocumentData
+    >({
+      fromFirestore: (snapshot) => {
+        const data = snapshot.data()
+        return { text: data.text, finished: data.finished }
+      },
+      toFirestore: (todo) => todo,
+    })
+    // @ts-expect-error: no id with custom converter
+    useCollection(typedTodos).value[0].id
 
     expectTypeOf(useCollection<TodoI>(collection(db, 'todos'))).toMatchTypeOf<
       Ref<TodoI[]>
     >()
 
-    // TODO: can this be improved to not have the generic
     expectTypeOf(
-      useCollection<TodoI>(collection(db, 'todos'), {
+      useCollection(typedTodos, {
         target: ref<TodoI[]>([]),
-      })
-    ).toMatchTypeOf<Ref<TodoI[]>>()
+      }).value
+    ).toEqualTypeOf<TodoI[]>()
 
     expectType<Ref<TodoI[]>>(useCollection<TodoI>(collection(db, 'todos')).data)
     expectType<string>(
