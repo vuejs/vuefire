@@ -47,6 +47,8 @@ function clearUserTodos() {
   todos.stop()
   store.commit('replaceTodos', [])
 }
+
+defineExpose({ clearUserTodos })
 </script>
 
 <template>
@@ -56,6 +58,6 @@ function clearUserTodos() {
 
 El mapeo explícito conserva el `id` no enumerable de VueFire. La suscripción se detiene cuando este componente se desmonta. Coloca la vinculación en tu componente raíz si debe seguir activa entre rutas.
 
-Para datos de usuario, llama a `clearUserTodos()` al cerrar sesión y antes de cambiar de cuenta. Detén primero el efecto de copia para que una actualización pendiente no restaure los datos del usuario anterior. Crea una vinculación y un efecto nuevos para el siguiente usuario.
+Para tareas privadas, usa una colección por usuario como `collection(db, "users", uid, "todos")`. Desde el componente padre, accede al método de limpieza expuesto mediante una referencia de plantilla al componente de vinculación. Para datos de usuario, llama a `clearUserTodos()` al cerrar sesión y antes de cambiar de cuenta. Detén primero el efecto de copia para que una actualización pendiente no restaure los datos del usuario anterior. Desmonta el componente antes de montar una nueva instancia para el siguiente usuario. Cada instancia gestiona una única vinculación y un único efecto de copia.
 
 Para guardar las ediciones, [escribe en Firebase](/es/guide/writing-data.md). Para Pinia o refs de Vue existentes, consulta [cómo vincular a un destino](./subscriptions-external.md).

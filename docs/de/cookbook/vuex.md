@@ -47,6 +47,8 @@ function clearUserTodos() {
   todos.stop()
   store.commit('replaceTodos', [])
 }
+
+defineExpose({ clearUserTodos })
 </script>
 
 <template>
@@ -56,6 +58,6 @@ function clearUserTodos() {
 
 Das explizite Mapping erhält die nicht aufzählbare `id` von VueFire. Das Abonnement endet, wenn diese Komponente ausgehängt wird. Lege die Bindung in deine Root-Komponente, wenn sie über Routen hinweg aktiv bleiben soll.
 
-Rufe bei benutzerspezifischen Daten `clearUserTodos()` beim Abmelden und vor einem Kontowechsel auf. Beende zuerst den Kopiereffekt, damit eine ausstehende Aktualisierung die Daten des vorherigen Benutzers nicht wiederherstellt. Erstelle für den nächsten Benutzer eine neue Bindung und einen neuen Effekt.
+Verwende für private Aufgaben eine Sammlung pro Benutzer wie `collection(db, "users", uid, "todos")`. Greife in der Elternkomponente über eine Template-Ref auf die freigegebene Aufräummethode der Bindungskomponente zu. Rufe bei benutzerspezifischen Daten `clearUserTodos()` beim Abmelden und vor einem Kontowechsel auf. Beende zuerst den Kopiereffekt, damit eine ausstehende Aktualisierung die Daten des vorherigen Benutzers nicht wiederherstellt. Hänge die Komponente aus, bevor du für den nächsten Benutzer eine neue Instanz einhängst. Jede Instanz verwaltet genau eine Bindung und einen Kopiereffekt.
 
 Um Änderungen zu speichern, [schreibst du in Firebase](/de/guide/writing-data.md). Für Pinia oder bestehende Vue-Refs sieh dir das [Binden an ein Ziel](./subscriptions-external.md) an.

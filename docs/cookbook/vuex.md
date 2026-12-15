@@ -47,6 +47,8 @@ function clearUserTodos() {
   todos.stop()
   store.commit('replaceTodos', [])
 }
+
+defineExpose({ clearUserTodos })
 </script>
 
 <template>
@@ -56,6 +58,6 @@ function clearUserTodos() {
 
 The explicit mapping preserves VueFire's non-enumerable `id`. The subscription stops when this component unmounts. Place the binding in your root component if it should stay active across routes.
 
-For user-specific data, call `clearUserTodos()` on sign-out and before switching accounts. Stop the copy effect first so a queued update cannot restore the previous user’s rows. Create a new binding and effect for the next user.
+For private todos, use a per-user collection such as `collection(db, "users", uid, "todos")`. Access the exposed cleanup method from the parent through a template ref on the binding component. For user-specific data, call `clearUserTodos()` on sign-out and before switching accounts. Stop the copy effect first so a queued update cannot restore the previous user’s rows. Unmount the component before mounting a fresh instance for the next user. Each instance must own exactly one binding and copy effect.
 
 To save edits, [write to Firebase](/guide/writing-data.md). For Pinia or existing Vue refs, see [binding to a target](./subscriptions-external.md).

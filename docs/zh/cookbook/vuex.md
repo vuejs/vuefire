@@ -47,6 +47,8 @@ function clearUserTodos() {
   todos.stop()
   store.commit('replaceTodos', [])
 }
+
+defineExpose({ clearUserTodos })
 </script>
 
 <template>
@@ -56,6 +58,6 @@ function clearUserTodos() {
 
 显式的映射会保留 VueFire 中不可枚举的 `id`。当这个组件卸载时，订阅就会停止。如果希望绑定在不同路由之间保持活跃，请把它放在根组件中。
 
-对于用户专属数据，退出登录或切换账号前请调用 `clearUserTodos()`。先停止复制数据的副作用，避免排队中的更新恢复上一位用户的数据。请为下一位用户创建新的绑定和副作用。
+对于私有待办事项，请为每个用户使用独立集合，例如 `collection(db, "users", uid, "todos")`。父组件可通过绑定组件的模板引用访问暴露的清理方法。 对于用户专属数据，退出登录或切换账号前请调用 `clearUserTodos()`。先停止复制数据的副作用，避免排队中的更新恢复上一位用户的数据。请先卸载当前组件，再为下一位用户挂载新实例。每个实例只管理一个绑定和一个复制副作用。
 
 如果要保存编辑，请[写入 Firebase](/zh/guide/writing-data.md)。关于 Pinia 或已有的 Vue ref，请参阅[绑定到目标](./subscriptions-external.md)。

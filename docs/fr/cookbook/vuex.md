@@ -47,6 +47,8 @@ function clearUserTodos() {
   todos.stop()
   store.commit('replaceTodos', [])
 }
+
+defineExpose({ clearUserTodos })
 </script>
 
 <template>
@@ -56,6 +58,6 @@ function clearUserTodos() {
 
 Le mappage explicite conserve l’`id` non énumérable de VueFire. L’abonnement s’arrête lorsque ce composant est démonté. Placez la liaison dans votre composant racine si elle doit rester active d’une route à l’autre.
 
-Pour les données personnelles, appelez `clearUserTodos()` à la déconnexion et avant de changer de compte. Arrêtez d’abord l’effet de copie pour éviter qu’une mise à jour en attente rétablisse les données de l’utilisateur précédent. Créez une liaison et un effet pour le nouvel utilisateur.
+Pour les tâches privées, utilisez une collection par utilisateur comme `collection(db, "users", uid, "todos")`. Dans le parent, accédez à la méthode de nettoyage exposée via une référence de template sur le composant de liaison. Pour les données personnelles, appelez `clearUserTodos()` à la déconnexion et avant de changer de compte. Arrêtez d’abord l’effet de copie pour éviter qu’une mise à jour en attente rétablisse les données de l’utilisateur précédent. Démontez le composant avant de monter une nouvelle instance pour l’utilisateur suivant. Chaque instance gère une seule liaison et un seul effet de copie.
 
 Pour enregistrer des modifications, [écrivez dans Firebase](/fr/guide/writing-data.md). Pour Pinia ou des refs Vue existantes, consultez [la liaison à une cible](./subscriptions-external.md).
