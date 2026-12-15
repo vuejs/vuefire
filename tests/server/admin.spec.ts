@@ -1,7 +1,7 @@
 // @vitest-environment node
 import { fileURLToPath } from 'node:url'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
-import { cert, initializeApp } from 'firebase-admin/app'
+import { applicationDefault, cert, initializeApp } from 'firebase-admin/app'
 import { ensureAdminApp } from '../../src/server/admin'
 
 vi.mock('firebase-admin/app', () => ({
@@ -131,6 +131,35 @@ describe('Admin credentials on managed deployments', () => {
     ensureAdminApp({ projectId: 'target' }, 'test')
     expect(initializeApp).toHaveBeenCalledWith(
       { projectId: 'target', credential: 'default' },
+      'test'
+    )
+  })
+
+  it('rejects inline credentials without a private key', () => {
+    vi.stubEnv('GOOGLE_APPLICATION_CREDENTIALS', '{"client_email":"a@b.c"}')
+    expect(() => ensureAdminApp()).toThrow(safeError)
+    expect(cert).not.toHaveBeenCalled()
+    expect(initializeApp).not.toHaveBeenCalled()
+  })
+
+  it('reads a credential file outside managed platforms', () => {
+    vi.stubEnv('FIREBASE_CONFIG', undefined)
+    vi.stubEnv('GOOGLE_APPLICATION_CREDENTIALS', '/secrets/account.json')
+    ensureAdminApp({ projectId: 'demo' }, 'test')
+    expect(cert).toHaveBeenCalledWith('/secrets/account.json')
+    expect(initializeApp).toHaveBeenCalledWith(
+      { projectId: 'demo', credential: 'explicit' },
+      'test'
+    )
+  })
+
+  it('falls back to application default credentials without any configuration', () => {
+    vi.stubEnv('FIREBASE_CONFIG', undefined)
+    ensureAdminApp({ projectId: 'demo' }, 'test')
+    expect(cert).not.toHaveBeenCalled()
+    expect(applicationDefault).toHaveBeenCalled()
+    expect(initializeApp).toHaveBeenCalledWith(
+      { projectId: 'demo', credential: 'default' },
       'test'
     )
   })
