@@ -176,6 +176,8 @@ If you want to change the data, you should use the Firebase API (e.g. `setDoc()`
 
 ### Options API
 
+With VueFire 3.3.0, the Options API examples below require Vue 3.3 or later. On Vue 2.7 or Vue 3.2, use the [Composition API](#Composition-API) for database bindings.
+
 If you prefer the [Options API](./options-api-realtime-data.md), add the module for your database when you register VueFire.
 
 <FirebaseExample>

@@ -176,6 +176,8 @@ const settings = useDocument(doc(useFirestore(), 'settings', 'some_id'))
 
 ### Options API %{#Options-API}%
 
+VueFire 3.3.0 で以下の Options API の例を使うには Vue 3.3 以降が必要です。Vue 2.7 または Vue 3.2 では、データのバインドに [Composition API](#Composition-API) を使ってください。
+
 [Options API](./options-api-realtime-data.md) を使いたい場合は、VueFire を登録するときに使うデータベース用のモジュールを追加します。
 
 <FirebaseExample>

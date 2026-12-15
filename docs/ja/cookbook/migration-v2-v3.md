@@ -4,11 +4,24 @@ description: VueFire 2 のバインディングを VueFire 3 に移行し、既�
 
 # VueFire v3 へのアップグレード %{#Upgrading-to-VueFire-v3}%
 
-VueFire v2 と VueFire v3 には多くの共通点がありますが、その間に Vue.js のエコシステムには Composition API という大きな改善がありました。さらに、Firebase SDK 自体も大きく進化しました。VueFire v3 は Composition API の上に構築されており、**Vue 2 と Vue 3 の両方**で動作する、Vue.js で Firebase を使うための自然な方法を提供します。つまり、まだ Vue 2 を使っていても、**Vue 2.7 を使っている**限り、VueFire v3 にアップグレードして Composition API や Options API を使えます。また、VueFire v3 は新しい Firebase SDK v9 に依存しています。この SDK はモジュール形式の API を提供しており、アプリケーションの最終的なサイズを大幅に改善します。
+VueFire 3 はモジュール形式の Firebase SDK を使います。Vue 2.7 では [`vue-demi` を直接依存関係に追加](../guide/getting-started.md#Vue-2)し、アプリに VueFire を登録します。Firebase アプリをインジェクションで受け取れるように、子コンポーネントでデータをバインドしてください。
+
+```ts
+import { createApp, h } from 'vue-demi'
+import { VueFire } from 'vuefire'
+import App from './App.vue'
+import { firebaseApp } from './firebase'
+
+const app = createApp({ render: () => h(App) })
+VueFire(app, { firebaseApp })
+app.mount('#app')
+```
+
+VueFire 3.3.0 で以下の Options API の例を使うには Vue 3.3 以降が必要です。Vue 2.7 または Vue 3.2 では、データのバインドに [Composition API](../guide/getting-started.md#Composition-API) を使ってください。
 
 したがって、VueFire v3 にアップグレードするための要件は次のとおりです。
 
-- Vue 2.7 以降を使う
+- Vue 2.7 または Vue 3.2 以降
 - Firebase SDK v9 以降を使う
 
 ## 一般的な推奨事項 %{#General-recommendations}%

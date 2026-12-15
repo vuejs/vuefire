@@ -4,11 +4,24 @@ description: 将 VueFire 2 的绑定迁移到 VueFire 3，并更新现有的 Vue
 
 # 升级到 VueFire v3 %{#Upgrading-to-VueFire-v3}%
 
-VueFire v2 和 VueFire v3 有很多共同之处，但在两者之间，Vue.js 生态迎来了一项重大改进：组合式 API。除此之外，Firebase SDK 本身也有了很大的发展。VueFire v3 基于组合式 API 构建，提供了一种在 Vue.js 中使用 Firebase 的惯用方式，并且**同时支持 Vue 2 和 Vue 3**。这意味着，如果你仍在使用 Vue 2，只要**使用的是 Vue 2.7**，就可以升级到 VueFire v3，并使用组合式 API 或选项式 API。它还依赖于新的 Firebase SDK v9，该版本提供了模块化的 API，能够大幅减小应用最终的体积。
+VueFire 3 使用模块化 Firebase SDK。在 Vue 2.7 中，请[直接安装 `vue-demi` 依赖](../guide/getting-started.md#Vue-2)，并在应用上注册 VueFire。在子组件中绑定数据，以便通过注入获取 Firebase 应用实例。
+
+```ts
+import { createApp, h } from 'vue-demi'
+import { VueFire } from 'vuefire'
+import App from './App.vue'
+import { firebaseApp } from './firebase'
+
+const app = createApp({ render: () => h(App) })
+VueFire(app, { firebaseApp })
+app.mount('#app')
+```
+
+使用 VueFire 3.3.0 时，下方的选项式 API 示例需要 Vue 3.3 或更高版本。在 Vue 2.7 或 Vue 3.2 中，请使用[组合式 API](../guide/getting-started.md#Composition-API) 绑定数据。
 
 因此，升级到 VueFire v3 需要满足以下要求：
 
-- 使用 Vue 2.7 或更高版本
+- Vue 2.7 或 Vue 3.2+
 - 使用 Firebase SDK v9 或更高版本
 
 ## 通用建议 %{#General-recommendations}%

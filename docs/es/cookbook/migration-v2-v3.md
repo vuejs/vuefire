@@ -4,11 +4,24 @@ description: Migra las vinculaciones de VueFire 2 a VueFire 3 y actualiza tus co
 
 # Actualizar a VueFire v3 %{#Upgrading-to-VueFire-v3}%
 
-VueFire v2 y VueFire v3 tienen mucho en común, pero entre ambas versiones llegó una gran mejora al ecosistema de Vue.js: la Composition API. Además, el propio SDK de Firebase ha evolucionado mucho. VueFire v3 se basa en la Composition API para ofrecer una forma idiomática de usar Firebase con Vue.js que funciona con **Vue 2 y con Vue 3**. Esto significa que, si sigues en Vue 2, siempre que **uses Vue 2.7** puedes actualizar a VueFire v3 y usar la Composition API o la Options API. También se apoya en el nuevo SDK de Firebase v9, que ofrece una API modular que reduce mucho el tamaño final de tu aplicación.
+VueFire 3 usa el SDK modular de Firebase. En Vue 2.7, instala [`vue-demi` como dependencia directa](../guide/getting-started.md#Vue-2) y registra VueFire en la aplicación. Usa las vinculaciones en un componente hijo para que reciba la aplicación de Firebase mediante inyección.
+
+```ts
+import { createApp, h } from 'vue-demi'
+import { VueFire } from 'vuefire'
+import App from './App.vue'
+import { firebaseApp } from './firebase'
+
+const app = createApp({ render: () => h(App) })
+VueFire(app, { firebaseApp })
+app.mount('#app')
+```
+
+Con VueFire 3.3.0, los ejemplos de la Options API requieren Vue 3.3 o posterior. En Vue 2.7 o Vue 3.2, usa la [Composition API](../guide/getting-started.md#Composition-API) para vincular datos.
 
 Por tanto, estos son los requisitos para actualizar a VueFire v3:
 
-- Usar Vue 2.7 o superior
+- Vue 2.7 o Vue 3.2+
 - Usar el SDK de Firebase v9 o superior
 
 ## Recomendaciones generales %{#General-recommendations}%

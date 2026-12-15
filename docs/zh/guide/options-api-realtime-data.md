@@ -8,6 +8,8 @@ description: 在 Vue 组件中使用选项式 API 声明 Firebase 绑定，或�
 
 ## 配置 %{#Setup}%
 
+使用 VueFire 3.3.0 时，下方的选项式 API 示例需要 Vue 3.3 或更高版本。在 Vue 2.7 或 Vue 3.2 中，请使用[组合式 API](./getting-started.md#Composition-API) 绑定数据。
+
 为你使用的每种数据库，向 [Vue 插件](./getting-started.md#Setup)添加对应的模块。下面这个 Vue 3 示例同时启用了两者。
 
 ```js
