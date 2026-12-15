@@ -157,64 +157,11 @@ This behavior can be customized through the [`serialize`/`converter` option](./g
 
 ### GeoPoints (Firestore only)
 
-In Firestore you can store [GeoPoints](https://firebase.google.com/docs/reference/js/firestore_.geopoint). They are retrieved as-is by VueFire, meaning that you can directly use methods like `isEqual` and access its properties `latitude` and `longitude`.
-
-<FirebaseExample disable="0">
-
-```js
-// GeoPoints do not exist in RTDB
-```
-
-```js
-import { GeoPoint } from 'firebase/firestore'
-
-// add Paris to the list of cities and wait for the operation
-// to be finished
-await addDoc(collection(db, 'cities'), {
-  name: 'Paris',
-  location: new GeoPoint(48.8588377, 2.2770206),
-})
-
-// somewhere else...
-// we consider `cities` to be the result af `useCollection(collection(db, 'cities'))`
-// we retrieve Paris that was just added
-const paris = cities.value.at(-1)
-paris.location.latitude // 48.8588377
-paris.location.longitude // 2.2770206
-```
-
-</FirebaseExample>
+VueFire preserves Firestore [GeoPoint](https://firebase.google.com/docs/reference/js/firestore_.geopoint) instances. Given a document with a `location` field, read `city.value.location.latitude` and `city.value.location.longitude` after the document loads.
 
 ### Timestamps (Firestore only)
 
-In Firestore you can store [Timestamps](https://firebase.google.com/docs/reference/js/firestore_.timestamp). They are stored as-is by VueFire, meaning that you can directly use methods like `isEqual`, `toDate` and access its properties `seconds` and `nanoseconds`.
-
-<FirebaseExample disable="0">
-
-```js
-// Timestamps do not exist in RTDB
-```
-
-```js
-import { Timestamp } from 'firebase/firestore'
-
-// Add "La prise de la Bastille" to a list of events
-// and wait for th operation to be finished
-await addDoc(collection(db, 'events'), {
-  name: 'Prise de la Bastille',
-  date: Timestamp.fromDate(new Date('1789-07-14')),
-})
-
-// somewhere else...
-// we consider `events` to be the result af `useCollection(collection(db, 'events'))`
-// we retrieve the event we just added
-const prise = events.value.at(-1)
-prise.date.seconds // -5694969600
-prise.date.nanoseconds // 0
-prise.toDate() // Tue Jul 14 1789
-```
-
-</FirebaseExample>
+Use `event.value.date.toDate()` to turn a Firestore [Timestamp](https://firebase.google.com/docs/reference/js/firestore_.timestamp) into a JavaScript Date. Check that the document and field exist first. A pending server timestamp can be `null`. See [writing timestamps](./writing-data.md#Server-timestamps) for both databases.
 
 ### References (Firestore only)
 
@@ -325,49 +272,32 @@ Note this is only a type annotation, it does not perform any runtime validation.
 
 ### Firestore `.withConverter()`
 
-The recommended Firebase approach is to use the `withConverter()` for Firestore:
-
-::: info
-`.withConverter()` is a Firestore feature that doesn't have an equivalent in Database but you can use VueFire's [`serialize()` option](./global-options.md#Firestore-and-Database-global-Options) instead.
-:::
+A converter can check incoming data at runtime. Here the converter rejects a todo with a missing or incorrectly typed field. The VueFire default converter supplies the document ID.
 
 ```ts
-import { firestoreDefaultConverter } from 'vuefire'
+import { collection, type DocumentData, type FirestoreDataConverter } from 'firebase/firestore'
+import { firestoreDefaultConverter, useCollection, useFirestore } from 'vuefire'
 
-interface TodoI {
+interface Todo {
   text: string
-  finished: boolean
+  done: boolean
 }
 
-const todoList = useDocument(
-  doc(db, 'todos').withConverter<TodoI>({
-    fromFirestore: (snapshot) => {
-      const data = firestoreDefaultConverter.fromFirestore(snapshot)
-      // usually you can do data validation here
-      if (!data || !isValidTodoItem(data)) return null
+function isTodo(data: DocumentData | null): data is Todo {
+  return typeof data?.text === 'string' && typeof data.done === 'boolean'
+}
 
-      return data
-    },
-    toFirestore: firestoreDefaultConverter.toFirestore,
-  })
-)
+const converter: FirestoreDataConverter<Todo> = {
+  toFirestore: (todo) => todo,
+  fromFirestore(snapshot, options) {
+    const data = firestoreDefaultConverter.fromFirestore(snapshot, options)
+    if (!isTodo(data)) throw new Error('Invalid todo ' + snapshot.id)
+    return data
+  },
+}
+
+const source = collection(useFirestore(), 'todos').withConverter(converter)
+const todos = useCollection(source)
 ```
 
-In Firebase 10, `withConverter()` takes two generics instead of one:
-
-```ts{2,5}
-// ...
-import type { DocumentData } from 'firebase/firestore'
-
-const todoList = useDocument(
-  doc(db, 'todos').withConverter<TodoI, DocumentData>({
-    // ...
-  })
-)
-```
-
-::: warning
-
-While you can return pretty much anything in `withConverter()`, **if you are using [SSR](./ssr.md)**, make sure you object is serializable. For example, you can't return custom classes or functions.
-
-:::
+Return plain, serializable data for [SSR](./ssr.md). In VueFire 3.3, nested class instances retain their methods, but VueFire does not follow document references inside them. Realtime Database uses a [serializer](./global-options.md) instead.

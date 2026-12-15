@@ -4,7 +4,7 @@ VueFire keeps a readonly ref in sync with Firebase. Make changes through the Fir
 
 ## Add, update and delete todos
 
-After [registering VueFire](./getting-started.md#Setup), use this component in `src/App.vue`. Choose your database with the icons above the example. Use an emulator or test project where your app can read and write `todos`. The delete button removes a real record from the selected database.
+After [registering VueFire](./getting-started.md#Setup), use this component in `src/App.vue`. Choose your database with the buttons above the example. Use an emulator or test project where your app can read and write `todos`. The delete button removes a real record from the selected database.
 
 <FirebaseExample>
 
@@ -166,3 +166,48 @@ function assignTodo(todoId, userId) {
   })
 }
 ```
+
+## Locations and dates
+
+Use Firestore's `GeoPoint` and `Timestamp` types for geographical coordinates and dates. This example updates an existing document.
+
+```js
+import { doc, GeoPoint, Timestamp, updateDoc } from 'firebase/firestore'
+import { useFirestore } from 'vuefire'
+
+const event = doc(useFirestore(), 'events', 'first')
+function scheduleEvent(date) {
+  return updateDoc(event, {
+    location: new GeoPoint(48.8588, 2.277),
+    date: Timestamp.fromDate(date),
+  })
+}
+```
+
+## Server timestamps
+
+Use `serverTimestamp()` to record when Firebase processes a write. Realtime Database stores milliseconds since the Unix epoch. Firestore stores a Timestamp.
+
+<FirebaseExample>
+
+```js
+import { push, ref as dbRef, serverTimestamp } from 'firebase/database'
+import { useDatabase } from 'vuefire'
+
+const todos = dbRef(useDatabase(), 'todos')
+function addTodo(text) {
+  return push(todos, { text, done: false, createdAt: serverTimestamp() })
+}
+```
+
+```js
+import { addDoc, collection, serverTimestamp } from 'firebase/firestore'
+import { useFirestore } from 'vuefire'
+
+const todos = collection(useFirestore(), 'todos')
+function addTodo(text) {
+  return addDoc(todos, { text, done: false, createdAt: serverTimestamp() })
+}
+```
+
+</FirebaseExample>

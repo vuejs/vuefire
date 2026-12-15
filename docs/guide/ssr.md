@@ -12,7 +12,7 @@ For manual integrations, call `useSSRInitialState(undefined, firebaseApp, app)` 
 
 ## SSR with Vitesse
 
-When doing SSR (Server Side Rendering) you want to wait for the data on the server to serialize it and retrieve it on the client side where it will displayed. VueFire already waits for the data for you if you use the composables within components:
+Vue waits for component bindings during server rendering. Both examples read a quiz document and let VueFire register the prefetch hook.
 
 <FirebaseExample>
 
@@ -22,18 +22,18 @@ import { ref as dbRef } from 'firebase/database'
 import { useDatabaseObject, useDatabase } from 'vuefire'
 
 const db = useDatabase()
-// automatically waits for the data to be loaded on the server
+const quizId = 'first'
 const quizResults = useDatabaseObject(dbRef(db, 'quizzes/' + quizId))
 </script>
 ```
 
 ```vue
 <script setup>
-import { doc, getDoc } from 'firebase/firestore'
+import { doc } from 'firebase/firestore'
 import { useDocument, useFirestore } from 'vuefire'
 
 const db = useFirestore()
-// automatically waits for the data to be loaded on the server
+const quizId = 'first'
 const quizResults = useDocument(doc(db, 'quizzes', quizId))
 </script>
 ```
@@ -165,46 +165,3 @@ const quizStore = useQuizStore()
 await usePendingPromises()
 </script>
 ```
-
-<!--
-TODO: implement
-
-## Exclude from hydration
-
-You can exclude data from hydration by passing `false` to the `ssrKey` option. This is useful when there is no point in waiting for the data to be fetched on the server, e.g. when the data is not being rendered on the server.
-
-```ts
-useDocument(..., { ssrKey: false })
-useDatabaseList(..., { ssrKey: false })
-// etc
-```
-
-This only works if you avoid rendering on server these documents or collections. **If you still render them on the server, you will get a hydration error on client**.
-
--->
-
-<!-- TODO: I wonder if we could attach effect scopes to applications so `onServerPrefetch()` is still awaited when attached -->
-
-<!--
-
-## Vue Router Data Loaders
-
-Get the data once only on server
-
-```vue
-<script lang="ts">
-export const useUserList = defineLoader(async () => {
-  const { data: users, promise } = useCollection(collection(db, 'users'), { once: true })
-  await promise.value
-  // or
-  // const users = await useCollectionOnce(collection(db, 'users'))
-  return users
-})
-</script>
-
-<script setup lang="ts">
-const { data: users } = useUserList()
-</script>
-```
-
--->
