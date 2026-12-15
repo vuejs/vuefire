@@ -78,7 +78,7 @@ Utilisez l’[utilisateur courant comme source réactive](./realtime-data.md#Swi
 
 ### Attendre le chargement de l’utilisateur %{#Wait-for-the-user-to-be-loaded}%
 
-Dans le navigateur, gardez `VueFireAuth()` pour suivre la connexion. Passer `app` à la garde ne transmet pas la session au serveur. En SSR, créez une application Vue et un routeur par requête. Côté serveur, installez VueFire **sans** `VueFireAuth()` pour éviter que son écouteur ne remplace l’utilisateur vérifié. Installez `firebase-admin`, configurez les identifiants Admin et utilisez un [cookie de session Firebase](https://firebase.google.com/docs/auth/admin/manage-cookies) nommé `__session`.
+Dans le navigateur, gardez `VueFireAuth()` pour suivre la connexion. Passer `app` à la garde ne transmet pas la session au serveur. En SSR, créez une application Vue et un routeur par requête. Côté serveur, installez VueFire **sans** `VueFireAuth()` pour éviter que son écouteur ne remplace l’utilisateur vérifié. Installez `firebase-admin` et `consola`, configurez les identifiants Admin et utilisez un [cookie de session Firebase](https://firebase.google.com/docs/auth/admin/manage-cookies) nommé `__session`.
 
 ```js
 // server/auth.js

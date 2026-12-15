@@ -33,7 +33,7 @@ app.mount('#app')
 
 Für v3 importierst du `ReCaptchaV3Provider` und verwendest ihn mit deinem v3-Websiteschlüssel. Behalte browserspezifische Anbieter in SSR-Anwendungen im Client-Einstiegspunkt.
 
-Installiere für geschützte SSR-Lesezugriffe `firebase-admin` und richte Server-Zugangsdaten ein, mit denen du App Check-Tokens erstellen kannst. Übergib nur im Server-Einstiegspunkt nach der Installation von VueFire und vor dem ersten Lesen die Vue-App des Requests und die Firebase-Web-App mit `appId`.
+Installiere für geschützte SSR-Lesezugriffe `firebase-admin` und `consola` und richte Server-Zugangsdaten ein, mit denen du App Check-Tokens erstellen kannst. Übergib nur im Server-Einstiegspunkt nach der Installation von VueFire und vor dem ersten Lesen die Vue-App des Requests und die Firebase-Web-App mit `appId`.
 
 ```js
 import { ensureAdminApp, VueFireAppCheckServer } from 'vuefire/server'
