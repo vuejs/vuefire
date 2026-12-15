@@ -1,6 +1,6 @@
 # Firebase Services
 
-VueFire provides a set of composable functions to access some of the different Firebase services. These are all exposed as composables starting with the word _use_:
+Call a service composable in component setup to access the Firebase instance configured by the VueFire plugin. For Auth, [enable the Auth module](./auth.md) first.
 
 ```vue
 <script setup>
@@ -60,16 +60,13 @@ const messaging = useFirebaseMessaging()
 
 :::
 
-In the case of Services that require initialization, you should do it alongside the initialization of the Firebase App:
+Use browser-only services such as Messaging and Analytics in supported browser environments. For example, initialize Analytics in your client entry point after checking browser support.
 
 ```ts
-import { initializeApp } from 'firebase/app'
-import { initializeAnalytics } from 'firebase/analytics'
+import { getAnalytics, isSupported } from 'firebase/analytics'
+import { firebaseApp } from './firebase'
 
-export const firebaseApp = initializeApp({
-  // config
-})
-initializeAnalytics(firebaseApp)
+if (await isSupported()) getAnalytics(firebaseApp)
 ```
 
 ## Nuxt
