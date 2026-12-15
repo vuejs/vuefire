@@ -84,13 +84,10 @@ export function setupStorageRefs() {
 }
 
 // Firestore
-// TODO: use the id in all tests to try if it makes them more stable
-export function setupFirestoreRefs(id?: string) {
-  const testId = _id++
-  const testsCollection = collection(firestore, `__tests`)
-  const itemRef = doc(testsCollection)
-  // let firestore generate the id
-  const forCollectionRefs = doc(testsCollection)
+export function setupFirestoreRefs() {
+  const forCollectionRefs = doc(collection(firestore, '__tests'))
+  const testId = forCollectionRefs.id
+  const itemRef = doc(forCollectionRefs, 'items', 'item')
   const forDocRefs = collection(forCollectionRefs, 'docs')
 
   const listRef = collection(forCollectionRefs, 'list')
@@ -112,12 +109,8 @@ export function setupFirestoreRefs(id?: string) {
     )
 
     await clearCollection(forDocRefs)
-    // must be done after the cleanup of its docs
+    await clearCollection(listRef)
     await deleteDoc(forCollectionRefs)
-    await Promise.all([
-      clearCollection(listRef),
-      clearCollection(testsCollection),
-    ])
   })
 
   // for automatically generated collections
