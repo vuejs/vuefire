@@ -449,6 +449,11 @@ describe('Database lists', () => {
       })
     ).toMatchTypeOf<Ref<VueDatabaseQueryData<{ name: string }>>>()
 
-    // TODO: tests for id field
+    const todos = databaseRef(db, 'todos')
+    expectTypeOf(useDatabaseList(todos).value[0].id).toEqualTypeOf<string>()
+    const item = useDatabaseList<{ text: string }>(todos).value[0]
+    expectTypeOf(item.id).toEqualTypeOf<string>()
+    // @ts-expect-error: the snapshot key is read-only
+    item.id = 'replacement'
   })
 })
