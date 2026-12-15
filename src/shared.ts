@@ -62,8 +62,6 @@ export type UnbindWithReset = (reset?: ResetOption) => void
  */
 export type _Nullable<T> = T | null | undefined
 
-export type TODO = any
-
 /**
  * Checks whether assigning a property key replaces the prototype. Other names like `constructor` are valid fields.
  * @internal
@@ -74,7 +72,7 @@ export function isUnsafeKey(key: PropertyKey): boolean {
 
 // Vue refs can implement the root value as an accessor on their prototype.
 // Every segment inside the document must be an own field.
-function getKey(target: TODO, key: PropertyKey, index: number): TODO {
+function getKey(target: unknown, key: PropertyKey, index: number): unknown {
   if (
     target == null ||
     isUnsafeKey(key) ||
@@ -82,7 +80,7 @@ function getKey(target: TODO, key: PropertyKey, index: number): TODO {
       !(index === 0 && key === 'value' && isRef(target)))
   )
     return
-  return target[key]
+  return (target as Record<PropertyKey, unknown>)[key]
 }
 
 /**
@@ -91,8 +89,8 @@ function getKey(target: TODO, key: PropertyKey, index: number): TODO {
  * @param obj
  * @param path
  */
-export function walkGet(obj: Record<string, TODO>, path: string): TODO {
-  return path.split('.').reduce(getKey, obj)
+export function walkGet(obj: object, path: string): unknown {
+  return path.split('.').reduce<unknown>(getKey, obj)
 }
 
 /**
@@ -113,13 +111,13 @@ export function walkSet<T extends object = Record<any, unknown>>(
   if (keys.some(isUnsafeKey)) return
   // split produces at least one element
   const key = keys.pop()!
-  const target: TODO = keys.reduce(getKey, obj)
+  const target = keys.reduce<unknown>(getKey, obj)
 
   if (target == null) return
 
   return Array.isArray(target)
     ? target.splice(Number(key), 1, value)
-    : (target[key] = value)
+    : ((target as T)[key] = value)
 }
 
 /**

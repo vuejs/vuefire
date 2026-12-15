@@ -99,7 +99,7 @@ interface FirestoreSubscription {
   unsub: () => void
   // Firestore unique key eg: items/12
   path: string
-  data: () => DocumentData | null
+  data: () => unknown
   resolved: boolean
 }
 
@@ -321,7 +321,7 @@ function subscribeToRefs(
       unsubscribe(subs, refKey)
     }
 
-    let cachedData: DocumentData | null | undefined
+    let cachedData: unknown
     subs.pending++
     const entry: FirestoreSubscription = (subs.byKey[refKey] = {
       data: () => cachedData ?? walkGet(target, docPath()),
@@ -334,7 +334,7 @@ function subscribeToRefs(
       set(target, key, value) {
         const currentDocPath = docPath()
         if (key === currentDocPath) {
-          cachedData = value as DocumentData | null
+          cachedData = value
         } else if (
           cachedData != null &&
           typeof cachedData === 'object' &&

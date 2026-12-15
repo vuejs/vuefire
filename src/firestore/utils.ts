@@ -39,10 +39,7 @@ export const firestoreDefaultConverter: FirestoreDataConverter<VueFirestoreDocum
     },
   }
 
-type Subscriptions = Record<
-  string,
-  { path: string; data: () => DocumentData | null }
->
+type Subscriptions = Record<string, { path: string; data: () => unknown }>
 type ExtractedRefs = Record<string, DocumentReference>
 
 export function extractRefs(
