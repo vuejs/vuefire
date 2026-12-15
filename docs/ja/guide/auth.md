@@ -78,6 +78,31 @@ async function toggleSession() {
 
 ### ユーザーの読み込みを待つ %{#Wait-for-the-user-to-be-loaded}%
 
+ブラウザーでは `VueFireAuth()` でサインインを追跡します。ガードに `app` を渡しても、ブラウザーのセッションはサーバーには届きません。SSR ではリクエストごとに Vue アプリとルーターを作成します。検証済みのユーザーをリスナーが上書きしないように、サーバーでは `VueFireAuth()` を**含めずに** VueFire をインストールします。`firebase-admin` をインストールし、Admin の認証情報と `__session` という名前の [Firebase セッション Cookie](https://firebase.google.com/docs/auth/admin/manage-cookies) を設定してください。
+
+```js
+// server/auth.js
+import { getAuth } from 'firebase-admin/auth'
+import { VueFire } from 'vuefire'
+import {
+  AUTH_COOKIE_NAME,
+  createServerUser,
+  decodeSessionCookie,
+  ensureAdminApp,
+  VueFireAuthServer,
+} from 'vuefire/server'
+
+export async function installServerAuth(app, firebaseApp, cookies) {
+  app.use(VueFire, { firebaseApp })
+  const admin = ensureAdminApp()
+  const claims = await decodeSessionCookie(cookies[AUTH_COOKIE_NAME], admin)
+  const user = claims ? createServerUser(await getAuth(admin).getUser(claims.uid)) : null
+  VueFireAuthServer(firebaseApp, app, user)
+}
+```
+
+非同期のサーバーエントリーで、解析したリクエストの Cookie を使って `await installServerAuth(app, firebaseApp, cookies)` を実行してから、ガードを登録してナビゲーションを開始します。Cookie がない場合や無効な場合、ユーザーは `null` になります。これでガードが VueFire のユーザーを取得できますが、サーバー側の Firebase ウェブ SDK にはサインインしません。
+
 `getCurrentUser()` は初期状態が解決されるまで待機します。最初のナビゲーションも対象にするため、Vue Router のガードは VueFire をインストールした後、`app.use(router)` の前に登録してください。この例では、設定済みのルーターと公開の `/login` ページがあることを前提としています。 このリクエスト用に作成した Vue アプリを渡すと、インジェクションコンテキストがなくてもガードが対応する Firebase アプリを取得できます。
 
 ```js

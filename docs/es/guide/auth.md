@@ -78,6 +78,31 @@ Usa el [usuario actual como fuente reactiva](./realtime-data.md#Switch-subscript
 
 ### Esperar a que se cargue el usuario %{#Wait-for-the-user-to-be-loaded}%
 
+En el navegador, conserva `VueFireAuth()` para seguir la sesión. Pasar `app` al guard no transfiere la sesión al servidor. Con SSR, crea una aplicación Vue y un router por solicitud. En el servidor, instala VueFire **sin** `VueFireAuth()` para evitar que su listener sobrescriba el usuario verificado. Instala `firebase-admin`, configura las credenciales de Admin y usa una [cookie de sesión de Firebase](https://firebase.google.com/docs/auth/admin/manage-cookies) llamada `__session`.
+
+```js
+// server/auth.js
+import { getAuth } from 'firebase-admin/auth'
+import { VueFire } from 'vuefire'
+import {
+  AUTH_COOKIE_NAME,
+  createServerUser,
+  decodeSessionCookie,
+  ensureAdminApp,
+  VueFireAuthServer,
+} from 'vuefire/server'
+
+export async function installServerAuth(app, firebaseApp, cookies) {
+  app.use(VueFire, { firebaseApp })
+  const admin = ensureAdminApp()
+  const claims = await decodeSessionCookie(cookies[AUTH_COOKIE_NAME], admin)
+  const user = claims ? createServerUser(await getAuth(admin).getUser(claims.uid)) : null
+  VueFireAuthServer(firebaseApp, app, user)
+}
+```
+
+En la entrada asíncrona del servidor, llama a `await installServerAuth(app, firebaseApp, cookies)` con las cookies ya analizadas antes de registrar el guard o iniciar la navegación. Si falta la cookie o no es válida, el usuario será `null`. Esto proporciona el usuario de VueFire al guard sin iniciar sesión en el SDK web de Firebase en el servidor.
+
 `getCurrentUser()` espera hasta que se resuelve el estado inicial. Registra un guard de Vue Router después de instalar VueFire y antes de `app.use(router)` para que cubra la primera navegación. El ejemplo supone un router ya configurado y una página pública `/login`. Pasa la aplicación Vue creada para esta solicitud para que el guard encuentre la aplicación Firebase correcta incluso sin un contexto de inyección.
 
 ```js

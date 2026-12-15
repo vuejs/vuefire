@@ -78,6 +78,31 @@ Use the [current user as a reactive source](./realtime-data.md#Switch-subscripti
 
 ### Wait for the user to be loaded
 
+In the browser, keep `VueFireAuth()` to track sign-in. Passing `app` to a guard does not transfer the browser session to the server. For SSR, create a Vue app and router per request. In the server entry, install VueFire **without** `VueFireAuth()` so its listener cannot overwrite the verified user. Install `firebase-admin`, configure Admin credentials and use a [Firebase session cookie](https://firebase.google.com/docs/auth/admin/manage-cookies) named `__session`.
+
+```js
+// server/auth.js
+import { getAuth } from 'firebase-admin/auth'
+import { VueFire } from 'vuefire'
+import {
+  AUTH_COOKIE_NAME,
+  createServerUser,
+  decodeSessionCookie,
+  ensureAdminApp,
+  VueFireAuthServer,
+} from 'vuefire/server'
+
+export async function installServerAuth(app, firebaseApp, cookies) {
+  app.use(VueFire, { firebaseApp })
+  const admin = ensureAdminApp()
+  const claims = await decodeSessionCookie(cookies[AUTH_COOKIE_NAME], admin)
+  const user = claims ? createServerUser(await getAuth(admin).getUser(claims.uid)) : null
+  VueFireAuthServer(firebaseApp, app, user)
+}
+```
+
+In your async server entry, call `await installServerAuth(app, firebaseApp, cookies)` with the parsed request cookies before registering the guard or starting navigation. An absent or invalid cookie sets the user to `null`. This sets the VueFire user for the guard only. It does not sign the Firebase web SDK in on the server.
+
 `getCurrentUser()` waits until the initial state resolves. Register a Vue Router guard after installing VueFire and before `app.use(router)` so it covers the first navigation. The example assumes a configured router and a public `/login` page. Pass the Vue app created for this request so the guard can find its Firebase app even outside an injection context.
 
 ```js

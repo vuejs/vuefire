@@ -78,6 +78,31 @@ Verwende den [aktuellen Benutzer als reaktive Quelle](./realtime-data.md#Switch-
 
 ### Warten, bis der Benutzer geladen ist %{#Wait-for-the-user-to-be-loaded}%
 
+Im Browser verfolgt `VueFireAuth()` die Anmeldung. Die Übergabe von `app` an den Guard überträgt die Browsersitzung nicht auf den Server. Erstelle für SSR pro Request eine Vue-App und einen Router. Installiere VueFire im Server-Einstiegspunkt **ohne** `VueFireAuth()`, damit dessen Listener den verifizierten Benutzer nicht überschreibt. Installiere `firebase-admin`, konfiguriere Admin-Zugangsdaten und verwende ein [Firebase-Session-Cookie](https://firebase.google.com/docs/auth/admin/manage-cookies) namens `__session`.
+
+```js
+// server/auth.js
+import { getAuth } from 'firebase-admin/auth'
+import { VueFire } from 'vuefire'
+import {
+  AUTH_COOKIE_NAME,
+  createServerUser,
+  decodeSessionCookie,
+  ensureAdminApp,
+  VueFireAuthServer,
+} from 'vuefire/server'
+
+export async function installServerAuth(app, firebaseApp, cookies) {
+  app.use(VueFire, { firebaseApp })
+  const admin = ensureAdminApp()
+  const claims = await decodeSessionCookie(cookies[AUTH_COOKIE_NAME], admin)
+  const user = claims ? createServerUser(await getAuth(admin).getUser(claims.uid)) : null
+  VueFireAuthServer(firebaseApp, app, user)
+}
+```
+
+Rufe im asynchronen Server-Einstiegspunkt `await installServerAuth(app, firebaseApp, cookies)` mit den geparsten Request-Cookies auf, bevor du den Guard registrierst oder die Navigation startest. Bei fehlendem oder ungültigem Cookie ist der Benutzer `null`. Damit kennt der Guard den VueFire-Benutzer. Das Firebase Web SDK wird dadurch auf dem Server nicht angemeldet.
+
 `getCurrentUser()` wartet, bis der anfängliche Zustand feststeht. Registriere einen Guard für Vue Router nach der Installation von VueFire und vor `app.use(router)`, damit er die erste Navigation abdeckt. Das Beispiel setzt einen konfigurierten Router und eine öffentliche Seite `/login` voraus. Übergib die für diesen Request erstellte Vue-App, damit der Guard auch ohne Injektionskontext die richtige Firebase-App findet.
 
 ```js

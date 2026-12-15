@@ -78,6 +78,31 @@ async function toggleSession() {
 
 ### 等待用户加载完成 %{#Wait-for-the-user-to-be-loaded}%
 
+在浏览器中保留 `VueFireAuth()` 来跟踪登录状态。向守卫传入 `app` 不会将浏览器会话传给服务端。使用 SSR 时，请为每个请求创建独立的 Vue 应用和路由器。在服务端安装 VueFire 时**不要**添加 `VueFireAuth()`，以免其监听器覆盖已验证的用户。安装 `firebase-admin`，配置 Admin 凭据并使用名为 `__session` 的 [Firebase 会话 Cookie](https://firebase.google.com/docs/auth/admin/manage-cookies)。
+
+```js
+// server/auth.js
+import { getAuth } from 'firebase-admin/auth'
+import { VueFire } from 'vuefire'
+import {
+  AUTH_COOKIE_NAME,
+  createServerUser,
+  decodeSessionCookie,
+  ensureAdminApp,
+  VueFireAuthServer,
+} from 'vuefire/server'
+
+export async function installServerAuth(app, firebaseApp, cookies) {
+  app.use(VueFire, { firebaseApp })
+  const admin = ensureAdminApp()
+  const claims = await decodeSessionCookie(cookies[AUTH_COOKIE_NAME], admin)
+  const user = claims ? createServerUser(await getAuth(admin).getUser(claims.uid)) : null
+  VueFireAuthServer(firebaseApp, app, user)
+}
+```
+
+在异步服务端入口中，先将解析后的请求 Cookie 传给 `await installServerAuth(app, firebaseApp, cookies)`，再注册守卫或开始导航。如果 Cookie 缺失或无效，用户为 `null`。这一步为守卫设置 VueFire 用户，不会在服务端登录 Firebase Web SDK。
+
 `getCurrentUser()` 会一直等待，直到初始状态解析完成。请在安装 VueFire 之后、`app.use(router)` 之前注册 Vue Router 导航守卫，使它能覆盖首次导航。该示例假设已经配置好了路由器，并且有一个公开的 `/login` 页面。 传入本次请求创建的 Vue 应用，以便守卫在没有注入上下文时也能找到对应的 Firebase 应用。
 
 ```js

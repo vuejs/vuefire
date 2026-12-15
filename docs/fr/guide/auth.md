@@ -78,6 +78,31 @@ Utilisez l’[utilisateur courant comme source réactive](./realtime-data.md#Swi
 
 ### Attendre le chargement de l’utilisateur %{#Wait-for-the-user-to-be-loaded}%
 
+Dans le navigateur, gardez `VueFireAuth()` pour suivre la connexion. Passer `app` à la garde ne transmet pas la session au serveur. En SSR, créez une application Vue et un routeur par requête. Côté serveur, installez VueFire **sans** `VueFireAuth()` pour éviter que son écouteur ne remplace l’utilisateur vérifié. Installez `firebase-admin`, configurez les identifiants Admin et utilisez un [cookie de session Firebase](https://firebase.google.com/docs/auth/admin/manage-cookies) nommé `__session`.
+
+```js
+// server/auth.js
+import { getAuth } from 'firebase-admin/auth'
+import { VueFire } from 'vuefire'
+import {
+  AUTH_COOKIE_NAME,
+  createServerUser,
+  decodeSessionCookie,
+  ensureAdminApp,
+  VueFireAuthServer,
+} from 'vuefire/server'
+
+export async function installServerAuth(app, firebaseApp, cookies) {
+  app.use(VueFire, { firebaseApp })
+  const admin = ensureAdminApp()
+  const claims = await decodeSessionCookie(cookies[AUTH_COOKIE_NAME], admin)
+  const user = claims ? createServerUser(await getAuth(admin).getUser(claims.uid)) : null
+  VueFireAuthServer(firebaseApp, app, user)
+}
+```
+
+Dans le point d’entrée serveur asynchrone, appelez `await installServerAuth(app, firebaseApp, cookies)` avec les cookies analysés de la requête avant d’enregistrer la garde ou de lancer la navigation. Si le cookie est absent ou invalide, l’utilisateur vaut `null`. La garde dispose ainsi de l’utilisateur VueFire. Le SDK web Firebase reste déconnecté sur le serveur.
+
 `getCurrentUser()` attend que l’état initial soit déterminé. Enregistrez une garde Vue Router après avoir installé VueFire et avant `app.use(router)`, pour qu’elle couvre la première navigation. L’exemple suppose un routeur configuré et une page publique `/login`. Passez l’application Vue créée pour cette requête afin que la garde retrouve la bonne application Firebase même sans contexte d’injection.
 
 ```js
