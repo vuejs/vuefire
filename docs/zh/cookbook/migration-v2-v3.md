@@ -15,7 +15,7 @@ VueFire v2 和 VueFire v3 有很多共同之处，但在两者之间，Vue.js �
 
 VueFire 3 引入了比选项式 API 更灵活、更强大的组合式 API。不过，它让现有的选项式 API 尽可能与 v2 中的版本保持一致。在内部，选项式 API 是作为组合式 API 的一层封装实现的。
 
-以 *rtdb* 开头的名称现在改用 *database* 作为前缀，以便与 Firebase SDK 保持一致。例如，`$rtdbBind()` 现在变成了 `$databaseBind()`，`rtdbPlugin` 现在变成了 `databasePlugin`。以 *rtdb* 开头的名称仍然可用，但已被标记为废弃。
+迁移到 VueFire 3 时，请将 `$rtdbBind()` 和 `$rtdbUnbind()` 分别替换为 `$databaseBind()` 和 `$databaseUnbind()`。
 
 ## 废弃项 %{#Deprecations}%
 
@@ -88,8 +88,6 @@ const usersRef = collection(db, 'users').withConverter({
 ### 将 `$rtdbBind` 重命名为 `$databaseBind` %{#Rename-rtdbBind-to-databaseBind}%
 
 `$rtdbBind` 方法现在更名为 `$databaseBind`，以便采用与 Firebase SDK 一致的命名。同样地，`$rtdbUnbind` 现在更名为 `$databaseUnbind`。
-
-注意，出于兼容性考虑，`$rtdbBind` 和 `$rtdbUnbind` 方法仍然可用，但已被标记为废弃。
 
 ### `reset` 和 `wait` 的默认值变更 %{#Default-changes-to-reset-and-wait}%
 

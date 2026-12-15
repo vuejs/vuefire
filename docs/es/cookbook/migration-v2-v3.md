@@ -15,7 +15,7 @@ Por tanto, estos son los requisitos para actualizar a VueFire v3:
 
 VueFire 3 introduce una Composition API más flexible y potente que la Options API. Aun así, mantiene la Options API existente lo más parecida posible a la de la v2. Internamente, está implementada como un wrapper sobre la Composition API.
 
-Los términos que empezaban por _rtdb_ ahora llevan el prefijo _database_ para coincidir con el SDK de Firebase. Por ejemplo, `$rtdbBind()` ahora es `$databaseBind()` y `rtdbPlugin` ahora es `databasePlugin`. Los que empiezan por _rtdb_ siguen disponibles, pero están marcados como obsoletos.
+Al migrar a VueFire 3, sustituye `$rtdbBind()` y `$rtdbUnbind()` por `$databaseBind()` y `$databaseUnbind()`.
 
 ## Elementos obsoletos %{#Deprecations}%
 
@@ -88,8 +88,6 @@ El método `$bind` ahora se llama `$firestoreBind` para evitar conflictos con ot
 ### Cambio de nombre de `$rtdbBind` a `$databaseBind` %{#Rename-rtdbBind-to-databaseBind}%
 
 El método `$rtdbBind` ahora se llama `$databaseBind` para tener una nomenclatura coherente y alineada con el SDK de Firebase. Del mismo modo, `$rtdbUnbind` ahora se llama `$databaseUnbind`.
-
-Ten en cuenta que, por motivos de compatibilidad, los métodos `$rtdbBind` y `$rtdbUnbind` siguen disponibles, pero están marcados como obsoletos.
 
 ### Cambios en los valores predeterminados de `reset` y `wait` %{#Default-changes-to-reset-and-wait}%
 

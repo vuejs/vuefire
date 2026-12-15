@@ -15,7 +15,7 @@ VueFire v2 と VueFire v3 には多くの共通点がありますが、その間
 
 VueFire 3 では、Options API よりも柔軟で強力な Composition API が導入されました。ただし、既存の Options API は v2 の既存バージョンにできるだけ近い形で維持されています。内部的には、Composition API のラッパーとして実装されています。
 
-_rtdb_ で始まっていた用語は、Firebase SDK に合わせて _database_ という接頭辞に変わりました。たとえば、`$rtdbBind()` は `$databaseBind()` に、`rtdbPlugin` は `databasePlugin` になりました。_rtdb_ で始まるものも引き続き利用できますが、非推奨としてマークされています。
+VueFire 3 への移行時に、`$rtdbBind()` と `$rtdbUnbind()` をそれぞれ `$databaseBind()` と `$databaseUnbind()` に置き換えてください。
 
 ## 非推奨 %{#Deprecations}%
 
@@ -88,8 +88,6 @@ const usersRef = collection(db, 'users').withConverter({
 ### `$rtdbBind` から `$databaseBind` への名前変更 %{#Rename-rtdbBind-to-databaseBind}%
 
 `$rtdbBind` メソッドは、Firebase SDK と一貫した命名にするため、`$databaseBind` という名前になりました。同様に、`$rtdbUnbind` は `$databaseUnbind` という名前になりました。
-
-なお、互換性のために、`$rtdbBind` と `$rtdbUnbind` メソッドも引き続き利用できますが、非推奨としてマークされています。
 
 ### `reset` と `wait` のデフォルトの変更 %{#Default-changes-to-reset-and-wait}%
 

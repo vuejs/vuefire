@@ -15,7 +15,7 @@ Therefore, these are the requirements to upgrade to VueFire v3:
 
 VueFire 3 introduces a Composition API that is more flexible and powerful than the Options API. However, it keeps the existing Options API as close as possible to the existing version in v2. Internally, it is implemented as a wrapper around the Composition API.
 
-Terms starting with _rtdb_ are now prefixed with _database_ to match the Firebase SDK. For example, `$rtdbBind()` is now `$databaseBind()` and `rtdbPlugin` is now `databasePlugin`. The ones starting with _rtdb_ are still available but marked as deprecated.
+Replace `$rtdbBind()` and `$rtdbUnbind()` with `$databaseBind()` and `$databaseUnbind()` when migrating to VueFire 3.
 
 ## Deprecations
 
@@ -88,8 +88,6 @@ The `$bind` method is now called `$firestoreBind` to avoid conflicts with other 
 ### Rename `$rtdbBind` to `$databaseBind`
 
 The `$rtdbBind` method is now called `$databaseBind` to have a consistent naming that aligns with the Firebase SDK. In the same way, `$rtdbUnbind` is now called `$databaseUnbind`.
-
-Note that for compatibility reasons, the `$rtdbBind` and `$rtdbUnbind` methods are still available but marked as deprecated.
 
 ### Default changes to `reset` and `wait`
 
