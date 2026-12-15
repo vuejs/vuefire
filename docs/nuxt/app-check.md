@@ -35,6 +35,6 @@ For local development, set `debug: true` inside `appCheck`. Open the browser con
 
 You can also supply [`FIREBASE_APPCHECK_DEBUG_TOKEN`](./environment-variables.md#AppCheck) in a private development environment. Debug credentials reach the development browser. Keep tokens and debug builds private, and revoke any exposed tokens. See the [Firebase debug provider guide](https://firebase.google.com/docs/app-check/web/debug-provider).
 
-Production builds disable debugging even if a token or `VUEFIRE_APPCHECK_DEBUG` is set. With emulators and no explicit Admin credentials, the module disables App Check. A successful emulator read alone cannot verify enforcement.
+Production builds disable debugging even if a debug token is set. With emulators and no explicit Admin credentials, the module disables App Check. A successful emulator read alone cannot verify enforcement.
 
 For a Vue app without Nuxt, follow the [Vue plugin setup](/guide/app-check.md).

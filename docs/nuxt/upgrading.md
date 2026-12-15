@@ -21,7 +21,7 @@ These releases add support for Firebase 13 and Firebase Admin 14. You can keep a
 ## Check sessions and deployment
 
 1. Confirm the server can read Firebase Auth users. [Session revocation checks](./auth.md#Session-Cookie) are enabled by default.
-2. Update code that interprets responses from `/api/__session`. Stale tokens now return `401` and cookie creation failures return `500`. Browser requests must send same-origin JSON.
+2. Update code that interprets responses from `/api/__session`. Stale tokens now return `401` and cookie creation failures return `500`. Browser requests must send same-origin JSON. Behind a reverse proxy, forward `X-Forwarded-Host` and `X-Forwarded-Proto` so the [origin check](./auth.md#Check-the-session-endpoint) sees the public host.
 3. Reload an authenticated page and check for `Cache-Control: private, no-store`. Sign out and reload again to confirm that private data is gone.
 4. In private production-mode tests, replace `VUEFIRE_EMULATORS=1` with `VUEFIRE_EMULATORS=true`. Remove the flag for deployment. Production builds ignore App Check debug settings.
 

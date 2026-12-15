@@ -70,7 +70,9 @@ Use browser-only services such as Messaging and Analytics in supported browser e
 import { getAnalytics, isSupported } from 'firebase/analytics'
 import { firebaseApp } from './firebase'
 
-if (await isSupported()) getAnalytics(firebaseApp)
+isSupported().then((supported) => {
+  if (supported) getAnalytics(firebaseApp)
+})
 ```
 
 ## Nuxt

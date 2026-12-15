@@ -63,8 +63,11 @@ Pass a getter, a computed ref or a `shallowRef` when the source can change. Retu
 import { useCurrentUser } from 'vuefire'
 
 const user = useCurrentUser()
-const contacts = useDatabaseList(() =>
-  user.value ? dbRef(db, 'users/' + user.value.uid + '/contacts') : null
+const contacts = useDatabaseList(
+  () =>
+    user.value ? dbRef(db, 'users/' + user.value.uid + '/contacts') : null,
+  // clear the previous user's contacts when the source changes
+  { reset: true }
 )
 ```
 
@@ -72,14 +75,17 @@ const contacts = useDatabaseList(() =>
 import { useCurrentUser } from 'vuefire'
 
 const user = useCurrentUser()
-const contacts = useCollection(() =>
-  user.value ? collection(db, 'users', user.value.uid, 'contacts') : null
+const contacts = useCollection(
+  () =>
+    user.value ? collection(db, 'users', user.value.uid, 'contacts') : null,
+  // clear the previous user's contacts when the source changes
+  { reset: true }
 )
 ```
 
 </FirebaseExample>
 
-When the user changes, VueFire stops the previous listener. Protect the underlying records with Firebase Security Rules.
+When the user changes, VueFire stops the previous listener. By default, the data keeps its last value until the new source loads, even when the source becomes `null`. The `reset: true` option clears it right away, so the previous user's data doesn't stay on screen after sign-out. Protect the underlying records with Firebase Security Rules.
 
 ### Subscription state
 
@@ -165,7 +171,7 @@ VueFire preserves Firestore [GeoPoint](https://firebase.google.com/docs/referenc
 
 ### Timestamps (Firestore only)
 
-Use `event.value.date.toDate()` to turn a Firestore [Timestamp](https://firebase.google.com/docs/reference/js/firestore_.timestamp) into a JavaScript Date. Check that the document and field exist first. A pending server timestamp can be `null`. See [writing timestamps](./writing-data.md#Server-timestamps) for both databases.
+Use `event.value.date.toDate()` to turn a Firestore [Timestamp](https://firebase.google.com/docs/reference/js/firestore_.timestamp) into a JavaScript Date. Check that the document and field exist first. VueFire estimates pending server timestamps by default (`snapshotOptions: { serverTimestamps: 'estimate' }`). They can be `null` if you change `snapshotOptions` or use a converter that ignores the snapshot options. See [writing timestamps](./writing-data.md#Server-timestamps) for both databases.
 
 ### References (Firestore only)
 

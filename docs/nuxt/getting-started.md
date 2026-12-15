@@ -10,7 +10,7 @@ New to Firebase? [Try the emulators](./emulators.md) with a demo project. Updati
 
 ## Installation
 
-Use Nuxt 3.1 or newer and Node.js 22 or newer. Install the module with VueFire and the Firebase JS SDK in your Nuxt project.
+Use Nuxt 3.14 or newer (including Nuxt 4) and Node.js 22 or newer. Install the module with VueFire and the Firebase JS SDK in your Nuxt project.
 
 ::: code-group
 
@@ -84,7 +84,10 @@ Add `databaseURL` to `vuefire.config` and follow the [Realtime Database example]
 
 ### Configuring the Admin SDK
 
-Server-side authentication needs Admin SDK credentials. On Firebase App Hosting,
+Server-side authentication needs Admin SDK credentials. With SSR and `auth` enabled,
+provide credentials or run the [emulators](./emulators.md): without either,
+Nuxt VueFire 1.2.0 cannot render pages on the server. Set `ssr: false` if you only
+need sign-in in the browser. On Firebase App Hosting,
 set `vuefire.useRole` to `true` to enable the server plugins with the runtime service
 account. Leave `GOOGLE_APPLICATION_CREDENTIALS` unset to use application default
 credentials. This option does not grant permissions to the account.

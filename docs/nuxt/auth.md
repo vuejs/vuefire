@@ -4,7 +4,7 @@ description: Enable Firebase Authentication in Nuxt and use session cookies to i
 
 # Authentication in Nuxt
 
-Use `auth: true` to track sign-in in the browser. If a direct request to a private page must also identify the user, [enable session cookies](#Session-Cookie). Keep the Firebase web configuration from [Getting Started](./getting-started.md#Configuration).
+Use `auth: true` to track sign-in. Server-side rendering is on by default in Nuxt, and with Auth enabled the server also needs [Admin SDK credentials](./getting-started.md#Configuring-the-Admin-SDK) or [running emulators](./emulators.md). Without either, Nuxt VueFire 1.2.0 cannot render pages on the server. For sign-in in the browser only, set `ssr: false`. If a direct request to a private page must also identify the user, [enable session cookies](#Session-Cookie). Keep the Firebase web configuration from [Getting Started](./getting-started.md#Configuration).
 
 ```ts
 export default defineNuxtConfig({

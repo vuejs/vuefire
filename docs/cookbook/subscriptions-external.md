@@ -39,4 +39,4 @@ export const useTodoStore = defineStore('todos', () => {
 })
 ```
 
-The store can outlive individual components. For user-specific data, use a [reactive source](../guide/realtime-data.md#Switch-subscriptions) that becomes `null` on sign-out. Use the [Firebase SDK for writes](../guide/writing-data.md) and [await pending reads](../guide/ssr.md#Usage-outside-of-components) when rendering outside a component.
+The store can outlive individual components. For user-specific data, use a [reactive source](../guide/realtime-data.md#Switch-subscriptions) that becomes `null` on sign-out, and pass `{ reset: true }` so the store doesn't keep the previous user's data. Use the [Firebase SDK for writes](../guide/writing-data.md) and [await pending reads](../guide/ssr.md#Usage-outside-of-components) when rendering outside a component.

@@ -28,6 +28,8 @@ await usePendingPromises(firebaseApp, app)
 
 For server-side Auth helpers outside a Vue context, use `useCurrentUser(undefined, app)` or `await getCurrentUser(undefined, app)`. See [request isolation](./ssr.md#Request-isolation-in-VueFire-3-3).
 
+On Vue 2.7 with SSR or named Firebase apps, call `VueFire(app, { firebaseApp })` on each root app. See [Vue 2 setup](./getting-started.md#Vue-2).
+
 ## Check changes in your components
 
 - **Read access** — When access is denied, lists become empty. Documents, objects, Storage URLs and metadata become `null`. [Handle read failures](/cookbook/loading-state.md) before displaying an empty state.
@@ -37,6 +39,10 @@ For server-side Auth helpers outside a Vue context, use `useCurrentUser(undefine
 
 ## Check server credentials
 
-`decodeSessionCookie()` checks revocation by default and needs permission to read Firebase Auth users. Review any explicit service account JSON or private key variables before relying on platform credentials. Initialization and App Check errors now omit the original SDK message and code.
+These changes affect `vuefire/server`, which runs on your server.
+
+- **Session revocation** — `decodeSessionCookie()` checks revocation by default. This needs permission to read Firebase Auth users and adds a request for each valid session. Pass `false` as the third argument to skip the check; revoked sessions then stay valid until they expire.
+- **Credential order** — On Firebase deployments, `ensureAdminApp()` uses the service account JSON in `GOOGLE_APPLICATION_CREDENTIALS`, or `FIREBASE_PRIVATE_KEY`, before the platform's service account. Remove these variables to keep using the platform credentials.
+- **Error messages** — Errors thrown while initializing the Admin SDK or creating an App Check token no longer include the original SDK message and code. Check your server logs and configuration instead of matching on those messages.
 
 See the [3.3.0 release notes](https://github.com/vuejs/vuefire/blob/v3.3.0/CHANGELOG.md) for the complete changes.

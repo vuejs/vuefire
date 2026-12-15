@@ -28,6 +28,8 @@ Look for `Enabling firestore emulator` and similar messages in the Nuxt logs. Co
 
 During development the module asks the Emulator Hub at `http://127.0.0.1:4400/emulators` for Auth, Firestore, Realtime Database, Functions and Storage. It connects to the services the Hub reports. You still need to [enable Auth](./auth.md) for the Auth composables.
 
+With [session cookies](./auth.md#Session-Cookie) and no Admin credentials, also set `vuefire.admin.options.projectId` to the emulator project ID, for example `demo-vuefire`. Without it, the server may not verify the session cookie and renders signed-in users as signed out.
+
 If the Hub is unreachable, the app can fall back to its configured Firebase services. Restart Nuxt if you start or change emulators after Nuxt has loaded. Check the Hub response if a service is missing. A `firebase.json` file alone does not connect the SDK.
 
 For a Hub on another host, set `vuefire.emulators.host` to its hostname. Both the browser and server must be able to reach the reported service addresses. To turn off automatic connection, set `vuefire.emulators` to `false`.

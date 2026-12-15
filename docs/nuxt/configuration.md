@@ -30,7 +30,7 @@ Copy the values from your Firebase web app. Omit `databaseURL` and `storageBucke
 | Option | When to use it |
 | --- | --- |
 | `config` | Required. The module passes this object to `initializeApp()`. |
-| `auth` | Set to `true` for [browser authentication](./auth.md). Disabled by default. |
+| `auth` | Set to `true` for [authentication](./auth.md). With SSR, also provide Admin credentials or run the emulators. Disabled by default. |
 | `auth.sessionCookie` | Enable [signed-in SSR](./auth.md#Session-Cookie) with an Auth options object. Disabled by default. |
 | `appCheck` | Set a [provider and site key](./app-check.md) to initialize App Check. |
 | `emulators` | [Discover running emulators](./emulators.md) in development. Set to `false` to opt out. |
