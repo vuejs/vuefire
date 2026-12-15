@@ -86,7 +86,8 @@ export function _useFirestoreRef(
     }
   }
 
-  if (useIsSSR(vueApp)) {
+  const isSSR = useIsSSR(vueApp)
+  if (isSSR) {
     options.once = true
   }
 
@@ -198,7 +199,8 @@ export function _useFirestoreRef(
         source,
         options.ssrKey,
         firebaseApp,
-        vueApp
+        vueApp,
+        isSSR
       )
     }
 

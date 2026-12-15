@@ -37,23 +37,25 @@ export function addPendingPromise(
     | StorageReference,
   ssrKey?: string | null | undefined,
   app = useFirebaseApp(),
-  vueApp?: App
+  vueApp?: App,
+  isSSR = false
 ): (reason?: 'denied') => void {
+  // Client callers can also consume registered reads with usePendingPromises().
+  const registration = getInitialValueTarget(dataSource, ssrKey, app, vueApp)
+  if (!registration) {
+    if (process.env.NODE_ENV !== 'production' && isSSR) {
+      console.warn(
+        '[VueFire SSR]: Could not get the path of the data source. Pass a unique ssrKey for queries.'
+      )
+    }
+    return noop
+  }
+
   const scopeKey = getSSRScope(app, vueApp)
   if (!appPendingPromises.has(scopeKey)) {
     appPendingPromises.set(scopeKey, new Map())
   }
   const pendingPromises = appPendingPromises.get(scopeKey)!
-
-  // TODO: skip this outside of SSR
-  const registration = getInitialValueTarget(dataSource, ssrKey, app, vueApp)
-  if (!registration) {
-    // TODO: warn if in SSR context in other contexts than vite
-    if (process.env.NODE_ENV !== 'production' /* && import.meta.env?.SSR */) {
-      console.warn('[VueFire SSR]: Could not get the path of the data source')
-    }
-    return noop
-  }
 
   const { id, key, initialState } = registration
   const reads = pendingPromises.get(id) || []

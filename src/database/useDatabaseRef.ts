@@ -181,7 +181,8 @@ export function _useDatabaseRef(
         referenceValue,
         options.ssrKey,
         firebaseApp,
-        vueApp
+        vueApp,
+        isSSR
       )
     }
 
