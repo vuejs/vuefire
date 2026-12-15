@@ -57,6 +57,13 @@ function isAccessDenied(error: unknown) {
 export function useStorageFileUrl(
   storageRef: MaybeRefOrGetter<_Nullable<StorageReference>>
 ) {
+  const { url, refresh, promise } = bindFileUrl(storageRef)
+  return { url, refresh, promise }
+}
+
+function bindFileUrl(
+  storageRef: MaybeRefOrGetter<_Nullable<StorageReference>>
+) {
   const initialSourceValue = toValue(storageRef)
   const firebaseApp = useFirebaseApp()
   const vueApp = _getCurrentVueApp()
@@ -91,6 +98,15 @@ export function useStorageFileUrl(
     )
   }
 
+  function clear(source: StorageReference) {
+    // Discard earlier SSR reads before a synchronous watcher can stop the binding.
+    removePendingPromise('denied')
+    const target = getInitialValueTarget(source, undefined, firebaseApp, vueApp)
+    if (target) delete target.initialState[target.key]
+    valueSource = undefined
+    url.value = null
+  }
+
   function refresh() {
     const storageSource = toValue(storageRef)
     if (storageSource) {
@@ -102,18 +118,7 @@ export function useStorageFileUrl(
         })
         .catch((error) => {
           if (!disposed && promise.value === request && isAccessDenied(error)) {
-            // Clearing the value can synchronously stop this binding, which
-            // would restore an earlier read. Discard those first.
-            removePendingPromise('denied')
-            const target = getInitialValueTarget(
-              storageSource,
-              undefined,
-              firebaseApp,
-              vueApp
-            )
-            if (target) delete target.initialState[target.key]
-            valueSource = undefined
-            url.value = null
+            clear(storageSource)
           }
           return null
         })
@@ -143,7 +148,7 @@ export function useStorageFileUrl(
     onServerPrefetch(() => promise.value)
   }
 
-  return { url, refresh, promise }
+  return { url, refresh, promise, clear }
 }
 
 /**
@@ -153,6 +158,13 @@ export function useStorageFileUrl(
  * @param storageRef - StorageReference
  */
 export function useStorageFileMetadata(
+  storageRef: MaybeRefOrGetter<_Nullable<StorageReference>>
+) {
+  const { metadata, update, refresh, promise } = bindFileMetadata(storageRef)
+  return { metadata, update, refresh, promise }
+}
+
+function bindFileMetadata(
   storageRef: MaybeRefOrGetter<_Nullable<StorageReference>>
 ) {
   const initialSourceValue = toValue(storageRef)
@@ -197,6 +209,19 @@ export function useStorageFileMetadata(
     )
   }
 
+  function clear(source: StorageReference) {
+    removePendingPromise('denied')
+    const target = getInitialValueTarget(
+      source,
+      'm ' + source.toString(),
+      firebaseApp,
+      vueApp
+    )
+    if (target) delete target.initialState[target.key]
+    valueSource = undefined
+    metadata.value = null
+  }
+
   function refresh() {
     const storageSource = toValue(storageRef)
     if (storageSource) {
@@ -210,16 +235,7 @@ export function useStorageFileMetadata(
           if (!disposed && promise.value === request && isAccessDenied(error)) {
             // Clearing the value can synchronously stop this binding, which
             // would restore an earlier read. Discard those first.
-            removePendingPromise('denied')
-            const target = getInitialValueTarget(
-              storageSource,
-              'm ' + storageSource.toString(),
-              firebaseApp,
-              vueApp
-            )
-            if (target) delete target.initialState[target.key]
-            valueSource = undefined
-            metadata.value = null
+            clear(storageSource)
           }
           return null
         })
@@ -267,7 +283,7 @@ export function useStorageFileMetadata(
     onServerPrefetch(() => promise.value)
   }
 
-  return { metadata, update, refresh, promise }
+  return { metadata, update, refresh, promise, clear }
 }
 
 /**
@@ -278,12 +294,19 @@ export function useStorageFileMetadata(
 export function useStorageFile(
   storageRef: MaybeRefOrGetter<_Nullable<StorageReference>>
 ) {
-  const { url, refresh: refreshUrl } = useStorageFileUrl(storageRef)
+  const {
+    url,
+    refresh: refreshUrl,
+    promise: urlRequest,
+    clear: clearUrl,
+  } = bindFileUrl(storageRef)
   const {
     metadata,
     update: updateMetadata,
     refresh: refreshMetadata,
-  } = useStorageFileMetadata(storageRef)
+    promise: metadataRequest,
+    clear: clearMetadata,
+  } = bindFileMetadata(storageRef)
 
   const uploadTask = shallowRef<UploadTask | null>()
   const snapshot = shallowRef<UploadTaskSnapshot | null>()
@@ -296,6 +319,8 @@ export function useStorageFile(
 
   // unsubscribe from the task
   let unsub = noop
+  // A completed delete must not reset a later upload or a different selection.
+  let revision = 0
 
   function upload(
     newData: Blob | Uint8Array | ArrayBuffer,
@@ -317,6 +342,7 @@ export function useStorageFile(
     unsub()
 
     if (storageSource) {
+      revision++
       const newTask = uploadBytesResumable(storageSource, newData, newMetadata)
       uploadTask.value = newTask
       snapshot.value = newTask.snapshot
@@ -345,16 +371,26 @@ export function useStorageFile(
     }
   }
 
-  function _deleteObject() {
+  async function _deleteObject() {
     const storageSource = toValue(storageRef)
-    if (storageSource) {
-      deleteObject(storageSource)
-      metadata.value = null
-      url.value = null
-      unsub()
-      snapshot.value = null
-      uploadTask.value = null
+    if (!storageSource) return
+    if (uploadTask.value) {
+      throw new Error(
+        '[VueFire]: Wait for the upload to finish before deleting the file.'
+      )
     }
+
+    const currentRevision = revision
+    await deleteObject(storageSource)
+    if (currentRevision !== revision) return
+
+    // Supersede pending reads so a late response cannot restore a deleted file.
+    urlRequest.value = Promise.resolve(null)
+    metadataRequest.value = Promise.resolve(null)
+    clearUrl(storageSource)
+    clearMetadata(storageSource)
+    snapshot.value = null
+    uploadError.value = null
   }
 
   function refresh() {
@@ -363,6 +399,7 @@ export function useStorageFile(
 
   if (isRef(storageRef) || typeof storageRef === 'function') {
     watch(storageRef, (storageSource) => {
+      revision++
       // The URL and metadata composables already refresh on source changes.
       unsub()
       if (!storageSource) uploadTask.value?.cancel()
@@ -375,6 +412,7 @@ export function useStorageFile(
   // remove the task subscription
   if (getCurrentScope()) {
     onScopeDispose(() => {
+      revision++
       unsub()
       uploadTask.value = null
     })
@@ -390,6 +428,7 @@ export function useStorageFile(
     uploadProgress,
     upload,
     updateMetadata,
+    deleteObject: _deleteObject,
 
     refresh,
     // promise,

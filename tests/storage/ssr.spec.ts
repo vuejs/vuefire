@@ -1,4 +1,5 @@
 import {
+  deleteObject,
   getDownloadURL,
   getMetadata,
   ref as storageRef,
@@ -10,6 +11,7 @@ import {
   VueFire,
   usePendingPromises,
   useSSRInitialState,
+  useStorageFile,
   useStorageFileMetadata,
   useStorageFileUrl,
 } from '../../src'
@@ -17,6 +19,7 @@ import { firebaseApp, storage } from '../utils'
 
 vi.mock('firebase/storage', async (importOriginal) => ({
   ...(await importOriginal<typeof import('firebase/storage')>()),
+  deleteObject: vi.fn(),
   getDownloadURL: vi.fn(),
   getMetadata: vi.fn(),
   updateMetadata: vi.fn(),
@@ -37,6 +40,34 @@ function setup<T>(use: () => T) {
     pending: () => usePendingPromises(firebaseApp, app),
   }
 }
+
+it('does not restore a deleted file from an earlier refresh', async () => {
+  let finish!: () => void
+  const read = new Promise<void>((resolve) => {
+    finish = resolve
+  })
+  url
+    .mockResolvedValueOnce('first')
+    .mockReturnValueOnce(read.then(() => 'late'))
+  metadata
+    .mockResolvedValueOnce({ name: 'first' })
+    .mockReturnValueOnce(read.then(() => ({ name: 'late' })))
+  vi.mocked(deleteObject).mockResolvedValueOnce(undefined)
+  const { binding, pending, state, scope } = setup(() => useStorageFile(source))
+  try {
+    await pending()
+    const refresh = binding.refresh()
+    await binding.deleteObject()
+    finish()
+    await expect(refresh).resolves.toEqual([null, null])
+    expect(binding.url.value).toBeNull()
+    expect(binding.metadata.value).toBeNull()
+    await expect(pending()).resolves.toEqual([])
+    expect(state).toEqual({})
+  } finally {
+    scope.stop()
+  }
+})
 
 it('hydrates the latest URL when a refresh replaces the first request', async () => {
   url.mockResolvedValueOnce('first').mockResolvedValueOnce('second')
