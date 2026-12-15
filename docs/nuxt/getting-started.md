@@ -1,17 +1,28 @@
-# Nuxt.js
+# Getting Started with Nuxt
 
-VueFire comes with an official Nuxt module that automatically handles most of the hassle of setting up VueFire in your Nuxt project.
+The Nuxt module initializes Firebase, registers VueFire and auto-imports VueFire composables. If you use Vue without Nuxt, follow the [Vue setup guide](/guide/getting-started.md).
 
 ## Installation
-```bash
-npm install firebase
-npx nuxi@latest module add vuefire
+
+Use Node.js 22 or newer. Install the module with VueFire and the Firebase JS SDK in your Nuxt project.
+
+::: code-group
+
+```sh [pnpm]
+pnpm add firebase vuefire nuxt-vuefire
 ```
 
-If Nuxt reports `Missing firebase config` while adding the module, set
-[`vuefire.config`](#configuration) in `nuxt.config.ts` and run the second command again.
+```sh [yarn]
+yarn add firebase vuefire nuxt-vuefire
+```
 
-Additionally, if you are using [SSR](https://nuxt.com/docs/api/configuration/nuxt-config/#ssr), you need to install `firebase-admin` and its peer dependencies (`nuxt-vuefire` requires Node.js >= 22 and supports `firebase` `^9.0.0 || ^10.0.0 || ^11.1.0 || ^12.0.0 || ^13.0.0` and `firebase-admin` `^11.3.0 || ^12.2.0 || ^13.0.1 || ^14.0.0`):
+```sh [npm]
+npm install firebase vuefire nuxt-vuefire
+```
+
+:::
+
+For [server-side rendering](./ssr.md) (enabled by default), also install the Admin SDK and its peer dependencies. Skip this step if you set `ssr: false`.
 
 ::: code-group
 
@@ -29,37 +40,35 @@ npm install firebase-admin firebase-functions @firebase/app-types
 
 :::
 
-::: tip
-
-Depending on your needs, you might want to set up SSR or not. The final complexity of the project is really different. If you want a starter project see the existing templates:
-
-- [Spark Plan](https://github.com/posva/nuxt--vuefire-example-spark-plan)
-- [Blaze Plan](https://github.com/posva/nuxt--vuefire-example-blaze-plan)
-
-:::
+Nuxt VueFire 1.2 requires VueFire 3.3 or newer. It supports `firebase` `^9.0.0 || ^10.0.0 || ^11.1.0 || ^12.0.0 || ^13.0.0` and `firebase-admin` `^11.3.0 || ^12.2.0 || ^13.0.1 || ^14.0.0`.
 
 ## Configuration
 
-Next, add `nuxt-vuefire` to the `modules` section of `nuxt.config.js` and configure it with the credentials created in your app settings in your project overview (`https://console.firebase.google.com/project/YOUR_PROJECT_NAME/overview)`. You can find more details [in Firebase Documentation](https://firebase.google.com/docs/web/setup#create-project). It should look something like this:
+[Register a web app in Firebase](https://firebase.google.com/docs/web/setup#register-app). Add `nuxt-vuefire` to `modules` in `nuxt.config.ts` and replace the example values in `vuefire.config` with your web app configuration. Keep Admin SDK credentials out of this public configuration.
 
-```ts{4,7-15}
+```ts
 export default defineNuxtConfig({
-  modules: [
-    // ... other modules
-    'nuxt-vuefire',
-  ],
-
+  modules: ['nuxt-vuefire'],
   vuefire: {
     config: {
       apiKey: '...',
       authDomain: '...',
       projectId: '...',
       appId: '...',
-      // there could be other properties depending on the project
     },
   },
 })
 ```
+
+### Listen to a Firestore collection
+
+[Create a Firestore database](https://firebase.google.com/docs/firestore/quickstart) and add a document to the `todos` collection. Set its `text` field to the string `Buy milk`. Make sure your app has permission to read the collection.
+
+In a new Nuxt app, replace the welcome screen in `app/app.vue` (`app.vue` in Nuxt 3) with this component.
+
+<!--@include: ../../README.md#firestore-todos-->
+
+Run `npm run dev` and open the app. Change **Buy milk** to **Buy oat milk** in the Firebase console. The list should update without refreshing the page.
 
 ### Configuring the Admin SDK
 
@@ -119,4 +128,6 @@ export default defineNuxtConfig({
 
 ## Auto imports
 
-Nuxt VueFire will automatically import the most commonly used functions of `vuefire` so you don't even need to import them in your components ✨.
+Nuxt auto-imports `useFirestore()` and `useCollection()`, so you can omit the import from `vuefire` in the example above. Keep the `collection` import from `firebase/firestore`.
+
+For a complete example, try the [Spark plan starter](https://github.com/posva/nuxt--vuefire-example-spark-plan) or the [Blaze plan starter](https://github.com/posva/nuxt--vuefire-example-blaze-plan).
