@@ -8,7 +8,9 @@ Set defaults before creating bindings. They affect both the Composition API and 
 
 ## Custom `serialize`/`converter`
 
-Keep the original `id` so VueFire can identify records. The default serializers attach a non-enumerable ID. Modify the returned object directly to preserve it. The examples below add a display label for each record.
+Keep the original `id` so VueFire can identify records. By default, Firestore documents and Realtime Database objects have a non-enumerable `id`, so spreading the object drops it. For primitive Realtime Database values, the serializer returns `{ $value, id }` and a spread keeps both properties.
+
+The examples below add a display label directly to the returned object to preserve its `id`.
 
 <FirebaseExample>
 
