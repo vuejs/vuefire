@@ -22,15 +22,22 @@ VueFire 3 への移行時に、`$rtdbBind()` と `$rtdbUnbind()` をそれぞれ
 `firestorePlugin` と `rtdbPlugin` は非推奨となり、代わりに _モジュール_ を使うようになりました。これらは引き続き利用できますが、次のメジャーバージョンで削除されます。代わりに `VueFire`、`VueFireFirestoreOptionsAPI`、`VueFireDatabaseOptionsAPI` を使ってください。
 
 ```ts
- const app = createApp({})
+import { createApp } from 'vue'
+import {
+  VueFire,
+  VueFireFirestoreOptionsAPI,
+  VueFireDatabaseOptionsAPI,
+} from 'vuefire'
+import { firebaseApp } from './firebase'
 
- // Firestore の場合
-app.use(firestorePlugin, options) // [!code --]
-app.use(VueFire, { modules: [VueFireFirestoreOptionsAPI(options)] }) // [!code ++]
-
- // Database の場合
-app.use(rtdbPlugin, options) // [!code --]
-app.use(VueFire, { modules: [VueFireDatabaseOptionsAPI(options)] }) // [!code ++]
+const app = createApp({})
+app.use(VueFire, {
+  firebaseApp,
+  modules: [
+    VueFireFirestoreOptionsAPI(),
+    VueFireDatabaseOptionsAPI(),
+  ],
+})
 ```
 
 ## 破壊的変更 %{#Breaking-changes}%
@@ -95,6 +102,7 @@ const usersRef = collection(db, 'users').withConverter({
 
 ```ts
 app.use(VueFire, {
+  firebaseApp,
   modules: [
     VueFireFirestoreOptionsAPI({
       // vuefire v2 と同じ挙動

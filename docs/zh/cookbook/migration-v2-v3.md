@@ -22,15 +22,22 @@ VueFire 3 引入了比选项式 API 更灵活、更强大的组合式 API。不�
 `firestorePlugin` 和 `rtdbPlugin` 现已废弃，取而代之的是*模块*。它们目前仍然可用，但会在下一个主版本中移除。你应该改用 `VueFire`、`VueFireFirestoreOptionsAPI` 和 `VueFireDatabaseOptionsAPI`：
 
 ```ts
- const app = createApp({})
+import { createApp } from 'vue'
+import {
+  VueFire,
+  VueFireFirestoreOptionsAPI,
+  VueFireDatabaseOptionsAPI,
+} from 'vuefire'
+import { firebaseApp } from './firebase'
 
- // 用于 firestore
-app.use(firestorePlugin, options) // [!code --]
-app.use(VueFire, { modules: [VueFireFirestoreOptionsAPI(options)] }) // [!code ++]
-
- // 用于 database
-app.use(rtdbPlugin, options) // [!code --]
-app.use(VueFire, { modules: [VueFireDatabaseOptionsAPI(options)] }) // [!code ++]
+const app = createApp({})
+app.use(VueFire, {
+  firebaseApp,
+  modules: [
+    VueFireFirestoreOptionsAPI(),
+    VueFireDatabaseOptionsAPI(),
+  ],
+})
 ```
 
 ## 破坏性变更 %{#Breaking-changes}%
@@ -95,6 +102,7 @@ const usersRef = collection(db, 'users').withConverter({
 
 ```ts
 app.use(VueFire, {
+  firebaseApp,
   modules: [
     VueFireFirestoreOptionsAPI({
       // 与 vuefire v2 的行为相同

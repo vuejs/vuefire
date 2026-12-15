@@ -22,15 +22,22 @@ Replace `$rtdbBind()` and `$rtdbUnbind()` with `$databaseBind()` and `$databaseU
 The `firestorePlugin` and `rtdbPlugin` are now deprecated in favor of _modules_. They are still available but will be removed in the next major version. You should use `VueFire`, `VueFireFirestoreOptionsAPI` and `VueFireDatabaseOptionsAPI` instead:
 
 ```ts
- const app = createApp({})
+import { createApp } from 'vue'
+import {
+  VueFire,
+  VueFireFirestoreOptionsAPI,
+  VueFireDatabaseOptionsAPI,
+} from 'vuefire'
+import { firebaseApp } from './firebase'
 
- // for firestore
-app.use(firestorePlugin, options) // [!code --]
-app.use(VueFire, { modules: [VueFireFirestoreOptionsAPI(options)] }) // [!code ++]
-
- // for database
-app.use(rtdbPlugin, options) // [!code --]
-app.use(VueFire, { modules: [VueFireDatabaseOptionsAPI(options)] }) // [!code ++]
+const app = createApp({})
+app.use(VueFire, {
+  firebaseApp,
+  modules: [
+    VueFireFirestoreOptionsAPI(),
+    VueFireDatabaseOptionsAPI(),
+  ],
+})
 ```
 
 ## Breaking changes
@@ -95,6 +102,7 @@ The default value of `reset` is now `false` and the default value of `wait` is n
 
 ```ts
 app.use(VueFire, {
+  firebaseApp,
   modules: [
     VueFireFirestoreOptionsAPI({
       // same behavior as vuefire v2

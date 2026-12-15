@@ -22,15 +22,22 @@ Al migrar a VueFire 3, sustituye `$rtdbBind()` y `$rtdbUnbind()` por `$databaseB
 `firestorePlugin` y `rtdbPlugin` ahora están obsoletos en favor de los _módulos_. Siguen disponibles, pero se eliminarán en la próxima versión mayor. En su lugar, debes usar `VueFire`, `VueFireFirestoreOptionsAPI` y `VueFireDatabaseOptionsAPI`:
 
 ```ts
- const app = createApp({})
+import { createApp } from 'vue'
+import {
+  VueFire,
+  VueFireFirestoreOptionsAPI,
+  VueFireDatabaseOptionsAPI,
+} from 'vuefire'
+import { firebaseApp } from './firebase'
 
- // para firestore
-app.use(firestorePlugin, options) // [!code --]
-app.use(VueFire, { modules: [VueFireFirestoreOptionsAPI(options)] }) // [!code ++]
-
- // para database
-app.use(rtdbPlugin, options) // [!code --]
-app.use(VueFire, { modules: [VueFireDatabaseOptionsAPI(options)] }) // [!code ++]
+const app = createApp({})
+app.use(VueFire, {
+  firebaseApp,
+  modules: [
+    VueFireFirestoreOptionsAPI(),
+    VueFireDatabaseOptionsAPI(),
+  ],
+})
 ```
 
 ## Cambios incompatibles %{#Breaking-changes}%
@@ -95,6 +102,7 @@ El valor predeterminado de `reset` ahora es `false` y el de `wait` ahora es `tru
 
 ```ts
 app.use(VueFire, {
+  firebaseApp,
   modules: [
     VueFireFirestoreOptionsAPI({
       // mismo comportamiento que vuefire v2
