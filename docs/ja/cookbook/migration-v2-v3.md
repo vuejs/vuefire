@@ -46,23 +46,28 @@ app.use(VueFire, {
 
 Firestore は、`serialize` オプションに相当するネイティブの機能として [Firestore のデータコンバーター](https://firebase.google.com/docs/firestore/query-data/get-data#custom_objects)をサポートしています。これを使うと、データをクラスのインスタンスに変換できます。これは、VueFire で Firestore を使い、**型安全にする**ための推奨される方法です。
 
-VueFire は、以前のグローバルな `serialize` オプションに相当する**グローバルな `converter` オプション**をサポートしています。これは `VueFireFirestoreOptionsAPI()` モジュールに渡します。
+**Options API** のバインディングでは、`serialize` の代わりに `VueFireFirestoreOptionsAPI()` の `converter` オプションを使います。Composition API と Options API の両方に共通のデフォルト値を設定するには、[`globalFirestoreOptions.converter`](../guide/global-options.md) を使ってください。
 
 ```ts
-import { VueFire, VueFireFirestoreOptionsAPI } from 'vuefire'
 import { createApp } from 'vue'
+import {
+  VueFire,
+  VueFireFirestoreOptionsAPI,
+  firestoreDefaultConverter,
+} from 'vuefire'
+import { firebaseApp } from './firebase'
 
-const app = createApp(App)
+const app = createApp({})
 app.use(VueFire, {
   firebaseApp,
   modules: [
     VueFireFirestoreOptionsAPI({
       converter: {
-        toFirestore() {
-          // ...
-        },
-        fromFirestore() {
-          // ...
+        toFirestore: firestoreDefaultConverter.toFirestore,
+        fromFirestore(snapshot, options) {
+          const data = firestoreDefaultConverter.fromFirestore(snapshot, options)
+          if (data) data.label = data.text ?? snapshot.id
+          return data
         },
       },
     }),

@@ -46,23 +46,28 @@ app.use(VueFire, {
 
 Firestore unterstützt ein natives Gegenstück zur Option `serialize`: den [Firestore Data Converter](https://firebase.google.com/docs/firestore/query-data/get-data#custom_objects). Damit kannst du deine Daten in eine Klasseninstanz umwandeln. Das ist der empfohlene Weg, Firestore mit VueFire zu verwenden **und typsicher zu machen**.
 
-VueFire unterstützt eine **globale Option `converter`**, die der bisherigen globalen Option `serialize` entspricht. Übergib sie dem Modul `VueFireFirestoreOptionsAPI()`:
+Ersetze bei Bindungen mit der **Options API** die Option `serialize` durch `converter` in `VueFireFirestoreOptionsAPI()`. Einen gemeinsamen Standardwert für Composition API und Options API legst du mit [`globalFirestoreOptions.converter`](../guide/global-options.md) fest.
 
 ```ts
-import { VueFire, VueFireFirestoreOptionsAPI } from 'vuefire'
 import { createApp } from 'vue'
+import {
+  VueFire,
+  VueFireFirestoreOptionsAPI,
+  firestoreDefaultConverter,
+} from 'vuefire'
+import { firebaseApp } from './firebase'
 
-const app = createApp(App)
+const app = createApp({})
 app.use(VueFire, {
   firebaseApp,
   modules: [
     VueFireFirestoreOptionsAPI({
       converter: {
-        toFirestore() {
-          // ...
-        },
-        fromFirestore() {
-          // ...
+        toFirestore: firestoreDefaultConverter.toFirestore,
+        fromFirestore(snapshot, options) {
+          const data = firestoreDefaultConverter.fromFirestore(snapshot, options)
+          if (data) data.label = data.text ?? snapshot.id
+          return data
         },
       },
     }),

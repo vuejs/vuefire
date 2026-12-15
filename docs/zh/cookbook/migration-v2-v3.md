@@ -46,23 +46,28 @@ app.use(VueFire, {
 
 Firestore 原生支持与 `serialize` 选项等效的功能：[Firestore 数据转换器](https://firebase.google.com/docs/firestore/query-data/get-data#custom_objects)。你可以用它把数据转换为类的实例。这是在 VueFire 中使用 Firestore 的推荐方式，**并且能让代码类型安全**。
 
-VueFire 确实支持一个**全局的 `converter` 选项**，它等同于之前的全局 `serialize` 选项。请把它传给 `VueFireFirestoreOptionsAPI()` 模块：
+对于**选项式 API** 的绑定，请用 `VueFireFirestoreOptionsAPI()` 的 `converter` 选项替代 `serialize`。如需为组合式 API 和选项式 API 设置相同的默认值，请使用 [`globalFirestoreOptions.converter`](../guide/global-options.md)。
 
 ```ts
-import { VueFire, VueFireFirestoreOptionsAPI } from 'vuefire'
 import { createApp } from 'vue'
+import {
+  VueFire,
+  VueFireFirestoreOptionsAPI,
+  firestoreDefaultConverter,
+} from 'vuefire'
+import { firebaseApp } from './firebase'
 
-const app = createApp(App)
+const app = createApp({})
 app.use(VueFire, {
   firebaseApp,
   modules: [
     VueFireFirestoreOptionsAPI({
       converter: {
-        toFirestore() {
-          // ...
-        },
-        fromFirestore() {
-          // ...
+        toFirestore: firestoreDefaultConverter.toFirestore,
+        fromFirestore(snapshot, options) {
+          const data = firestoreDefaultConverter.fromFirestore(snapshot, options)
+          if (data) data.label = data.text ?? snapshot.id
+          return data
         },
       },
     }),
