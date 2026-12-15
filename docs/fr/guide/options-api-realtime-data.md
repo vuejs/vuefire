@@ -129,14 +129,14 @@ this.$databaseUnbind('documents')
 ```
 
 ```js
-// se désabonner des mises à jour de Database
+// se désabonner des mises à jour de Firestore
 this.$firestoreUnbind('user')
 this.$firestoreUnbind('documents')
 ```
 
 </FirebaseExample>
 
-Par défaut, VueFire **ne réinitialise pas** une propriété liée, mais vous pouvez personnaliser ce comportement en passant un deuxième argument à `firestoreUnbind`/`rtdbUnbind`.
+Par défaut, VueFire **ne réinitialise pas** une propriété liée, mais vous pouvez personnaliser ce comportement en passant un deuxième argument à `$databaseUnbind()` ou `$firestoreUnbind()` :
 
 <FirebaseExample>
 

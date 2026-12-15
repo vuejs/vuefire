@@ -129,14 +129,14 @@ this.$databaseUnbind('documents')
 ```
 
 ```js
-// cancela la suscripción a las actualizaciones de Database
+// cancela la suscripción a las actualizaciones de Firestore
 this.$firestoreUnbind('user')
 this.$firestoreUnbind('documents')
 ```
 
 </FirebaseExample>
 
-De forma predeterminada, VueFire **no restablece** una propiedad vinculada, pero puedes personalizar este comportamiento pasando un segundo argumento a `firestoreUnbind`/`rtdbUnbind`
+De forma predeterminada, VueFire **no restablece** una propiedad vinculada, pero puedes personalizar este comportamiento pasando un segundo argumento a `$databaseUnbind()` o `$firestoreUnbind()`:
 
 <FirebaseExample>
 

@@ -129,14 +129,14 @@ this.$databaseUnbind('documents')
 ```
 
 ```js
-// 取消订阅数据库的更新
+// 取消订阅 Firestore 的更新
 this.$firestoreUnbind('user')
 this.$firestoreUnbind('documents')
 ```
 
 </FirebaseExample>
 
-默认情况下，VueFire **不会重置**已绑定的属性，但你可以通过向 `firestoreUnbind`/`rtdbUnbind` 传入第二个参数来自定义这一行为。
+默认情况下，VueFire **不会重置**已绑定的属性，但你可以通过向 `$databaseUnbind()` 或 `$firestoreUnbind()` 传入第二个参数来自定义这一行为：
 
 <FirebaseExample>
 

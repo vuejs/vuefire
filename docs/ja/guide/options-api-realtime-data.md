@@ -129,14 +129,14 @@ this.$databaseUnbind('documents')
 ```
 
 ```js
-// Database の更新の購読を解除する
+// Firestore の更新の購読を解除する
 this.$firestoreUnbind('user')
 this.$firestoreUnbind('documents')
 ```
 
 </FirebaseExample>
 
-デフォルトでは、VueFire はバインドされたプロパティを**リセットしません**が、`firestoreUnbind`/`rtdbUnbind` に第 2 引数を渡すことでこの挙動をカスタマイズできます。
+デフォルトでは、VueFire はバインドされたプロパティを**リセットしません**が、`$databaseUnbind()` または `$firestoreUnbind()` に第 2 引数を渡すことでこの挙動をカスタマイズできます。
 
 <FirebaseExample>
 

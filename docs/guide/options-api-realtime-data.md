@@ -129,14 +129,14 @@ this.$databaseUnbind('documents')
 ```
 
 ```js
-// unsubscribe from Database updates
+// unsubscribe from Firestore updates
 this.$firestoreUnbind('user')
 this.$firestoreUnbind('documents')
 ```
 
 </FirebaseExample>
 
-By default, VueFire **does not reset** a bound property but you can customize this behavior by providing a second argument to the `firestoreUnbind`/`rtdbUnbind`
+By default, VueFire **does not reset** a bound property but you can customize this behavior by providing a second argument to `$databaseUnbind()` or `$firestoreUnbind()`:
 
 <FirebaseExample>
 

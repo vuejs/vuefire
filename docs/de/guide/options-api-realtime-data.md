@@ -129,14 +129,14 @@ this.$databaseUnbind('documents')
 ```
 
 ```js
-// Database-Updates abbestellen
+// Firestore-Updates abbestellen
 this.$firestoreUnbind('user')
 this.$firestoreUnbind('documents')
 ```
 
 </FirebaseExample>
 
-Standardmäßig **setzt VueFire eine gebundene Eigenschaft nicht zurück**, aber du kannst dieses Verhalten anpassen, indem du `firestoreUnbind`/`rtdbUnbind` ein zweites Argument übergibst:
+Standardmäßig **setzt VueFire eine gebundene Eigenschaft nicht zurück**, aber du kannst dieses Verhalten anpassen, indem du `$databaseUnbind()` oder `$firestoreUnbind()` ein zweites Argument übergibst:
 
 <FirebaseExample>
 
