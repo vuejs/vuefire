@@ -1,57 +1,36 @@
 # Firestore and Database global Options
 
-If you find yourself passing around the same options to `useDocument()`, `useDatabaseObject()`, ..., you can use the global options to avoid repeating yourself:
-
-<FirebaseExample>
-
-```ts
-import { globalDatabaseOptions } from 'vuefire'
-
-globalDatabaseOptions.serialize = ...
-```
-
-```ts
-import { globalFirestoreOptions } from 'vuefire'
-
-globalFirestoreOptions.converter = ...
-```
-
-</FirebaseExample>
-
-Changing these options will affect **all calls** to `useDocument()`, `useDatabaseObject()`, ... in your application **as well as Options API calls** (`$firestoreBind()`, `$rtdbBind()`).
+Set defaults before creating bindings. They affect both the Composition API and Options API. Change an individual binding's options when only one component needs different behavior. In SSR apps, keep shared defaults independent of the current user.
 
 ## Custom `serialize`/`converter`
 
-When adapting `serialize`/`converter` or using `.withConverter()`, **you need to make sure the returned objects contain their original `id`** so other VueFire functionalities can work correctly. The easies way to do this is by reusing the default `serialize`/`converter`:
+Keep the original `id` so VueFire can identify records. The default serializers attach a non-enumerable ID. Modify the returned object directly to preserve it. The examples below add a display label for each record.
 
 <FirebaseExample>
 
-```ts
+```js
 import { databaseDefaultSerializer, globalDatabaseOptions } from 'vuefire'
 
 globalDatabaseOptions.serialize = (snapshot) => {
   const data = databaseDefaultSerializer(snapshot)
-  // add anything custom to the returned object
-  data.metadata = snapshot.metadata
+  if (data) data.label = data.text ?? snapshot.key
   return data
 }
 ```
 
-```ts
+```js
 import { firestoreDefaultConverter, globalFirestoreOptions } from 'vuefire'
 
 globalFirestoreOptions.converter = {
-  // the default converter just returns the data: (data) => data
   toFirestore: firestoreDefaultConverter.toFirestore,
-  fromFirestore: (snapshot, options) => {
+  fromFirestore(snapshot, options) {
     const data = firestoreDefaultConverter.fromFirestore(snapshot, options)
-    // if the document doesn't exist, return null
-    if (!data) return null
-    // add anything custom to the returned object
-    data.metadata = snapshot.metadata
+    if (data) data.label = data.text ?? snapshot.id
     return data
   },
 }
 ```
 
 </FirebaseExample>
+
+The extra label is for display. When [writing changes](./writing-data.md), send only the fields you intend to store.

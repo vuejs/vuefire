@@ -4,6 +4,12 @@
 Using Nuxt? The [Nuxt SSR guide](/nuxt/ssr.md) covers automatic hydration, query keys and signed-in pages. The manual integration below is for other Vue setups.
 :::
 
+## Request isolation in VueFire 3.3
+
+Create a Vue app for each request. A Firebase app can be shared, but each Vue app owns its pending reads, initial state and current user. Install VueFire before registering bindings. Keep request data out of module-level refs.
+
+For manual integrations, call `useSSRInitialState(undefined, firebaseApp, app)` before rendering. Serialize the populated state with your framework's safe serializer. On the client pass the restored state to `useSSRInitialState(state, firebaseApp, app)` before mounting. For component bindings, VueFire registers the prefetch hook. For other bindings, [wait for pending reads](#Usage-outside-of-components).
+
 ## SSR with Vitesse
 
 When doing SSR (Server Side Rendering) you want to wait for the data on the server to serialize it and retrieve it on the client side where it will displayed. VueFire already waits for the data for you if you use the composables within components:
@@ -73,7 +79,7 @@ Note that by default, vite-ssg (used by Vitesse) uses `JSON.stringify()` to seri
 ```ts{6-9,18-22}
 // src/main.ts
 // https://github.com/Rich-Harris/devalue#usage
-import devalue from 'devalue'
+import * as devalue from 'devalue'
 import { ViteSSG } from 'vite-ssg'
 import App from './App.vue'
 import {
@@ -133,6 +139,7 @@ If you are using VueFire composables outside of components, e.g. using `useDocum
 
 ```vue
 <script setup>
+import { onServerPrefetch } from 'vue'
 import { useQuizStore } from '~/stores/quiz'
 import { usePendingPromises } from 'vuefire'
 
