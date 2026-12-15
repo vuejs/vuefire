@@ -2,6 +2,7 @@ import { FirebaseApp } from 'firebase/app'
 import { DatabaseReference, DataSnapshot, Query } from 'firebase/database'
 import { App, ComponentPublicInstance, effectScope, toRef } from 'vue-demi'
 import { isVue3 } from 'vue-demi'
+import { createOptionsInstaller } from '../optionsApi'
 import { useFirebaseApp } from '../app'
 import { getGlobalScope } from '../globals'
 import { ResetOption, UnbindWithReset } from '../shared'
@@ -24,6 +25,7 @@ export interface DatabasePluginOptions extends _DatabaseRefOptions {
   unbindName?: string
 }
 
+const install = createOptionsInstaller()
 const databasePluginDefaults: Readonly<
   Required<Omit<DatabasePluginOptions, keyof _DatabaseRefOptions>>
 > = {
@@ -58,7 +60,7 @@ export function databasePlugin(
 
   const GlobalTarget = isVue3
     ? app.config.globalProperties
-    : (app as any).prototype
+    : (app as any).prototype || Object.create(null)
 
   GlobalTarget[unbindName] = function databaseUnbind(
     this: ComponentPublicInstance,
@@ -90,11 +92,12 @@ export function databasePlugin(
 
     // add the old rtdb* methods if the user was using the defaults
     if (pluginOptions) {
+      const target = isVue3 || 'prototype' in app ? GlobalTarget : this
       if (!pluginOptions.bindName) {
-        GlobalTarget['$rtdbBind'] = GlobalTarget[bindName]
+        target['$rtdbBind'] = GlobalTarget[bindName]
       }
       if (!pluginOptions.unbindName) {
-        GlobalTarget['$rtdbUnbind'] = GlobalTarget[unbindName]
+        target['$rtdbUnbind'] = GlobalTarget[unbindName]
       }
     }
 
@@ -131,7 +134,7 @@ export function databasePlugin(
   }
 
   // handle firebase option
-  app.mixin({
+  install(app, GlobalTarget, {
     beforeCreate(this: ComponentPublicInstance) {
       this.$firebaseRefs = Object.create(null)
     },
