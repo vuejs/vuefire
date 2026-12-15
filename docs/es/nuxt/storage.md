@@ -51,18 +51,33 @@ Usa este ejemplo en lugar del componente de solo lectura. Escribe siempre en la 
 import { ref as storageRef } from 'firebase/storage'
 
 const banner = storageRef(useFirebaseStorage(), 'images/banner.jpg')
-const { url, upload, uploadTask, uploadProgress, uploadError } =
-  useStorageFile(banner)
+const { url, upload, uploadTask, uploadProgress, refresh } = useStorageFile(banner)
+const uploaded = ref(false)
+const uploadFailed = ref(false)
+const refreshing = ref(false)
+const lookupFailed = ref(false)
 
 async function replaceBanner(event) {
   const file = event.target.files?.[0]
   if (!file) return
+  uploaded.value = uploadFailed.value = lookupFailed.value = false
   try {
     await upload(file)
+    uploaded.value = true
   } catch {
-    // VueFire expone el fallo a través de uploadError.
+    uploadFailed.value = true
   } finally {
     event.target.value = ''
+  }
+}
+
+async function refreshBanner() {
+  refreshing.value = true
+  try {
+    const [downloadUrl] = await refresh()
+    lookupFailed.value = !downloadUrl
+  } finally {
+    refreshing.value = false
   }
 }
 </script>
@@ -70,11 +85,18 @@ async function replaceBanner(event) {
 <template>
   <label>
     New banner
-    <input type="file" accept="image/jpeg" :disabled="!!uploadTask" @change="replaceBanner" />
+    <input type="file" accept="image/jpeg" :disabled="!!uploadTask || refreshing" @change="replaceBanner" />
   </label>
   <progress v-if="uploadTask" :value="uploadProgress ?? 0" max="1">Uploading</progress>
-  <p v-if="uploadError" role="alert">Upload failed. Check Storage write permissions.</p>
-  <a v-else-if="url" :href="url">Open banner</a>
+  <p v-if="uploadFailed" role="alert">Upload failed. Try again after any pending deletion finishes.</p>
+  <p v-if="uploaded">Upload complete.</p>
+  <p v-if="lookupFailed || (uploaded && !url)" role="status">
+    Download link unavailable. Refresh to try again.
+  </p>
+  <a v-if="url" :href="url">Open banner</a>
+  <button type="button" :disabled="!!uploadTask || refreshing" @click="refreshBanner">
+    Refresh banner
+  </button>
 </template>
 ```
 
