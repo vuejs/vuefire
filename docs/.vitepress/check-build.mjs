@@ -32,6 +32,20 @@ const headings = (html) =>
 assert.ok(read('robots.txt').includes('Sitemap: ' + site + 'sitemap.xml'))
 assert.ok(index.includes(site + 'llms-full.txt'))
 
+const sourceBase =
+  'https://github.com/vuejs/vuefire/blob/' +
+  (process.env.GITHUB_SHA || 'main') +
+  '/'
+for (const [page, source] of [
+  ['vuefire/functions/useDocument', 'src/firestore/index.ts'],
+  ['nuxt-vuefire/variables/default', 'packages/nuxt/src/module.ts'],
+]) {
+  assert.ok(
+    read('api/' + page + '.md').includes(sourceBase + source + '#L'),
+    'Missing API source link for ' + page
+  )
+}
+
 for (const file of readdirSync(dist, { recursive: true })) {
   const path = file.replaceAll('\\', '/')
   if (!path.endsWith('.html') || path === '404.html') continue

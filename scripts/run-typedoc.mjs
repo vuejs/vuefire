@@ -11,7 +11,11 @@ createTypeDocApp({
   tsconfig: toPosix(path.resolve(__dirname, './typedoc.tsconfig.json')),
   categorizeByGroup: true,
   githubPages: false,
-  disableSources: true, // some links are in node_modules and it's ugly
+  basePath: toPosix(path.resolve(__dirname, '..')),
+  disableGit: true,
+  gitRevision: process.env.GITHUB_SHA || 'main',
+  sourceLinkTemplate:
+    'https://github.com/vuejs/vuefire/blob/{gitRevision}/{path}#L{line}',
   plugin: ['typedoc-plugin-markdown'],
   entryPoints: [
     toPosix(path.resolve(__dirname, '../src/index.ts')),

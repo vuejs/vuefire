@@ -44,7 +44,7 @@ export async function createTypeDocApp(config = {}) {
         return
       }
       page.contents = prependYAML(page.contents, {
-        // TODO: figure out a way to point to the source files?
+        // The generated Markdown is read-only. Declarations link to source.
         editLink: false,
       })
     }
@@ -71,7 +71,15 @@ export async function createTypeDocApp(config = {}) {
    */
   async function handleProject(project) {
     if (project) {
-      // Rendered docs
+      // TypeDoc also records declarations inherited from dependencies.
+      for (const reflection of Object.values(project.reflections)) {
+        if (!('sources' in reflection) || !Array.isArray(reflection.sources))
+          continue
+        const sources = reflection.sources.filter(({ fileName }) =>
+          /^(?:packages\/nuxt\/)?src\//.test(fileName)
+        )
+        reflection.sources = sources.length ? sources : undefined
+      }
       try {
         await app.generateOutputs(project)
         app.logger.info(`generated at ${options.out}.`)
