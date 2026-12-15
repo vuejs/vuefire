@@ -30,3 +30,30 @@ it.each([
     expect(result).toEqual(allowed ? services : null)
   }
 )
+
+it.each([true, false])(
+  'respects auth.enabled=%s when the Auth emulator host is set',
+  async (enabled) => {
+    vi.stubEnv('NODE_ENV', 'development')
+    vi.stubEnv('FIREBASE_AUTH_EMULATOR_HOST', 'localhost:9190')
+    vi.stubEnv('FIRESTORE_EMULATOR_HOST', undefined)
+    const firestore = { host: '127.0.0.1', port: 8080 }
+    vi.stubGlobal('fetch', async () =>
+      Response.json({ auth: { host: '127.0.0.1', port: 9099 }, firestore })
+    )
+
+    const result = await autodetectEmulators(
+      { config: {}, emulators: { enabled: true }, auth: { enabled } },
+      consola
+    )
+
+    expect(result).toEqual(
+      enabled
+        ? { auth: { host: 'localhost', port: 9190 }, firestore }
+        : { firestore }
+    )
+    expect(process.env.FIREBASE_AUTH_EMULATOR_HOST).toBe(
+      enabled ? 'localhost:9190' : undefined
+    )
+  }
+)
