@@ -40,3 +40,32 @@ globalFirestoreOptions.converter = {
 </FirebaseExample>
 
 La etiqueta adicional sirve para mostrarla. Al [escribir cambios](./writing-data.md), envía solo los campos que quieras almacenar.
+
+Para acceder a los metadatos de la instantánea en el cliente, añade un campo no enumerable en el convertidor de Firestore. El operador de propagación omitirá ese campo y el convertidor predeterminado no cambiará.
+
+Si tus documentos ya usan `$meta`, elige otro nombre para los metadatos. Este ejemplo conserva el campo existente.
+
+```js
+import { collection } from 'firebase/firestore'
+import { firestoreDefaultConverter, useCollection, useFirestore } from 'vuefire'
+
+const converter = {
+  toFirestore: firestoreDefaultConverter.toFirestore,
+  fromFirestore(snapshot, options) {
+    const data = firestoreDefaultConverter.fromFirestore(snapshot, options)
+    if (data && !Object.prototype.hasOwnProperty.call(data, '$meta')) {
+      Object.defineProperty(data, '$meta', {
+        value: snapshot.metadata,
+        configurable: true,
+        enumerable: false,
+      })
+    }
+    return data
+  },
+}
+
+const source = collection(useFirestore(), 'todos').withConverter(converter)
+const todos = useCollection(source)
+```
+
+El listener de la colección omite los cambios que solo afectan a los metadatos. Cuando el servidor confirma una escritura local, `$meta.hasPendingWrites` puede seguir en `true` hasta que vuelvan a cambiar los datos del documento.

@@ -6,7 +6,8 @@ import {
 } from 'firebase/firestore'
 import { flushPromises } from '@vue/test-utils'
 import { deleteApp, initializeApp } from 'firebase/app'
-import { createApp, nextTick, ref, shallowRef, watch } from 'vue'
+import { createApp, createSSRApp, nextTick, ref, shallowRef, watch } from 'vue'
+import { renderToString } from 'vue/server-renderer'
 import { afterAll, beforeEach, describe, expect, it, vi } from 'vitest'
 import { useDocument, useCollection } from '../../src/firestore'
 import { clearPendingPromises, usePendingPromises } from '../../src/ssr/plugin'
@@ -59,6 +60,20 @@ describe('one-time Firestore bindings', () => {
     )
   })
 
+  it('explains how to key a query during SSR', async () => {
+    vi.mocked(getDocs).mockResolvedValueOnce({
+      docChanges: () => [],
+    } as unknown as Awaited<ReturnType<typeof getDocs>>)
+    const server = createSSRApp({
+      setup() {
+        useCollection({ type: 'query', converter: {} } as Query)
+        return () => null
+      },
+    })
+    await renderToString(server)
+    expect(/Pass a unique ssrKey/).toHaveBeenWarned()
+  })
+
   it.each(['messages', undefined])(
     'settles a stopped collection with SSR key %s',
     async (ssrKey) => {
@@ -69,7 +84,7 @@ describe('one-time Firestore bindings', () => {
       const binding = app.runWithContext(() =>
         useCollection(source, { ...options, ssrKey })
       )
-      if (!ssrKey) expect(/Could not get the path/).toHaveBeenWarned()
+      expect(/Could not get the path/).not.toHaveBeenWarned()
       binding.stop()
       expect(binding.pending.value).toBe(false)
       await expect(binding.promise.value).resolves.toEqual([])

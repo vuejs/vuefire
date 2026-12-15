@@ -2,6 +2,7 @@
 import { fileURLToPath } from 'node:url'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { applicationDefault, cert, initializeApp } from 'firebase-admin/app'
+import { logger } from '../../src/server/logging'
 import { ensureAdminApp } from '../../src/server/admin'
 
 vi.mock('firebase-admin/app', () => ({
@@ -27,6 +28,7 @@ describe('Admin credentials on managed deployments', () => {
 
   afterEach(() => {
     vi.unstubAllEnvs()
+    vi.restoreAllMocks()
     vi.clearAllMocks()
   })
 
@@ -42,6 +44,30 @@ describe('Admin credentials on managed deployments', () => {
     expect(() => ensureAdminApp({ projectId: 'demo' })).toThrow(safeError)
     expect(initializeApp).not.toHaveBeenCalled()
   })
+
+  it.each([
+    '{"private_key":"secret",}',
+    '{"other":"secret"}',
+    '{"private_key":true}',
+  ])(
+    'only logs a static format hint in development for invalid inline credentials (%#)',
+    (credentials) => {
+      const warn = vi.spyOn(logger, 'warn').mockImplementation(() => {})
+      vi.stubEnv('GOOGLE_APPLICATION_CREDENTIALS', credentials)
+      vi.stubEnv('NODE_ENV', 'production')
+      expect(() => ensureAdminApp()).toThrow(safeError)
+      expect(warn).not.toHaveBeenCalled()
+
+      vi.stubEnv('NODE_ENV', 'development')
+      expect(() => ensureAdminApp()).toThrow(safeError)
+      expect(warn.mock.calls).toEqual([
+        [
+          'Expected GOOGLE_APPLICATION_CREDENTIALS to contain service account JSON with a non-empty private_key string.',
+        ],
+      ])
+      expect(cert).not.toHaveBeenCalled()
+    }
+  )
 
   it('does not propagate credential details in SDK errors', () => {
     vi.stubEnv(

@@ -6,7 +6,18 @@ import {
   useStorageFileMetadata,
   useStorageFileUrl,
 } from '../../src'
-import { setupStorageRefs, storage } from '../utils'
+import { setupStorageRefs, storage, tds } from '../utils'
+
+tds(() => {
+  const { upload } = useStorageFile(null)
+  upload(new Blob())
+  upload(new Uint8Array(1))
+  upload(new ArrayBuffer(1))
+  // @ts-expect-error: a missing file is not an upload
+  upload(null)
+  // @ts-expect-error: upload accepts binary data
+  upload('file.txt')
+})
 
 function inScope<T>(fn: () => T) {
   const scope = effectScope()

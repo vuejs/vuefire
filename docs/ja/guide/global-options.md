@@ -40,3 +40,32 @@ globalFirestoreOptions.converter = {
 </FirebaseExample>
 
 追加したラベルは表示用です。[変更を書き込む](./writing-data.md)ときは、保存するつもりのフィールドだけを送信してください。
+
+クライアントでスナップショットのメタデータを参照するには、Firestore コンバーターで列挙不可のフィールドを追加します。スプレッド構文でコピーしてもこのフィールドは含まれず、デフォルトのコンバーターも変更されません。
+
+ドキュメントで既に `$meta` を使用している場合は、メタデータに別の名前を付けてください。この例では既存のフィールドを保持します。
+
+```js
+import { collection } from 'firebase/firestore'
+import { firestoreDefaultConverter, useCollection, useFirestore } from 'vuefire'
+
+const converter = {
+  toFirestore: firestoreDefaultConverter.toFirestore,
+  fromFirestore(snapshot, options) {
+    const data = firestoreDefaultConverter.fromFirestore(snapshot, options)
+    if (data && !Object.prototype.hasOwnProperty.call(data, '$meta')) {
+      Object.defineProperty(data, '$meta', {
+        value: snapshot.metadata,
+        configurable: true,
+        enumerable: false,
+      })
+    }
+    return data
+  },
+}
+
+const source = collection(useFirestore(), 'todos').withConverter(converter)
+const todos = useCollection(source)
+```
+
+コレクションのリスナーはメタデータだけの変更を通知しません。サーバーがローカルの書き込みを確認した後も、ドキュメントのデータが次に変わるまで `$meta.hasPendingWrites` が `true` のままになることがあります。

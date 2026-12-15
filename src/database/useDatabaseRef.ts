@@ -181,7 +181,8 @@ export function _useDatabaseRef(
         referenceValue,
         options.ssrKey,
         firebaseApp,
-        vueApp
+        vueApp,
+        isSSR
       )
     }
 
@@ -209,8 +210,6 @@ export function _useDatabaseRef(
     removePendingPromise()
     unbind(reset)
   }
-
-  // TODO: warn if the data has already any property set (use a symbol to check in dev)
 
   return Object.defineProperties(data as _RefDatabase<unknown>, {
     // allow destructuring without interfering with the ref itself

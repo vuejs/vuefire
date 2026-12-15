@@ -40,3 +40,32 @@ globalFirestoreOptions.converter = {
 </FirebaseExample>
 
 The extra label is for display. When [writing changes](./writing-data.md), send only the fields you intend to store.
+
+To expose snapshot metadata in a client app, add a non-enumerable field in the Firestore converter. This keeps it out of object spreads without changing the default converter.
+
+If your documents already use `$meta`, choose a different name for the metadata. This example preserves an existing field.
+
+```js
+import { collection } from 'firebase/firestore'
+import { firestoreDefaultConverter, useCollection, useFirestore } from 'vuefire'
+
+const converter = {
+  toFirestore: firestoreDefaultConverter.toFirestore,
+  fromFirestore(snapshot, options) {
+    const data = firestoreDefaultConverter.fromFirestore(snapshot, options)
+    if (data && !Object.prototype.hasOwnProperty.call(data, '$meta')) {
+      Object.defineProperty(data, '$meta', {
+        value: snapshot.metadata,
+        configurable: true,
+        enumerable: false,
+      })
+    }
+    return data
+  },
+}
+
+const source = collection(useFirestore(), 'todos').withConverter(converter)
+const todos = useCollection(source)
+```
+
+The collection listener skips changes that affect only metadata. After the server acknowledges a local write, `$meta.hasPendingWrites` can stay `true` until the document data changes again.

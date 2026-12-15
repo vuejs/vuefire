@@ -12,35 +12,22 @@ import {
   where,
 } from 'firebase/firestore'
 import { ref } from 'vue'
-import { useCollection, useFirestore } from 'vuefire'
+import {
+  useCollection,
+  useFirestore,
+  type VueFirestoreQueryData,
+} from 'vuefire'
 
-// TODO: expose some kind of type to make this posssible
-// type TodoData = _VueFireQueryData<Todo>
+type TodoData = VueFirestoreQueryData<Todo>[number]
 
 const db = useFirestore()
 const todosRef = collection(db, 'todos')
-const todosWithConverterRef = collection(db, 'todos').withConverter<Todo>({
-  toFirestore(todoModel) {
-    const {
-      // @ts-expect-error: it might not exist
-      id,
-      ...todo
-    } = todoModel
-    return todo
-  },
-  fromFirestore(snapshot, options) {
-    const todoData = snapshot.data(options) as Omit<Todo, 'id'>
-    return {
-      id: snapshot.id,
-      ...todoData,
-    }
-  },
-})
-const finishedTodos = query(todosRef, where('finished', '==', true))
-const unfinishedTodos = query(todosRef, where('finished', '==', false))
-
-const todos = useCollection<Todo>(todosRef)
-const todosConverted = useCollection(todosWithConverterRef)
+const filter = ref<'all' | 'open' | 'completed'>('all')
+const todos = useCollection<Todo>(() =>
+  filter.value === 'all'
+    ? todosRef
+    : query(todosRef, where('finished', '==', filter.value === 'completed'))
+)
 
 const newTodoText = ref('')
 
@@ -55,22 +42,25 @@ function addTodo() {
   }
 }
 
-function updateTodo(id: string, newTodo: Todo) {
+function updateTodo(id: TodoData['id'], newTodo: Todo) {
   // NOTE: the copy shouldn't be necessary...
   updateDoc(doc(todosRef, id), { ...newTodo })
 }
 
-function removeTodo(id: string) {
+function removeTodo(id: TodoData['id']) {
   deleteDoc(doc(db, 'todos', id))
-}
-
-function toggleTodos() {
-  // TODO:
 }
 </script>
 
 <template>
-  <button @click="toggleTodos">Toggle todos</button> <br />
+  <label>
+    Show
+    <select v-model="filter">
+      <option value="all">All todos</option>
+      <option value="open">Open</option>
+      <option value="completed">Completed</option>
+    </select>
+  </label>
   <form @submit.prevent="addTodo">
     <input v-model.trim="newTodoText" placeholder="Add new todo" />
     <button>Add Todo</button>

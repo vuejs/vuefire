@@ -1,6 +1,9 @@
 <script setup lang="ts">
 import {
+  equalTo,
+  orderByChild,
   push,
+  query,
   remove,
   ref as dbRef,
   serverTimestamp,
@@ -10,18 +13,23 @@ import { ref } from 'vue'
 import { useDatabase, useDatabaseList } from 'vuefire'
 
 interface Todo {
-  created: Date
+  created: number
   finished: boolean
   text: string
 }
 
 const db = useDatabase()
 const todosRef = dbRef(db, 'todos')
-// TODO:
-// const finishedTodos = query(todosRef, where('finished', '==', true))
-// const unfinishedTodos = query(todosRef, where('finished', '==', false))
-
-const todos = useDatabaseList<Todo>(todosRef)
+const filter = ref<'all' | 'open' | 'completed'>('all')
+const todos = useDatabaseList<Todo>(() =>
+  filter.value === 'all'
+    ? todosRef
+    : query(
+        todosRef,
+        orderByChild('finished'),
+        equalTo(filter.value === 'completed')
+      )
+)
 
 const newTodoText = ref('')
 
@@ -36,6 +44,10 @@ function addTodo() {
   }
 }
 
+function setFinished(id: string, finished: boolean) {
+  return update(dbRef(db, 'todos/' + id), { finished })
+}
+
 function updateTodoText(id: string, event: Event) {
   if (event.target instanceof HTMLInputElement) {
     return update(dbRef(db, 'todos/' + id), { text: event.target.value })
@@ -45,14 +57,17 @@ function updateTodoText(id: string, event: Event) {
 function removeTodo(id: string) {
   return remove(dbRef(db, 'todos/' + id))
 }
-
-function toggleTodos() {
-  // TODO:
-}
 </script>
 
 <template>
-  <button @click="toggleTodos">Toggle todos</button> <br />
+  <label>
+    Show
+    <select v-model="filter">
+      <option value="all">All todos</option>
+      <option value="open">Open</option>
+      <option value="completed">Completed</option>
+    </select>
+  </label>
   <form @submit.prevent="addTodo">
     <input v-model.trim="newTodoText" placeholder="Add new todo" />
     <button>Add Todo</button>
@@ -60,9 +75,12 @@ function toggleTodos() {
   <ul>
     <li v-for="todo in todos" :key="todo.id">
       <input
-        :value="todo.text"
-        @input="updateTodoText(todo.id, $event)"
+        type="checkbox"
+        :checked="todo.finished"
+        :aria-label="'Completed: ' + todo.text"
+        @change="setFinished(todo.id, !todo.finished)"
       />
+      <input :value="todo.text" @input="updateTodoText(todo.id, $event)" />
       <button @click="removeTodo(todo.id)">X</button>
     </li>
   </ul>

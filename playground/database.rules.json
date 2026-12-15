@@ -1,5 +1,8 @@
 {
   "rules": {
+    "todos": {
+      ".indexOn": ["finished"]
+    },
     "forbidden": {
       ".read": false,
       ".write": false

@@ -25,6 +25,7 @@ import {
 } from 'vue'
 import { isPOJO, _Nullable } from '../../src/shared'
 import {
+  firestoreDefaultConverter,
   useDocument,
   VueFirestoreDocumentData,
   UseDocumentOptions,
@@ -345,13 +346,8 @@ describe('Firestore documents', { retry: 3 }, () => {
       DocumentData | undefined
     >()
 
-    // Adds the id
-
-    // FIXME: this one is any but the test passes
-    expectTypeOf(
-      useDocument(doc(db, 'todos', '1')).value!.id
-      // @ts-expect-error:
-    ).toEqualTypeOf<string>()
+    const withId = itemRef.withConverter(firestoreDefaultConverter)
+    expectTypeOf(useDocument(withId).value!.id).toEqualTypeOf<string>()
 
     expectTypeOf(useDocument<TodoI>(doc(db, 'todos', '1')).value).toMatchTypeOf<
       _Nullable<TodoI>

@@ -61,6 +61,16 @@ describe('Firestore and Database utils', () => {
     })
   })
 
+  it.each([0, false, 'label', null, undefined])(
+    'preserves primitive converter output (%s)',
+    (value) => {
+      expect(extractRefs(value, {}, globalFirestoreOptions)).toEqual([
+        value,
+        {},
+      ])
+    }
+  )
+
   it('extracts refs from documents', async () => {
     const [noRefsDoc, refs] = extractRefs(
       {
@@ -69,7 +79,6 @@ describe('Firestore and Database utils', () => {
         items: [{ text: 'foo' }],
         ref: docRef,
       },
-      undefined,
       {},
       globalFirestoreOptions
     )
@@ -86,7 +95,6 @@ describe('Firestore and Database utils', () => {
         foo: 1,
         bar: d,
       },
-      undefined,
       {},
       globalFirestoreOptions
     )
@@ -102,7 +110,6 @@ describe('Firestore and Database utils', () => {
         foo: 1,
         bar: d,
       },
-      undefined,
       {},
       globalFirestoreOptions
     )
@@ -118,7 +125,6 @@ describe('Firestore and Database utils', () => {
         foo: 1,
         bar: d,
       },
-      undefined,
       {},
       globalFirestoreOptions
     )
@@ -145,7 +151,6 @@ describe('Firestore and Database utils', () => {
         nested: { bar: value },
         arr: [value],
       },
-      undefined,
       {},
       globalFirestoreOptions
     )
@@ -161,7 +166,6 @@ describe('Firestore and Database utils', () => {
     nested.ref = docRef
     const [noRefsDoc, refs] = extractRefs(
       { obj: nested },
-      undefined,
       {},
       globalFirestoreOptions
     )
@@ -178,7 +182,6 @@ describe('Firestore and Database utils', () => {
     const profile = new Profile(docRef)
     const [noRefsDoc, refs] = extractRefs(
       { profile },
-      undefined,
       {},
       globalFirestoreOptions
     )
@@ -193,7 +196,6 @@ describe('Firestore and Database utils', () => {
           ref: docRef,
         },
       },
-      undefined,
       {},
       globalFirestoreOptions
     )
@@ -211,7 +213,6 @@ describe('Firestore and Database utils', () => {
           a: null,
         },
       },
-      undefined,
       {},
       globalFirestoreOptions
     )
@@ -233,7 +234,6 @@ describe('Firestore and Database utils', () => {
           },
         },
       },
-      undefined,
       {},
       globalFirestoreOptions
     )
@@ -243,13 +243,30 @@ describe('Firestore and Database utils', () => {
     })
   })
 
+  it('checks both the nested array position and the document path before reusing data', () => {
+    const next = doc()
+    const previous = { name: 'Ada' }
+    const [data, refs] = extractRefs(
+      { items: [{ owner: next }, { owner: docRef }, { owner: next }] },
+      {
+        'items.0.owner': { path: docRef.path, data: () => previous },
+        'items.1.owner': { path: docRef.path, data: () => previous },
+        'items.2.owner': { path: next.path, data: () => null },
+      },
+      globalFirestoreOptions
+    )
+    expect(data.items[0].owner).toBe(next.path)
+    expect(data.items[1].owner).toBe(previous)
+    expect(data.items[2].owner).toBeNull()
+    expect(refs['items.0.owner'].path).toBe(next.path)
+  })
+
   it('extracts refs from array', async () => {
     const docRef2 = await addDoc(collectionRef, {})
     const [noRefsDoc, refs] = extractRefs(
       {
         arr: [docRef, docRef2, docRef],
       },
-      undefined,
       {},
       globalFirestoreOptions
     )
@@ -269,12 +286,7 @@ describe('Firestore and Database utils', () => {
       value: 'foo',
       enumerable: false,
     })
-    const [noRefsDoc, refs] = extractRefs(
-      obj,
-      undefined,
-      {},
-      globalFirestoreOptions
-    )
+    const [noRefsDoc, refs] = extractRefs(obj, {}, globalFirestoreOptions)
     expect(Object.getOwnPropertyDescriptor(noRefsDoc, 'bar')).toEqual({
       value: 'foo',
       enumerable: false,

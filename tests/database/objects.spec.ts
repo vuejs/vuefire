@@ -88,7 +88,9 @@ describe('Database objects', () => {
     expect(data).toBe(target)
 
     expect(() => useDatabaseObject(itemRef, { target })).not.toThrow()
-    expect(/FAIL/).toHaveBeenWarned()
+    expect(
+      'the passed "options.target" is already the returned value'
+    ).toHaveBeenWarned()
   })
 
   it('stays null if it does not exist', async () => {

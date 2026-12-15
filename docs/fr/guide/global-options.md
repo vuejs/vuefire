@@ -40,3 +40,32 @@ globalFirestoreOptions.converter = {
 </FirebaseExample>
 
 Ce libellé supplémentaire sert uniquement à l’affichage. Lorsque vous [écrivez des modifications](./writing-data.md), n’envoyez que les champs que vous voulez stocker.
+
+Pour accéder aux métadonnées du snapshot côté client, ajoutez un champ non énumérable dans le convertisseur Firestore. La syntaxe de décomposition ignore ce champ et le convertisseur par défaut reste inchangé.
+
+Si vos documents utilisent déjà `$meta`, choisissez un autre nom pour les métadonnées. Cet exemple conserve le champ existant.
+
+```js
+import { collection } from 'firebase/firestore'
+import { firestoreDefaultConverter, useCollection, useFirestore } from 'vuefire'
+
+const converter = {
+  toFirestore: firestoreDefaultConverter.toFirestore,
+  fromFirestore(snapshot, options) {
+    const data = firestoreDefaultConverter.fromFirestore(snapshot, options)
+    if (data && !Object.prototype.hasOwnProperty.call(data, '$meta')) {
+      Object.defineProperty(data, '$meta', {
+        value: snapshot.metadata,
+        configurable: true,
+        enumerable: false,
+      })
+    }
+    return data
+  },
+}
+
+const source = collection(useFirestore(), 'todos').withConverter(converter)
+const todos = useCollection(source)
+```
+
+L’écouteur de la collection ignore les modifications qui touchent uniquement les métadonnées. Même après la confirmation d’une écriture locale par le serveur, `$meta.hasPendingWrites` peut rester à `true` jusqu’à la prochaine modification des données du document.

@@ -40,3 +40,32 @@ globalFirestoreOptions.converter = {
 </FirebaseExample>
 
 额外的标签仅用于显示。在[写入变更](./writing-data.md)时，只发送你打算存储的字段。
+
+要在客户端访问快照元数据，可以在 Firestore 转换器中添加一个不可枚举的字段。这样，展开对象时会忽略该字段，默认转换器也保持不变。
+
+如果文档已使用 `$meta`，请为元数据选择其他名称。此示例会保留已有字段。
+
+```js
+import { collection } from 'firebase/firestore'
+import { firestoreDefaultConverter, useCollection, useFirestore } from 'vuefire'
+
+const converter = {
+  toFirestore: firestoreDefaultConverter.toFirestore,
+  fromFirestore(snapshot, options) {
+    const data = firestoreDefaultConverter.fromFirestore(snapshot, options)
+    if (data && !Object.prototype.hasOwnProperty.call(data, '$meta')) {
+      Object.defineProperty(data, '$meta', {
+        value: snapshot.metadata,
+        configurable: true,
+        enumerable: false,
+      })
+    }
+    return data
+  },
+}
+
+const source = collection(useFirestore(), 'todos').withConverter(converter)
+const todos = useCollection(source)
+```
+
+集合监听器会忽略仅涉及元数据的更改。即使服务器已确认本地写入，`$meta.hasPendingWrites` 也可能一直为 `true`，直到文档数据再次发生变化。

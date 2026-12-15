@@ -40,3 +40,32 @@ globalFirestoreOptions.converter = {
 </FirebaseExample>
 
 Die zusätzliche Beschriftung dient nur der Anzeige. Wenn du [Änderungen schreibst](./writing-data.md), schick nur die Felder, die du speichern möchtest.
+
+Um Snapshot-Metadaten in einer Client-App zu nutzen, füge im Firestore-Konverter ein nicht aufzählbares Feld hinzu. So bleibt es beim Kopieren mit dem Spread-Operator außen vor und der Standardkonverter bleibt unverändert.
+
+Wenn deine Dokumente bereits `$meta` verwenden, wähle für die Metadaten einen anderen Namen. Dieses Beispiel behält ein vorhandenes Feld bei.
+
+```js
+import { collection } from 'firebase/firestore'
+import { firestoreDefaultConverter, useCollection, useFirestore } from 'vuefire'
+
+const converter = {
+  toFirestore: firestoreDefaultConverter.toFirestore,
+  fromFirestore(snapshot, options) {
+    const data = firestoreDefaultConverter.fromFirestore(snapshot, options)
+    if (data && !Object.prototype.hasOwnProperty.call(data, '$meta')) {
+      Object.defineProperty(data, '$meta', {
+        value: snapshot.metadata,
+        configurable: true,
+        enumerable: false,
+      })
+    }
+    return data
+  },
+}
+
+const source = collection(useFirestore(), 'todos').withConverter(converter)
+const todos = useCollection(source)
+```
+
+Der Listener der Sammlung überspringt Änderungen, die nur Metadaten betreffen. Auch nachdem der Server einen lokalen Schreibvorgang bestätigt hat, kann `$meta.hasPendingWrites` bis zur nächsten Änderung der Dokumentdaten auf `true` bleiben.

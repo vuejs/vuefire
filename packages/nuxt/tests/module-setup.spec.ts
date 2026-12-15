@@ -126,6 +126,25 @@ describe('module setup', () => {
     expect(requireReturnsDefault('other-module')).toBe('auto')
   })
 
+  it('skips both App Check plugins with emulators and no credentials', async () => {
+    vi.stubGlobal(
+      'fetch',
+      vi.fn(async () =>
+        Response.json({ firestore: { host: '127.0.0.1', port: 8080 } })
+      )
+    )
+    vi.stubEnv('FIRESTORE_EMULATOR_HOST', undefined)
+    vi.stubEnv('FIREBASE_AUTH_EMULATOR_HOST', undefined)
+    const { plugins } = await run({
+      emulators: true,
+      appCheck: { provider: 'ReCaptchaV3', key: 'demo' },
+    })
+    expect(plugins.some((p) => p.endsWith('/emulators/firestore.plugin'))).toBe(
+      true
+    )
+    expect(plugins.some((p) => p.includes('/app-check/'))).toBe(false)
+  })
+
   it('connects every detected emulator', async () => {
     for (const name of [
       'FIRESTORE_EMULATOR_HOST',
