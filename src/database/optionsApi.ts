@@ -104,9 +104,15 @@ export function databasePlugin(
       effectScope()
     )!
 
+    // properties declared as arrays are lists: they must stay arrays on errors and when bound again
+    const isList = Array.isArray(target.value)
+
     // add access to global inject
     const { promise, stop: _unbind } = app.runWithContext(
-      () => scope.run(() => _useDatabaseRef(source, { target, ...options }))!
+      () =>
+        scope.run(() =>
+          _useDatabaseRef(source, { target, ...options }, isList)
+        )!
     )
 
     // override the unbind to also free th variables created

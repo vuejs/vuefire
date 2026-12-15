@@ -7,7 +7,8 @@ import {
   DatabaseSnapshotSerializer,
   FirebaseOption,
 } from '../../src'
-import { setupDatabaseRefs } from '../utils'
+import { ref as _databaseRef } from 'firebase/database'
+import { database, setupDatabaseRefs } from '../utils'
 
 const component = defineComponent({
   template: 'no',
@@ -43,6 +44,21 @@ describe('RTDB: plugin options', () => {
       const p = vm.$databaseBind('itemList', itemListRef)
       expect(p).toBeInstanceOf(Promise)
       await expect(p).resolves.toHaveLength(0)
+    })
+
+    it('keeps a list an array when reading is denied', async () => {
+      const { vm } = factory()
+      // database.rules.json denies reads on this path
+      const forbidden = _databaseRef(database, 'forbidden')
+
+      await expect(vm.$databaseBind('itemList', forbidden)).rejects.toThrow()
+      expect(vm.itemList).toEqual([])
+
+      // binding again must still bind as a list
+      const items = databaseRef()
+      await push(items, { text: 'foo' })
+      await vm.$databaseBind('itemList', items)
+      expect(vm.itemList).toEqual([{ text: 'foo' }])
     })
 
     it('calls custom serialize function with a ref', async () => {
