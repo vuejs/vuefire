@@ -250,6 +250,35 @@ describe('Storage', () => {
       expect(binding.metadata.value).toMatchObject({ size: 3 })
     })
 
+    it.each(['replace', 'clear'])(
+      'cancels a paused upload on %s and allows deletion',
+      async (action) => {
+        const file = storageRef('paused-' + action + '.txt')
+        await uploadString(file, 'old', 'raw')
+        const source = shallowRef<typeof file | null>(file)
+        const binding = bind(source)
+        const upload = binding
+          .upload(new Uint8Array([1]))!
+          .catch((error) => error)
+        const task = binding.uploadTask.value!
+        expect(task.pause()).toBe(true)
+        await expect.poll(() => task.snapshot.state).toBe('paused')
+
+        if (action === 'replace') {
+          await binding.upload(new Uint8Array([2]))
+        } else {
+          source.value = null
+          await nextTick()
+          source.value = file
+          await nextTick()
+        }
+        await expect.poll(() => task.snapshot.state).toBe('canceled')
+        expect(await upload).toMatchObject({ code: 'storage/canceled' })
+        await binding.deleteObject()
+        expect(binding.metadata.value).toBeNull()
+      }
+    )
+
     it('waits for a detached upload after reselecting the same path', async () => {
       const file = storageRef('reselected.txt')
       const source = shallowRef(file)

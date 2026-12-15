@@ -288,6 +288,12 @@ function bindFileMetadata(
   return { metadata, update, refresh, promise, clear }
 }
 
+function cancelUpload(task: UploadTask) {
+  // Some Storage SDK versions ignore cancel() once a task is fully paused.
+  if (task.snapshot.state === 'paused') task.resume()
+  task.cancel()
+}
+
 /**
  * Reactive information (url, metadata) of a `StorageReference`. Allows updating and deleting the storage object.
  *
@@ -343,7 +349,7 @@ export function useStorageFile(
 
     // cancel previous task
     if (currentTask) {
-      currentTask.cancel()
+      cancelUpload(currentTask)
     }
 
     uploadError.value = null
@@ -435,7 +441,7 @@ export function useStorageFile(
     watch(storageRef, (storageSource) => {
       // The URL and metadata composables already refresh on source changes.
       unsub()
-      if (!storageSource) uploadTask.value?.cancel()
+      if (!storageSource && uploadTask.value) cancelUpload(uploadTask.value)
       uploadTask.value = null
       snapshot.value = null
       uploadError.value = null
