@@ -4,6 +4,7 @@ import { existsSync, readFileSync, readdirSync } from 'node:fs'
 import { createRequire } from 'node:module'
 import { join } from 'node:path'
 import { fileURLToPath, pathToFileURL } from 'node:url'
+import { tokenize } from './search.mjs'
 
 const dist = fileURLToPath(new URL('./dist/', import.meta.url))
 const read = (path) => readFileSync(join(dist, path), 'utf8')
@@ -157,19 +158,29 @@ for (const locale of ['root', ...Object.keys(languages)]) {
   assert.ok(file, `Missing search index for ${locale}`)
   const { default: data } = await import(pathToFileURL(join(chunks, file)))
   const search = MiniSearch.loadJSON(data, {
+    tokenize,
     fields: ['title', 'titles', 'text'],
     storeFields: ['title', 'titles'],
+    // Match VitePress's ranking and the 16 results shown by VPLocalSearchBox.
+    searchOptions: {
+      fuzzy: 0.2,
+      prefix: true,
+      boost: { title: 4, text: 2, titles: 1 },
+    },
   })
   const prefix = locale === 'root' ? '' : locale + '/'
-  const setupPath = prefix + 'nuxt/getting-started.html'
-  const result = search
-    .search('nuxt')
-    .find(({ id }) => id.startsWith('/' + setupPath + '#'))
-  assert.ok(result, `Searching for nuxt should find ${setupPath}`)
-  assert.ok(
-    headings(read(setupPath)).includes(result.id.split('#')[1]),
-    result.id
-  )
+  function checkResult(query, page) {
+    const path = prefix + page
+    const result = search
+      .search(query)
+      .slice(0, 16)
+      .find(({ id }) => id.startsWith('/' + path + '#'))
+    assert.ok(result, `Searching for ${query} should find ${path}`)
+    assert.ok(headings(read(path)).includes(result.id.split('#')[1]), result.id)
+  }
+  checkResult('nuxt', 'nuxt/getting-started.html')
+  if (locale === 'zh') checkResult('重定向', 'nuxt/auth.html')
+  if (locale === 'ja') checkResult('認証', 'nuxt/auth.html')
 }
 
 for (const path of [
