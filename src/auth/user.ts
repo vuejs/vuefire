@@ -66,7 +66,6 @@ function _resolveAuthKey(
  */
 export function useCurrentUser(name?: string, app?: App) {
   const key = _resolveAuthKey(name, app, (vueApp) => authUserMap.has(vueApp))
-  // TODO: write a test
   if (process.env.NODE_ENV !== 'production' && !authUserMap.has(key)) {
     throw new Error(
       `[VueFire] useCurrentUser() called before the VueFireAuth module was added to the VueFire plugin. This will fail in production.`

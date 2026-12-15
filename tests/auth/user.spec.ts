@@ -10,6 +10,22 @@ import {
   useCurrentUser,
 } from '../../src'
 
+it('reports a missing auth module before the first listener is installed', async () => {
+  const firebaseApp = initializeApp(
+    { projectId: 'demo-vuefire' },
+    'missing-auth'
+  )
+  try {
+    const app = createApp({})
+    app.use(VueFire, { firebaseApp })
+    expect(() => useCurrentUser(firebaseApp.name, app)).toThrow(
+      /before the VueFireAuth/
+    )
+  } finally {
+    await deleteApp(firebaseApp)
+  }
+})
+
 it.each([undefined, 'named'])(
   'resolves navigation guards before and after auth initializes (%s)',
   async (name) => {
