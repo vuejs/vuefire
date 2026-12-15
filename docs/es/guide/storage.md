@@ -74,7 +74,7 @@ async function refreshBanner() {
 
 ## Descargar archivos %{#Downloading-Files}%
 
-Si solo necesitas una URL de descarga, usa `useStorageFileUrl()`. Espera a la solicitud inicial antes de indicar que falta un archivo.
+`useStorageFileUrl()` proporciona una URL reactiva. Un fallo temporal de red puede dar como resultado `null`. Mantén visible la imagen disponible al reintentar.
 
 ```vue
 <script setup>
@@ -84,20 +84,20 @@ import { ref as storageRef } from 'firebase/storage'
 
 const banner = storageRef(useFirebaseStorage(), 'images/banner.jpg')
 const { url, promise, refresh } = useStorageFileUrl(banner)
-const missing = ref(false)
+const lookupFailed = ref(false)
 
 async function checkBanner(request) {
   const result = await request
-  if (request === promise.value) missing.value = result === null
+  if (request === promise.value) lookupFailed.value = result === null
 }
 
 onMounted(() => checkBanner(promise.value))
 </script>
 
 <template>
-  <p v-if="missing">Check the file path and Storage read permissions.</p>
-  <img v-else-if="url" :src="url" alt="Project banner" />
-  <p v-else>Loading banner…</p>
+  <p v-if="lookupFailed" role="alert">Could not load the URL. Refresh to try again.</p>
+  <img v-if="url" :src="url" alt="Project banner" />
+  <p v-else-if="!lookupFailed">Loading banner…</p>
   <button type="button" @click="checkBanner(refresh())">Refresh banner</button>
 </template>
 ```
