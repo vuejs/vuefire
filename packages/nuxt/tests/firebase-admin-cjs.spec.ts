@@ -89,6 +89,14 @@ async function bundle(
   external: string[] | ((id: string) => boolean)
 ) {
   const entry = 'virtual:entry'
+  // Let Vite resolve its own runtime imports, including Node built-ins.
+  const fixtures = new Set([
+    entry,
+    'firebase-admin',
+    'firebase-admin/app',
+    'jsonwebtoken',
+    'firebase-admin-other',
+  ])
   const result = await build({
     configFile: false,
     logLevel: 'silent',
@@ -97,15 +105,16 @@ async function bundle(
       {
         name: 'fixture',
         enforce: 'pre',
-        resolveId: (id) => (id === 'user-external' ? null : '\0' + id),
-        load: (id) =>
-          id === '\0' + entry
-            ? `export * as admin from 'firebase-admin'
+        resolveId: (id) => (fixtures.has(id) ? '\0' + id : null),
+        load(id) {
+          if (!id.startsWith('\0') || !fixtures.has(id.slice(1))) return null
+          if (id !== '\0' + entry) return 'export default 1'
+          return `export * as admin from 'firebase-admin'
 export * as app from 'firebase-admin/app'
 export * as jwt from 'jsonwebtoken'
 export * as other from 'firebase-admin-other'
 export * as user from 'user-external'`
-            : 'export default 1',
+        },
       },
     ],
     build: {
@@ -121,5 +130,6 @@ export * as user from 'user-external'`
   const { output } = (Array.isArray(result) ? result[0] : result) as {
     output: [{ imports: string[] }]
   }
-  return output[0].imports
+  // Rolldown can import createRequire for its own SSR runtime.
+  return output[0].imports.filter((id) => id !== 'node:module')
 }
