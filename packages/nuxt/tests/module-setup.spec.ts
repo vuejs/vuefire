@@ -1,0 +1,218 @@
+import { addPlugin, addPluginTemplate } from '@nuxt/kit'
+import type { Nuxt } from '@nuxt/schema'
+import { afterEach, describe, expect, it, vi } from 'vitest'
+import setup from '../src/module'
+
+const log = vi.hoisted(() => vi.fn())
+vi.mock('consola', () => ({
+  consola: {
+    withTag: () => ({ debug: log, warn: log, info: log, error: log }),
+  },
+}))
+
+vi.mock('@nuxt/kit', () => ({
+  defineNuxtModule: (definition: { setup: unknown }) => definition.setup,
+  createResolver: () => ({ resolve: (...parts: string[]) => parts.join('/') }),
+  addImports: vi.fn(),
+  addPlugin: vi.fn(),
+  addPluginTemplate: vi.fn(),
+  addServerHandler: vi.fn(),
+  extendViteConfig: vi.fn(),
+}))
+
+afterEach(() => {
+  vi.unstubAllEnvs()
+  vi.unstubAllGlobals()
+  vi.clearAllMocks()
+})
+
+type ModuleOptions = Parameters<typeof setup>[0]
+
+async function run(
+  options: Partial<ModuleOptions>,
+  nuxtOptions: Record<string, unknown> = {}
+) {
+  vi.stubEnv('GOOGLE_APPLICATION_CREDENTIALS', undefined)
+  const nuxt = {
+    options: {
+      ssr: true,
+      runtimeConfig: { public: {} },
+      rootDir: '/app',
+      build: { transpile: [] },
+      ...nuxtOptions,
+    },
+  } as unknown as Nuxt
+  await setup(
+    { config: { projectId: 'demo-vuefire' }, emulators: false, ...options },
+    nuxt
+  )
+  const plugins = vi.mocked(addPlugin).mock.calls.map(([p]) => String(p))
+  return { nuxt, plugins }
+}
+
+function renderTemplate(filename: string) {
+  const call = vi
+    .mocked(addPluginTemplate)
+    .mock.calls.map(([template]) => template)
+    .find(
+      (template) =>
+        typeof template === 'object' && template.filename === filename
+    )
+  if (!call || typeof call !== 'object' || !call.getContents) {
+    throw new Error(`Missing template ${filename}`)
+  }
+  return (options: Record<string, unknown> = call.options!) =>
+    String(call.getContents({ options } as any))
+}
+
+describe('module setup', () => {
+  it('requires the Firebase config', async () => {
+    await expect(
+      setup({ emulators: false } as ModuleOptions, {} as Nuxt)
+    ).rejects.toThrow('Missing firebase config')
+  })
+
+  it.each([
+    [true, true],
+    [{ sessionCookie: false }, true],
+    [{ enabled: false }, false],
+    [false, false],
+  ] as const)('resolves auth=%j to enabled=%s', async (auth, enabled) => {
+    const { plugins } = await run({ auth })
+    expect(plugins.some((p) => p.endsWith('auth/plugin.server'))).toBe(enabled)
+  })
+
+  it.each([
+    ['account.json', '/app/account.json'],
+    ['{"private_key":"inline"}', '{"private_key":"inline"}'],
+  ])(
+    'resolves the credential path %s from the root',
+    async (value, expected) => {
+      vi.stubEnv('GOOGLE_APPLICATION_CREDENTIALS', value)
+      vi.stubEnv('FIREBASE_APPCHECK_DEBUG_TOKEN', undefined)
+      await setup({ config: { projectId: 'demo-vuefire' }, emulators: false }, {
+        options: {
+          ssr: true,
+          runtimeConfig: { public: {} },
+          rootDir: '/app',
+          build: { transpile: [] },
+        },
+      } as unknown as Nuxt)
+      expect(process.env.GOOGLE_APPLICATION_CREDENTIALS).toBe(expected)
+    }
+  )
+
+  it('warns when SSR and auth run without Admin credentials', async () => {
+    await run({ auth: true })
+    expect(JSON.stringify(log.mock.calls)).toContain(
+      'You activated both SSR and auth'
+    )
+  })
+
+  it('warns that admin options are unused without SSR', async () => {
+    await run({ admin: { options: {} } }, { ssr: false })
+    expect(JSON.stringify(log.mock.calls)).toContain(
+      'The \\"admin\\" option is only used during SSR'
+    )
+  })
+
+  it('prefers the default export of jsonwebtoken without a Nitro config', async () => {
+    const { nuxt } = await run({
+      auth: { sessionCookie: true },
+      useRole: true,
+    })
+    const { requireReturnsDefault } = (nuxt.options as any).nitro.commonJS
+    expect(requireReturnsDefault('jsonwebtoken')).toBe('preferred')
+    expect(requireReturnsDefault('other-module')).toBe('auto')
+  })
+
+  it('connects every detected emulator', async () => {
+    for (const name of [
+      'FIRESTORE_EMULATOR_HOST',
+      'FIREBASE_AUTH_EMULATOR_HOST',
+      'FIREBASE_STORAGE_EMULATOR_HOST',
+    ]) {
+      vi.stubEnv(name, undefined)
+    }
+    vi.stubGlobal(
+      'fetch',
+      vi.fn(async () =>
+        Response.json({
+          auth: { host: '127.0.0.1', port: 9099 },
+          firestore: { host: '127.0.0.1', port: 8080 },
+          storage: { host: '127.0.0.1', port: 9199 },
+        })
+      )
+    )
+    const authOptions = { disableWarnings: true }
+    const { nuxt, plugins } = await run({
+      auth: true,
+      emulators: { enabled: true, auth: { options: authOptions } },
+    })
+    expect(process.env.FIRESTORE_EMULATOR_HOST).toBe('127.0.0.1:8080')
+    expect(process.env.FIREBASE_AUTH_EMULATOR_HOST).toBe('127.0.0.1:9099')
+    expect(process.env.FIREBASE_STORAGE_EMULATOR_HOST).toBe('127.0.0.1:9199')
+    for (const name of ['auth', 'firestore', 'storage']) {
+      expect(plugins.some((p) => p.endsWith(`/emulators/${name}.plugin`))).toBe(
+        true
+      )
+    }
+    expect(nuxt.options.runtimeConfig.public.vuefire).toHaveProperty(
+      'emulators.auth.options',
+      authOptions
+    )
+  })
+})
+
+describe('plugin templates', () => {
+  it.each([true, false])(
+    'renders the VueFire plugin with ssr=%s',
+    async (ssr) => {
+      await run({}, { ssr })
+      const contents = renderTemplate('vuefire-plugin.mjs')()
+      expect(contents).toContain('nuxtApp.vueApp.use(VueFire, { firebaseApp })')
+      expect(contents.includes('useSSRInitialState(undefined')).toBe(ssr)
+    }
+  )
+
+  it('renders the auth plugin with the default dependencies', async () => {
+    await run({ auth: true })
+    const contents = renderTemplate('vuefire-auth-plugin.client.mjs')()
+    expect(contents).toContain('indexedDBLocalPersistence')
+    expect(contents).toContain('browserLocalPersistence')
+    expect(contents).toContain(
+      'popupRedirectResolver: browserPopupRedirectResolver,'
+    )
+    expect(contents).toMatch(/errorMap: (debug|prod)ErrorMap,/)
+  })
+
+  it('omits the firebase/auth import without dependencies', async () => {
+    await run({ auth: true })
+    const contents = renderTemplate('vuefire-auth-plugin.client.mjs')({
+      errorMap: false,
+      persistence: undefined,
+      popupRedirectResolver: false,
+    })
+    expect(contents).not.toContain("from 'firebase/auth'")
+  })
+
+  it.each([
+    [{ errorMap: 'verbose' }, 'Invalid auth.errorMap "verbose"'],
+    [{ persistence: ['disk'] }, 'Invalid auth.persistence "disk"'],
+    [
+      { popupRedirectResolver: 'native' },
+      'Invalid auth.popupRedirectResolver "native"',
+    ],
+  ])('rejects invalid auth options %j', async (invalid, message) => {
+    await run({ auth: true })
+    const render = renderTemplate('vuefire-auth-plugin.client.mjs')
+    expect(() =>
+      render({
+        errorMap: false,
+        persistence: undefined,
+        popupRedirectResolver: false,
+        ...invalid,
+      })
+    ).toThrow(message)
+  })
+})
