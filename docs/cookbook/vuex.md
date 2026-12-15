@@ -27,9 +27,11 @@ Install the store with `app.use(store)` before mounting your [Vue app](/guide/ge
 
 ## Copy the fields your store needs
 
+Mount exactly one binding component for `store.state.todos`. Other components should read from the store. Unmounting the owner clears the list for everyone.
+
 ```vue
 <script setup>
-import { watchEffect } from 'vue'
+import { onBeforeUnmount, watchEffect } from 'vue'
 import { useStore } from 'vuex'
 import { collection } from 'firebase/firestore'
 import { useCollection, useFirestore } from 'vuefire'
@@ -37,10 +39,22 @@ import { useCollection, useFirestore } from 'vuefire'
 const store = useStore()
 const todos = useCollection(collection(useFirestore(), 'todos'))
 
-watchEffect(() => {
+const stopCopy = watchEffect(() => {
   const rows = todos.value.map(({ id, text }) => ({ id, text }))
   store.commit('replaceTodos', rows)
 })
+
+let cleared = false
+function clearUserTodos() {
+  if (cleared) return
+  cleared = true
+  stopCopy()
+  todos.stop()
+  store.commit('replaceTodos', [])
+}
+
+onBeforeUnmount(clearUserTodos)
+defineExpose({ clearUserTodos })
 </script>
 
 <template>
@@ -48,6 +62,8 @@ watchEffect(() => {
 </template>
 ```
 
-The explicit mapping preserves VueFire's non-enumerable `id`. The subscription stops when this component unmounts. Place the binding in your root component if it should stay active across routes. Clear any user-specific data from the store on sign-out.
+The explicit mapping preserves VueFire's non-enumerable `id`. The subscription stops when this component unmounts. Place the binding in your root component if it should stay active across routes.
+
+For private todos, use a per-user collection such as `collection(db, "users", uid, "todos")`. Access the exposed cleanup method from the parent through a template ref on the binding component. For user-specific data, call `clearUserTodos()` on sign-out and before switching accounts. Stop the copy effect first so a queued update cannot restore the previous user’s rows. Unmount the component before mounting a fresh instance for the next user. Each instance must own exactly one binding and copy effect.
 
 To save edits, [write to Firebase](/guide/writing-data.md). For Pinia or existing Vue refs, see [binding to a target](./subscriptions-external.md).

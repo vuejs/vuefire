@@ -1,0 +1,317 @@
+---
+description: Liez des documents et collections Firestore ou des chemins Realtime Database à des refs Vue, changez de source et arrêtez les écouteurs.
+---
+
+# Données en temps réel %{#Realtime-Data}%
+
+VueFire lie une source Firebase à une ref Vue. Appelez le composable pendant le setup du composant, utilisez la ref dans votre template et laissez VueFire gérer l’écouteur. [Avec Nuxt, vous pouvez utiliser les imports automatiques](/fr/nuxt/realtime-data.md). Pour les options de composant, consultez l’[Options API](./options-api-realtime-data.md).
+
+| Source | Liste | Enregistrement unique |
+| --- | --- | --- |
+| Firestore | `useCollection()` | `useDocument()` |
+| Realtime Database | `useDatabaseList()` | `useDatabaseObject()` |
+
+## Données en temps réel déclaratives %{#Declarative-realtime-data}%
+
+Commencez par [la configuration pour Vue](./getting-started.md). Ces exemples utilisent la même liste `todos`. Changez de base de données avec les icônes au-dessus du code. Les extraits suivants supposent que le `db` correspondant et les imports du SDK sont disponibles.
+
+<FirebaseExample>
+
+```vue
+<script setup>
+import { ref as dbRef } from 'firebase/database'
+import { useDatabase, useDatabaseList, useDatabaseObject } from 'vuefire'
+
+const db = useDatabase()
+const todos = useDatabaseList(dbRef(db, 'todos'))
+const first = useDatabaseObject(dbRef(db, 'todos/first'))
+</script>
+
+<template>
+  <p>{{ todos.length }} todos</p>
+  <p v-if="first">{{ first.text }}</p>
+</template>
+```
+
+```vue
+<script setup>
+import { collection, doc } from 'firebase/firestore'
+import { useCollection, useDocument, useFirestore } from 'vuefire'
+
+const db = useFirestore()
+const todos = useCollection(collection(db, 'todos'))
+const first = useDocument(doc(db, 'todos', 'first'))
+</script>
+
+<template>
+  <p>{{ todos.length }} todos</p>
+  <p v-if="first">{{ first.text }}</p>
+</template>
+```
+
+</FirebaseExample>
+
+Ici, `first` est une clé ou un ID de document littéral, indépendant de l’ordre de la liste. Considérez les données renvoyées comme étant en lecture seule. Utilisez des [requêtes](./querying.md) pour trier ou filtrer les données et les [écritures Firebase](./writing-data.md) pour enregistrer les modifications.
+
+### Changer d’abonnement %{#Switch-subscriptions}%
+
+Passez un getter, une ref calculée ou une `shallowRef` lorsque la source peut changer. Renvoyez `null` tant qu’aucune source n’est disponible. Par exemple, [activez l’authentification](./auth.md) et écoutez les contacts de l’utilisateur connecté.
+
+<FirebaseExample>
+
+```js
+import { useCurrentUser } from 'vuefire'
+
+const user = useCurrentUser()
+const contacts = useDatabaseList(
+  () =>
+    user.value ? dbRef(db, 'users/' + user.value.uid + '/contacts') : null,
+  // vider les contacts de l'utilisateur précédent quand la source change
+  { reset: true }
+)
+```
+
+```js
+import { useCurrentUser } from 'vuefire'
+
+const user = useCurrentUser()
+const contacts = useCollection(
+  () =>
+    user.value ? collection(db, 'users', user.value.uid, 'contacts') : null,
+  // vider les contacts de l'utilisateur précédent quand la source change
+  { reset: true }
+)
+```
+
+</FirebaseExample>
+
+Lorsque l’utilisateur change, VueFire arrête l’écouteur précédent. Par défaut, les données gardent leur dernière valeur jusqu’au chargement de la nouvelle source, même lorsque la source devient `null`. L’option `reset: true` les vide immédiatement, pour que les données de l’utilisateur précédent ne restent pas affichées après la déconnexion. Protégez les enregistrements eux-mêmes avec les Firebase Security Rules.
+
+### État de l’abonnement %{#Subscription-state}%
+
+Déstructurez la liaison pour accéder à l’état de chargement initial, aux erreurs et à la promesse de la lecture en cours.
+
+```js
+const { data: todos, pending, error, promise } = useCollection(
+  collection(db, 'todos')
+)
+```
+
+Utilisez `pending` et `error` dans le template avant d’afficher une liste vide. En JavaScript, attendez `promise.value` pour obtenir le résultat courant. Ces propriétés supplémentaires ne sont pas énumérables : déstructurez-les donc par leur nom. Une décomposition comme `{ ...todos }` les omet.
+
+### Récupérer les données une seule fois %{#Fetching-data-once}%
+
+Pour ne récupérer les données _qu’une seule fois_, passez l’option [`once`](/api/vuefire/interfaces/UseDocumentOptions.html#once), qui détruit automatiquement l’abonnement dès que le document ou la collection a été entièrement récupéré :
+
+<FirebaseExample>
+
+```ts{5,8}
+import { useDatabaseList, useDatabaseObject } from 'vuefire'
+import { ref as dbRef } from 'firebase/database'
+
+const todos = useDatabaseList(dbRef(db, 'todos'), {
+  once: true,
+})
+const someTodo = useDatabaseObject(dbRef(db, 'todos/someId'), {
+  once: true,
+})
+```
+
+```ts{5,8}
+import { useCollection, useDocument } from 'vuefire'
+import { collection, doc } from 'firebase/firestore'
+
+const todos = useCollection(collection(db, 'todos'), {
+  once: true,
+})
+const someTodo = useDocument(doc(collection(db, 'todos'), 'someId'), {
+  once: true,
+})
+```
+
+</FirebaseExample>
+
+## Ajouts de VueFire %{#VueFire-additions}%
+
+VueFire ajoute quelques propriétés au snapshot de données pour le rendre plus pratique à utiliser.
+
+### L’`id` du document %{#Document-s-id}%
+
+Par défaut, VueFire ajoute l’identifiant du document ou la clé de la base sous forme de propriété `id` non énumérable. La décomposition par spread omet cette nouvelle propriété. Si l’objet stocké possède déjà un `id` énumérable, VueFire en remplace la valeur et le spread le conserve. Pour les valeurs primitives de Realtime Database, le spread conserve les deux champs de `{ $value, id }`. Choisissez explicitement les champs à réécrire.
+
+<FirebaseExample>
+
+```js
+this.user.id // -KguCoSMemQZw3JD6EPh
+// l'id n'est pas énumérable
+Object.keys(this.user).includes('id') // false
+
+// il provient à l'origine de l'attribut `key`
+dbRef(db, 'users/-KguCoSMemQZw3JD6EPh').key // '-KguCoSMemQZw3JD6EPh'
+// Plus d'informations sur https://firebase.google.com/docs/reference/js/database.datasnapshot.md#datasnapshotkey
+```
+
+```js
+this.user.id // jORwjIykFn1NmkdzTkhU
+// l'id n'est pas énumérable
+Object.keys(this.user).includes('id') // false
+
+// il provient à l'origine de l'attribut `id`
+doc(collection(db, 'users'), 'jORwjIykFn1NmkdzTkhU').id // 'jORwjIykFn1NmkdzTkhU'
+// Plus d'informations sur https://firebase.google.com/docs/reference/js/firestore_.documentreference.md#documentreferenceid
+```
+
+</FirebaseExample>
+
+Ce comportement peut être personnalisé avec l’[option `serialize`/`converter`](./global-options.md#Custom-serialize-converter). Notez que dans les deux cas, **vous devez conserver la propriété `id` pour que VueFire fonctionne correctement**.
+
+### GeoPoints (Firestore uniquement) %{#GeoPoints-Firestore-only-}%
+
+VueFire conserve les instances [GeoPoint](https://firebase.google.com/docs/reference/js/firestore_.geopoint) de Firestore. Pour un document comportant un champ `location`, lisez `city.value.location.latitude` et `city.value.location.longitude` une fois le document chargé.
+
+### Timestamps (Firestore uniquement) %{#Timestamps-Firestore-only-}%
+
+Utilisez `event.value.date.toDate()` pour convertir un [Timestamp](https://firebase.google.com/docs/reference/js/firestore_.timestamp) Firestore en Date JavaScript. Vérifiez d’abord que le document et le champ existent. Par défaut, VueFire estime les timestamps serveur en attente (`snapshotOptions: { serverTimestamps: 'estimate' }`). Ils peuvent valoir `null` si vous modifiez `snapshotOptions` ou si vous utilisez un converter qui ignore les options du snapshot. Consultez [l’écriture des timestamps](./writing-data.md#Server-timestamps) pour les deux bases de données.
+
+### Références (Firestore uniquement) %{#References-Firestore-only-}%
+
+Dans Firestore, vous pouvez stocker des [références imbriquées](https://firebase.google.com/docs/firestore/manage-data/structure-data). Vous pouvez les voir comme des pointeurs vers des documents à l’intérieur d’un document. VueFire lie automatiquement les références trouvées dans les collections et les documents. Cela fonctionne aussi pour les références imbriquées (les références trouvées dans des références liées). Par défaut, VueFire s’arrête à ce niveau (2 niveaux d’imbrication), mais vous pouvez modifier ce comportement avec `maxRefDepth`.
+
+Prenons des _utilisateurs_ qui possèdent des _documents_ consultés par d’autres _utilisateurs_. Voici par exemple **users/1** :
+
+```js
+{
+  name: 'Claire',
+  documents: [
+    // Le document est stocké ailleurs. Ici, nous ne gardons qu'une référence
+    doc(collection(db, 'documents'), 'gift-list'),
+  ],
+}
+```
+
+Dans l’exemple ci-dessus, `documents` est un tableau de références. Regardons le document identifié par `gift-list` :
+
+```js
+{
+  content: '...',
+  sharedWith: [
+    doc(collection(db, 'users'), '2'),
+    doc(collection(db, 'users'), '3'),
+  ]
+}
+```
+
+`sharedWith` est aussi un tableau de références, mais ces références pointent vers des utilisateurs. Les utilisateurs contiennent eux aussi des références vers des documents. Si nous liions automatiquement chaque référence imbriquée, nous pourrions donc obtenir une liaison qui consomme une quantité infinie de mémoire. Par défaut, si nous lions `users/1` avec VueFire, voici ce que nous obtenons :
+
+```js
+{
+  name: 'Claire',
+  documents: [
+    {
+      content: '...',
+      sharedWith: [
+        {
+          name: 'Chris',
+          documents: [
+            'documents/chris-todo-list',
+          ]
+        },
+        {
+          name: 'Leon',
+          documents: [
+            'documents/leon-todo-list',
+            'documents/leon-book',
+          ],
+        },
+      ],
+    },
+  ],
+}
+```
+
+`documents.sharedWith.documents` devient un tableau de chaînes. Ces chaînes sont en fait des _chemins_ que vous pouvez passer à `doc()`, comme dans `doc(db, 'documents/leon-book')`, pour obtenir la véritable référence du document. Comme il s’agit d’une chaîne et non d’une référence, il est possible d’afficher un document lié avec VueFire sous forme de texte brut.
+
+Vous pouvez personnaliser ce comportement avec l’[option `maxRefDepth`](/api/vuefire/interfaces/UseDocumentOptions.html#maxRefDepth) :
+
+```js
+// remplace la valeur par défaut de maxRefDepth, qui est 2
+useDocument(doc(db, 'users/1'), { maxRefDepth: 1 })
+```
+
+Pour en savoir plus sur [l’écriture de références dans la base de données](./writing-data.md#References), consultez la section [Écrire des données](./writing-data.md).
+
+### Valeurs primitives (Database uniquement) %{#Primitive-values-Database-only-}%
+
+Dans Realtime Database, vous pouvez ajouter avec _push_ des valeurs primitives comme des chaînes, des nombres, des booléens, etc. Lorsque vous appelez `useDatabaseList()` sur une ref de base de données qui contient des valeurs primitives, **vous obtenez une valeur légèrement différente**. Au lieu d’un tableau de valeurs, vous obtenez un tableau d’objets **avec une propriété `$value` et une propriété `id`**. En effet, VueFire doit garder la trace de la clé de chaque valeur pour pouvoir l’ajouter, la mettre à jour ou la supprimer.
+
+```js
+import { ref as databaseRef, push } from 'firebase/database'
+
+const numbersRef = databaseRef(db, 'numbers')
+// ajouter quelques nombres
+push(numbersRef, 24)
+push(numbersRef, 7)
+push(numbersRef, 10)
+
+const numberList = useDatabaseList(numbersRef)
+// [{ $value: 24, id: '...' }, { $value: 7, id: '...' }, { $value: 10, id: '...' }]
+// notez que l'ordre peut être différent
+```
+
+## TypeScript %{#TypeScript}%
+
+Pour imposer un type, il suffit de passer un type générique lorsque vous utilisez les différents composables :
+
+<FirebaseExample>
+
+```ts
+const contacts = useDatabaseList<Contact>(dbRef(db, 'contacts'))
+const settings = useDatabaseObject<Settings>(dbRef(db, 'settings/someId'))
+```
+
+```ts
+const contacts = useCollection<Contact>(collection(db, 'contacts'))
+const settings = useDocument<Settings>(
+  doc(collection(db, 'settings'), 'someId')
+)
+```
+
+</FirebaseExample>
+
+Les annotations de type n’aident qu’à la compilation. Utilisez `withConverter()` pour vérifier les champs à la lecture des documents Firestore.
+
+### `.withConverter()` de Firestore %{#Firestore-withConverter-}%
+
+Évitez de lever une exception dans le converter d’une collection en direct. Une exception peut interrompre le snapshot initial et laisser la liaison en attente, y compris pendant le rendu côté serveur.
+
+Cet exemple affiche `Untitled todo` lorsque le texte est absent ou invalide et ne considère comme terminée qu’une tâche dont `done` vaut le booléen `true`. Ces valeurs par défaut s’appliquent aux données affichées. Elles ne modifient pas le document stocké.
+
+```ts
+import { collection, type FirestoreDataConverter } from 'firebase/firestore'
+import { useCollection, useFirestore } from 'vuefire'
+
+interface Todo {
+  readonly id: string
+  text: string
+  done: boolean
+}
+
+const converter: FirestoreDataConverter<Todo> = {
+  toFirestore: ({ id, ...fields }) => fields,
+  fromFirestore(snapshot, options) {
+    const data = snapshot.data(options)
+    const todo = {
+      id: snapshot.id,
+      text: typeof data.text === 'string' ? data.text : 'Untitled todo',
+      done: data.done === true,
+    }
+    // Garder l'ID du document non énumérable, comme VueFire le fait par défaut.
+    return Object.defineProperty(todo, 'id', { enumerable: false, writable: false })
+  },
+}
+
+const source = collection(useFirestore(), 'todos').withConverter(converter)
+const todos = useCollection(source)
+```
+
+Renvoyez des données simples et sérialisables pour le [SSR](./ssr.md). Dans VueFire 3.3, les instances de classe imbriquées conservent leurs méthodes, mais VueFire ne suit pas les références de documents qu’elles contiennent. Realtime Database utilise plutôt un [serializer](./global-options.md).

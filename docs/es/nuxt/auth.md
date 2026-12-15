@@ -1,0 +1,143 @@
+---
+description: Activa Firebase Authentication en Nuxt y usa cookies de sesión para identificar a los usuarios autenticados durante el renderizado en el servidor.
+---
+
+# Autenticación en Nuxt %{#Authentication-in-Nuxt}%
+
+Usa `auth: true` para seguir el inicio de sesión. Para identificar al usuario durante el SSR, configura [las credenciales del Admin SDK](./getting-started.md#Configuring-the-Admin-SDK) o inicia los [emuladores](./emulators.md). En `main`, sin ellos, el servidor renderiza de forma anónima y el inicio de sesión funciona en el navegador. Con `nuxt-vuefire@1.2.0` necesitas credenciales o emuladores siempre que actives tanto SSR como `auth`.
+
+Si una solicitud directa a una página privada también debe identificar al usuario, [activa las cookies de sesión](#Session-Cookie). Mantén la configuración web de Firebase de [Primeros pasos](./getting-started.md#Configuration).
+
+```ts
+export default defineNuxtConfig({
+  modules: ['nuxt-vuefire'],
+  vuefire: {
+    config: { /* los ajustes de tu app web de Firebase */ },
+    auth: true,
+  },
+})
+```
+
+## Iniciar y cerrar sesión %{#Sign-in-and-sign-out}%
+
+Activa Google como proveedor en Firebase Authentication y añade el dominio de tu app a los dominios autorizados. Usa el [emulador de Auth](./emulators.md) para probar el flujo en local. El módulo importa automáticamente los helpers de usuario. Importa los métodos de inicio de sesión desde `firebase/auth`.
+
+```vue
+<script setup>
+import { GoogleAuthProvider, signInWithPopup, signOut } from 'firebase/auth'
+
+const auth = useFirebaseAuth()
+const user = useCurrentUser()
+const message = ref('')
+
+async function toggleSession() {
+  if (!auth) return
+  message.value = ''
+  try {
+    if (user.value) {
+      await signOut(auth)
+    } else {
+      await signInWithPopup(auth, new GoogleAuthProvider())
+    }
+  } catch {
+    message.value = 'Could not update your session. Please try again.'
+  }
+}
+</script>
+
+<template>
+  <p v-if="user">Signed in as {{ user.displayName || user.email || user.uid }}</p>
+  <button @click="toggleSession">{{ user ? 'Sign out' : 'Sign in with Google' }}</button>
+  <p v-if="message" role="alert">{{ message }}</p>
+</template>
+```
+
+`useFirebaseAuth()` devuelve `null` en el servidor. Usa `useCurrentUser()` para obtener los datos reactivos del perfil. Durante la hidratación, el perfil inicial contiene campos como `uid` y `displayName`. Espera a Firebase Auth en el navegador antes de llamar a métodos que necesiten un usuario de Firebase completo.
+
+## Proteger una ruta %{#Protect-a-route}%
+
+`getCurrentUser()` espera al estado inicial de Auth. Usa la importación automática de Nuxt en un componente, un plugin o un middleware de ruta para que el servidor lea la solicitud actual. Fuera de esos contextos, llámalo dentro de `nuxtApp.runWithContext()`.
+
+En una app con SSR, activa las [cookies de sesión](#Session-Cookie) antes de usar este middleware. Con autenticación solo en el navegador, úsalo en rutas renderizadas en el cliente. Crea `app/middleware/auth.ts` (`middleware/auth.ts` en Nuxt 3).
+
+```ts
+export default defineNuxtRouteMiddleware(async () => {
+  const user = await getCurrentUser()
+  if (!user) return navigateTo('/login')
+})
+```
+
+Aplica el middleware a una página privada, por ejemplo `app/pages/account.vue`. Deja pública la página de inicio de sesión para evitar un bucle de redirecciones.
+
+```vue
+<script setup>
+definePageMeta({ middleware: ['auth'] })
+const user = useCurrentUser()
+</script>
+
+<template>
+  <p v-if="user">Account {{ user.uid }}</p>
+</template>
+```
+
+El middleware controla la navegación. Aplica el control de acceso a los datos con las [Firebase Security Rules](https://firebase.google.com/docs/rules) y verifica la autorización por separado en los endpoints del servidor. Para gestionar el cierre de sesión mientras una página privada ya está abierta, observa al usuario en el setup de la página.
+
+```ts
+watch(user, (current, previous) => {
+  if (previous && !current) return navigateTo('/login')
+})
+```
+
+## Personalizar tus dependencias de Auth %{#Customizing-your-Auth-dependencies}%
+
+```ts
+export default defineNuxtConfig({
+  vuefire: {
+    // Mantén aquí la configuración de tu app web.
+    auth: {
+      enabled: true,
+      persistence: ['browserSession'],
+    },
+  },
+})
+```
+
+- El valor predeterminado de `persistence` es `['indexedDBLocal', 'browserLocal']`. Usa `browserSession` para una persistencia limitada a la pestaña o `inMemory` para evitar el almacenamiento persistente del navegador.
+- El valor predeterminado de `popupRedirectResolver` es `'browser'`. Establécelo en `false` solo si no usas el inicio de sesión con ventana emergente o con redirección.
+- El valor predeterminado de `errorMap` es `'debug'` en desarrollo y `'prod'` en producción. Establécelo en `false` para omitir el mapa de errores explícito.
+
+Consulta las [dependencias de Firebase Auth](https://firebase.google.com/docs/auth/web/custom-dependencies) para ver las opciones subyacentes del SDK.
+
+## Cookie de sesión %{#Session-Cookie}%
+
+Activa el SSR y [configura el Admin SDK](./getting-started.md#Configuring-the-Admin-SDK). La cuenta de servicio necesita permiso para leer los usuarios de Auth y crear cookies de sesión. Si usas la firma remota, activa la IAM Service Account Credentials API y concede el permiso de firma adecuado, como se describe en la [guía de tokens personalizados de Firebase](https://firebase.google.com/docs/auth/admin/create-custom-tokens#iam_api_not_enabled).
+
+```ts
+export default defineNuxtConfig({
+  vuefire: {
+    // Mantén aquí la configuración de tu app web y los ajustes del Admin SDK.
+    auth: { enabled: true, sessionCookie: true },
+  },
+})
+```
+
+El módulo envía un ID token reciente a `/api/__session` y guarda la sesión resultante en la cookie `__session`. En la siguiente solicitud de página, el servidor verifica la cookie antes de renderizar. Cierra la sesión para borrarla.
+
+De forma predeterminada, la cookie usa `secure: true`, `httpOnly: true`, `sameSite: 'lax'` y `path: '/'`. La sesión de Firebase dura cinco días. Pasar un objeto de opciones con `maxAge` en segundos solo cambia la duración de la cookie en el navegador. Una cookie más larga no puede ampliar la sesión de Firebase.
+
+**Las comprobaciones de revocación están activadas de forma predeterminada.** La verificación añade una consulta del usuario para las cookies válidas. Una sesión revocada, un usuario desactivado o eliminado, o una verificación fallida dan lugar a un renderizado sin sesión iniciada. Establecer `sessionCookie: { checkRevoked: false }` omite esa consulta y puede dejar utilizables las sesiones revocadas hasta que caduquen. Las sesiones nuevas siempre comprueban la revocación. `decodeSessionCookie()` de `vuefire/server` usa el mismo valor predeterminado. Consulta [la gestión de sesiones de Firebase](https://firebase.google.com/docs/auth/admin/manage-cookies).
+
+## Comprobar el endpoint de sesión %{#Check-the-session-endpoint}%
+
+Inicia sesión, recarga una página protegida y luego cierra la sesión. Revisa el estado de `POST /api/__session` en el panel de red del navegador. Evita registrar tokens o cookies en los logs.
+
+| Estado HTTP | Qué significa |
+| --- | --- |
+| 201 | El servidor ha establecido una cookie de sesión. |
+| 204 | El servidor ha borrado la cookie al cerrar la sesión. |
+| 401 | El ID token no era válido o se emitió hace más de cinco minutos. Vuelve a iniciar sesión para obtener un token nuevo. |
+| 403 | Comprueba el tipo de contenido JSON y las cabeceras de solicitud del mismo origen. |
+| 404 | Verifica que el SSR, Auth, `sessionCookie` y las credenciales de Admin o la detección de emuladores estuvieran activados cuando Nuxt compiló la app. |
+| 500 | Verifica la configuración y los permisos del Admin SDK. Los fallos de verificación inesperados conservan la cookie existente. |
+
+Detrás de un proxy inverso, reenvía el host y el protocolo originales en `X-Forwarded-Host` y `X-Forwarded-Proto`. El módulo los usa al comparar orígenes si el navegador omite `Sec-Fetch-Site`.

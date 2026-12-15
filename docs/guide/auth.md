@@ -78,14 +78,100 @@ Use the [current user as a reactive source](./realtime-data.md#Switch-subscripti
 
 ### Wait for the user to be loaded
 
-`getCurrentUser()` waits until the initial state resolves. Register a Vue Router guard after installing VueFire and before `app.use(router)` so it covers the first navigation. The example assumes a configured router and a public `/login` page.
+In the browser, keep `VueFireAuth()` to track sign-in. Passing `app` to a guard does not transfer the browser session to the server. For SSR, create a Vue app and router per request. In the server entry, install VueFire **without** `VueFireAuth()` so its listener cannot overwrite the verified user. Install `firebase-admin` and `consola`, configure Admin credentials and use a [Firebase session cookie](https://firebase.google.com/docs/auth/admin/manage-cookies) named `__session`.
+
+For this custom example, serve the app, SSR routes and `/api/session` directly from the same HTTPS server so it receives both `__session` and the browser ID cookie. [Firebase Hosting rewrites](https://firebase.google.com/docs/hosting/manage-cache#using_cookies) to Cloud Functions or Cloud Run forward only `__session`, so this two-cookie setup cannot be used there.
+
+All tabs share `__session`. Keep the same account across tabs with local Auth persistence. Do not use `browserSessionPersistence` with this SSR flow.
+
+The popup example above handles browser-only sign-in. For SSR, replace its sign-in and sign-out calls with the functions below and pass a CSRF token from your server. Keep the browser signed in after the cookie exchange so `VueFireAuth()` and the client guard can still see the user. Await both steps before navigating. If either fails, report the error and allow a retry. If cookie creation fails after the popup succeeds, offer a separate retry button that calls `signInWithSession` again with the current user. The toggle would sign that user out.
+
+If `__session` expires while the browser is still signed in, use the same retry to request a new cookie without opening another popup. On explicit sign-out, have the server record the logout time and require a verified `auth_time` after it before issuing another cookie. Another tab may still have a cached user.
+
+If the server requires a more recent sign-in, offer a button that calls `signInWithSession(auth, csrfToken, true)`. Refreshing an ID token alone does not change `auth_time`. Firebase records whole seconds. If sign-in and sign-out share a timestamp, keep the strict check and retry reauthentication in the next second.
+
+Use the same exclusive Web Lock in every tab until the cookie response and browser Auth update both finish. A second action fails immediately so you can offer a retry. This example requires the Web Locks API and `AbortSignal.timeout()` in a secure context. If the request times out, get a fresh CSRF token before retrying because the server may already have committed the change.
+
+```js
+// client/session.js
+import { GoogleAuthProvider, reauthenticateWithPopup, signInWithPopup, signOut } from 'firebase/auth'
+
+async function updateCookie(idToken, csrfToken) {
+  const response = await fetch('/api/session', {
+    method: 'POST',
+    signal: AbortSignal.timeout(10_000),
+    credentials: 'same-origin',
+    headers: { 'Content-Type': 'application/json', 'X-CSRF-Token': csrfToken },
+    body: JSON.stringify({ idToken }),
+  })
+  if (!response.ok) throw new Error('Could not update the server session')
+}
+
+function withSessionLock(action) {
+  return navigator.locks.request('vuefire-session', { ifAvailable: true }, (lock) => {
+    if (!lock) throw new Error('A session change is in progress')
+    return action()
+  })
+}
+
+export async function signInWithSession(auth, csrfToken, reauthenticate = false) {
+  return withSessionLock(async () => {
+    const provider = new GoogleAuthProvider()
+    let user = auth.currentUser
+    if (!user) {
+      user = (await signInWithPopup(auth, provider)).user
+    } else if (reauthenticate) {
+      await reauthenticateWithPopup(user, provider)
+    }
+    await updateCookie(await user.getIdToken(reauthenticate), csrfToken)
+  })
+}
+
+export async function signOutWithSession(auth, csrfToken) {
+  return withSessionLock(async () => {
+    await updateCookie(null, csrfToken)
+    await signOut(auth)
+  })
+}
+```
+
+Implement `POST /api/session` in your app. Validate the request origin and CSRF token. For a recent, verified ID token, create a session cookie using the Admin SDK and set `__session` with `HttpOnly`, `Secure`, `SameSite=Lax` and `Path=/`. For `idToken: null`, expire the same cookie with `Max-Age=0`, matching the original path and domain. Return success only after setting or clearing the cookie.
+
+Disable both actions while a request is pending. To prevent a late response from restoring a session, keep a separate opaque `HttpOnly` browser ID across sign-outs. Bind the CSRF token to that ID and a server-side version. At commit, atomically check the version, advance it and store the new `__session` digest under that ID and version (clear the digest on sign-out). Reject stale requests and obtain a fresh CSRF token for the next action. Before `installServerAuth`, middleware must ignore cookies whose digest does not match the browser’s current record.
+
+In the server entry, read the verified user for each request.
+
+```js
+// server/auth.js
+import { getAuth } from 'firebase-admin/auth'
+import { VueFire } from 'vuefire'
+import {
+  AUTH_COOKIE_NAME,
+  createServerUser,
+  decodeSessionCookie,
+  ensureAdminApp,
+  VueFireAuthServer,
+} from 'vuefire/server'
+
+export async function installServerAuth(app, firebaseApp, cookies) {
+  app.use(VueFire, { firebaseApp })
+  const admin = ensureAdminApp()
+  const claims = await decodeSessionCookie(cookies[AUTH_COOKIE_NAME], admin)
+  const user = claims ? createServerUser(await getAuth(admin).getUser(claims.uid)) : null
+  VueFireAuthServer(firebaseApp, app, user)
+}
+```
+
+In your async server entry, call `await installServerAuth(app, firebaseApp, cookies)` with the parsed request cookies before registering the guard or starting navigation. An absent or invalid cookie sets the user to `null`. This sets the VueFire user for the guard only. It does not sign the Firebase web SDK in on the server.
+
+`getCurrentUser()` waits until the initial state resolves. Register a Vue Router guard after installing VueFire and before `app.use(router)` so it covers the first navigation. The example assumes a configured router and a public `/login` page. Pass the Vue app created for this request so the guard can find its Firebase app even outside an injection context.
 
 ```js
 import { getCurrentUser } from 'vuefire'
 
 router.beforeEach(async (to) => {
   if (!to.meta.requiresAuth) return
-  const user = await getCurrentUser()
+  const user = await getCurrentUser(undefined, app)
   if (!user) return '/login'
 })
 ```
@@ -95,6 +181,8 @@ A guard runs on navigation. To react to logout on an already open page, watch `u
 ## Customize Auth dependencies
 
 Replace `VueFireAuth()` in the modules array with `VueFireAuthWithDependencies()` if you need control over persistence or the popup resolver. For example, to keep a browser session in one tab, import these dependencies and use `authModule` in the array.
+
+Use this example only for client-side Auth. Separate tab accounts can cause SSR to render another user’s data from the shared cookie.
 
 ```js
 import { VueFireAuthWithDependencies } from 'vuefire'

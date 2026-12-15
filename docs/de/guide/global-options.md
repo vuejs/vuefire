@@ -1,0 +1,42 @@
+---
+description: Lege Standardoptionen für Firestore- und Realtime-Database-Bindungen in der Composition API und der Options API von Vue fest.
+---
+
+# Globale Optionen für Firestore und Database %{#Firestore-and-Database-global-Options}%
+
+Lege Standardwerte fest, bevor du Bindungen erstellst. Sie wirken sich sowohl auf die Composition API als auch auf die Options API aus. Ändere die Optionen einer einzelnen Bindung, wenn nur eine Komponente ein anderes Verhalten braucht. Halte gemeinsame Standardwerte in SSR-Apps unabhängig vom aktuellen Benutzer.
+
+## Eigenes `serialize`/`converter` %{#Custom-serialize-converter}%
+
+VueFire ergänzt die Dokument-ID oder den Datenbankschlüssel standardmäßig als nicht aufzählbare `id`. Beim Kopieren per Spread entfällt diese neue Eigenschaft. Hat das gespeicherte Objekt bereits eine aufzählbare `id`, ersetzt VueFire deren Wert und Spread behält sie bei. Bei primitiven Werten der Realtime Database kopiert Spread beide Felder von `{ $value, id }`. Wähle die Felder zum Zurückschreiben explizit aus.
+
+Die Beispiele unten fügen dem zurückgegebenen Objekt direkt eine Anzeigebeschriftung hinzu, damit seine `id` erhalten bleibt.
+
+<FirebaseExample>
+
+```js
+import { databaseDefaultSerializer, globalDatabaseOptions } from 'vuefire'
+
+globalDatabaseOptions.serialize = (snapshot) => {
+  const data = databaseDefaultSerializer(snapshot)
+  if (data) data.label = data.text ?? snapshot.key
+  return data
+}
+```
+
+```js
+import { firestoreDefaultConverter, globalFirestoreOptions } from 'vuefire'
+
+globalFirestoreOptions.converter = {
+  toFirestore: firestoreDefaultConverter.toFirestore,
+  fromFirestore(snapshot, options) {
+    const data = firestoreDefaultConverter.fromFirestore(snapshot, options)
+    if (data) data.label = data.text ?? snapshot.id
+    return data
+  },
+}
+```
+
+</FirebaseExample>
+
+Die zusätzliche Beschriftung dient nur der Anzeige. Wenn du [Änderungen schreibst](./writing-data.md), schick nur die Felder, die du speichern möchtest.

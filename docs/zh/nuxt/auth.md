@@ -1,0 +1,143 @@
+---
+description: 在 Nuxt 中启用 Firebase Authentication，并使用会话 cookie 在服务端渲染期间识别已登录的用户。
+---
+
+# Nuxt 中的身份验证 %{#Authentication-in-Nuxt}%
+
+使用 `auth: true` 来跟踪登录状态。 要在 SSR 期间识别用户，请配置 [Admin SDK 凭据](./getting-started.md#Configuring-the-Admin-SDK)或运行[模拟器](./emulators.md)。在 `main` 分支上，如果两者都没有，服务端会以匿名方式渲染，用户仍可在浏览器中登录。使用 `nuxt-vuefire@1.2.0` 时，只要同时开启 SSR 和 `auth`，就需要凭据或模拟器。
+
+如果对私有页面的直接请求也必须识别出用户，请[启用会话 cookie](#Session-Cookie)。请保留[快速开始](./getting-started.md#Configuration)中的 Firebase Web 配置。
+
+```ts
+export default defineNuxtConfig({
+  modules: ['nuxt-vuefire'],
+  vuefire: {
+    config: { /* 你的 Firebase Web 应用设置 */ },
+    auth: true,
+  },
+})
+```
+
+## 登录与退出登录 %{#Sign-in-and-sign-out}%
+
+在 Firebase Authentication 中启用 Google 提供方，并将应用的域名添加到已授权域名中。可以使用 [Auth 模拟器](./emulators.md)在本地试用整个流程。该模块会自动导入用户辅助函数。登录方法请从 `firebase/auth` 导入。
+
+```vue
+<script setup>
+import { GoogleAuthProvider, signInWithPopup, signOut } from 'firebase/auth'
+
+const auth = useFirebaseAuth()
+const user = useCurrentUser()
+const message = ref('')
+
+async function toggleSession() {
+  if (!auth) return
+  message.value = ''
+  try {
+    if (user.value) {
+      await signOut(auth)
+    } else {
+      await signInWithPopup(auth, new GoogleAuthProvider())
+    }
+  } catch {
+    message.value = 'Could not update your session. Please try again.'
+  }
+}
+</script>
+
+<template>
+  <p v-if="user">Signed in as {{ user.displayName || user.email || user.uid }}</p>
+  <button @click="toggleSession">{{ user ? 'Sign out' : 'Sign in with Google' }}</button>
+  <p v-if="message" role="alert">{{ message }}</p>
+</template>
+```
+
+`useFirebaseAuth()` 在服务端会返回 `null`。请使用 `useCurrentUser()` 获取响应式的用户资料数据。在激活期间，初始的用户资料包含 `uid` 和 `displayName` 等字段。在调用需要完整 Firebase 用户对象的方法之前，请先等待浏览器中的 Firebase Auth 就绪。
+
+## 保护路由 %{#Protect-a-route}%
+
+`getCurrentUser()` 会等待初始的 Auth 状态。请在组件、插件或路由中间件中使用 Nuxt 自动导入的版本，以便服务器读取当前请求。在这些上下文之外，请在 `nuxtApp.runWithContext()` 中调用它。
+
+对于 SSR 应用，请在使用这个中间件之前先启用[会话 cookie](#Session-Cookie)。如果只在浏览器中进行身份验证，请在客户端渲染的路由上使用它。创建 `app/middleware/auth.ts`（在 Nuxt 3 中为 `middleware/auth.ts`）。
+
+```ts
+export default defineNuxtRouteMiddleware(async () => {
+  const user = await getCurrentUser()
+  if (!user) return navigateTo('/login')
+})
+```
+
+将该中间件应用到私有页面上，例如 `app/pages/account.vue`。登录页面应保持公开，以避免出现重定向循环。
+
+```vue
+<script setup>
+definePageMeta({ middleware: ['auth'] })
+const user = useCurrentUser()
+</script>
+
+<template>
+  <p v-if="user">Account {{ user.uid }}</p>
+</template>
+```
+
+中间件控制的是导航。数据访问权限请使用 [Firebase 安全规则](https://firebase.google.com/docs/rules)来强制执行，并在服务端接口中单独验证授权。如果要在私有页面已经打开时处理退出登录，请在该页面的 setup 中侦听用户。
+
+```ts
+watch(user, (current, previous) => {
+  if (previous && !current) return navigateTo('/login')
+})
+```
+
+## 自定义 Auth 依赖 %{#Customizing-your-Auth-dependencies}%
+
+```ts
+export default defineNuxtConfig({
+  vuefire: {
+    // 在这里保留你的 Web 应用配置。
+    auth: {
+      enabled: true,
+      persistence: ['browserSession'],
+    },
+  },
+})
+```
+
+- `persistence` 默认为 `['indexedDBLocal', 'browserLocal']`。使用 `browserSession` 可以实现仅限当前标签页的持久化，使用 `inMemory` 则可以避免持久化到浏览器存储中。
+- `popupRedirectResolver` 默认为 `'browser'`。只有在不使用弹出窗口或重定向登录时，才将它设置为 `false`。
+- `errorMap` 在开发环境中默认为 `'debug'`，在生产环境中默认为 `'prod'`。将它设置为 `false` 可以省略显式的错误映射。
+
+关于底层 SDK 选项，请参阅 [Firebase Auth 依赖](https://firebase.google.com/docs/auth/web/custom-dependencies)。
+
+## 会话 Cookie %{#Session-Cookie}%
+
+启用 SSR 并[配置 Admin SDK](./getting-started.md#Configuring-the-Admin-SDK)。服务账号需要拥有读取 Auth 用户和创建会话 cookie 的权限。使用远程签名时，请启用 IAM Service Account Credentials API，并按照 [Firebase 自定义令牌指南](https://firebase.google.com/docs/auth/admin/create-custom-tokens#iam_api_not_enabled)中的说明授予相应的签名权限。
+
+```ts
+export default defineNuxtConfig({
+  vuefire: {
+    // 在这里保留你的 Web 应用配置和 Admin SDK 设置。
+    auth: { enabled: true, sessionCookie: true },
+  },
+})
+```
+
+该模块会把一个新的 ID 令牌 POST 到 `/api/__session`，并将生成的会话存储在 `__session` cookie 中。在下一次页面请求时，服务器会在渲染之前验证这个 cookie。退出登录即可清除它。
+
+默认情况下，该 cookie 使用 `secure: true`、`httpOnly: true`、`sameSite: 'lax'` 和 `path: '/'`。Firebase 会话的有效期为五天。传入一个以秒为单位设置 `maxAge` 的选项对象，只会改变浏览器 cookie 的有效期。更长的 cookie 有效期并不能延长 Firebase 会话。
+
+**撤销检查默认开启。** 验证时会为有效的 cookie 额外查询一次用户。如果会话已被撤销、用户已被停用或删除，或者验证失败，页面都会以未登录状态渲染。设置 `sessionCookie: { checkRevoked: false }` 会跳过这次查询，可能导致已撤销的会话在过期之前仍然可用。新会话始终会检查撤销状态。`vuefire/server` 中的 `decodeSessionCookie()` 也使用相同的默认值。请参阅 [Firebase 会话管理](https://firebase.google.com/docs/auth/admin/manage-cookies)。
+
+## 检查会话接口 %{#Check-the-session-endpoint}%
+
+登录，重新加载一个受保护的页面，然后退出登录。在浏览器的网络面板中查看 `POST /api/__session` 的状态码。请避免在日志中记录令牌或 cookie。
+
+| HTTP 状态码 | 含义 |
+| --- | --- |
+| 201 | 服务器设置了会话 cookie。 |
+| 204 | 服务器在退出登录时清除了 cookie。 |
+| 401 | ID 令牌无效，或者签发时间已超过五分钟。请重新登录以获取新的令牌。 |
+| 403 | 请检查 JSON 内容类型和同源请求头。 |
+| 404 | 请确认 Nuxt 构建应用时已启用 SSR、Auth、`sessionCookie`，以及 Admin 凭据或模拟器发现。 |
+| 500 | 请检查 Admin SDK 的配置和权限。发生意外的验证失败时，现有的 cookie 会被保留。 |
+
+在反向代理之后，请通过 `X-Forwarded-Host` 和 `X-Forwarded-Proto` 转发原始的主机和协议。如果浏览器没有发送 `Sec-Fetch-Site`，模块会在比较来源时使用它们。

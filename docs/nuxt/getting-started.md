@@ -10,9 +10,11 @@ New to Firebase? [Try the emulators](./emulators.md) with a demo project. Updati
 
 ## Installation
 
-Nuxt VueFire requires **Nuxt 3.6.2 or newer** (including Nuxt 4) and **Node.js 22 or newer**. Check your Nuxt release's Node.js requirements too.
+Use **Nuxt 3.6.2 or newer** (including Nuxt 4). The module on `main` and releases with the new check require 3.6.2. The published `nuxt-vuefire@1.2.0` declares Nuxt 3.1.0 as its minimum, so check your Nuxt version directly.
 
-On older versions, Nuxt disables the module and logs a compatibility warning. Composables such as `useCurrentUser()` are then unavailable through auto-imports, and importing them explicitly from `#imports` can fail the build.
+Install **Node.js 22 or newer** and check your Nuxt release’s Node.js requirements too.
+
+If Nuxt is below the minimum declared by the installed module, it disables VueFire and logs "Module `vuefire` is disabled". An explicit import such as `import { useCurrentUser } from '#imports'` can then fail the build.
 
 Install the module with VueFire and the Firebase JS SDK in your Nuxt project.
 
@@ -88,10 +90,9 @@ Add `databaseURL` to `vuefire.config` and follow the [Realtime Database example]
 
 ### Configuring the Admin SDK
 
-Server-side authentication needs Admin SDK credentials. With SSR and `auth` enabled,
-provide credentials or run the [emulators](./emulators.md): without either,
-Nuxt VueFire 1.2.0 cannot render pages on the server. Set `ssr: false` if you only
-need sign-in in the browser. On Firebase App Hosting,
+To identify users during SSR, configure Admin SDK credentials or run the [emulators](./emulators.md). On `main`, without either, the server renders anonymously and sign-in works in the browser. With `nuxt-vuefire@1.2.0`, provide credentials or emulators whenever SSR and `auth` are both enabled.
+
+On Firebase App Hosting,
 set `vuefire.useRole` to `true` to enable the server plugins with the runtime service
 account. Leave `GOOGLE_APPLICATION_CREDENTIALS` unset to use application default
 credentials. This option does not grant permissions to the account.

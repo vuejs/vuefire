@@ -62,6 +62,24 @@ You can now call `useFirestore()` or `useDatabase()` in your components. Add [Au
 
 #### Vue 2
 
+Install `vue-demi` directly because the app imports it. If your package manager skips install scripts, run `npx vue-demi-switch 2.7` after installation.
+
+::: code-group
+
+```sh [pnpm]
+pnpm add vue-demi
+```
+
+```sh [yarn]
+yarn add vue-demi
+```
+
+```sh [npm]
+npm install vue-demi
+```
+
+:::
+
 For Vue 2.7, use `createApp()` from `vue-demi` and call `VueFire` directly on the returned app. In Vue 2, `app.use()` delegates to the global `Vue.use()` and loses the individual app's injection context. This can cause a named Firebase app to fall back to the default app.
 
 ```ts{1,7-8}
@@ -157,6 +175,8 @@ If you want to change the data, you should use the Firebase API (e.g. `setDoc()`
 - [Realtime Database Documentation](https://firebase.google.com/docs/database/web/read-and-write)
 
 ### Options API
+
+With VueFire 3.3.0, the Options API examples below require Vue 3.3 or later. On Vue 2.7 or Vue 3.2, use the [Composition API](#Composition-API) for database bindings.
 
 If you prefer the [Options API](./options-api-realtime-data.md), add the module for your database when you register VueFire.
 

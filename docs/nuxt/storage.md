@@ -51,18 +51,43 @@ Use this example in place of the read-only component. It writes to the same path
 import { ref as storageRef } from 'firebase/storage'
 
 const banner = storageRef(useFirebaseStorage(), 'images/banner.jpg')
-const { url, upload, uploadTask, uploadProgress, uploadError } =
-  useStorageFile(banner)
+const { url, upload, uploadTask, uploadProgress, refresh } = useStorageFile(banner)
+const uploaded = ref(false)
+const uploadFailed = ref(false)
+const refreshing = ref(false)
+const lookupFailed = ref(false)
+const showLink = ref(true)
 
 async function replaceBanner(event) {
   const file = event.target.files?.[0]
   if (!file) return
+  uploaded.value = uploadFailed.value = lookupFailed.value = false
+  showLink.value = false
   try {
     await upload(file)
   } catch {
-    // VueFire exposes the failure through uploadError.
+    uploadFailed.value = true
+    showLink.value = !!url.value
+    if (!showLink.value) await refreshBanner()
+    return
   } finally {
     event.target.value = ''
+  }
+  await refreshBanner()
+  uploaded.value = true
+}
+
+async function refreshBanner() {
+  refreshing.value = true
+  lookupFailed.value = false
+  try {
+    const [downloadUrl] = await refresh()
+    if (downloadUrl) showLink.value = true
+    else lookupFailed.value = true
+  } catch {
+    lookupFailed.value = true
+  } finally {
+    refreshing.value = false
   }
 }
 </script>
@@ -70,11 +95,19 @@ async function replaceBanner(event) {
 <template>
   <label>
     New banner
-    <input type="file" accept="image/jpeg" :disabled="!!uploadTask" @change="replaceBanner" />
+    <input type="file" accept="image/jpeg" :disabled="!!uploadTask || refreshing" @change="replaceBanner" />
   </label>
   <progress v-if="uploadTask" :value="uploadProgress ?? 0" max="1">Uploading</progress>
-  <p v-if="uploadError" role="alert">Upload failed. Check Storage write permissions.</p>
-  <a v-else-if="url" :href="url">Open banner</a>
+  <p v-if="uploadFailed" role="alert">Upload failed. Check the connection and write permissions, then retry.</p>
+  <p v-if="uploaded">Upload complete.</p>
+  <p v-if="refreshing">Checking download link…</p>
+  <p v-else-if="lookupFailed" role="status">
+    Could not check the download link. Refresh to try again.
+  </p>
+  <a v-if="showLink && url" :href="url">{{ lookupFailed ? 'Last known link' : 'Open banner' }}</a>
+  <button type="button" :disabled="!!uploadTask || refreshing" @click="refreshBanner">
+    Refresh banner
+  </button>
 </template>
 ```
 

@@ -1,5 +1,6 @@
 import type { HeadConfig, PageData } from 'vitepress'
-import { headDescription, headTitle, ogImage, ogUrl } from './meta'
+import { languages, localeOf } from './i18n'
+import { headTitle, ogImage, ogUrl } from './meta'
 
 // Keep historical links working without promoting obsolete Firebase APIs.
 const archived = new Set([
@@ -40,14 +41,15 @@ function apiDescription(path: string, title: string) {
 
 export function addPageMetadata(page: PageData) {
   const { relativePath: path, frontmatter } = page
-  const home = path === 'index.md'
+  const strings = languages[localeOf(path)]
+  const home = frontmatter.layout === 'home'
   const url = pageUrl(path)
   const title = home
     ? `${headTitle} | ${frontmatter.titleTemplate}`
     : `${page.title} | ${headTitle}`
   page.description ||= path.startsWith('api/')
     ? apiDescription(path, page.title)
-    : headDescription
+    : strings.description
   const description = page.description
   const head: HeadConfig[] = (frontmatter.head ??= [])
   if (!isCurrentPage(path)) {
@@ -59,7 +61,7 @@ export function addPageMetadata(page: PageData) {
     name: page.title,
     url,
     description,
-    inLanguage: 'en-US',
+    inLanguage: strings.lang,
     ...(!home && {
       headline: page.title,
       isPartOf: { '@type': 'WebSite', name: headTitle, url: ogUrl },
@@ -69,6 +71,7 @@ export function addPageMetadata(page: PageData) {
     ['link', { rel: 'canonical', href: url }],
     ['meta', { property: 'og:type', content: home ? 'website' : 'article' }],
     ['meta', { property: 'og:site_name', content: headTitle }],
+    ['meta', { property: 'og:locale', content: strings.ogLocale }],
     ['meta', { property: 'og:title', content: title }],
     ['meta', { property: 'og:description', content: description }],
     ['meta', { property: 'og:url', content: url }],

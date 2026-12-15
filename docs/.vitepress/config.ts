@@ -1,3 +1,6 @@
+import { existsSync } from 'node:fs'
+import { join } from 'node:path'
+import { fileURLToPath } from 'node:url'
 import { defineConfig, DefaultTheme } from 'vitepress'
 import { version } from '../../package.json'
 import { addPageMetadata, isCurrentPage } from './seo'
@@ -7,6 +10,15 @@ import {
   markdownPreview,
   writeMarkdown,
 } from './markdown'
+import {
+  cookbookPages,
+  guidePages,
+  languages,
+  nuxtPages,
+  type LocaleKey,
+  type PageLink,
+  type Strings,
+} from './i18n'
 import {
   twitter,
   headTitle,
@@ -19,7 +31,7 @@ import {
 
 const rControl = /[\u0000-\u001f]/g
 const rSpecial = /[\s~`!@#$%^&*()\-_+=[\]{}|\\;:"'“”‘’<>,.?/]+/g
-const rCombining = /[\u0300-\u036F]/g
+const rCombining = /[̀-ͯ]/g
 
 /**
  * Default slugification function
@@ -38,11 +50,24 @@ export const slugify = (str: string): string =>
     // ensure it doesn't start with a number
     .replace(/^(\d)/, '_$1')
 
+// The config runs before the helpers below are declared.
+const docsDir = fileURLToPath(new URL('../', import.meta.url))
+
 export default defineConfig({
-  lang: 'en-US',
+  lang: 'en',
   title: headTitle,
   description: headDescription,
+  // Git dates for the sitemap's <lastmod> and the page footer.
+  lastUpdated: true,
   transformPageData(page) {
+    // The language menu should open a locale home for English-only pages.
+    if (
+      page.relativePath.startsWith('api/') ||
+      !isCurrentPage(page.relativePath)
+    )
+      page.frontmatter.englishOnly = true
+    // The API reference is generated on each build, so git has no useful date for it.
+    if (page.relativePath.startsWith('api/')) delete page.lastUpdated
     addPageMetadata(page)
     linkMarkdown(page)
   },
@@ -50,7 +75,25 @@ export default defineConfig({
   vite: { plugins: [markdownPreview] },
   sitemap: {
     hostname: ogUrl,
-    transformItems: (items) => items.filter(({ url }) => isCurrentPage(url)),
+    transformItems: (items) =>
+      items
+        .filter(({ url }) => isCurrentPage(url))
+        .map(({ lastmod, ...item }) =>
+          item.url.startsWith('api/') ? item : { ...item, lastmod }
+        )
+        .map((item) => {
+          // Show the English page to readers of any other language.
+          const english = item.links?.find(({ lang }) => lang === 'en')
+          return english
+            ? {
+                ...item,
+                links: [
+                  ...item.links!,
+                  { lang: 'x-default', url: english.url },
+                ],
+              }
+            : item
+        }),
   },
 
   markdown: {
@@ -102,187 +145,153 @@ export default defineConfig({
 
   themeConfig: {
     logo: '/logo.svg',
-    editLink: {
-      pattern: 'https://github.com/vuejs/vuefire/edit/main/docs/:path',
-      text: 'Suggest changes to this page',
-    },
-
-    outline: [2, 3],
 
     socialLinks: [
       { icon: 'twitter', link: twitter },
       { icon: 'github', link: github },
     ],
 
-    footer: {
-      message: 'Released under the MIT License.',
-      copyright:
-        'Copyright © 2016-present Eduardo San Martin Morote and VueFire contributors',
-    },
-
     carbonAds: {
       code: 'CK7DL23N',
       placement: 'vuefirevuejsorg',
     },
 
-    algolia: {
-      appId: 'O9WVPRF35B',
-      apiKey: '7f026cbac6640bcf8b3f4c5f6f592d7b',
-      indexName: 'vuefire',
-      // algoliaOptions: { facetFilters: ['tags:guide,api'] },
+    search: {
+      provider: 'algolia',
+      options: {
+        appId: 'O9WVPRF35B',
+        apiKey: '7f026cbac6640bcf8b3f4c5f6f592d7b',
+        indexName: 'vuefire',
+        // algoliaOptions: { facetFilters: ['tags:guide,api'] },
+        locales: Object.fromEntries(
+          Object.entries(languages).map(([key, strings]) => [
+            key,
+            {
+              placeholder: strings.search.placeholder,
+              translations: {
+                modal: strings.searchModal,
+                button: {
+                  buttonText: strings.search.button,
+                  buttonAriaLabel: strings.search.button,
+                },
+              },
+            },
+          ])
+        ),
+      },
     },
+  },
 
+  locales: Object.fromEntries(
+    Object.entries(languages).map(([key, strings]) => [
+      key,
+      {
+        label: strings.label,
+        lang: strings.lang,
+        description: strings.description,
+        ...(key !== 'root' && { link: `/${key}/` }),
+        themeConfig: localeThemeConfig(key as LocaleKey),
+      },
+    ])
+  ),
+})
+
+type SidebarGroup = DefaultTheme.SidebarItem
+
+/**
+ * Link to the translated page when it exists and to the English page
+ * otherwise, so a language can be translated one page at a time.
+ */
+function localize(locale: LocaleKey, link: string) {
+  if (locale === 'root') return link
+  const file = link.replace(/\/$/, '/index').replace(/^\//, '') + '.md'
+  return existsSync(join(docsDir, locale, file)) ? `/${locale}${link}` : link
+}
+
+function localeThemeConfig(locale: LocaleKey) {
+  const s = languages[locale]
+  const base = locale === 'root' ? '/' : `/${locale}/`
+  const item = (link: PageLink) => ({
+    text: s.pages[link],
+    link: localize(locale, link),
+  })
+  const guide = (): SidebarGroup => ({
+    text: s.groups.guide,
+    collapsed: false,
+    items: guidePages.map(item),
+  })
+  const nuxt = (): SidebarGroup => ({
+    text: 'Nuxt',
+    collapsed: false,
+    items: nuxtPages.map(item),
+  })
+  const cookbook = (): SidebarGroup => ({
+    text: s.groups.cookbook,
+    collapsed: false,
+    items: cookbookPages.map(item),
+  })
+  // The API reference is generated from the source code, in English.
+  const api = (): SidebarGroup => ({
+    text: s.groups.api,
+    items: [
+      { text: s.pages['/api/'], link: '/api/' },
+      { text: 'nuxt-vuefire', link: '/api/nuxt-vuefire/' },
+      { text: 'vuefire', link: '/api/vuefire/' },
+    ],
+  })
+
+  return {
     nav: [
-      { text: 'Guide', link: '/guide/' },
-      { text: 'Nuxt', link: '/nuxt/getting-started', activeMatch: '^/nuxt/' },
-      { text: 'API', link: '/api/', activeMatch: '^/api/' },
+      { text: s.nav.guide, link: localize(locale, '/guide/') },
+      {
+        text: 'Nuxt',
+        link: localize(locale, '/nuxt/getting-started'),
+        activeMatch: `^${base}nuxt/`,
+      },
+      { text: s.nav.api, link: '/api/', activeMatch: '^/api/' },
       {
         text: `v${version}`,
         items: [
-          {
-            text: 'Release Notes ',
-            link: releases,
-          },
-          {
-            text: 'Contributing ',
-            link: contributing,
-          },
-          {
-            text: 'VueFire 2.x ',
-            link: 'https://v2.vuefire.vuejs.org',
-          },
+          { text: s.nav.releaseNotes, link: releases },
+          { text: s.nav.contributing, link: contributing },
+          { text: 'VueFire 2.x', link: 'https://v2.vuefire.vuejs.org' },
         ],
       },
     ],
 
     sidebar: {
-      '/nuxt/': [
-        sidebarNuxt(),
-        sidebarGuide(),
-        sidebarCookbook(),
-        sidebarApi(),
-      ],
-      '/': [
-        //
-        sidebarGuide(),
-        sidebarNuxt(),
-        sidebarCookbook(),
-        sidebarApi(),
-      ],
+      [`${base}nuxt/`]: [nuxt(), guide(), cookbook(), api()],
+      [base]: [guide(), nuxt(), cookbook(), api()],
     },
-  },
-})
 
-type SidebarGroup = DefaultTheme.SidebarItem
-
-function sidebarGuide(): SidebarGroup {
-  return {
-    text: 'Guide',
-    collapsed: false,
-    items: [
-      {
-        text: 'Why VueFire',
-        link: '/guide/',
-      },
-      {
-        text: 'Getting Started',
-        link: '/guide/getting-started',
-      },
-      {
-        text: 'Realtime Data',
-        link: '/guide/realtime-data',
-      },
-      { text: 'Querying Data', link: '/guide/querying' },
-      { text: 'Writing Data', link: '/guide/writing-data' },
-      {
-        text: 'Authentication',
-        link: '/guide/auth',
-      },
-      {
-        text: 'Storage',
-        link: '/guide/storage',
-      },
-      {
-        text: 'App Check',
-        link: '/guide/app-check.md',
-      },
-      {
-        text: 'Other Firebase Services',
-        link: '/guide/other-firebase-services.md',
-      },
-      {
-        text: 'SSR',
-        link: '/guide/ssr',
-      },
-      {
-        text: 'Options API',
-        link: '/guide/options-api-realtime-data',
-      },
-      {
-        text: 'Global Options',
-        link: '/guide/global-options',
-      },
-      { text: 'Troubleshooting', link: '/guide/troubleshooting' },
-      { text: 'Upgrade to 3.3', link: '/guide/upgrading' },
-    ],
-  }
-}
-
-function sidebarNuxt(): SidebarGroup {
-  return {
-    collapsed: false,
-    text: 'Nuxt',
-    items: [
-      { text: 'Getting Started', link: '/nuxt/getting-started' },
-      { text: 'Module Configuration', link: '/nuxt/configuration' },
-      { text: 'Realtime Data', link: '/nuxt/realtime-data' },
-      { text: 'Authentication', link: '/nuxt/auth' },
-      { text: 'Cloud Storage', link: '/nuxt/storage' },
-      { text: 'App Check', link: '/nuxt/app-check' },
-      { text: 'Server-Side Rendering', link: '/nuxt/ssr' },
-      { text: 'Local Emulators', link: '/nuxt/emulators' },
-      { text: 'Environment Variables', link: '/nuxt/environment-variables' },
-      { text: 'Deployment', link: '/nuxt/deployment' },
-      { text: 'Upgrade to 1.2', link: '/nuxt/upgrading' },
-    ],
-  }
-}
-
-function sidebarCookbook(): SidebarGroup {
-  return {
-    collapsed: false,
-    text: 'Cookbook',
-    items: [
-      {
-        text: 'Cookbook Index',
-        link: '/cookbook/',
-      },
-      { text: 'Local Emulators with Vue', link: '/cookbook/prototyping' },
-      { text: 'Loading and Errors', link: '/cookbook/loading-state' },
-      { text: 'Using Both Databases', link: '/cookbook/rtdb-and-firestore' },
-      { text: 'Vuex', link: '/cookbook/vuex' },
-      {
-        text: 'Migration from VueFire 2',
-        link: '/cookbook/migration-v2-v3',
-      },
-      {
-        text: 'Pinia and Existing Refs',
-        link: '/cookbook/subscriptions-external',
-      },
-    ],
-  }
-}
-
-function sidebarApi(): SidebarGroup {
-  return {
-    text: 'API Reference',
-    items: [
-      { text: 'Package List', link: '/api/' },
-      {
-        text: 'nuxt-vuefire',
-        link: '/api/nuxt-vuefire/',
-      },
-      { text: 'vuefire', link: '/api/vuefire/' },
-    ],
+    editLink: {
+      pattern: 'https://github.com/vuejs/vuefire/edit/main/docs/:path',
+      text: s.theme.editLink,
+    },
+    footer: {
+      message: s.theme.footerMessage,
+      copyright: s.theme.footerCopyright,
+    },
+    outline: { level: [2, 3], label: s.theme.outline },
+    docFooter: { prev: s.theme.prev, next: s.theme.next },
+    lastUpdated: { text: s.theme.lastUpdated },
+    returnToTopLabel: s.theme.returnToTop,
+    sidebarMenuLabel: s.theme.sidebarMenu,
+    darkModeSwitchLabel: s.theme.darkMode,
+    lightModeSwitchTitle: s.theme.lightModeTitle,
+    darkModeSwitchTitle: s.theme.darkModeTitle,
+    langMenuLabel: s.theme.langMenu,
+    skipToContentLabel: s.theme.skipToContent,
+    notFound: {
+      title: s.theme.notFoundTitle,
+      quote: s.theme.notFoundQuote,
+      linkLabel: s.theme.notFoundLink,
+      linkText: s.theme.notFoundLink,
+    },
+    examples: s.examples,
+    markdownActions: s.markdown,
+  } satisfies DefaultTheme.Config & {
+    examples: Strings['examples']
+    markdownActions: Strings['markdown']
   }
 }

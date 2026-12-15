@@ -137,7 +137,7 @@ VueFire adds a few properties to the data snapshot to make it easier to work wit
 
 ### Document's `id`
 
-VueFire exposes the document ID or database key as a non-enumerable `id` property. Spreading the object omits this property.
+By default, VueFire adds a non-enumerable `id` for the document ID or database key. A spread omits this new property. If the stored object already has an enumerable `id`, VueFire replaces its value and a spread keeps it. A spread also keeps both fields of `{ $value, id }` for primitive Realtime Database values. Map fields explicitly to control what you write back.
 
 <FirebaseExample>
 
@@ -291,20 +291,22 @@ import { collection, type FirestoreDataConverter } from 'firebase/firestore'
 import { useCollection, useFirestore } from 'vuefire'
 
 interface Todo {
+  readonly id: string
   text: string
   done: boolean
 }
 
 const converter: FirestoreDataConverter<Todo> = {
-  toFirestore: (todo) => todo,
+  toFirestore: ({ id, ...fields }) => fields,
   fromFirestore(snapshot, options) {
     const data = snapshot.data(options)
     const todo = {
+      id: snapshot.id,
       text: typeof data.text === 'string' ? data.text : 'Untitled todo',
       done: data.done === true,
     }
     // Keep the document ID non-enumerable, as VueFire does by default.
-    return Object.defineProperty(todo, 'id', { value: snapshot.id })
+    return Object.defineProperty(todo, 'id', { enumerable: false, writable: false })
   },
 }
 

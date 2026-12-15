@@ -1,5 +1,5 @@
-import { h } from 'vue'
-import { type Theme, useData, withBase } from 'vitepress'
+import { computed, h, provide } from 'vue'
+import { dataSymbol, type Theme, useData, withBase } from 'vitepress'
 import DefaultTheme from 'vitepress/theme'
 import '../style/vars.css'
 import '../style/code.css'
@@ -13,6 +13,23 @@ import MarkdownActions from './components/MarkdownActions.vue'
 
 export default {
   extends: DefaultTheme,
+  setup() {
+    const data = useData()
+    const useHome = computed(
+      () => data.frontmatter.value.englishOnly || data.page.value.isNotFound
+    )
+    // VitePress builds both menus from the current path and hash. Neither
+    // exists on the destination home page for untranslated content.
+    provide(dataSymbol, {
+      ...data,
+      theme: computed(() =>
+        useHome.value
+          ? { ...data.theme.value, i18nRouting: false }
+          : data.theme.value
+      ),
+      hash: computed(() => (useHome.value ? '' : data.hash.value)),
+    })
+  },
   Layout() {
     const { frontmatter } = useData()
     return h(DefaultTheme.Layout, null, {

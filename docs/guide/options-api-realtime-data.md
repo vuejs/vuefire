@@ -8,6 +8,8 @@ With the Options API, declare a fixed source in `firebase` or `firestore`, or bi
 
 ## Setup
 
+With VueFire 3.3.0, the Options API examples below require Vue 3.3 or later. On Vue 2.7 or Vue 3.2, use the [Composition API](./getting-started.md#Composition-API) for database bindings.
+
 Add the module for each database you use to the [Vue plugin](./getting-started.md#Setup). This Vue 3 example enables both.
 
 ```js
@@ -129,14 +131,16 @@ this.$databaseUnbind('documents')
 ```
 
 ```js
-// unsubscribe from Database updates
+// unsubscribe from Firestore updates
 this.$firestoreUnbind('user')
 this.$firestoreUnbind('documents')
 ```
 
 </FirebaseExample>
 
-By default, VueFire **does not reset** a bound property but you can customize this behavior by providing a second argument to the `firestoreUnbind`/`rtdbUnbind`
+Each call below is an alternative. Bind the property again before trying another call, since the first one removes the binding.
+
+By default, VueFire **does not reset** a bound property but you can customize this behavior by providing a second argument to `$databaseUnbind()` or `$firestoreUnbind()`:
 
 <FirebaseExample>
 

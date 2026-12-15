@@ -1,0 +1,70 @@
+---
+description: nuxt.config.ts で Nuxt VueFire モジュールを設定し、アプリで有効にする Firebase の機能を選びます。
+---
+
+# モジュールの設定 %{#Module-configuration}%
+
+`nuxt-vuefire` は `nuxt.config.ts` で 1 回だけ登録します。Firebase ウェブアプリの設定を `vuefire.config` に置き、使いたい機能をその横に並べます。プロジェクトを新しく始める場合は、[先にパッケージをインストール](./getting-started.md#Installation)してください。
+
+```ts
+export default defineNuxtConfig({
+  modules: ['nuxt-vuefire'],
+  vuefire: {
+    config: {
+      apiKey: '...',
+      authDomain: '...',
+      projectId: '...',
+      appId: '...',
+      databaseURL: '...',
+      storageBucket: '...',
+    },
+    auth: true,
+  },
+})
+```
+
+値は Firebase ウェブアプリからコピーします。それらのサービスを使わない場合は、`databaseURL` と `storageBucket` を省略してください。モジュールは `config` をブラウザーから利用できるようにします。サービスアカウントの認証情報はサーバー上に置いてください。
+
+## 必要な機能を選ぶ %{#Choose-the-features-you-need}%
+
+| オプション | 使う場面 |
+| --- | --- |
+| `config` | 必須です。モジュールはこのオブジェクトを `initializeApp()` に渡します。 |
+| `auth` | `true` で[認証](./auth.md)を有効にします（デフォルトは `false`）。認証付きの SSR には Admin の認証情報またはエミュレーターが必要です。 |
+| `auth.sessionCookie` | Auth のオプションオブジェクトで[サインイン状態での SSR](./auth.md#Session-Cookie) を有効にします。デフォルトでは無効です。 |
+| `appCheck` | App Check を初期化するには、[プロバイダーとサイトキー](./app-check.md)を設定します。 |
+| `emulators` | 開発中に[実行中のエミュレーターを検出](./emulators.md)します。無効にするには `false` を設定します。 |
+| `useRole` | [ランタイムのサービスアカウント](./environment-variables.md#Admin-SDK)でサーバープラグインを有効にします。デフォルトは `false` です。 |
+| `admin.options` | `projectId` などのサーバー専用の初期化オプションを Admin SDK に渡します。認証情報は別途設定してください。 |
+
+完全なシグネチャについては、[モジュールオプションの型](/api/nuxt-vuefire/interfaces/VueFireNuxtModuleOptions.md)を参照してください。モジュールのオプションを変更したら、Nuxt を再起動してください。
+
+## 自動インポート %{#Auto-imports}%
+
+自動インポートが有効な Nuxt アプリでは、これらの関数をコンポーネントのセットアップ内で直接使えます。`collection`、`doc`、`signOut` などの Firebase SDK の関数は、それぞれの Firebase パッケージからインポートしてください。
+
+| サービス | 利用できる関数 |
+| --- | --- |
+| Firebase アプリ | `useFirebaseApp()` |
+| Firestore | `useFirestore()`、`useCollection()`、`useDocument()` |
+| Realtime Database | `useDatabase()`、`useDatabaseList()`、`useDatabaseObject()` |
+| Cloud Storage | `useFirebaseStorage()`、`useStorageFile()`、`useStorageFileUrl()`、`useStorageFileMetadata()` |
+| Authentication（有効な場合） | `useFirebaseAuth()`、`useCurrentUser()`、`getCurrentUser()` |
+
+明示的にインポートする場合、Nuxt のラッパーは `#imports` から使います。ユーザーヘルパーは現在の Nuxt アプリを使って、SSR 中に正しいリクエストを特定します。
+
+```vue
+<script setup>
+import { useFirebaseApp } from '#imports'
+
+const projectId = useFirebaseApp().options.projectId
+</script>
+
+<template>
+  <p>Connected to {{ projectId }}</p>
+</template>
+```
+
+## 別の Firebase サービスを追加する %{#Add-another-Firebase-service}%
+
+`useFirebaseApp()` が返す初期化済みのアプリを使います。ブラウザー専用の SDK については、[Analytics 用のクライアントプラグイン](/ja/guide/other-firebase-services.md#Nuxt)を作成してください。`initializeApp()` や `app.use(VueFire)` を 2 回目に呼び出す必要はありません。

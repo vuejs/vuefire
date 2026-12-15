@@ -1,0 +1,154 @@
+---
+description: Vue から Firebase Cloud Storage にファイルをアップロードし、進捗を追跡して、ダウンロード URL とファイルのメタデータを表示します。
+---
+
+# Firebase Storage %{#Firebase-Storage}%
+
+VueFire を使って、ファイルの表示、アップロードの監視、メタデータの読み取りを行います。Nuxt では、[Nuxt での Cloud Storage](/ja/nuxt/storage.md) に従ってください。
+
+## インストール %{#Installation}%
+
+[Firebase を初期化する](./getting-started.md#Setup)ときに、Firebase ウェブアプリのバケット名を `storageBucket` にコピーします。名前は `gs://` プレフィックスを付けずに、提供されたとおりに指定してください。アクセスが必要なユーザーとパスに合わせて、[Storage のセキュリティルール](https://firebase.google.com/docs/storage/security)を設定します。
+
+## ファイルのアップロード %{#Uploading-Files}%
+
+このコンポーネントは、テスト用バケット内の `images/banner.jpg` を置き換えます。個人のファイルには、ユーザーごとのパスを使ってください。ブラウザーで JPEG を選択するとアップロードが始まります。
+
+```vue
+<script setup>
+import { ref } from 'vue'
+import { useFirebaseStorage, useStorageFile } from 'vuefire'
+import { ref as storageRef } from 'firebase/storage'
+
+const banner = storageRef(useFirebaseStorage(), 'images/banner.jpg')
+const { url, upload, uploadTask, uploadProgress, refresh } = useStorageFile(banner)
+const uploaded = ref(false)
+const uploadFailed = ref(false)
+const refreshing = ref(false)
+const lookupFailed = ref(false)
+const showLink = ref(true)
+
+async function replaceBanner(event) {
+  const file = event.target.files?.[0]
+  if (!file) return
+  uploaded.value = uploadFailed.value = lookupFailed.value = false
+  showLink.value = false
+  try {
+    await upload(file)
+  } catch {
+    uploadFailed.value = true
+    showLink.value = !!url.value
+    if (!showLink.value) await refreshBanner()
+    return
+  } finally {
+    event.target.value = ''
+  }
+  await refreshBanner()
+  uploaded.value = true
+}
+
+async function refreshBanner() {
+  refreshing.value = true
+  lookupFailed.value = false
+  try {
+    const [downloadUrl] = await refresh()
+    if (downloadUrl) showLink.value = true
+    else lookupFailed.value = true
+  } catch {
+    lookupFailed.value = true
+  } finally {
+    refreshing.value = false
+  }
+}
+</script>
+
+<template>
+  <label>
+    New banner
+    <input type="file" accept="image/jpeg" :disabled="!!uploadTask || refreshing" @change="replaceBanner" />
+  </label>
+  <progress v-if="uploadTask" :value="uploadProgress ?? 0" max="1">Uploading</progress>
+  <p v-if="uploadFailed" role="alert">Upload failed. Check the connection and write permissions, then retry.</p>
+  <p v-if="uploaded">Upload complete.</p>
+  <p v-if="refreshing">Checking download link…</p>
+  <p v-else-if="lookupFailed" role="status">
+    Could not check the download link. Refresh to try again.
+  </p>
+  <a v-if="showLink && url" :href="url">{{ lookupFailed ? 'Last known link' : 'Open banner' }}</a>
+  <button type="button" :disabled="!!uploadTask || refreshing" @click="refreshBanner">
+    Refresh banner
+  </button>
+</template>
+```
+
+`uploadProgress` は転送中に 0 から 1 までの値をとります。`uploadTask` は転送が終わるとクリアされます。ダウンロードリンクを表示するのは、`url` を待ってからにしてください。コンポーネントの外でファイルが変更された場合は、`refresh()` を呼び出して URL とメタデータを再取得します。
+
+## ファイルのダウンロード %{#Downloading-Files}%
+
+`useStorageFileUrl()` はリアクティブな URL を提供します。一時的なネットワーク障害でもリクエストの結果が `null` になることがあります。再試行中も取得済みの画像を表示しておきます。
+
+```vue
+<script setup>
+import { onMounted, ref } from 'vue'
+import { useFirebaseStorage, useStorageFileUrl } from 'vuefire'
+import { ref as storageRef } from 'firebase/storage'
+
+const banner = storageRef(useFirebaseStorage(), 'images/banner.jpg')
+const { url, promise, refresh } = useStorageFileUrl(banner)
+const lookupFailed = ref(false)
+
+async function checkBanner(request) {
+  const result = await request
+  if (request === promise.value) lookupFailed.value = result === null
+}
+
+onMounted(() => checkBanner(promise.value))
+</script>
+
+<template>
+  <p v-if="lookupFailed" role="alert">Could not load the URL. Refresh to try again.</p>
+  <img v-if="url" :src="url" alt="Project banner" />
+  <p v-else-if="!lookupFailed">Loading banner…</p>
+  <button type="button" @click="checkBanner(refresh())">Refresh banner</button>
+</template>
+```
+
+## ファイルを削除する %{#Deleting-a-file}%
+
+**VueFire 3.3.0** のバインディングでは `deleteObject` を利用できません。`firebase/storage` から `deleteObject` をインポートし、Storage 参照を渡して `await deleteObject(banner)` を実行します。同時アップロードを防ぎ、削除が成功したら画面からファイルを取り除きます。
+
+**`main` ブランチ**ではバインディングに削除用のメソッドがあります。 ファイルのアップロードと表示に使っているバインディングで `deleteObject()` を呼び出します。アップロード中の場合は、先に完了を待ってください。削除中は、同じファイルのアップロードや重複する削除リクエストが拒否されます。差し替え用のファイルは `deleteObject()` の完了後にアップロードしてください。
+
+```ts
+import { useFirebaseStorage, useStorageFile } from 'vuefire'
+import { ref as storageRef } from 'firebase/storage'
+
+const banner = storageRef(useFirebaseStorage(), 'images/banner.jpg')
+const { deleteObject, uploadTask } = useStorageFile(banner)
+
+async function removeBanner() {
+  if (uploadTask.value) return
+  await deleteObject()
+}
+```
+
+Firebase が削除を確認すると、VueFire はファイルの URL、メタデータ、アップロード状態をクリアします。削除に失敗すると Promise は拒否され、現在の値は保持されます。ファイルが選択されていない場合、`deleteObject()` は何もしません。
+
+## ファイルのメタデータ %{#File-metadata}%
+
+サイズ、コンテンツタイプ、その他のメタデータを読み取るには、`useStorageFileMetadata()` を使います。明示的に変更するための `refresh()` と `update()` も公開されています。完全版の `useStorageFile()` コンポーザブルも `metadata` を公開しています。
+
+```vue
+<script setup>
+import { ref as storageRef } from 'firebase/storage'
+import { useFirebaseStorage, useStorageFileMetadata } from 'vuefire'
+
+const banner = storageRef(useFirebaseStorage(), 'images/banner.jpg')
+const { metadata, refresh } = useStorageFileMetadata(banner)
+</script>
+
+<template>
+  <p v-if="metadata">{{ metadata.contentType }} · {{ metadata.size }} bytes</p>
+  <button @click="refresh()">Refresh metadata</button>
+</template>
+```

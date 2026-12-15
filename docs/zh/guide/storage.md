@@ -1,0 +1,154 @@
+---
+description: 在 Vue 中将文件上传到 Firebase Cloud Storage，跟踪上传进度，并显示下载 URL 和文件元数据。
+---
+
+# Firebase 存储 %{#Firebase-Storage}%
+
+使用 VueFire 显示文件、监控上传并读取元数据。在 Nuxt 中，请参阅 [Nuxt 中的 Cloud Storage](/zh/nuxt/storage.md)。
+
+## 安装 %{#Installation}%
+
+在[初始化 Firebase](./getting-started.md#Setup) 时，从你的 Firebase Web 应用中复制存储桶名称，填入 `storageBucket`。请保持名称原样，不要添加 `gs://` 前缀。为需要访问的用户和路径配置 [Storage 安全规则](https://firebase.google.com/docs/storage/security)。
+
+## 上传文件 %{#Uploading-Files}%
+
+这个组件会替换测试存储桶中的 `images/banner.jpg`。对于个人文件，请使用按用户区分的路径。在浏览器中选择一个 JPEG 文件后，上传就会开始。
+
+```vue
+<script setup>
+import { ref } from 'vue'
+import { useFirebaseStorage, useStorageFile } from 'vuefire'
+import { ref as storageRef } from 'firebase/storage'
+
+const banner = storageRef(useFirebaseStorage(), 'images/banner.jpg')
+const { url, upload, uploadTask, uploadProgress, refresh } = useStorageFile(banner)
+const uploaded = ref(false)
+const uploadFailed = ref(false)
+const refreshing = ref(false)
+const lookupFailed = ref(false)
+const showLink = ref(true)
+
+async function replaceBanner(event) {
+  const file = event.target.files?.[0]
+  if (!file) return
+  uploaded.value = uploadFailed.value = lookupFailed.value = false
+  showLink.value = false
+  try {
+    await upload(file)
+  } catch {
+    uploadFailed.value = true
+    showLink.value = !!url.value
+    if (!showLink.value) await refreshBanner()
+    return
+  } finally {
+    event.target.value = ''
+  }
+  await refreshBanner()
+  uploaded.value = true
+}
+
+async function refreshBanner() {
+  refreshing.value = true
+  lookupFailed.value = false
+  try {
+    const [downloadUrl] = await refresh()
+    if (downloadUrl) showLink.value = true
+    else lookupFailed.value = true
+  } catch {
+    lookupFailed.value = true
+  } finally {
+    refreshing.value = false
+  }
+}
+</script>
+
+<template>
+  <label>
+    New banner
+    <input type="file" accept="image/jpeg" :disabled="!!uploadTask || refreshing" @change="replaceBanner" />
+  </label>
+  <progress v-if="uploadTask" :value="uploadProgress ?? 0" max="1">Uploading</progress>
+  <p v-if="uploadFailed" role="alert">Upload failed. Check the connection and write permissions, then retry.</p>
+  <p v-if="uploaded">Upload complete.</p>
+  <p v-if="refreshing">Checking download link…</p>
+  <p v-else-if="lookupFailed" role="status">
+    Could not check the download link. Refresh to try again.
+  </p>
+  <a v-if="showLink && url" :href="url">{{ lookupFailed ? 'Last known link' : 'Open banner' }}</a>
+  <button type="button" :disabled="!!uploadTask || refreshing" @click="refreshBanner">
+    Refresh banner
+  </button>
+</template>
+```
+
+传输过程中，`uploadProgress` 的取值范围是 0 到 1。传输完成后，`uploadTask` 会被清空。请等到 `url` 可用后再提供下载链接。如果文件在组件之外发生了变化，请调用 `refresh()` 重新请求它的 URL 和元数据。
+
+## 下载文件 %{#Downloading-Files}%
+
+`useStorageFileUrl()` 提供响应式 URL。临时网络故障也可能导致请求返回 `null`。重试时保留已加载的图片。
+
+```vue
+<script setup>
+import { onMounted, ref } from 'vue'
+import { useFirebaseStorage, useStorageFileUrl } from 'vuefire'
+import { ref as storageRef } from 'firebase/storage'
+
+const banner = storageRef(useFirebaseStorage(), 'images/banner.jpg')
+const { url, promise, refresh } = useStorageFileUrl(banner)
+const lookupFailed = ref(false)
+
+async function checkBanner(request) {
+  const result = await request
+  if (request === promise.value) lookupFailed.value = result === null
+}
+
+onMounted(() => checkBanner(promise.value))
+</script>
+
+<template>
+  <p v-if="lookupFailed" role="alert">Could not load the URL. Refresh to try again.</p>
+  <img v-if="url" :src="url" alt="Project banner" />
+  <p v-else-if="!lookupFailed">Loading banner…</p>
+  <button type="button" @click="checkBanner(refresh())">Refresh banner</button>
+</template>
+```
+
+## 删除文件 %{#Deleting-a-file}%
+
+**VueFire 3.3.0** 的绑定不提供 `deleteObject`。请从 `firebase/storage` 导入 `deleteObject`，将 Storage 引用传给 `await deleteObject(banner)`。删除期间禁止并发上传，删除成功后从界面中移除该文件。
+
+**在 `main` 分支上**，绑定提供了删除方法。 在用于上传和显示文件的同一个绑定上调用 `deleteObject()`。如果文件仍在上传，请先等待上传完成。删除期间，绑定会拒绝对同一文件的上传和重复删除请求。请等待 `deleteObject()` 完成后再上传替换文件。
+
+```ts
+import { useFirebaseStorage, useStorageFile } from 'vuefire'
+import { ref as storageRef } from 'firebase/storage'
+
+const banner = storageRef(useFirebaseStorage(), 'images/banner.jpg')
+const { deleteObject, uploadTask } = useStorageFile(banner)
+
+async function removeBanner() {
+  if (uploadTask.value) return
+  await deleteObject()
+}
+```
+
+Firebase 确认删除后，VueFire 会清除该文件的 URL、元数据和上传状态。如果删除失败，Promise 会被拒绝，当前值将保留。未选择文件时，调用 `deleteObject()` 不会有任何效果。
+
+## 文件元数据 %{#File-metadata}%
+
+使用 `useStorageFileMetadata()` 读取文件大小、内容类型及其他元数据。它提供了 `refresh()` 和 `update()`，用于显式地进行更改。完整的 `useStorageFile()` 组合式函数同样暴露了 `metadata`。
+
+```vue
+<script setup>
+import { ref as storageRef } from 'firebase/storage'
+import { useFirebaseStorage, useStorageFileMetadata } from 'vuefire'
+
+const banner = storageRef(useFirebaseStorage(), 'images/banner.jpg')
+const { metadata, refresh } = useStorageFileMetadata(banner)
+</script>
+
+<template>
+  <p v-if="metadata">{{ metadata.contentType }} · {{ metadata.size }} bytes</p>
+  <button @click="refresh()">Refresh metadata</button>
+</template>
+```

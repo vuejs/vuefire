@@ -16,22 +16,48 @@ This component replaces `images/banner.jpg` in a test bucket. Use a per-user pat
 
 ```vue
 <script setup>
+import { ref } from 'vue'
 import { useFirebaseStorage, useStorageFile } from 'vuefire'
 import { ref as storageRef } from 'firebase/storage'
 
 const banner = storageRef(useFirebaseStorage(), 'images/banner.jpg')
-const { url, upload, uploadTask, uploadProgress, uploadError, refresh } =
-  useStorageFile(banner)
+const { url, upload, uploadTask, uploadProgress, refresh } = useStorageFile(banner)
+const uploaded = ref(false)
+const uploadFailed = ref(false)
+const refreshing = ref(false)
+const lookupFailed = ref(false)
+const showLink = ref(true)
 
 async function replaceBanner(event) {
   const file = event.target.files?.[0]
   if (!file) return
+  uploaded.value = uploadFailed.value = lookupFailed.value = false
+  showLink.value = false
   try {
     await upload(file)
   } catch {
-    // VueFire exposes the failure through uploadError.
+    uploadFailed.value = true
+    showLink.value = !!url.value
+    if (!showLink.value) await refreshBanner()
+    return
   } finally {
     event.target.value = ''
+  }
+  await refreshBanner()
+  uploaded.value = true
+}
+
+async function refreshBanner() {
+  refreshing.value = true
+  lookupFailed.value = false
+  try {
+    const [downloadUrl] = await refresh()
+    if (downloadUrl) showLink.value = true
+    else lookupFailed.value = true
+  } catch {
+    lookupFailed.value = true
+  } finally {
+    refreshing.value = false
   }
 }
 </script>
@@ -39,12 +65,19 @@ async function replaceBanner(event) {
 <template>
   <label>
     New banner
-    <input type="file" accept="image/jpeg" :disabled="!!uploadTask" @change="replaceBanner" />
+    <input type="file" accept="image/jpeg" :disabled="!!uploadTask || refreshing" @change="replaceBanner" />
   </label>
   <progress v-if="uploadTask" :value="uploadProgress ?? 0" max="1">Uploading</progress>
-  <p v-if="uploadError" role="alert">Upload failed. Check Storage write permissions.</p>
-  <a v-else-if="url" :href="url">Open banner</a>
-  <button type="button" @click="refresh()">Refresh banner</button>
+  <p v-if="uploadFailed" role="alert">Upload failed. Check the connection and write permissions, then retry.</p>
+  <p v-if="uploaded">Upload complete.</p>
+  <p v-if="refreshing">Checking download link…</p>
+  <p v-else-if="lookupFailed" role="status">
+    Could not check the download link. Refresh to try again.
+  </p>
+  <a v-if="showLink && url" :href="url">{{ lookupFailed ? 'Last known link' : 'Open banner' }}</a>
+  <button type="button" :disabled="!!uploadTask || refreshing" @click="refreshBanner">
+    Refresh banner
+  </button>
 </template>
 ```
 
@@ -52,7 +85,7 @@ async function replaceBanner(event) {
 
 ## Downloading Files
 
-If you only need a download URL, use `useStorageFileUrl()`. Wait for the initial request before reporting a missing file.
+`useStorageFileUrl()` returns a reactive URL. A request that resolves to `null` can indicate a temporary network failure. Keep any available image visible while retrying.
 
 ```vue
 <script setup>
@@ -62,27 +95,29 @@ import { ref as storageRef } from 'firebase/storage'
 
 const banner = storageRef(useFirebaseStorage(), 'images/banner.jpg')
 const { url, promise, refresh } = useStorageFileUrl(banner)
-const missing = ref(false)
+const lookupFailed = ref(false)
 
 async function checkBanner(request) {
   const result = await request
-  if (request === promise.value) missing.value = result === null
+  if (request === promise.value) lookupFailed.value = result === null
 }
 
 onMounted(() => checkBanner(promise.value))
 </script>
 
 <template>
-  <p v-if="missing">Check the file path and Storage read permissions.</p>
-  <img v-else-if="url" :src="url" alt="Project banner" />
-  <p v-else>Loading banner…</p>
+  <p v-if="lookupFailed" role="alert">Could not load the URL. Refresh to try again.</p>
+  <img v-if="url" :src="url" alt="Project banner" />
+  <p v-else-if="!lookupFailed">Loading banner…</p>
   <button type="button" @click="checkBanner(refresh())">Refresh banner</button>
 </template>
 ```
 
 ## Deleting a file
 
-Call `deleteObject()` on the same binding you use to upload and display the file. Wait for any active upload to finish first. While deletion is pending, the binding rejects uploads and additional deletes for the same file. Await `deleteObject()` before uploading a replacement.
+**VueFire 3.3.0** does not expose `deleteObject` on the binding. Import `deleteObject` from `firebase/storage` and call `await deleteObject(banner)` with the Storage reference. Prevent concurrent uploads and remove the file from the UI after deletion succeeds.
+
+**On `main`**, the binding includes a deletion helper. Call `deleteObject()` on the same binding you use to upload and display the file. Wait for any active upload to finish first. While deletion is pending, the binding rejects uploads and additional deletes for the same file. Await `deleteObject()` before uploading a replacement.
 
 ```ts
 import { useFirebaseStorage, useStorageFile } from 'vuefire'

@@ -1,0 +1,199 @@
+---
+description: Registra VueFireAuth, inicia y cierra la sesión de los usuarios, lee el usuario actual de Firebase y protege las rutas de Vue Router.
+---
+
+# Firebase Authentication %{#Firebase-Authentication}%
+
+Usa `VueFireAuth()` para seguir al usuario que ha iniciado sesión y los métodos de Firebase Auth para cambiar la sesión. En Nuxt, [activa Auth en el módulo](/es/nuxt/auth.md) y usa los helpers que tienen en cuenta cada solicitud.
+
+## Instalación %{#Installation}%
+
+Activa un proveedor de inicio de sesión en Firebase Authentication. En una app de Vue 3, añade el módulo de Auth al [registrar VueFire](./getting-started.md#Setup).
+
+```js
+// src/main.js
+import { createApp } from 'vue'
+import { VueFire, VueFireAuth } from 'vuefire'
+import { firebaseApp } from './firebase'
+import App from './App.vue'
+
+const app = createApp(App)
+app.use(VueFire, { firebaseApp, modules: [VueFireAuth()] })
+app.mount('#app')
+```
+
+## Instancia de Auth %{#Auth-instance}%
+
+Usa `useFirebaseAuth()` dentro de setup para acceder a Auth. En el servidor devuelve `null`. Ejecuta los métodos de inicio de sesión del navegador a partir de una acción del usuario.
+
+### Proveedores %{#Providers}%
+
+Para [iniciar sesión con Google](https://firebase.google.com/docs/auth/web/google-signin), activa el proveedor de Google y autoriza el dominio de tu sitio. Este componente usa una ventana emergente.
+
+```vue
+<script setup>
+import { ref } from 'vue'
+import { GoogleAuthProvider, signInWithPopup, signOut } from 'firebase/auth'
+import { useCurrentUser, useFirebaseAuth } from 'vuefire'
+
+const auth = useFirebaseAuth()
+const user = useCurrentUser()
+const message = ref('')
+
+async function toggleSession() {
+  if (!auth) return
+  message.value = ''
+  try {
+    if (user.value) await signOut(auth)
+    else await signInWithPopup(auth, new GoogleAuthProvider())
+  } catch {
+    message.value = 'Could not update your session. Please try again.'
+  }
+}
+</script>
+
+<template>
+  <p v-if="user === undefined">Checking sign-in…</p>
+  <template v-else>
+    <p v-if="user">Hello {{ user.displayName || user.email || user.uid }}</p>
+    <button @click="toggleSession">{{ user ? 'Sign out' : 'Sign in with Google' }}</button>
+  </template>
+  <p v-if="message" role="alert">{{ message }}</p>
+</template>
+```
+
+Para usar redirecciones, importa `signInWithRedirect` y `getRedirectResult` desde `firebase/auth`. Inicia la redirección en el manejador del clic y lee su resultado cuando el navegador vuelva. Consulta las [recomendaciones de Firebase sobre redirecciones](https://firebase.google.com/docs/auth/web/redirect-best-practices).
+
+## Usuario actual %{#Current-User}%
+
+`useCurrentUser()` devuelve un ref. Usa `user.value` en JavaScript y `user` directamente en las plantillas.
+
+| Valor | Qué mostrar |
+| --- | --- |
+| `undefined` | Firebase todavía está resolviendo la sesión inicial. |
+| `null` | El usuario no ha iniciado sesión. Ofrécele iniciarla. |
+| Un objeto de usuario | Usa `uid` para la identidad y `displayName` o `email` como etiqueta. |
+
+Usa el [usuario actual como fuente reactiva](./realtime-data.md#Switch-subscriptions) para iniciar y detener listeners cuando cambie la cuenta.
+
+### Esperar a que se cargue el usuario %{#Wait-for-the-user-to-be-loaded}%
+
+En el navegador, conserva `VueFireAuth()` para seguir la sesión. Pasar `app` al guard no transfiere la sesión al servidor. Con SSR, crea una aplicación Vue y un router por solicitud. En el servidor, instala VueFire **sin** `VueFireAuth()` para evitar que su listener sobrescriba el usuario verificado. Instala `firebase-admin` y `consola`, configura las credenciales de Admin y usa una [cookie de sesión de Firebase](https://firebase.google.com/docs/auth/admin/manage-cookies) llamada `__session`.
+
+Para este ejemplo personalizado, sirve la aplicación, las rutas SSR y `/api/session` directamente desde el mismo servidor HTTPS para que reciba tanto `__session` como la cookie de identificación del navegador. Las reescrituras de [Firebase Hosting](https://firebase.google.com/docs/hosting/manage-cache#using_cookies) a Cloud Functions o Cloud Run solo reenvían `__session`, por lo que esta configuración de dos cookies no funciona allí.
+
+Todas las pestañas comparten `__session`. Usa la persistencia local de Auth para mantener la misma cuenta en todas ellas. No uses `browserSessionPersistence` con este flujo de SSR.
+
+El ejemplo anterior con ventana emergente solo gestiona la sesión del navegador. Para SSR, sustituye las llamadas de inicio y cierre de sesión por las siguientes funciones y pasa un token CSRF de tu servidor. Mantén la sesión del navegador abierta después del intercambio de la cookie para que `VueFireAuth()` y el guard del cliente reconozcan al usuario. Espera a que terminen ambos pasos antes de navegar. Si falla alguno, muestra el error y permite reintentarlo. Si falla la creación de la cookie tras iniciar sesión, ofrece un botón aparte que vuelva a llamar a `signInWithSession` con el usuario actual. El botón anterior cerraría la sesión.
+
+Si `__session` caduca mientras la sesión del navegador sigue activa, usa el mismo botón de reintento para solicitar otra cookie sin abrir una nueva ventana. Al cerrar sesión de forma explícita, guarda la hora de cierre en el servidor y exige un `auth_time` verificado posterior a esa hora antes de emitir otra cookie. Otra pestaña todavía podría tener el usuario en caché.
+
+Si el servidor exige un inicio de sesión más reciente, ofrece un botón que llame a `signInWithSession(auth, csrfToken, true)`. Renovar el token de ID por sí solo no cambia `auth_time`. Firebase usa segundos enteros. Si ambas acciones coinciden en el mismo segundo, mantén la comparación estricta y vuelve a autenticarte en el segundo siguiente.
+
+Usa el mismo bloqueo exclusivo en todas las pestañas hasta que terminen la respuesta de la cookie y la actualización de Auth en el navegador. Una segunda acción falla de inmediato y se puede reintentar. Este ejemplo requiere la API Web Locks y `AbortSignal.timeout()` en un contexto seguro. Si se agota el tiempo de espera, obtén un token CSRF nuevo antes de reintentar la operación, ya que el servidor podría haber guardado el cambio.
+
+```js
+// client/session.js
+import { GoogleAuthProvider, reauthenticateWithPopup, signInWithPopup, signOut } from 'firebase/auth'
+
+async function updateCookie(idToken, csrfToken) {
+  const response = await fetch('/api/session', {
+    method: 'POST',
+    signal: AbortSignal.timeout(10_000),
+    credentials: 'same-origin',
+    headers: { 'Content-Type': 'application/json', 'X-CSRF-Token': csrfToken },
+    body: JSON.stringify({ idToken }),
+  })
+  if (!response.ok) throw new Error('Could not update the server session')
+}
+
+function withSessionLock(action) {
+  return navigator.locks.request('vuefire-session', { ifAvailable: true }, (lock) => {
+    if (!lock) throw new Error('A session change is in progress')
+    return action()
+  })
+}
+
+export async function signInWithSession(auth, csrfToken, reauthenticate = false) {
+  return withSessionLock(async () => {
+    const provider = new GoogleAuthProvider()
+    let user = auth.currentUser
+    if (!user) {
+      user = (await signInWithPopup(auth, provider)).user
+    } else if (reauthenticate) {
+      await reauthenticateWithPopup(user, provider)
+    }
+    await updateCookie(await user.getIdToken(reauthenticate), csrfToken)
+  })
+}
+
+export async function signOutWithSession(auth, csrfToken) {
+  return withSessionLock(async () => {
+    await updateCookie(null, csrfToken)
+    await signOut(auth)
+  })
+}
+```
+
+Implementa `POST /api/session` en tu aplicación. Valida el origen de la solicitud y el token CSRF. Para un token de ID verificado de un inicio de sesión reciente, crea una cookie de sesión con el SDK de Admin y establece `__session` con `HttpOnly`, `Secure`, `SameSite=Lax` y `Path=/`. Para `idToken: null`, haz que caduque la misma cookie con `Max-Age=0`, conservando la ruta y el dominio. Confirma el éxito solo después de establecer o eliminar la cookie.
+
+Desactiva ambas acciones durante la solicitud. Para que una respuesta tardía no restaure la sesión, conserva un identificador opaco del navegador en una cookie `HttpOnly` independiente incluso después de cerrar sesión. Vincula el token CSRF a ese identificador y a una versión del servidor. En una operación atómica, comprueba e incrementa la versión y guarda el hash de la nueva cookie `__session` para ese identificador y esa versión. Elimina el hash al cerrar sesión. Rechaza las solicitudes obsoletas y obtén un token CSRF nuevo antes de la siguiente acción. Antes de llamar a `installServerAuth`, el middleware debe ignorar las cookies cuyo hash no coincida con el registro actual del navegador.
+
+En la entrada del servidor, obtén el usuario verificado para cada solicitud.
+
+```js
+// server/auth.js
+import { getAuth } from 'firebase-admin/auth'
+import { VueFire } from 'vuefire'
+import {
+  AUTH_COOKIE_NAME,
+  createServerUser,
+  decodeSessionCookie,
+  ensureAdminApp,
+  VueFireAuthServer,
+} from 'vuefire/server'
+
+export async function installServerAuth(app, firebaseApp, cookies) {
+  app.use(VueFire, { firebaseApp })
+  const admin = ensureAdminApp()
+  const claims = await decodeSessionCookie(cookies[AUTH_COOKIE_NAME], admin)
+  const user = claims ? createServerUser(await getAuth(admin).getUser(claims.uid)) : null
+  VueFireAuthServer(firebaseApp, app, user)
+}
+```
+
+En la entrada asíncrona del servidor, llama a `await installServerAuth(app, firebaseApp, cookies)` con las cookies ya analizadas antes de registrar el guard o iniciar la navegación. Si falta la cookie o no es válida, el usuario será `null`. Esto proporciona el usuario de VueFire al guard sin iniciar sesión en el SDK web de Firebase en el servidor.
+
+`getCurrentUser()` espera hasta que se resuelve el estado inicial. Registra un guard de Vue Router después de instalar VueFire y antes de `app.use(router)` para que cubra la primera navegación. El ejemplo supone un router ya configurado y una página pública `/login`. Pasa la aplicación Vue creada para esta solicitud para que el guard encuentre la aplicación Firebase correcta incluso sin un contexto de inyección.
+
+```js
+import { getCurrentUser } from 'vuefire'
+
+router.beforeEach(async (to) => {
+  if (!to.meta.requiresAuth) return
+  const user = await getCurrentUser(undefined, app)
+  if (!user) return '/login'
+})
+```
+
+Un guard se ejecuta al navegar. Para reaccionar a un cierre de sesión en una página que ya está abierta, observa `useCurrentUser()` desde esa página o desde un layout. Aplica los permisos sobre los datos en las [Firebase Security Rules](https://firebase.google.com/docs/rules).
+
+## Personalizar las dependencias de Auth %{#Customize-Auth-dependencies}%
+
+Sustituye `VueFireAuth()` en el array de módulos por `VueFireAuthWithDependencies()` si necesitas controlar la persistencia o el resolver de ventanas emergentes. Por ejemplo, para mantener la sesión del navegador en una sola pestaña, importa estas dependencias y usa `authModule` en el array.
+
+Usa este ejemplo solo para la autenticación del lado del cliente. Con cuentas distintas por pestaña, la cookie compartida puede hacer que el servidor muestre datos de otro usuario.
+
+```js
+import { VueFireAuthWithDependencies } from 'vuefire'
+import { browserPopupRedirectResolver, browserSessionPersistence } from 'firebase/auth'
+
+const authModule = VueFireAuthWithDependencies({
+  dependencies: {
+    persistence: [browserSessionPersistence],
+    popupRedirectResolver: browserPopupRedirectResolver,
+  },
+})
+```
+
+Consulta las [dependencias de Firebase Auth](https://firebase.google.com/docs/auth/web/custom-dependencies) para otros entornos.

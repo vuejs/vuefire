@@ -9,7 +9,14 @@
     "rules": "storage.rules"
   },
   "hosting": {
-    "public": "docs/.vitepress/dist"
+    "public": "docs/.vitepress/dist",
+    "redirects": [
+      {
+        "regex": "^/(de|fr|zh|ja|es)/(api/.*)$",
+        "destination": "/:2",
+        "type": 301
+      }
+    ]
   },
   "extensions": {},
   "emulators": {

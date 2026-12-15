@@ -1,6 +1,6 @@
 // Check the actual output served by Firebase Hosting, including generated TypeDoc pages.
 import assert from 'node:assert/strict'
-import { readFileSync, readdirSync } from 'node:fs'
+import { existsSync, readFileSync, readdirSync } from 'node:fs'
 import { join } from 'node:path'
 import { fileURLToPath } from 'node:url'
 
@@ -14,6 +14,18 @@ const sitemap = [...read('sitemap.xml').matchAll(/<loc>(.*?)<\/loc>/g)].map(
 )
 const urls = new Set()
 const descriptions = new Set()
+// Translations live under these folders and mirror the English paths.
+const languages = {
+  de: 'de',
+  fr: 'fr',
+  zh: 'zh-Hans',
+  ja: 'ja',
+  es: 'es',
+}
+const localeOf = (path) =>
+  Object.keys(languages).find((locale) => path.startsWith(locale + '/'))
+const headings = (html) =>
+  [...html.matchAll(/<h[1-6]\b[^>]*\bid="([^"]+)"/g)].map((m) => m[1])
 
 assert.ok(read('robots.txt').includes('Sitemap: ' + site + 'sitemap.xml'))
 assert.ok(index.includes(site + 'llms-full.txt'))
@@ -40,11 +52,46 @@ for (const file of readdirSync(dist, { recursive: true })) {
   assert.ok(schema, path)
   assert.equal(JSON.parse(schema).url, url, path)
 
+  const locale = localeOf(path)
+  const english = locale ? path.slice(locale.length + 1) : path
+  // Same-origin clicks use the client router and bypass Hosting redirects.
+  for (const [, href] of body.matchAll(/<a\b[^>]*\bhref="(\/[^"]*)"/g)) {
+    const target = new URL(href, site).pathname.replace(/\/$/, '/index.html')
+    if (target.endsWith('.html'))
+      assert.ok(
+        existsSync(join(dist, target)),
+        `${path} links to missing ${href}`
+      )
+  }
+  const home = english === 'index.html'
+  assert.ok(
+    head.includes(`<html lang="${locale ? languages[locale] : 'en'}"`),
+    'Wrong language on ' + path
+  )
+  assert.ok(
+    existsSync(join(dist, english)),
+    'Translation without an English page: ' + path
+  )
   const archived = head.includes('name="robots" content="noindex"')
   const hasActions = body.includes('class="markdown-actions"')
-  assert.equal(hasActions, !archived && path !== 'index.html', path)
+  assert.equal(hasActions, !archived && !home, path)
   if (archived) continue
   urls.add(url)
+  if (!locale && !path.startsWith('api/')) {
+    for (const key of Object.keys(languages)) {
+      const translation = key + '/' + path
+      assert.ok(existsSync(join(dist, translation)), 'Missing ' + translation)
+      if (!home) {
+        assert.deepEqual(
+          headings(read(translation)),
+          headings(body),
+          'Heading links differ on ' + translation
+        )
+      }
+    }
+  }
+  // Home pages in other languages are landing pages without a Markdown copy.
+  if (locale && home) continue
   const md = path.replace(/\.html$/, '.md')
   if (hasActions) assert.ok(body.includes(`href="/${md}"`), path)
   const content = read(md)
@@ -61,10 +108,40 @@ for (const file of readdirSync(dist, { recursive: true })) {
     /<!--\s*@include:|^<\/?FirebaseExample|^:::/m,
     md
   )
-  assert.ok(full.includes(content), md)
+  // The AI indexes only list the English pages.
+  assert.equal(full.includes(content), !locale, md)
 }
 
 assert.equal(sitemap.length, urls.size)
+const xml = read('sitemap.xml')
+// Hand-written pages have git dates; generated API pages are not in git.
+for (const [entry, url] of xml.matchAll(
+  /<url><loc>([^<]+)<\/loc>.*?<\/url>/g
+)) {
+  const path = url.slice(site.length)
+  const locale = localeOf(path)
+  const english = locale ? path.slice(locale.length + 1) : path
+  assert.equal(
+    entry.includes('<lastmod>'),
+    !path.startsWith('api/'),
+    'Unexpected <lastmod> on ' + url
+  )
+  // Check each cluster, including the self-link and English fallback.
+  const links = [...entry.matchAll(/hreflang="([^"]+)" href="([^"]+)"/g)]
+  const expected = new Map()
+  if (!english.startsWith('api/')) {
+    expected.set('en', site + english)
+    expected.set('x-default', site + english)
+    for (const [key, lang] of Object.entries(languages))
+      expected.set(lang, site + key + '/' + english)
+  }
+  assert.equal(links.length, expected.size, 'Wrong alternate count on ' + url)
+  assert.deepEqual(
+    new Map(links.map(([, lang, href]) => [lang, href])),
+    expected,
+    'Wrong alternate links on ' + url
+  )
+}
 assert.deepEqual(new Set(sitemap), urls)
 
 for (const path of [
