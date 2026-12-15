@@ -56,26 +56,34 @@ const uploaded = ref(false)
 const uploadFailed = ref(false)
 const refreshing = ref(false)
 const lookupFailed = ref(false)
+const showLink = ref(true)
 
 async function replaceBanner(event) {
   const file = event.target.files?.[0]
   if (!file) return
   uploaded.value = uploadFailed.value = lookupFailed.value = false
+  showLink.value = false
   try {
     await upload(file)
-    uploaded.value = true
   } catch {
     uploadFailed.value = true
+    return
   } finally {
     event.target.value = ''
   }
+  await refreshBanner()
+  uploaded.value = true
 }
 
 async function refreshBanner() {
   refreshing.value = true
+  lookupFailed.value = false
   try {
     const [downloadUrl] = await refresh()
-    lookupFailed.value = !downloadUrl
+    if (downloadUrl) showLink.value = true
+    else lookupFailed.value = true
+  } catch {
+    lookupFailed.value = true
   } finally {
     refreshing.value = false
   }
@@ -90,10 +98,11 @@ async function refreshBanner() {
   <progress v-if="uploadTask" :value="uploadProgress ?? 0" max="1">Uploading</progress>
   <p v-if="uploadFailed" role="alert">Upload failed. Try again after any pending deletion finishes.</p>
   <p v-if="uploaded">Upload complete.</p>
-  <p v-if="lookupFailed || (uploaded && !url)" role="status">
-    Download link unavailable. Refresh to try again.
+  <p v-if="refreshing">Checking download link…</p>
+  <p v-else-if="lookupFailed" role="status">
+    Could not check the download link. Refresh to try again.
   </p>
-  <a v-if="url" :href="url">Open banner</a>
+  <a v-if="showLink && url" :href="url">{{ lookupFailed ? 'Last known link' : 'Open banner' }}</a>
   <button type="button" :disabled="!!uploadTask || refreshing" @click="refreshBanner">
     Refresh banner
   </button>
