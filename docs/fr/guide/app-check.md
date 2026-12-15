@@ -33,6 +33,14 @@ app.mount('#app')
 
 Pour la v3, importez `ReCaptchaV3Provider` et utilisez-le avec votre clé de site v3. Dans les applications SSR, gardez les fournisseurs propres au navigateur dans le point d’entrée client.
 
+Pour les lectures protégées en SSR, installez `firebase-admin` et configurez des identifiants serveur permettant de créer des jetons App Check. Uniquement dans le point d’entrée serveur, après avoir installé VueFire et avant de lire les données, passez l’application Vue de la requête et son application web Firebase avec `appId`.
+
+```js
+import { ensureAdminApp, VueFireAppCheckServer } from 'vuefire/server'
+
+VueFireAppCheckServer(app, ensureAdminApp(), firebaseApp)
+```
+
 ## Vérifier les requêtes en local et en production %{#Verify-local-and-deployed-requests}%
 
 En développement local, enregistrez le jeton de débogage généré dans **Firebase Console → App Check → Apps → Manage debug tokens**. Rechargez la page et essayez une lecture. Gardez les jetons de débogage privés. Consultez le [guide du fournisseur de débogage de Firebase](https://firebase.google.com/docs/app-check/web/debug-provider).

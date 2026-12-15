@@ -33,6 +33,14 @@ app.mount('#app')
 
 如果使用 v3，请导入 `ReCaptchaV3Provider`，并配合你的 v3 网站密钥使用。在 SSR 应用中，请把浏览器专用的提供方放在客户端入口文件中。
 
+要在 SSR 期间读取受保护的数据，请安装 `firebase-admin` 并配置能签发 App Check 令牌的服务端凭据。仅在服务端入口中，安装 VueFire 后、读取数据前，传入本次请求的 Vue 应用和配置了 `appId` 的 Firebase Web 应用。
+
+```js
+import { ensureAdminApp, VueFireAppCheckServer } from 'vuefire/server'
+
+VueFireAppCheckServer(app, ensureAdminApp(), firebaseApp)
+```
+
 ## 验证本地与已部署的请求 %{#Verify-local-and-deployed-requests}%
 
 在本地开发时，请在 **Firebase 控制台 → App Check → 应用（Apps）→ 管理调试令牌（Manage debug tokens）** 中注册生成的调试令牌。然后重新加载页面并尝试一次读取。请妥善保管调试令牌，不要公开。请参阅 [Firebase 调试提供方指南](https://firebase.google.com/docs/app-check/web/debug-provider)。

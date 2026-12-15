@@ -33,6 +33,14 @@ app.mount('#app')
 
 Für v3 importierst du `ReCaptchaV3Provider` und verwendest ihn mit deinem v3-Websiteschlüssel. Behalte browserspezifische Anbieter in SSR-Anwendungen im Client-Einstiegspunkt.
 
+Installiere für geschützte SSR-Lesezugriffe `firebase-admin` und richte Server-Zugangsdaten ein, mit denen du App Check-Tokens erstellen kannst. Übergib nur im Server-Einstiegspunkt nach der Installation von VueFire und vor dem ersten Lesen die Vue-App des Requests und die Firebase-Web-App mit `appId`.
+
+```js
+import { ensureAdminApp, VueFireAppCheckServer } from 'vuefire/server'
+
+VueFireAppCheckServer(app, ensureAdminApp(), firebaseApp)
+```
+
 ## Lokale und deployte Anfragen prüfen %{#Verify-local-and-deployed-requests}%
 
 Registriere in der lokalen Entwicklung das generierte Debug-Token unter **Firebase Console → App Check → Apps → Manage debug tokens**. Lade die Seite neu und versuche einen Lesevorgang. Halte Debug-Tokens geheim. Sieh dir dazu den [Leitfaden von Firebase zum Debug-Anbieter](https://firebase.google.com/docs/app-check/web/debug-provider) an.

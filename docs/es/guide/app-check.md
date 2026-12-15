@@ -33,6 +33,14 @@ app.mount('#app')
 
 Para v3, importa `ReCaptchaV3Provider` y úsalo con tu clave de sitio de v3. En aplicaciones con SSR, mantén los proveedores específicos del navegador en el punto de entrada del cliente.
 
+Para las lecturas protegidas con SSR, instala `firebase-admin` y configura credenciales de servidor que permitan generar tokens de App Check. Solo en el punto de entrada del servidor, tras instalar VueFire y antes de leer datos, pasa la aplicación Vue de la solicitud y su aplicación web de Firebase con `appId`.
+
+```js
+import { ensureAdminApp, VueFireAppCheckServer } from 'vuefire/server'
+
+VueFireAppCheckServer(app, ensureAdminApp(), firebaseApp)
+```
+
 ## Verificar las solicitudes en local y en producción %{#Verify-local-and-deployed-requests}%
 
 En el desarrollo local, registra el token de depuración generado en **consola de Firebase → App Check → Apps → Administrar tokens de depuración**. Recarga la página y prueba una lectura. No compartas los tokens de depuración. Consulta la [guía del proveedor de depuración de Firebase](https://firebase.google.com/docs/app-check/web/debug-provider).

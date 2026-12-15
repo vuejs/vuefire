@@ -33,6 +33,14 @@ app.mount('#app')
 
 v3 の場合は、`ReCaptchaV3Provider` をインポートし、v3 のサイトキーと組み合わせて使います。SSR アプリケーションでは、ブラウザー固有のプロバイダーはクライアントのエントリーポイントに置いてください。
 
+SSR で保護されたデータを読み取るには、`firebase-admin` をインストールし、App Check トークンを発行できる認証情報をサーバーに設定します。サーバーのエントリーポイントでのみ、VueFire のインストール後、データの読み取り前に、リクエスト用の Vue アプリと `appId` を設定した Firebase ウェブアプリを渡します。
+
+```js
+import { ensureAdminApp, VueFireAppCheckServer } from 'vuefire/server'
+
+VueFireAppCheckServer(app, ensureAdminApp(), firebaseApp)
+```
+
 ## ローカルとデプロイ後のリクエストを検証する %{#Verify-local-and-deployed-requests}%
 
 ローカル開発では、生成されたデバッグトークンを **Firebase Console → App Check → Apps → Manage debug tokens** で登録します。ページを再読み込みして、読み取りを試してください。デバッグトークンは公開しないでください。[Firebase のデバッグプロバイダーのガイド](https://firebase.google.com/docs/app-check/web/debug-provider)を参照してください。
