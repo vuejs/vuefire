@@ -1,3 +1,4 @@
+import type { FirebaseApp } from 'firebase/app'
 import type { DatabaseReference, Query } from 'firebase/database'
 import {
   ref,
@@ -51,7 +52,9 @@ function isAccessDenied(error: unknown): error is Error {
 export function _useDatabaseRef(
   reference: MaybeRefOrGetter<_Nullable<DatabaseReference | Query>>,
   localOptions: UseDatabaseRefOptions = {},
-  isList = false
+  isList = false,
+  firebaseApp: FirebaseApp = useFirebaseApp(),
+  vueApp = _getCurrentVueApp()
 ): _RefDatabase<unknown> {
   let unbind: UnbindWithReset = noop
   const options = Object.assign({}, globalDatabaseOptions, localOptions)
@@ -70,14 +73,12 @@ export function _useDatabaseRef(
   }
 
   // During SSR, we should only get data once
-  const isSSR = useIsSSR()
+  const isSSR = useIsSSR(vueApp)
   if (isSSR) {
     options.once = true
   }
 
   // set the initial value from SSR even if the ref comes from outside
-  const firebaseApp = useFirebaseApp()
-  const vueApp = _getCurrentVueApp()
   const initialValue = getInitialValue(
     initialSourceValue,
     options.ssrKey,

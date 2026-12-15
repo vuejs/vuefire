@@ -1,3 +1,4 @@
+import type { FirebaseApp } from 'firebase/app'
 import type {
   Query,
   DocumentReference,
@@ -65,7 +66,9 @@ export function _useFirestoreRef(
       DocumentReference<unknown> | Query<unknown> | CollectionReference<unknown>
     >
   >,
-  localOptions?: _UseFirestoreRefOptions
+  localOptions?: _UseFirestoreRefOptions,
+  firebaseApp: FirebaseApp = useFirebaseApp(),
+  vueApp = _getCurrentVueApp()
 ): _RefFirestore<unknown> {
   let unbind: UnbindWithReset = noop
   const options = Object.assign({}, firestoreOptionsDefaults, localOptions)
@@ -83,13 +86,11 @@ export function _useFirestoreRef(
     }
   }
 
-  if (useIsSSR()) {
+  if (useIsSSR(vueApp)) {
     options.once = true
   }
 
   // set the initial value from SSR even if the ref comes from outside
-  const firebaseApp = useFirebaseApp()
-  const vueApp = _getCurrentVueApp()
   const initialValue = getInitialValue(
     initialSourceValue,
     options.ssrKey,

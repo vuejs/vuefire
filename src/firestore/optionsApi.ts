@@ -11,6 +11,7 @@ import {
   toRef,
   isVue3,
 } from 'vue-demi'
+import { createOptionsInstaller } from '../optionsApi'
 import { FirestoreRefOptions } from './bind'
 import { _useFirestoreRef } from './useFirestoreRef'
 import { ResetOption, UnbindWithReset, _FirestoreDataSource } from '../shared'
@@ -40,6 +41,7 @@ export interface FirestorePluginOptions extends FirestoreRefOptions {
   unbindName?: string
 }
 
+const install = createOptionsInstaller()
 const firestorePluginDefaults: Readonly<
   Required<Omit<FirestorePluginOptions, keyof FirestoreRefOptions>>
 > = {
@@ -73,7 +75,7 @@ export const firestorePlugin = function firestorePlugin(
 
   const GlobalTarget = isVue3
     ? app.config.globalProperties
-    : (app as any).prototype
+    : (app as any).prototype || Object.create(null)
 
   GlobalTarget[unbindName] = function firestoreUnbind(
     key: string,
@@ -100,20 +102,22 @@ export const firestorePlugin = function firestorePlugin(
       unbinds[key](options.reset)
     }
 
-    const scope = getGlobalScope(firebaseApp || useFirebaseApp(), app).run(() =>
-      effectScope()
-    )!
-
-    // allow usage of global injects in some composables
-    const { promise, stop: _unbind } = app.runWithContext(
-      () =>
-        scope.run(() =>
-          _useFirestoreRef(docOrCollectionRef, {
-            target,
-            ...options,
-          })
-        )!
-    )
+    const owner = firebaseApp || useFirebaseApp()
+    const scope = getGlobalScope(owner, app).run(() => effectScope())!
+    // Standalone plugins may have only a Firebase-scoped hydration store.
+    const vueApp = firebaseApp ? app : undefined
+    const bind = () =>
+      scope.run(() =>
+        _useFirestoreRef(
+          docOrCollectionRef,
+          { target, ...options },
+          firebaseApp,
+          vueApp
+        )
+      )!
+    const { promise, stop: _unbind } = app.runWithContext
+      ? app.runWithContext(bind)
+      : bind()
 
     // override the unbind to also free th variables created
     const unbind: UnbindWithReset = (reset) => {
@@ -129,7 +133,7 @@ export const firestorePlugin = function firestorePlugin(
     return promise.value
   }
 
-  app.mixin({
+  install(app, GlobalTarget, {
     beforeCreate(this: ComponentPublicInstance) {
       this.$firestoreRefs = Object.create(null)
     },

@@ -2,6 +2,7 @@ import { FirebaseApp } from 'firebase/app'
 import { DatabaseReference, DataSnapshot, Query } from 'firebase/database'
 import { App, ComponentPublicInstance, effectScope, toRef } from 'vue-demi'
 import { isVue3 } from 'vue-demi'
+import { createOptionsInstaller } from '../optionsApi'
 import { useFirebaseApp } from '../app'
 import { getGlobalScope } from '../globals'
 import { ResetOption, UnbindWithReset } from '../shared'
@@ -24,6 +25,7 @@ export interface DatabasePluginOptions extends _DatabaseRefOptions {
   unbindName?: string
 }
 
+const install = createOptionsInstaller()
 const databasePluginDefaults: Readonly<
   Required<Omit<DatabasePluginOptions, keyof _DatabaseRefOptions>>
 > = {
@@ -58,7 +60,7 @@ export function databasePlugin(
 
   const GlobalTarget = isVue3
     ? app.config.globalProperties
-    : (app as any).prototype
+    : (app as any).prototype || Object.create(null)
 
   GlobalTarget[unbindName] = function databaseUnbind(
     this: ComponentPublicInstance,
@@ -90,27 +92,32 @@ export function databasePlugin(
 
     // add the old rtdb* methods if the user was using the defaults
     if (pluginOptions) {
+      const target = isVue3 || 'prototype' in app ? GlobalTarget : this
       if (!pluginOptions.bindName) {
-        GlobalTarget['$rtdbBind'] = GlobalTarget[bindName]
+        target['$rtdbBind'] = GlobalTarget[bindName]
       }
       if (!pluginOptions.unbindName) {
-        GlobalTarget['$rtdbUnbind'] = GlobalTarget[unbindName]
+        target['$rtdbUnbind'] = GlobalTarget[unbindName]
       }
     }
 
     // we create a local scope to avoid leaking the effect since it's created outside of the component
-    const scope = getGlobalScope(firebaseApp || useFirebaseApp(), app).run(() =>
-      effectScope()
-    )!
+    const owner = firebaseApp || useFirebaseApp()
+    const scope = getGlobalScope(owner, app).run(() => effectScope())!
 
     // Use the same target for binding and for resetting after a denied read.
     options.target ??= toRef(this.$data as any, key)
     const isList = Array.isArray(options.target.value)
 
-    // add access to global inject
-    const { promise, stop: _unbind } = app.runWithContext(
-      () => scope.run(() => _useDatabaseRef(source, options, isList))!
-    )
+    // Standalone plugins may have only a Firebase-scoped hydration store.
+    const vueApp = firebaseApp ? app : undefined
+    const bind = () =>
+      scope.run(() =>
+        _useDatabaseRef(source, options, isList, firebaseApp, vueApp)
+      )!
+    const { promise, stop: _unbind } = app.runWithContext
+      ? app.runWithContext(bind)
+      : bind()
 
     // override the unbind to also free th variables created
     const unbind: UnbindWithReset = (reset) => {
@@ -127,7 +134,7 @@ export function databasePlugin(
   }
 
   // handle firebase option
-  app.mixin({
+  install(app, GlobalTarget, {
     beforeCreate(this: ComponentPublicInstance) {
       this.$firebaseRefs = Object.create(null)
     },
