@@ -62,6 +62,24 @@ createApp(App).use(VueFire, { firebaseApp }).mount('#app')
 
 #### Vue 2 %{#Vue-2}%
 
+アプリから `vue-demi` をインポートするため、直接依存関係に追加します。パッケージマネージャーがインストールスクリプトをスキップする場合は、インストール後に `npx vue-demi-switch 2.7` を実行してください。
+
+::: code-group
+
+```sh [pnpm]
+pnpm add vue-demi
+```
+
+```sh [yarn]
+yarn add vue-demi
+```
+
+```sh [npm]
+npm install vue-demi
+```
+
+:::
+
 Vue 2.7 では、`vue-demi` の `createApp()` を使い、返されたアプリに対して `VueFire` を直接呼び出します。Vue 2 の `app.use()` はグローバルな `Vue.use()` に処理を委ねるため、個々のアプリのインジェクションコンテキストが失われます。その結果、名前付きの Firebase アプリがデフォルトのアプリにフォールバックしてしまうことがあります。
 
 ```ts{1,7-8}

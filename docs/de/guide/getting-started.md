@@ -62,6 +62,24 @@ Jetzt kannst du `useFirestore()` oder `useDatabase()` in deinen Komponenten aufr
 
 #### Vue 2 %{#Vue-2}%
 
+Installiere `vue-demi` direkt, da die App es importiert. Überspringt dein Paketmanager Installationsskripte, führe anschließend `npx vue-demi-switch 2.7` aus.
+
+::: code-group
+
+```sh [pnpm]
+pnpm add vue-demi
+```
+
+```sh [yarn]
+yarn add vue-demi
+```
+
+```sh [npm]
+npm install vue-demi
+```
+
+:::
+
 Verwende für Vue 2.7 `createApp()` aus `vue-demi` und rufe `VueFire` direkt mit der zurückgegebenen App auf. In Vue 2 delegiert `app.use()` an das globale `Vue.use()` und verliert dabei den Injection-Kontext der einzelnen App. Dadurch kann eine benannte Firebase-App auf die Standard-App zurückfallen.
 
 ```ts{1,7-8}

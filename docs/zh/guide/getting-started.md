@@ -62,6 +62,24 @@ createApp(App).use(VueFire, { firebaseApp }).mount('#app')
 
 #### Vue 2 %{#Vue-2}%
 
+应用会直接导入 `vue-demi`，因此请将它安装为直接依赖。如果包管理器跳过了安装脚本，请在安装后运行 `npx vue-demi-switch 2.7`。
+
+::: code-group
+
+```sh [pnpm]
+pnpm add vue-demi
+```
+
+```sh [yarn]
+yarn add vue-demi
+```
+
+```sh [npm]
+npm install vue-demi
+```
+
+:::
+
 对于 Vue 2.7，请使用 `vue-demi` 中的 `createApp()`，并直接在返回的应用上调用 `VueFire`。在 Vue 2 中，`app.use()` 会委托给全局的 `Vue.use()`，从而丢失该应用自身的注入上下文。这可能导致具名的 Firebase 应用回退为默认应用。
 
 ```ts{1,7-8}

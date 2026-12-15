@@ -62,6 +62,24 @@ Vous pouvez maintenant appeler `useFirestore()` ou `useDatabase()` dans vos comp
 
 #### Vue 2 %{#Vue-2}%
 
+Installez `vue-demi` directement puisque votre application l’importe. Si votre gestionnaire de paquets ignore les scripts d’installation, exécutez ensuite `npx vue-demi-switch 2.7`.
+
+::: code-group
+
+```sh [pnpm]
+pnpm add vue-demi
+```
+
+```sh [yarn]
+yarn add vue-demi
+```
+
+```sh [npm]
+npm install vue-demi
+```
+
+:::
+
 Avec Vue 2.7, utilisez `createApp()` de `vue-demi` et appelez `VueFire` directement sur l’application renvoyée. Dans Vue 2, `app.use()` délègue au `Vue.use()` global et perd le contexte d’injection propre à l’application. Une application Firebase nommée peut alors se rabattre sur l’application par défaut.
 
 ```ts{1,7-8}
