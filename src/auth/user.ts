@@ -111,27 +111,15 @@ export function updateCurrentUserProfile(profile: {
  * @param newEmail - the new email address
  * @param credential -
  */
-export function updateCurrentUserEmail(
+export async function updateCurrentUserEmail(
   newEmail: string,
   credential: AuthCredential
 ) {
-  return getCurrentUser()
-    .then((user) => {
-      if (user) {
-        // TODO: Maybe this whole function should be dropped since it depends on re-authenticating first or we should
-        // let the user do it. Otherwise, we need a way to retrieve the credential token when logging in
-        reauthenticateWithCredential(user, credential)
-      }
-      return user
-    })
-    .then((user) => {
-      if (user) {
-        return updateEmail(user, newEmail).then(() => {
-          // @ts-expect-error: readonly property
-          user.email = newEmail
-        })
-      }
-    })
+  const user = await getCurrentUser()
+  if (!user) return
+
+  await reauthenticateWithCredential(user, credential)
+  await updateEmail(user, newEmail)
 }
 
 // @internal

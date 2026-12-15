@@ -1,4 +1,5 @@
 import {
+  deleteObject,
   getDownloadURL,
   getMetadata,
   ref as storageRef,
@@ -10,6 +11,7 @@ import {
   VueFire,
   usePendingPromises,
   useSSRInitialState,
+  useStorageFile,
   useStorageFileMetadata,
   useStorageFileUrl,
 } from '../../src'
@@ -17,6 +19,7 @@ import { firebaseApp, storage } from '../utils'
 
 vi.mock('firebase/storage', async (importOriginal) => ({
   ...(await importOriginal<typeof import('firebase/storage')>()),
+  deleteObject: vi.fn(),
   getDownloadURL: vi.fn(),
   getMetadata: vi.fn(),
   updateMetadata: vi.fn(),
@@ -37,6 +40,106 @@ function setup<T>(use: () => T) {
     pending: () => usePendingPromises(firebaseApp, app),
   }
 }
+
+it('does not restore a deleted file from an earlier refresh', async () => {
+  let finish!: () => void
+  const read = new Promise<void>((resolve) => {
+    finish = resolve
+  })
+  url
+    .mockResolvedValueOnce('first')
+    .mockReturnValueOnce(read.then(() => 'late'))
+  metadata
+    .mockResolvedValueOnce({ name: 'first' })
+    .mockReturnValueOnce(read.then(() => ({ name: 'late' })))
+  vi.mocked(deleteObject).mockResolvedValueOnce(undefined)
+  const { binding, pending, state, scope } = setup(() => useStorageFile(source))
+  try {
+    await pending()
+    const refresh = binding.refresh()
+    await binding.deleteObject()
+    finish()
+    await expect(refresh).resolves.toEqual([null, null])
+    expect(binding.url.value).toBeNull()
+    expect(binding.metadata.value).toBeNull()
+    await expect(pending()).resolves.toEqual([])
+    expect(state).toEqual({})
+  } finally {
+    scope.stop()
+  }
+})
+
+it('clears a file deleted in the same tick as its selection', async () => {
+  const selected = shallowRef(source)
+  const next = storageRef(storage, 'ssr/next.png')
+  url.mockResolvedValueOnce('first').mockResolvedValueOnce('next')
+  metadata
+    .mockResolvedValueOnce({ name: 'first' })
+    .mockResolvedValueOnce({ name: 'next' })
+  vi.mocked(deleteObject).mockResolvedValueOnce(undefined)
+  const { binding, pending, state, scope } = setup(() =>
+    useStorageFile(selected)
+  )
+  try {
+    await pending()
+    selected.value = next
+    await binding.deleteObject()
+    expect(deleteObject).toHaveBeenLastCalledWith(next)
+    await pending()
+    expect(binding.url.value).toBeNull()
+    expect(binding.metadata.value).toBeNull()
+    expect(state).not.toHaveProperty([next.toString()])
+    expect(state).not.toHaveProperty(['m ' + next.toString()])
+  } finally {
+    scope.stop()
+  }
+})
+
+it.each(['switch', 'dispose'])(
+  'invalidates the deleted file after a %s',
+  async (action) => {
+    const selected = shallowRef(source)
+    const next = storageRef(storage, 'ssr/next.png')
+    url.mockResolvedValueOnce('first')
+    metadata.mockResolvedValueOnce({ name: 'first' })
+    let finish!: () => void
+    vi.mocked(deleteObject).mockReturnValueOnce(
+      new Promise<void>((resolve) => {
+        finish = resolve
+      })
+    )
+    const { binding, pending, state, scope } = setup(() =>
+      useStorageFile(selected)
+    )
+    try {
+      await pending()
+      expect(state[source.toString()]).toBe('first')
+      expect(state['m ' + source.toString()]).toEqual({ name: 'first' })
+      const deletion = binding.deleteObject()
+      if (action === 'switch') {
+        url.mockResolvedValueOnce('next')
+        metadata.mockResolvedValueOnce({ name: 'next' })
+        selected.value = next
+        await nextTick()
+        await pending()
+      } else {
+        scope.stop()
+      }
+      finish()
+      await deletion
+      expect(state).not.toHaveProperty([source.toString()])
+      expect(state).not.toHaveProperty(['m ' + source.toString()])
+      if (action === 'switch') {
+        expect(binding.url.value).toBe('next')
+        expect(binding.metadata.value).toEqual({ name: 'next' })
+        expect(state[next.toString()]).toBe('next')
+        expect(state['m ' + next.toString()]).toEqual({ name: 'next' })
+      }
+    } finally {
+      scope.stop()
+    }
+  }
+)
 
 it('hydrates the latest URL when a refresh replaces the first request', async () => {
   url.mockResolvedValueOnce('first').mockResolvedValueOnce('second')

@@ -177,24 +177,6 @@ export function isFirestoreQuery<
   return isObject(source) && source.type === 'query'
 }
 
-export function getDataSourcePath(
-  source:
-    | DocumentReference<unknown>
-    | FirestoreQuery<unknown>
-    | CollectionReference<unknown>
-    | DatabaseQuery
-): string | null {
-  return isFirestoreDataReference(source)
-    ? source.path
-    : isDatabaseReference(source)
-      ? // gets a path like /users/1?orderByKey=true
-        source.toString()
-      : isFirestoreQuery(source)
-        ? // internal id
-          null // FIXME: find a way to get the canonicalId that no longer exists
-        : null
-}
-
 export function isDatabaseReference(
   source: unknown
 ): source is DatabaseReference | DatabaseQuery {
