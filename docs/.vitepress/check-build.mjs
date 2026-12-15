@@ -24,6 +24,8 @@ const languages = {
 }
 const localeOf = (path) =>
   Object.keys(languages).find((locale) => path.startsWith(locale + '/'))
+const headings = (html) =>
+  [...html.matchAll(/<h[1-6]\b[^>]*\bid="([^"]+)"/g)].map((m) => m[1])
 
 assert.ok(read('robots.txt').includes('Sitemap: ' + site + 'sitemap.xml'))
 assert.ok(index.includes(site + 'llms-full.txt'))
@@ -75,6 +77,19 @@ for (const file of readdirSync(dist, { recursive: true })) {
   assert.equal(hasActions, !archived && !home, path)
   if (archived) continue
   urls.add(url)
+  if (!locale && !path.startsWith('api/')) {
+    for (const key of Object.keys(languages)) {
+      const translation = key + '/' + path
+      assert.ok(existsSync(join(dist, translation)), 'Missing ' + translation)
+      if (!home) {
+        assert.deepEqual(
+          headings(read(translation)),
+          headings(body),
+          'Heading links differ on ' + translation
+        )
+      }
+    }
+  }
   // Home pages in other languages are landing pages without a Markdown copy.
   if (locale && home) continue
   const md = path.replace(/\.html$/, '.md')
@@ -98,25 +113,35 @@ for (const file of readdirSync(dist, { recursive: true })) {
 }
 
 assert.equal(sitemap.length, urls.size)
-// Every page with translations points readers of other languages to English.
 const xml = read('sitemap.xml')
-assert.equal(
-  (xml.match(/hreflang="x-default"/g) || []).length,
-  (xml.match(/hreflang="en"/g) || []).length,
-  'Every translated page needs an x-default alternate'
-)
 // Hand-written pages have git dates; generated API pages are not in git.
-for (const [entry, url] of xml.matchAll(/<url><loc>([^<]+)<\/loc>.*?<\/url>/g))
+for (const [entry, url] of xml.matchAll(
+  /<url><loc>([^<]+)<\/loc>.*?<\/url>/g
+)) {
+  const path = url.slice(site.length)
+  const locale = localeOf(path)
+  const english = locale ? path.slice(locale.length + 1) : path
   assert.equal(
     entry.includes('<lastmod>'),
-    !url.startsWith(site + 'api/'),
+    !path.startsWith('api/'),
     'Unexpected <lastmod> on ' + url
   )
-for (const [, url] of xml.matchAll(/hreflang="x-default" href="([^"]+)"/g))
-  assert.ok(
-    !localeOf(url.slice(site.length)),
-    'x-default must be English: ' + url
+  // Check each cluster, including the self-link and English fallback.
+  const links = [...entry.matchAll(/hreflang="([^"]+)" href="([^"]+)"/g)]
+  const expected = new Map()
+  if (!english.startsWith('api/')) {
+    expected.set('en', site + english)
+    expected.set('x-default', site + english)
+    for (const [key, lang] of Object.entries(languages))
+      expected.set(lang, site + key + '/' + english)
+  }
+  assert.equal(links.length, expected.size, 'Wrong alternate count on ' + url)
+  assert.deepEqual(
+    new Map(links.map(([, lang, href]) => [lang, href])),
+    expected,
+    'Wrong alternate links on ' + url
   )
+}
 assert.deepEqual(new Set(sitemap), urls)
 
 for (const path of [
