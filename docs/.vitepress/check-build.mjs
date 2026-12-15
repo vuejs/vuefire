@@ -68,6 +68,7 @@ assert.equal(sitemap.length, urls.size)
 assert.deepEqual(new Set(sitemap), urls)
 
 for (const path of [
+  'guide/index.md',
   'guide/getting-started.md',
   'nuxt/getting-started.md',
   'api/vuefire/index.md',
@@ -75,7 +76,7 @@ for (const path of [
 ]) {
   assert.ok(index.includes(site + path), path)
 }
-// Each section starts with its introduction, then its setup guide.
+// Both pages must be present before comparing their positions.
 assert.ok(
   index.indexOf(site + 'guide/index.md') <
     index.indexOf(site + 'guide/getting-started.md'),
