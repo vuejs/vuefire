@@ -3,6 +3,7 @@ import { join } from 'node:path'
 import { fileURLToPath } from 'node:url'
 import { defineConfig, DefaultTheme } from 'vitepress'
 import { version } from '../../package.json'
+import { tokenize } from './search.mjs'
 import { addPageMetadata, isCurrentPage } from './seo'
 import {
   captureMarkdown,
@@ -157,25 +158,13 @@ export default defineConfig({
     },
 
     search: {
-      provider: 'algolia',
+      provider: 'local',
       options: {
-        appId: 'O9WVPRF35B',
-        apiKey: '7f026cbac6640bcf8b3f4c5f6f592d7b',
-        indexName: 'vuefire',
-        // algoliaOptions: { facetFilters: ['tags:guide,api'] },
+        miniSearch: { options: { tokenize } },
         locales: Object.fromEntries(
           Object.entries(languages).map(([key, strings]) => [
             key,
-            {
-              placeholder: strings.search.placeholder,
-              translations: {
-                modal: strings.searchModal,
-                button: {
-                  buttonText: strings.search.button,
-                  buttonAriaLabel: strings.search.button,
-                },
-              },
-            },
+            { translations: strings.search },
           ])
         ),
       },

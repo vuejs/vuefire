@@ -1,8 +1,10 @@
 // Check the actual output served by Firebase Hosting, including generated TypeDoc pages.
 import assert from 'node:assert/strict'
 import { existsSync, readFileSync, readdirSync } from 'node:fs'
+import { createRequire } from 'node:module'
 import { join } from 'node:path'
-import { fileURLToPath } from 'node:url'
+import { fileURLToPath, pathToFileURL } from 'node:url'
+import { tokenize } from './search.mjs'
 
 const dist = fileURLToPath(new URL('./dist/', import.meta.url))
 const read = (path) => readFileSync(join(dist, path), 'utf8')
@@ -143,6 +145,53 @@ for (const [entry, url] of xml.matchAll(
   )
 }
 assert.deepEqual(new Set(sitemap), urls)
+
+// Use the same MiniSearch version that VitePress used to build each index.
+const MiniSearch = createRequire(import.meta.resolve('vitepress'))('minisearch')
+const chunks = join(dist, 'assets/chunks')
+const files = readdirSync(chunks)
+for (const locale of ['root', ...Object.keys(languages)]) {
+  const file = files.find(
+    (name) =>
+      name.startsWith(`@localSearchIndex${locale}.`) && name.endsWith('.js')
+  )
+  assert.ok(file, `Missing search index for ${locale}`)
+  const { default: data } = await import(pathToFileURL(join(chunks, file)))
+  const search = MiniSearch.loadJSON(data, {
+    tokenize,
+    fields: ['title', 'titles', 'text'],
+    storeFields: ['title', 'titles'],
+    // Match VitePress's ranking and the 16 results shown by VPLocalSearchBox.
+    searchOptions: {
+      fuzzy: 0.2,
+      prefix: true,
+      boost: { title: 4, text: 2, titles: 1 },
+    },
+  })
+  const prefix = locale === 'root' ? '' : locale + '/'
+  function checkResult(query, page, anchor = '') {
+    const path = prefix + page
+    const target = '/' + path + '#'
+    const result = search
+      .search(query)
+      .slice(0, 16)
+      .find(({ id }) =>
+        anchor ? id === target + anchor : id.startsWith(target)
+      )
+    assert.ok(result, `Searching for ${query} should find ${path}`)
+    assert.ok(headings(read(path)).includes(result.id.split('#')[1]), result.id)
+  }
+  checkResult('nuxt', 'nuxt/getting-started.html')
+  if (locale === 'zh') checkResult('重定向', 'nuxt/auth.html')
+  if (locale === 'ja') {
+    checkResult('認証', 'nuxt/auth.html')
+    checkResult(
+      'ユーザーの読み込みを待つ',
+      'guide/auth.html',
+      'Wait-for-the-user-to-be-loaded'
+    )
+  }
+}
 
 for (const path of [
   'guide/index.md',
