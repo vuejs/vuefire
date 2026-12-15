@@ -15,7 +15,7 @@ VueFire v2 と VueFire v3 には多くの共通点がありますが、その間
 
 VueFire 3 では、Options API よりも柔軟で強力な Composition API が導入されました。ただし、既存の Options API は v2 の既存バージョンにできるだけ近い形で維持されています。内部的には、Composition API のラッパーとして実装されています。
 
-_rtdb_ で始まっていた用語は、Firebase SDK に合わせて _database_ という接頭辞に変わりました。たとえば、`rtdbBindAsArray` は `databaseBindAsArray` になりました。_rtdb_ で始まるものも引き続き利用できますが、非推奨としてマークされています。
+_rtdb_ で始まっていた用語は、Firebase SDK に合わせて _database_ という接頭辞に変わりました。たとえば、`$rtdbBind()` は `$databaseBind()` に、`rtdbPlugin` は `databasePlugin` になりました。_rtdb_ で始まるものも引き続き利用できますが、非推奨としてマークされています。
 
 ## 非推奨 %{#Deprecations}%
 
@@ -39,40 +39,33 @@ app.use(VueFire, { modules: [VueFireDatabaseOptionsAPI(options)] }) // [!code ++
 
 Firestore は、`serialize` オプションに相当するネイティブの機能として [Firestore のデータコンバーター](https://firebase.google.com/docs/firestore/query-data/get-data#custom_objects)をサポートしています。これを使うと、データをクラスのインスタンスに変換できます。これは、VueFire で Firestore を使い、**型安全にする**ための推奨される方法です。
 
-VueFire は、以前のグローバルな `serialize` オプションに相当する**グローバルな `converter` オプション**をサポートしています。なお、前身の `serialize` と同様に、VueFire はデータに `id` プロパティを追加するデフォルトのコンバーターを使います。これはインポートして使うことができます。
+VueFire は、以前のグローバルな `serialize` オプションに相当する**グローバルな `converter` オプション**をサポートしています。これは `VueFireFirestoreOptionsAPI()` モジュールに渡します。
 
 ```ts
-import { firestorePlugin } from 'vuefire'
+import { VueFire, VueFireFirestoreOptionsAPI } from 'vuefire'
 import { createApp } from 'vue'
 
 const app = createApp(App)
-app.use(firestorePlugin, {
-  converter: {
-    toFirestore() {
-      // ...
-    },
-    fromFirestore() {
-      // ...
-    }
-  }
+app.use(VueFire, {
+  firebaseApp,
+  modules: [
+    VueFireFirestoreOptionsAPI({
+      converter: {
+        toFirestore() {
+          // ...
+        },
+        fromFirestore() {
+          // ...
+        },
+      },
+    }),
+  ],
 })
 ```
 
-`$bind()` を呼び出すときにローカルで使っていた場合は、データソースの `.withConverter()` メソッドを使うようにしてください。
+前身の `serialize` と同様に、デフォルトのコンバーターはデータに `id` プロパティを追加します。カスタムコンバーターはこれを置き換えるため、`id` を残すには `firestoreDefaultConverter` をインポートして再利用してください。
 
-```ts
-const usersRef = collection(db, 'users').withConverter({
-  // デフォルトのコンバーターをそのまま使える
-  toFirestore: firestoreDefaultConverter.toFirestore,
-  fromFirestore: (snapshot, options) => {
-    // または再利用して拡張する
-    const data = firestoreDefaultConverter.fromFirestore(snapshot, options)
-    return new User(data)
-  }
-})
-```
-
-デフォルトのコンバーターを**再利用**して拡張することもできます。
+`$bind()` を呼び出すときにローカルで使っていた場合は、データソースの `.withConverter()` メソッドを使うようにしてください。デフォルトのコンバーターを再利用して拡張できます。
 
 ```ts
 import { firestoreDefaultConverter } from 'vuefire'

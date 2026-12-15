@@ -15,7 +15,7 @@ VueFire v2 和 VueFire v3 有很多共同之处，但在两者之间，Vue.js �
 
 VueFire 3 引入了比选项式 API 更灵活、更强大的组合式 API。不过，它让现有的选项式 API 尽可能与 v2 中的版本保持一致。在内部，选项式 API 是作为组合式 API 的一层封装实现的。
 
-以 *rtdb* 开头的名称现在改用 *database* 作为前缀，以便与 Firebase SDK 保持一致。例如，`rtdbBindAsArray` 现在变成了 `databaseBindAsArray`。以 *rtdb* 开头的名称仍然可用，但已被标记为废弃。
+以 *rtdb* 开头的名称现在改用 *database* 作为前缀，以便与 Firebase SDK 保持一致。例如，`$rtdbBind()` 现在变成了 `$databaseBind()`，`rtdbPlugin` 现在变成了 `databasePlugin`。以 *rtdb* 开头的名称仍然可用，但已被标记为废弃。
 
 ## 废弃项 %{#Deprecations}%
 
@@ -39,40 +39,33 @@ app.use(VueFire, { modules: [VueFireDatabaseOptionsAPI(options)] }) // [!code ++
 
 Firestore 原生支持与 `serialize` 选项等效的功能：[Firestore 数据转换器](https://firebase.google.com/docs/firestore/query-data/get-data#custom_objects)。你可以用它把数据转换为类的实例。这是在 VueFire 中使用 Firestore 的推荐方式，**并且能让代码类型安全**。
 
-VueFire 确实支持一个**全局的 `converter` 选项**，它等同于之前的全局 `serialize` 选项。注意，与它的前身 `serialize` 一样，VueFire 使用了一个默认的转换器，它会为你的数据添加 `id` 属性。你可以导入并使用它：
+VueFire 确实支持一个**全局的 `converter` 选项**，它等同于之前的全局 `serialize` 选项。请把它传给 `VueFireFirestoreOptionsAPI()` 模块：
 
 ```ts
-import { firestorePlugin } from 'vuefire'
+import { VueFire, VueFireFirestoreOptionsAPI } from 'vuefire'
 import { createApp } from 'vue'
 
 const app = createApp(App)
-app.use(firestorePlugin, {
-  converter: {
-    toFirestore() {
-      // ...
-    },
-    fromFirestore() {
-      // ...
-    }
-  }
+app.use(VueFire, {
+  firebaseApp,
+  modules: [
+    VueFireFirestoreOptionsAPI({
+      converter: {
+        toFirestore() {
+          // ...
+        },
+        fromFirestore() {
+          // ...
+        },
+      },
+    }),
+  ],
 })
 ```
 
-如果你之前是在调用 `$bind()` 时局部使用它的，现在应该在数据源上使用 `.withConverter()` 方法：
+与它的前身 `serialize` 一样，默认的转换器会为你的数据添加 `id` 属性。自定义转换器会替换它，因此请导入 `firestoreDefaultConverter` 并复用它，以保留 `id`。
 
-```ts
-const usersRef = collection(db, 'users').withConverter({
-  // 你可以直接使用默认的转换器
-  toFirestore: firestoreDefaultConverter.toFirestore,
-  fromFirestore: (snapshot, options) => {
-    // 或者复用并扩展它
-    const data = firestoreDefaultConverter.fromFirestore(snapshot, options)
-    return new User(data)
-  }
-})
-```
-
-注意，你甚至可以**复用**默认的转换器来扩展它：
+如果你之前是在调用 `$bind()` 时局部使用它的，现在应该在数据源上使用 `.withConverter()` 方法。你可以复用默认的转换器并扩展它：
 
 ```ts
 import { firestoreDefaultConverter } from 'vuefire'

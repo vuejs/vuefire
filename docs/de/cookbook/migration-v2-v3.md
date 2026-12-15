@@ -15,7 +15,7 @@ Für ein Upgrade auf VueFire v3 gelten daher diese Voraussetzungen:
 
 VueFire 3 führt eine Composition API ein, die flexibler und leistungsfähiger ist als die Options API. Die bestehende Options API bleibt dabei so nah wie möglich an der Version aus v2. Intern ist sie als Wrapper um die Composition API umgesetzt.
 
-Begriffe, die mit _rtdb_ beginnen, haben jetzt das Präfix _database_, passend zum Firebase SDK. Aus `rtdbBindAsArray` wird zum Beispiel `databaseBindAsArray`. Die Varianten mit _rtdb_ sind weiterhin verfügbar, aber als veraltet markiert.
+Begriffe, die mit _rtdb_ beginnen, haben jetzt das Präfix _database_, passend zum Firebase SDK. Aus `$rtdbBind()` wird zum Beispiel `$databaseBind()` und aus `rtdbPlugin` wird `databasePlugin`. Die Varianten mit _rtdb_ sind weiterhin verfügbar, aber als veraltet markiert.
 
 ## Veraltete APIs %{#Deprecations}%
 
@@ -39,40 +39,33 @@ app.use(VueFire, { modules: [VueFireDatabaseOptionsAPI(options)] }) // [!code ++
 
 Firestore unterstützt ein natives Gegenstück zur Option `serialize`: den [Firestore Data Converter](https://firebase.google.com/docs/firestore/query-data/get-data#custom_objects). Damit kannst du deine Daten in eine Klasseninstanz umwandeln. Das ist der empfohlene Weg, Firestore mit VueFire zu verwenden **und typsicher zu machen**.
 
-VueFire unterstützt eine **globale Option `converter`**, die der bisherigen globalen Option `serialize` entspricht. Beachte, dass VueFire wie beim Vorgänger `serialize` einen Standard-Converter verwendet, der deinen Daten die Eigenschaft `id` hinzufügt. Du kannst ihn importieren und verwenden:
+VueFire unterstützt eine **globale Option `converter`**, die der bisherigen globalen Option `serialize` entspricht. Übergib sie dem Modul `VueFireFirestoreOptionsAPI()`:
 
 ```ts
-import { firestorePlugin } from 'vuefire'
+import { VueFire, VueFireFirestoreOptionsAPI } from 'vuefire'
 import { createApp } from 'vue'
 
 const app = createApp(App)
-app.use(firestorePlugin, {
-  converter: {
-    toFirestore() {
-      // ...
-    },
-    fromFirestore() {
-      // ...
-    }
-  }
+app.use(VueFire, {
+  firebaseApp,
+  modules: [
+    VueFireFirestoreOptionsAPI({
+      converter: {
+        toFirestore() {
+          // ...
+        },
+        fromFirestore() {
+          // ...
+        },
+      },
+    }),
+  ],
 })
 ```
 
-Wenn du sie lokal beim Aufruf von `$bind()` verwendet hast, nutzt du jetzt die Methode `.withConverter()` an deiner Datenquelle:
+Wie beim Vorgänger `serialize` fügt der Standard-Converter deinen Daten die Eigenschaft `id` hinzu. Ein eigener Converter ersetzt ihn. Importiere also `firestoreDefaultConverter` und verwende ihn wieder, um die `id` zu behalten.
 
-```ts
-const usersRef = collection(db, 'users').withConverter({
-  // du kannst den Standard-Converter direkt verwenden
-  toFirestore: firestoreDefaultConverter.toFirestore,
-  fromFirestore: (snapshot, options) => {
-    // oder ihn wiederverwenden und erweitern
-    const data = firestoreDefaultConverter.fromFirestore(snapshot, options)
-    return new User(data)
-  }
-})
-```
-
-Du kannst den Standard-Converter sogar **wiederverwenden**, um ihn zu erweitern:
+Wenn du sie lokal beim Aufruf von `$bind()` verwendet hast, nutzt du jetzt die Methode `.withConverter()` an deiner Datenquelle. Du kannst den Standard-Converter wiederverwenden und erweitern:
 
 ```ts
 import { firestoreDefaultConverter } from 'vuefire'
