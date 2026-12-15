@@ -2,7 +2,7 @@
 description: ローカルエミュレーター、読み込み状態、2 つの Firebase データベースの併用、Pinia や Vuex とのデータ共有に関する VueFire のレシピを紹介します。
 ---
 
-# クックブック
+# クックブック %{#Cookbook}%
 
 ## Vue のレシピ %{#Vue-recipes}%
 

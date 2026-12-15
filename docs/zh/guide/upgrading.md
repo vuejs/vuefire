@@ -2,7 +2,7 @@
 description: 从 VueFire 3.2 升级到 3.3，并检查现有绑定中的请求状态、具名 Firebase 应用和权限错误。
 ---
 
-# 升级到 VueFire 3.3
+# 升级到 VueFire 3.3 %{#Upgrade-to-VueFire-3-3}%
 
 如果你的 Vue 应用正在使用 VueFire 3.2，请安装稳定版本，并检查下面列出的行为。现在已经支持 Firebase JS SDK 13。如果你已经在使用受支持的 Firebase 版本，可以单独升级 VueFire。
 

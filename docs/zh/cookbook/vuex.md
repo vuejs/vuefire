@@ -2,7 +2,7 @@
 description: 将 Firebase 绑定保留在 Vue 组件中，并通过 mutation 把变更提交到 Vuex store。
 ---
 
-# 在 Vuex 中使用 VueFire
+# 在 Vuex 中使用 VueFire %{#Use-VueFire-with-Vuex}%
 
 VueFire 绑定可以放在组件中，同时由一个 Vuex mutation 来存储结果。这种方式适用于 Vuex 的严格模式，因为监听器更新的是它自己的 ref，而 store 则通过 mutation 进行变更。
 

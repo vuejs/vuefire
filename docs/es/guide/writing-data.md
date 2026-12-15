@@ -2,7 +2,7 @@
 description: Añade, actualiza y elimina datos con el SDK modular de Firebase y observa los cambios en tus vinculaciones de VueFire.
 ---
 
-# Escribir datos de Firebase
+# Escribir datos de Firebase %{#Write-Firebase-data}%
 
 VueFire mantiene sincronizado con Firebase un ref de solo lectura. Haz los cambios a través del SDK de Firebase. El listener activo actualiza la lista, incluidos los cambios que hagan otros clientes.
 

@@ -2,7 +2,7 @@
 description: モジュール形式の Firebase SDK でデータを追加、更新、削除し、その変更を VueFire のバインディングで確認します。
 ---
 
-# Firebase のデータを書き込む
+# Firebase のデータを書き込む %{#Write-Firebase-data}%
 
 VueFire は読み取り専用の ref を Firebase と同期させ続けます。変更は Firebase SDK を通じて行います。有効なリスナーが、他のクライアントからの変更も含めてリストを更新します。
 

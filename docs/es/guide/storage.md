@@ -2,7 +2,7 @@
 description: Sube archivos a Firebase Cloud Storage desde Vue, sigue el progreso y muestra las URL de descarga y los metadatos de los archivos.
 ---
 
-# Firebase Storage
+# Firebase Storage %{#Firebase-Storage}%
 
 Usa VueFire para mostrar archivos, supervisar las subidas y leer metadatos. En Nuxt, sigue [Cloud Storage en Nuxt](/es/nuxt/storage.md).
 

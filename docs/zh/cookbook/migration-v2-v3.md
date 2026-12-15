@@ -2,7 +2,7 @@
 description: 将 VueFire 2 的绑定迁移到 VueFire 3，并更新现有的 Vue 组件以使用模块化 Firebase SDK。
 ---
 
-# 升级到 VueFire v3
+# 升级到 VueFire v3 %{#Upgrading-to-VueFire-v3}%
 
 VueFire v2 和 VueFire v3 有很多共同之处，但在两者之间，Vue.js 生态迎来了一项重大改进：组合式 API。除此之外，Firebase SDK 本身也有了很大的发展。VueFire v3 基于组合式 API 构建，提供了一种在 Vue.js 中使用 Firebase 的惯用方式，并且**同时支持 Vue 2 和 Vue 3**。这意味着，如果你仍在使用 Vue 2，只要**使用的是 Vue 2.7**，就可以升级到 VueFire v3，并使用组合式 API 或选项式 API。它还依赖于新的 Firebase SDK v9，该版本提供了模块化的 API，能够大幅减小应用最终的体积。
 

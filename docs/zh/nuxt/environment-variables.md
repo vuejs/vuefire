@@ -2,7 +2,7 @@
 description: 将公开的 Firebase Web 设置与服务器凭据分开，并为 Nuxt VueFire 配置环境变量。
 ---
 
-# 环境变量
+# 环境变量 %{#Environment-variables}%
 
 Nuxt VueFire 使用公开设置来初始化 Firebase Web 应用，并使用单独的服务端设置来配置 Admin SDK。部署时所用的变量请在托管平台上设置。启动构建好的服务器时，Nuxt 不会读取本地的 `.env` 文件。
 

@@ -2,7 +2,7 @@
 description: Vue の Composition API と Options API で使う、Firestore と Realtime Database のバインディングのデフォルトオプションを設定します。
 ---
 
-# Firestore と Database のグローバルオプション
+# Firestore と Database のグローバルオプション %{#Firestore-and-Database-global-Options}%
 
 デフォルト値は、バインディングを作成する前に設定してください。この設定は Composition API と Options API の両方に影響します。異なる挙動が必要なコンポーネントが 1 つだけなら、個々のバインディングのオプションを変更してください。SSR アプリでは、共有するデフォルト値を現在のユーザーに依存させないでください。
 

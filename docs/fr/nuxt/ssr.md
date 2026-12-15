@@ -2,7 +2,7 @@
 description: Chargez les données Firebase pendant le rendu côté serveur de Nuxt, attribuez des clés aux requêtes et hydratez les liaisons des utilisateurs connectés.
 ---
 
-# Rendu côté serveur dans Nuxt
+# Rendu côté serveur dans Nuxt %{#Server-side-rendering-in-Nuxt}%
 
 Utilisez le rendu côté serveur (SSR) lorsque la première réponse HTML doit contenir des données Firebase. Nuxt VueFire enregistre le plugin VueFire pour chaque application Vue et transfère les données initiales au navigateur. Vous pouvez utiliser le même composant pour le rendu côté serveur et pour les mises à jour en direct.
 

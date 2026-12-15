@@ -2,7 +2,7 @@
 description: 将已有的 Vue ref 作为 VueFire 绑定的目标传入，并在 Pinia store 中管理订阅的生命周期。
 ---
 
-# 将 Firebase 数据绑定到已有的 ref
+# 将 Firebase 数据绑定到已有的 ref %{#Bind-Firebase-data-to-an-existing-ref}%
 
 如果要复用一个 Vue ref，请把它作为绑定的 `target` 传入。当数据源变化时，VueFire 会更新这个 ref。监听器属于创建它时所在的作用域。
 

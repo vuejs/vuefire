@@ -2,7 +2,7 @@
 description: 使用 VueFire 中的 pending 和 error ref，区分初始加载、空的 Firebase 结果和读取失败。
 ---
 
-# 加载、空数据与错误状态
+# 加载、空数据与错误状态 %{#Loading-empty-and-error-states}%
 
 集合一开始是一个空数组。在决定是否显示空状态之前，请先检查 `pending` 和 `error`。本示例假设你已经[注册了 VueFire](/zh/guide/getting-started.md#Setup)，并创建了一个名为 `todos` 的 Firestore 集合。
 

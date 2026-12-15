@@ -2,7 +2,7 @@
 description: Accédez aux services Firebase avec les composables VueFire et initialisez dans Vue et Nuxt les services réservés au navigateur comme Analytics.
 ---
 
-# Services Firebase
+# Services Firebase %{#Firebase-Services}%
 
 Appelez un composable de service dans le setup du composant pour accéder à l’instance Firebase configurée par le plugin VueFire. Pour Auth, [activez d’abord le module Auth](./auth.md).
 

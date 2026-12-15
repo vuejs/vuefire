@@ -2,7 +2,7 @@
 description: VueFire 2 のバインディングを VueFire 3 に移行し、既存の Vue コンポーネントをモジュール形式の Firebase SDK に合わせて更新します。
 ---
 
-# VueFire v3 へのアップグレード
+# VueFire v3 へのアップグレード %{#Upgrading-to-VueFire-v3}%
 
 VueFire v2 と VueFire v3 には多くの共通点がありますが、その間に Vue.js のエコシステムには Composition API という大きな改善がありました。さらに、Firebase SDK 自体も大きく進化しました。VueFire v3 は Composition API の上に構築されており、**Vue 2 と Vue 3 の両方**で動作する、Vue.js で Firebase を使うための自然な方法を提供します。つまり、まだ Vue 2 を使っていても、**Vue 2.7 を使っている**限り、VueFire v3 にアップグレードして Composition API や Options API を使えます。また、VueFire v3 は新しい Firebase SDK v9 に依存しています。この SDK はモジュール形式の API を提供しており、アプリケーションの最終的なサイズを大幅に改善します。
 

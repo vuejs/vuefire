@@ -2,7 +2,7 @@
 description: 在 Nuxt 页面中借助自动导入的 VueFire 组合式函数和响应式数据源，读取 Firestore 与 Realtime Database 数据。
 ---
 
-# Nuxt 中的实时数据
+# Nuxt 中的实时数据 %{#Realtime-data-in-Nuxt}%
 
 [配置好模块](./getting-started.md#Configuration)之后，在组件的 `<script setup>` 中放入一个绑定即可。VueFire 会读取初始数据，在浏览器中监听变更，并在组件卸载时停止监听。
 

@@ -2,7 +2,7 @@
 description: Pasa un ref de Vue existente como destino de una vinculación de VueFire y gestiona la duración de la suscripción en un store de Pinia.
 ---
 
-# Vincular datos de Firebase a un ref existente
+# Vincular datos de Firebase a un ref existente %{#Bind-Firebase-data-to-an-existing-ref}%
 
 Para reutilizar un ref de Vue, pásalo como `target` de una vinculación. VueFire actualiza el ref cuando cambia la fuente. El listener pertenece al ámbito en el que lo creas.
 

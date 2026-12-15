@@ -2,7 +2,7 @@
 description: Effectuez le rendu des données Firebase côté serveur dans Vue, attendez les liaisons en cours et hydratez le client avec l’état initial.
 ---
 
-# Rendu côté serveur (SSR)
+# Rendu côté serveur (SSR) %{#Server-Side-Rendering-SSR-}%
 
 ::: tip Astuce
 Vous utilisez Nuxt ? Le [guide SSR pour Nuxt](/fr/nuxt/ssr.md) traite de l’hydratation automatique, des clés de requête et des pages réservées aux utilisateurs connectés. L’intégration manuelle ci-dessous concerne les autres configurations Vue.

@@ -2,7 +2,7 @@
 description: 在 Nuxt 服务端渲染期间加载 Firebase 数据，为查询分配键，并为已登录用户激活绑定。
 ---
 
-# Nuxt 中的服务端渲染
+# Nuxt 中的服务端渲染 %{#Server-side-rendering-in-Nuxt}%
 
 如果首个 HTML 响应需要包含 Firebase 数据，请使用服务端渲染 (SSR)。Nuxt VueFire 会为每个 Vue 应用注册 VueFire 插件，并把初始数据传递给浏览器。同一个组件既可以用于服务端渲染，也可以用于实时更新。
 

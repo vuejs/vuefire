@@ -2,7 +2,7 @@
 description: VueFire の pending と error の ref を使って、初回の読み込み、空の Firebase の結果、読み取りの失敗を区別します。
 ---
 
-# 読み込み中、空、エラーの状態
+# 読み込み中、空、エラーの状態 %{#Loading-empty-and-error-states}%
 
 コレクションは空の配列から始まります。空の状態を表示するかどうかを判断する前に、`pending` と `error` を確認してください。この例では、[VueFire を登録](/ja/guide/getting-started.md#Setup)し、`todos` という Firestore のコレクションを作成済みであることを前提としています。
 

@@ -2,7 +2,7 @@
 description: Configurez le bucket Firebase Storage pour Nuxt, téléversez un fichier depuis le navigateur et affichez sa progression et son URL de téléchargement.
 ---
 
-# Cloud Storage dans Nuxt
+# Cloud Storage dans Nuxt %{#Cloud-Storage-in-Nuxt}%
 
 Copiez le nom du bucket de votre application web Firebase dans `vuefire.config.storageBucket`. Utilisez le nom du bucket sans `gs://`. Le module importe automatiquement les [composables Storage](./configuration.md#Auto-imports).
 

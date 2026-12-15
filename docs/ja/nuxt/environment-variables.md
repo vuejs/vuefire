@@ -2,7 +2,7 @@
 description: Firebase の公開ウェブ設定をサーバーの認証情報から切り離し、Nuxt VueFire 用の環境変数を設定します。
 ---
 
-# 環境変数
+# 環境変数 %{#Environment-variables}%
 
 Nuxt VueFire は、Firebase ウェブアプリの初期化には公開の設定を、Admin SDK には別のサーバー用の設定を使います。デプロイ用の変数はホスト側で設定してください。ビルド済みのサーバーを起動するとき、Nuxt はローカルの `.env` ファイルを読み込みません。
 

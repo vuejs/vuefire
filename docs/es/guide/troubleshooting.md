@@ -2,7 +2,7 @@
 description: Diagnostica resultados vacíos, lecturas denegadas, problemas de inicio de sesión y de hidratación en VueFire con un pequeño ejemplo local.
 ---
 
-# Solución de problemas en VueFire
+# Solución de problemas en VueFire %{#Troubleshoot-VueFire}%
 
 Empieza con un componente pequeño y un registro conocido. Reproduce el problema con los [emuladores locales](/es/cookbook/prototyping.md) o con un proyecto de prueba antes de cambiar reglas o credenciales.
 

@@ -2,7 +2,7 @@
 description: 同じ Vue アプリで、共有の todo リストには Firestore を、ステータスメッセージには Realtime Database を使います。
 ---
 
-# Vue で 2 つの Firebase データベースを使う
+# Vue で 2 つの Firebase データベースを使う %{#Use-both-Firebase-databases-in-Vue}%
 
 アプリでは、共有の todo リストに Firestore を、別のステータスメッセージに Realtime Database を使うことができます。どちらの SDK も同じ Firebase アプリを使います。データとセキュリティルールはそれぞれ独立しています。
 

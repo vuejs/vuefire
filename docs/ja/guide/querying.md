@@ -2,7 +2,7 @@
 description: Vue で Firebase のクエリを絞り込み、並べ替え、件数を制限します。リアクティブなクエリを VueFire に渡すと、フィルターの変更に合わせて結果が更新されます。
 ---
 
-# Firebase のデータをクエリする
+# Firebase のデータをクエリする %{#Query-Firebase-data}%
 
 結果の絞り込み、並べ替え、件数の制限には、モジュール形式の Firebase SDK を使います。作成したクエリを VueFire に渡すと、結果が同期され続けます。Nuxt アプリについては、[Nuxt でのリアルタイムデータ](/ja/nuxt/realtime-data.md)を参照してください。
 

@@ -2,7 +2,7 @@
 description: Installez nuxt-vuefire, configurez Firebase et affichez dans une page Nuxt une liste de tâches en direct avec Firestore ou Realtime Database.
 ---
 
-# Premiers pas avec Nuxt
+# Premiers pas avec Nuxt %{#Getting-Started-with-Nuxt}%
 
 Le module Nuxt initialise Firebase, enregistre VueFire et importe automatiquement les composables de VueFire. Si vous utilisez Vue sans Nuxt, suivez le [guide d’installation pour Vue](/fr/guide/getting-started.md).
 

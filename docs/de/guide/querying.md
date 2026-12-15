@@ -2,7 +2,7 @@
 description: Filtere, sortiere und begrenze Firebase-Abfragen in Vue. Übergib VueFire eine reaktive Abfrage, damit die Ergebnisse sich mit den Filtern ändern.
 ---
 
-# Firebase-Daten abfragen
+# Firebase-Daten abfragen %{#Query-Firebase-data}%
 
 Mit dem modularen Firebase SDK filterst, sortierst und begrenzt du Ergebnisse. Übergib die entstandene Abfrage an VueFire, um das Ergebnis synchron zu halten. Für eine Nuxt-App sieh dir [Echtzeitdaten in Nuxt](/de/nuxt/realtime-data.md) an.
 

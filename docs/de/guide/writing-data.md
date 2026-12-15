@@ -2,7 +2,7 @@
 description: Füge Daten mit dem modularen Firebase SDK hinzu, aktualisiere oder lösche sie und sieh die Änderungen in deinen VueFire-Bindungen.
 ---
 
-# Firebase-Daten schreiben
+# Firebase-Daten schreiben %{#Write-Firebase-data}%
 
 VueFire hält ein schreibgeschütztes Ref mit Firebase synchron. Änderungen nimmst du über das Firebase SDK vor. Der aktive Listener aktualisiert die Liste, auch bei Änderungen von anderen Clients.
 

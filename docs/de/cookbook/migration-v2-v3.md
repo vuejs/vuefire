@@ -2,7 +2,7 @@
 description: Migriere Bindungen aus VueFire 2 auf VueFire 3 und passe bestehende Vue-Komponenten an das modulare Firebase SDK an.
 ---
 
-# Upgrade auf VueFire v3
+# Upgrade auf VueFire v3 %{#Upgrading-to-VueFire-v3}%
 
 VueFire v2 und VueFire v3 haben viel gemeinsam, doch zwischen ihnen hat sich im Vue.js-Ökosystem etwas Großes getan: die Composition API. Außerdem hat sich das Firebase SDK selbst stark weiterentwickelt. VueFire v3 baut auf der Composition API auf und bietet einen idiomatischen Weg, Firebase mit Vue.js zu verwenden, der mit **Vue 2 und Vue 3** funktioniert. Wenn du also noch Vue 2 nutzt, kannst du auf VueFire v3 aktualisieren und die Composition API oder die Options API verwenden, solange du **Vue 2.7 einsetzt**. VueFire v3 setzt außerdem auf das neue Firebase SDK v9, das eine modulare API bietet und die endgültige Größe deiner Anwendung deutlich verringert.
 

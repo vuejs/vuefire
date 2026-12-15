@@ -2,7 +2,7 @@
 description: Options API を使って Vue コンポーネントで Firebase のバインディングを宣言したり、メソッドからソースをバインド・バインド解除したりします。
 ---
 
-# Options API でのリアルタイムデータ
+# Options API でのリアルタイムデータ %{#Options-API-Realtime-Data}%
 
 Options API では、`firebase` または `firestore` に固定のソースを宣言するか、ソースが変わる場合はメソッドからバインドします。どちらの方法でも、アンマウントされるまでコンポーネントのデータが同期され続けます。変更の書き込みには [Firebase SDK](./writing-data.md) を使ってください。
 

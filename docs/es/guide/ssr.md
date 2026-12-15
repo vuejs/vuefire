@@ -2,7 +2,7 @@
 description: Renderiza datos de Firebase en el servidor con Vue, espera a las vinculaciones pendientes e hidrata el cliente con el estado inicial.
 ---
 
-# Renderizado en el servidor (SSR)
+# Renderizado en el servidor (SSR) %{#Server-Side-Rendering-SSR-}%
 
 ::: tip Consejo
 ¿Usas Nuxt? La [guía de SSR de Nuxt](/es/nuxt/ssr.md) explica la hidratación automática, las claves de las consultas y las páginas para usuarios autenticados. La integración manual que se describe a continuación es para otras configuraciones de Vue.

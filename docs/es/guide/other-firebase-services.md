@@ -2,7 +2,7 @@
 description: Accede a los servicios de Firebase con los composables de VueFire e inicializa servicios exclusivos del navegador, como Analytics, en Vue y Nuxt.
 ---
 
-# Servicios de Firebase
+# Servicios de Firebase %{#Firebase-Services}%
 
 Llama al composable de un servicio en el setup del componente para acceder a la instancia de Firebase configurada por el plugin de VueFire. Para Auth, primero [activa el módulo de Auth](./auth.md).
 

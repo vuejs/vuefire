@@ -2,7 +2,7 @@
 description: Carga datos de Firebase durante el renderizado en el servidor de Nuxt, asigna claves a las consultas e hidrata las vinculaciones de usuarios autenticados.
 ---
 
-# Renderizado en el servidor en Nuxt
+# Renderizado en el servidor en Nuxt %{#Server-side-rendering-in-Nuxt}%
 
 Usa el renderizado en el servidor (SSR) cuando la primera respuesta HTML deba incluir datos de Firebase. Nuxt VueFire registra el plugin de VueFire para cada app de Vue y transfiere los datos iniciales al navegador. Puedes usar el mismo componente para el renderizado en el servidor y para las actualizaciones en vivo.
 

@@ -2,7 +2,7 @@
 description: Gardez une liaison Firebase dans un composant Vue et enregistrez les changements dans un store Vuex au moyen d’une mutation.
 ---
 
-# Utiliser VueFire avec Vuex
+# Utiliser VueFire avec Vuex %{#Use-VueFire-with-Vuex}%
 
 Une liaison VueFire peut se trouver dans un composant pendant qu’une mutation Vuex stocke le résultat. Cette approche fonctionne avec le mode strict de Vuex, car l’écouteur met à jour sa propre ref et le store change par l’intermédiaire d’une mutation.
 

@@ -2,7 +2,7 @@
 description: Diagnostiquez dans VueFire les résultats vides, les lectures refusées, les problèmes de connexion et d’hydratation à l’aide d’un petit exemple local.
 ---
 
-# Dépanner VueFire
+# Dépanner VueFire %{#Troubleshoot-VueFire}%
 
 Commencez avec un petit composant et un enregistrement connu. Reproduisez le problème avec les [émulateurs locaux](/fr/cookbook/prototyping.md) ou un projet de test avant de modifier les règles ou les identifiants.
 

@@ -2,7 +2,7 @@
 description: Lege Standardoptionen für Firestore- und Realtime-Database-Bindungen in der Composition API und der Options API von Vue fest.
 ---
 
-# Globale Optionen für Firestore und Database
+# Globale Optionen für Firestore und Database %{#Firestore-and-Database-global-Options}%
 
 Lege Standardwerte fest, bevor du Bindungen erstellst. Sie wirken sich sowohl auf die Composition API als auch auf die Options API aus. Ändere die Optionen einer einzelnen Bindung, wenn nur eine Komponente ein anderes Verhalten braucht. Halte gemeinsame Standardwerte in SSR-Apps unabhängig vom aktuellen Benutzer.
 

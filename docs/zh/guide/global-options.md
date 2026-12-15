@@ -2,7 +2,7 @@
 description: 为 Vue 组合式 API 和选项式 API 设置 Firestore 与 Realtime Database 绑定的默认选项。
 ---
 
-# Firestore 与 Database 全局选项
+# Firestore 与 Database 全局选项 %{#Firestore-and-Database-global-Options}%
 
 请在创建绑定之前设置默认值。它们会同时影响组合式 API 和选项式 API。如果只有某一个组件需要不同的行为，请修改该绑定自身的选项。在 SSR 应用中，请让共享的默认值与当前用户无关。
 

@@ -2,7 +2,7 @@
 description: Séparez les paramètres web publics de Firebase des identifiants serveur et configurez les variables d’environnement de Nuxt VueFire.
 ---
 
-# Variables d’environnement
+# Variables d’environnement %{#Environment-variables}%
 
 Nuxt VueFire utilise des paramètres publics pour initialiser l’application web Firebase, et des paramètres serveur distincts pour l’Admin SDK. Définissez les variables de déploiement sur l’hébergeur. Nuxt ne lit pas de fichier `.env` local lorsque vous démarrez un serveur déjà construit.
 

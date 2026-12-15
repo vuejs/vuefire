@@ -2,7 +2,7 @@
 description: 将 Firestore 文档和集合或 Realtime Database 路径绑定到 Vue ref，切换数据源并停止监听器。
 ---
 
-# 实时数据
+# 实时数据 %{#Realtime-Data}%
 
 VueFire 会把一个 Firebase 数据源绑定到一个 Vue ref。在组件 setup 期间调用组合式函数，在模板中使用这个 ref，监听器则交给 VueFire 管理。[Nuxt 用户可以使用自动导入](/zh/nuxt/realtime-data.md)。如需使用组件选项，请参阅[选项式 API](./options-api-realtime-data.md)。
 

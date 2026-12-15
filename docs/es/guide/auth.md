@@ -2,7 +2,7 @@
 description: Registra VueFireAuth, inicia y cierra la sesión de los usuarios, lee el usuario actual de Firebase y protege las rutas de Vue Router.
 ---
 
-# Firebase Authentication
+# Firebase Authentication %{#Firebase-Authentication}%
 
 Usa `VueFireAuth()` para seguir al usuario que ha iniciado sesión y los métodos de Firebase Auth para cambiar la sesión. En Nuxt, [activa Auth en el módulo](/es/nuxt/auth.md) y usa los helpers que tienen en cuenta cada solicitud.
 

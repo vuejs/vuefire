@@ -2,7 +2,7 @@
 description: 为你的 Nuxt 应用选择静态托管或服务器部署，并为部署环境配置 Firebase 访问。
 ---
 
-# 部署 Nuxt 应用
+# 部署 Nuxt 应用 %{#Deploy-a-Nuxt-app}%
 
 根据每个页面在什么时候需要 Firebase 数据来选择部署方式。静态托管适用于公开页面以及在浏览器端访问 Firebase 的场景。个性化的服务端渲染和 `/api/__session` 则需要一个运行中的 Nuxt 服务器。
 

@@ -2,7 +2,7 @@
 description: Unterscheide mit den Refs pending und error in VueFire das erste Laden von einem leeren Firebase-Ergebnis oder einem fehlgeschlagenen Lesevorgang.
 ---
 
-# Lade-, Leer- und Fehlerzustände
+# Lade-, Leer- und Fehlerzustände %{#Loading-empty-and-error-states}%
 
 Eine Collection beginnt mit einem leeren Array. Prüfe `pending` und `error`, bevor du entscheidest, ob du einen leeren Zustand anzeigst. Dieses Beispiel setzt voraus, dass du [VueFire registriert](/de/guide/getting-started.md#Setup) und eine Firestore-Collection namens `todos` angelegt hast.
 

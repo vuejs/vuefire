@@ -2,7 +2,7 @@
 description: nuxt-vuefire をインストールして Firebase を設定し、Nuxt のページで Firestore または Realtime Database の todo リストをリアルタイムに表示します。
 ---
 
-# Nuxt ではじめる
+# Nuxt ではじめる %{#Getting-Started-with-Nuxt}%
 
 Nuxt モジュールは Firebase を初期化し、VueFire を登録し、VueFire のコンポーザブルを自動インポートします。Nuxt を使わずに Vue を使う場合は、[Vue のセットアップガイド](/ja/guide/getting-started.md)に従ってください。
 

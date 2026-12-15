@@ -2,7 +2,7 @@
 description: Filtra, ordena y limita consultas de Firebase en Vue. Pasa una consulta reactiva a VueFire para actualizar los resultados cuando cambian los filtros.
 ---
 
-# Consultar datos de Firebase
+# Consultar datos de Firebase %{#Query-Firebase-data}%
 
 Usa el SDK modular de Firebase para filtrar, ordenar y limitar los resultados. Pasa la consulta resultante a VueFire para mantener el resultado sincronizado. Para una app de Nuxt, consulta [Datos en tiempo real en Nuxt](/es/nuxt/realtime-data.md).
 

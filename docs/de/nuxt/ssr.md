@@ -2,7 +2,7 @@
 description: Lade Firebase-Daten beim serverseitigen Rendering in Nuxt, vergib Schlüssel für Abfragen und hydriere Bindungen für angemeldete Benutzer.
 ---
 
-# Serverseitiges Rendering in Nuxt
+# Serverseitiges Rendering in Nuxt %{#Server-side-rendering-in-Nuxt}%
 
 Verwende serverseitiges Rendering (SSR), wenn die erste HTML-Antwort bereits Firebase-Daten enthalten soll. Nuxt VueFire registriert das VueFire-Plugin für jede Vue-App und überträgt die Anfangsdaten an den Browser. Du kannst dieselbe Komponente für das serverseitige Rendering und für Live-Updates verwenden.
 

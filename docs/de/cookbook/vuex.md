@@ -2,7 +2,7 @@
 description: Halte eine Firebase-Bindung in einer Vue-Komponente und übertrage Änderungen per Mutation in einen Vuex-Store.
 ---
 
-# VueFire mit Vuex nutzen
+# VueFire mit Vuex nutzen %{#Use-VueFire-with-Vuex}%
 
 Eine VueFire-Bindung kann in einer Komponente leben, während eine Vuex-Mutation das Ergebnis speichert. Dieser Ansatz funktioniert im Strict Mode von Vuex, weil der Listener sein eigenes Ref aktualisiert und sich der Store über eine Mutation ändert.
 

@@ -2,7 +2,7 @@
 description: 查找 VueFire 的实践示例，涵盖本地模拟器、加载状态、同时使用两种 Firebase 数据库以及与 Pinia 或 Vuex 共享数据。
 ---
 
-# 实践手册
+# 实践手册 %{#Cookbook}%
 
 ## Vue 实践示例 %{#Vue-recipes}%
 

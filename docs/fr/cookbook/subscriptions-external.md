@@ -2,7 +2,7 @@
 description: Passez une ref Vue existante comme cible d’une liaison VueFire et gérez la durée de vie de l’abonnement dans un store Pinia.
 ---
 
-# Lier des données Firebase à une ref existante
+# Lier des données Firebase à une ref existante %{#Bind-Firebase-data-to-an-existing-ref}%
 
 Pour réutiliser une ref Vue, passez-la comme `target` d’une liaison. VueFire met la ref à jour lorsque la source change. L’écouteur appartient à la portée dans laquelle vous le créez.
 

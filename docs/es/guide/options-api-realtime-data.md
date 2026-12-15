@@ -2,7 +2,7 @@
 description: Declara vinculaciones de Firebase en componentes de Vue con la Options API, o vincula y desvincula una fuente desde un método.
 ---
 
-# Datos en tiempo real con la Options API
+# Datos en tiempo real con la Options API %{#Options-API-Realtime-Data}%
 
 Con la Options API, declara una fuente fija en `firebase` o `firestore`, o vincúlala desde un método cuando la fuente cambie. Ambos enfoques mantienen sincronizados los datos del componente hasta que se desmonta. Usa el [SDK de Firebase para escribir cambios](./writing-data.md).
 

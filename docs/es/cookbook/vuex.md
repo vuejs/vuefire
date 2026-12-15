@@ -2,7 +2,7 @@
 description: Mantén una vinculación de Firebase en un componente de Vue y confirma los cambios en un store de Vuex mediante una mutación.
 ---
 
-# Usar VueFire con Vuex
+# Usar VueFire con Vuex %{#Use-VueFire-with-Vuex}%
 
 Una vinculación de VueFire puede vivir en un componente mientras una mutación de Vuex guarda el resultado. Este enfoque funciona con el modo estricto de Vuex, porque el listener actualiza su propio ref y el store cambia mediante una mutación.
 

@@ -2,7 +2,7 @@
 description: VueFireAuth を登録し、ユーザーのサインインとサインアウト、現在の Firebase ユーザーの読み取り、Vue Router のルートの保護を行います。
 ---
 
-# Firebase Authentication
+# Firebase Authentication %{#Firebase-Authentication}%
 
 サインイン中のユーザーを追跡するには `VueFireAuth()` を、セッションを変更するには Firebase Auth のメソッドを使います。Nuxt の場合は、[モジュールで Auth を有効にし](/ja/nuxt/auth.md)、リクエストを考慮したヘルパーを使ってください。
 

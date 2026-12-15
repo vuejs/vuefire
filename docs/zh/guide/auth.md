@@ -2,7 +2,7 @@
 description: 注册 VueFireAuth，实现用户登录与退出登录，读取当前 Firebase 用户并保护 Vue Router 路由。
 ---
 
-# Firebase 身份验证
+# Firebase 身份验证 %{#Firebase-Authentication}%
 
 使用 `VueFireAuth()` 跟踪已登录的用户，并使用 Firebase Auth 的方法来更改会话。对于 Nuxt，请[在模块中启用 Auth](/zh/nuxt/auth.md)，并使用能够感知请求的辅助函数。
 

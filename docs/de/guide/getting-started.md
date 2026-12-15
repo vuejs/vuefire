@@ -2,7 +2,7 @@
 description: Installiere VueFire in einer Vue-App, registriere Firebase und zeige eine live aktualisierte Todo-Liste aus Firestore oder der Realtime Database an.
 ---
 
-# Erste Schritte mit Vue
+# Erste Schritte mit Vue %{#Getting-Started-with-Vue}%
 
 Dieser Leitfaden verbindet eine Vue-App mit Firebase und zeigt eine Liste von Todos an. **Du nutzt Nuxt?** Folge stattdessen der [Einrichtungsanleitung für Nuxt](/de/nuxt/getting-started.md). Das Nuxt-Modul registriert VueFire für dich.
 

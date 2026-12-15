@@ -2,7 +2,7 @@
 description: 安装 nuxt-vuefire、配置 Firebase，并在 Nuxt 页面中使用 Firestore 或 Realtime Database 渲染实时的待办事项列表。
 ---
 
-# 在 Nuxt 中快速开始
+# 在 Nuxt 中快速开始 %{#Getting-Started-with-Nuxt}%
 
 Nuxt 模块会初始化 Firebase、注册 VueFire，并自动导入 VueFire 的组合式函数。如果你使用的是不带 Nuxt 的 Vue，请按照 [Vue 配置指南](/zh/guide/getting-started.md)操作。
 

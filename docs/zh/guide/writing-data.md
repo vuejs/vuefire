@@ -2,7 +2,7 @@
 description: 使用模块化的 Firebase SDK 添加、更新和删除数据，并在 VueFire 绑定中看到这些变化。
 ---
 
-# 写入 Firebase 数据
+# 写入 Firebase 数据 %{#Write-Firebase-data}%
 
 VueFire 会让一个只读 ref 与 Firebase 保持同步。修改数据请通过 Firebase SDK 进行。活跃的监听器会更新列表，包括来自其他客户端的变更。
 

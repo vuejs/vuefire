@@ -2,7 +2,7 @@
 description: Firestore のドキュメントやコレクション、Realtime Database のパスを Vue の ref にバインドし、ソースを切り替えたりリスナーを停止したりします。
 ---
 
-# リアルタイムデータ
+# リアルタイムデータ %{#Realtime-Data}%
 
 VueFire は Firebase のソースを Vue の ref にバインドします。コンポーネントのセットアップ中にコンポーザブルを呼び出し、その ref をテンプレートで使えば、リスナーの管理は VueFire に任せられます。[Nuxt では自動インポートを使えます](/ja/nuxt/realtime-data.md)。コンポーネントオプションについては [Options API](./options-api-realtime-data.md) を参照してください。
 

@@ -2,7 +2,7 @@
 description: Enregistrez VueFireAuth, connectez et déconnectez les utilisateurs, lisez l’utilisateur Firebase courant et protégez les routes de Vue Router.
 ---
 
-# Authentification Firebase
+# Authentification Firebase %{#Firebase-Authentication}%
 
 Utilisez `VueFireAuth()` pour suivre l’utilisateur connecté et les méthodes de Firebase Auth pour modifier la session. Avec Nuxt, [activez Auth dans le module](/fr/nuxt/auth.md) et utilisez les helpers qui tiennent compte de la requête.
 

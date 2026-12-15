@@ -2,7 +2,7 @@
 description: Utilisez Firestore pour une liste de tâches partagée et Realtime Database pour un message de statut dans la même application Vue.
 ---
 
-# Utiliser les deux bases de données Firebase dans Vue
+# Utiliser les deux bases de données Firebase dans Vue %{#Use-both-Firebase-databases-in-Vue}%
 
 Une application peut utiliser Firestore pour une liste de tâches partagée et Realtime Database pour un message de statut séparé. Les deux SDK utilisent la même application Firebase. Leurs données et leurs Security Rules sont indépendantes.
 

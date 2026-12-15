@@ -2,7 +2,7 @@
 description: 使用演示项目运行 Firestore 和 Realtime Database 模拟器，并连接一个使用 Vite 的 Vue 3 应用。
 ---
 
-# 在 Vue 中使用 Firebase 模拟器
+# 在 Vue 中使用 Firebase 模拟器 %{#Use-Firebase-emulators-with-Vue}%
 
 使用一个演示项目在本地运行 Firestore 和 Realtime Database。本示例使用 Vue 3 和 Vite。对于 Nuxt，请参考[自动发现模拟器](/zh/nuxt/emulators.md)。
 

@@ -2,7 +2,7 @@
 description: Liez des documents et collections Firestore ou des chemins Realtime Database à des refs Vue, changez de source et arrêtez les écouteurs.
 ---
 
-# Données en temps réel
+# Données en temps réel %{#Realtime-Data}%
 
 VueFire lie une source Firebase à une ref Vue. Appelez le composable pendant le setup du composant, utilisez la ref dans votre template et laissez VueFire gérer l’écouteur. [Avec Nuxt, vous pouvez utiliser les imports automatiques](/fr/nuxt/realtime-data.md). Pour les options de composant, consultez l’[Options API](./options-api-realtime-data.md).
 

@@ -2,7 +2,7 @@
 description: Trouvez des recettes VueFire pour les émulateurs locaux, les états de chargement, l’utilisation des deux bases de données Firebase et le partage de données avec Pinia ou Vuex.
 ---
 
-# Recettes
+# Recettes %{#Cookbook}%
 
 ## Recettes pour Vue %{#Vue-recipes}%
 

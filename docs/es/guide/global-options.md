@@ -2,7 +2,7 @@
 description: Define las opciones predeterminadas de las vinculaciones de Firestore y Realtime Database para la Composition API y la Options API de Vue.
 ---
 
-# Opciones globales de Firestore y Database
+# Opciones globales de Firestore y Database %{#Firestore-and-Database-global-Options}%
 
 Define los valores predeterminados antes de crear las vinculaciones. Afectan tanto a la Composition API como a la Options API. Cambia las opciones de una vinculación concreta cuando solo un componente necesite un comportamiento distinto. En apps con SSR, mantén los valores predeterminados compartidos independientes del usuario actual.
 

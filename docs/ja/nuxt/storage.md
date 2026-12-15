@@ -2,7 +2,7 @@
 description: Nuxt で Firebase Storage のバケットを設定し、ブラウザーからファイルをアップロードして、その進捗とダウンロード URL を表示します。
 ---
 
-# Nuxt での Cloud Storage
+# Nuxt での Cloud Storage %{#Cloud-Storage-in-Nuxt}%
 
 Firebase ウェブアプリのバケット名を `vuefire.config.storageBucket` にコピーします。バケット名は `gs://` を付けずに指定してください。モジュールは [Storage のコンポーザブル](./configuration.md#Auto-imports)を自動インポートします。
 

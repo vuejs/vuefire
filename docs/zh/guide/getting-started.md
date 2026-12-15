@@ -2,7 +2,7 @@
 description: 在 Vue 应用中安装 VueFire、注册 Firebase，并显示一个来自 Firestore 或 Realtime Database 的实时待办事项列表。
 ---
 
-# 在 Vue 中快速开始
+# 在 Vue 中快速开始 %{#Getting-Started-with-Vue}%
 
 本指南会把一个 Vue 应用连接到 Firebase，并显示一个待办事项列表。**使用 Nuxt？** 请改为按照 [Nuxt 配置指南](/zh/nuxt/getting-started.md)操作。Nuxt 模块会为你注册 VueFire。
 

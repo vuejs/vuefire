@@ -2,7 +2,7 @@
 description: Instala VueFire en una app de Vue, registra Firebase y muestra una lista de tareas en vivo desde Firestore o Realtime Database.
 ---
 
-# Primeros pasos con Vue
+# Primeros pasos con Vue %{#Getting-Started-with-Vue}%
 
 Esta guía conecta una app de Vue con Firebase y muestra una lista de tareas. **¿Usas Nuxt?** Sigue en su lugar la [guía de configuración de Nuxt](/es/nuxt/getting-started.md). El módulo de Nuxt registra VueFire por ti.
 

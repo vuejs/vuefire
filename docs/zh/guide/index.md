@@ -2,7 +2,7 @@
 description: 选择 Vue 或 Nuxt 的配置方式，了解 VueFire 如何让 Firebase 数据、已登录用户和文件上传保持响应式。
 ---
 
-# 简介
+# 简介 %{#Introduction}%
 
 VueFire 将 Firebase 与 Vue 的响应式系统连接起来。你可以从 [Vue 指南](./getting-started.md)或 [Nuxt 指南](/zh/nuxt/getting-started.md)开始，在应用中显示一个待办事项列表。
 

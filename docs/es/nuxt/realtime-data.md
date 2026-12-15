@@ -2,7 +2,7 @@
 description: Lee datos de Firestore y Realtime Database en páginas de Nuxt con los composables de VueFire importados automáticamente y fuentes reactivas.
 ---
 
-# Datos en tiempo real en Nuxt
+# Datos en tiempo real en Nuxt %{#Realtime-data-in-Nuxt}%
 
 Después de [configurar el módulo](./getting-started.md#Configuration), coloca una vinculación en el `<script setup>` de un componente. VueFire lee los datos iniciales, escucha los cambios en el navegador y deja de escuchar cuando el componente se desmonta.
 

@@ -2,7 +2,7 @@
 description: VueFire 3.2 から 3.3 にアップグレードし、既存のバインディングでリクエストの状態、名前付きの Firebase アプリ、権限エラーを確認します。
 ---
 
-# VueFire 3.3 へのアップグレード
+# VueFire 3.3 へのアップグレード %{#Upgrade-to-VueFire-3-3}%
 
 VueFire 3.2 を使っている Vue アプリでは、安定版をインストールし、以下の挙動を確認してください。Firebase JS SDK 13 に対応しました。すでに対応している Firebase のバージョンを使っている場合は、VueFire だけを個別にアップグレードできます。
 

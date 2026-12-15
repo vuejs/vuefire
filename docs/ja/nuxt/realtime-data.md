@@ -2,7 +2,7 @@
 description: 自動インポートされる VueFire のコンポーザブルとリアクティブなソースを使って、Nuxt のページで Firestore と Realtime Database のデータを読み取ります。
 ---
 
-# Nuxt でのリアルタイムデータ
+# Nuxt でのリアルタイムデータ %{#Realtime-data-in-Nuxt}%
 
 [モジュールを設定](./getting-started.md#Configuration)したら、コンポーネントの `<script setup>` にバインディングを置きます。VueFire は初期データを読み取り、ブラウザーで変更を監視し、コンポーネントのアンマウント時に監視を停止します。
 

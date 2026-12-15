@@ -2,7 +2,7 @@
 description: VueFire のコンポーザブルで Firebase の各サービスにアクセスし、Vue と Nuxt で Analytics などのブラウザー専用サービスを初期化します。
 ---
 
-# Firebase サービス
+# Firebase サービス %{#Firebase-Services}%
 
 VueFire プラグインで設定された Firebase インスタンスにアクセスするには、コンポーネントのセットアップでサービスのコンポーザブルを呼び出します。Auth を使う場合は、先に [Auth モジュールを有効に](./auth.md)してください。
 

@@ -2,7 +2,7 @@
 description: Ajoutez, modifiez et supprimez des données avec le SDK Firebase modulaire, et voyez les changements dans vos liaisons VueFire.
 ---
 
-# Écrire des données Firebase
+# Écrire des données Firebase %{#Write-Firebase-data}%
 
 VueFire garde une ref en lecture seule synchronisée avec Firebase. Effectuez les modifications avec le SDK Firebase. L’écouteur actif met la liste à jour, y compris avec les changements venant d’autres clients.
 

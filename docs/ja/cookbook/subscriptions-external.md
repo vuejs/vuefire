@@ -2,7 +2,7 @@
 description: 既存の Vue の ref を VueFire のバインディングのターゲットとして渡し、Pinia ストアで購読の有効期間を管理します。
 ---
 
-# 既存の ref に Firebase のデータをバインドする
+# 既存の ref に Firebase のデータをバインドする %{#Bind-Firebase-data-to-an-existing-ref}%
 
 Vue の ref を再利用するには、それをバインディングの `target` として渡します。ソースが変わると、VueFire がその ref を更新します。リスナーは、それを作成したスコープに属します。
 

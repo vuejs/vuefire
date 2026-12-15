@@ -2,7 +2,7 @@
 description: Choisissez une configuration Vue ou Nuxt et découvrez comment VueFire rend réactifs les données Firebase, l’utilisateur connecté et les téléversements de fichiers.
 ---
 
-# Introduction
+# Introduction %{#Introduction}%
 
 VueFire relie Firebase au système de réactivité de Vue. Commencez par le [guide Vue](./getting-started.md) ou le [guide Nuxt](/fr/nuxt/getting-started.md) pour afficher une liste de tâches dans votre application.
 

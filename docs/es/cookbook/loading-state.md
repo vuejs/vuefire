@@ -2,7 +2,7 @@
 description: Distingue una carga inicial de un resultado vacío de Firebase o de una lectura fallida con los refs pending y error de VueFire.
 ---
 
-# Estados de carga, vacío y error
+# Estados de carga, vacío y error %{#Loading-empty-and-error-states}%
 
 Una colección empieza con un array vacío. Revisa `pending` y `error` antes de decidir si muestras un estado vacío. Este ejemplo supone que ya has [registrado VueFire](/es/guide/getting-started.md#Setup) y creado una colección de Firestore llamada `todos`.
 

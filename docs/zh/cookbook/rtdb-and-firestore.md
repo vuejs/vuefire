@@ -2,7 +2,7 @@
 description: 在同一个 Vue 应用中，用 Firestore 存储共享的待办事项列表，用 Realtime Database 存储状态消息。
 ---
 
-# 在 Vue 中同时使用两种 Firebase 数据库
+# 在 Vue 中同时使用两种 Firebase 数据库 %{#Use-both-Firebase-databases-in-Vue}%
 
 一个应用可以用 Firestore 存储共享的待办事项列表，同时用 Realtime Database 存储一条独立的状态消息。两个 SDK 使用同一个 Firebase 应用，但它们的数据和安全规则彼此独立。
 

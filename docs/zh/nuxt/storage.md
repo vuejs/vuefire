@@ -2,7 +2,7 @@
 description: 为 Nuxt 配置 Firebase Storage 存储桶，从浏览器上传文件，并显示上传进度和下载 URL。
 ---
 
-# Nuxt 中的 Cloud Storage
+# Nuxt 中的 Cloud Storage %{#Cloud-Storage-in-Nuxt}%
 
 从你的 Firebase Web 应用中复制存储桶名称，填入 `vuefire.config.storageBucket`。存储桶名称不要带 `gs://`。该模块会自动导入 [Storage 组合式函数](./configuration.md#Auto-imports)。
 

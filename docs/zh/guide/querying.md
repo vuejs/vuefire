@@ -2,7 +2,7 @@
 description: 在 Vue 中对 Firebase 查询进行筛选、排序和数量限制。把响应式查询传给 VueFire，筛选条件变化时结果会随之更新。
 ---
 
-# 查询 Firebase 数据
+# 查询 Firebase 数据 %{#Query-Firebase-data}%
 
 使用模块化的 Firebase SDK 对结果进行筛选、排序和数量限制。把得到的查询传给 VueFire，即可让结果保持同步。如果是 Nuxt 应用，请参阅 [Nuxt 中的实时数据](/zh/nuxt/realtime-data.md)。
 

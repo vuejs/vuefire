@@ -2,7 +2,7 @@
 description: nuxt.config.ts で Nuxt VueFire モジュールを設定し、アプリで有効にする Firebase の機能を選びます。
 ---
 
-# モジュールの設定
+# モジュールの設定 %{#Module-configuration}%
 
 `nuxt-vuefire` は `nuxt.config.ts` で 1 回だけ登録します。Firebase ウェブアプリの設定を `vuefire.config` に置き、使いたい機能をその横に並べます。プロジェクトを新しく始める場合は、[先にパッケージをインストール](./getting-started.md#Installation)してください。
 

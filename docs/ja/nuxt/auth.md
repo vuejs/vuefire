@@ -2,7 +2,7 @@
 description: Nuxt で Firebase Authentication を有効にし、セッション Cookie を使ってサーバーレンダリング中にサインイン中のユーザーを識別します。
 ---
 
-# Nuxt での認証
+# Nuxt での認証 %{#Authentication-in-Nuxt}%
 
 サインインを追跡するには `auth: true` を使います。Nuxt ではサーバーサイドレンダリングがデフォルトで有効になっており、Auth を有効にすると、サーバーにも [Admin SDK の認証情報](./getting-started.md#Configuring-the-Admin-SDK)または[実行中のエミュレーター](./emulators.md)が必要になります。どちらもない場合、Nuxt VueFire 1.2.0 はサーバー上でページをレンダリングできません。ブラウザーでのサインインだけを使う場合は、`ssr: false` を設定してください。非公開のページへの直接のリクエストでもユーザーを識別する必要がある場合は、[セッション Cookie を有効に](#Session-Cookie)してください。Firebase のウェブ設定は[はじめに](./getting-started.md#Configuration)のものをそのまま使います。
 

@@ -2,7 +2,7 @@
 description: Wähle statisches Hosting oder einen Server für deine Nuxt-App und konfiguriere den Firebase-Zugriff für die Deployment-Umgebung.
 ---
 
-# Eine Nuxt-App deployen
+# Eine Nuxt-App deployen %{#Deploy-a-Nuxt-app}%
 
 Wähle das Deployment danach, wann jede Seite Firebase-Daten braucht. Statisches Hosting eignet sich für öffentliche Seiten und für Firebase-Zugriffe im Browser. Personalisiertes serverseitiges Rendering und `/api/__session` erfordern einen laufenden Nuxt-Server.
 

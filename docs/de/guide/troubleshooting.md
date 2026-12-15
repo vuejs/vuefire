@@ -2,7 +2,7 @@
 description: Finde mit einem kleinen lokalen Beispiel die Ursache für leere Ergebnisse, verweigerte Lesezugriffe, Anmeldeprobleme und Hydration-Fehler in VueFire.
 ---
 
-# Fehlerbehebung in VueFire
+# Fehlerbehebung in VueFire %{#Troubleshoot-VueFire}%
 
 Beginne mit einer kleinen Komponente und einem bekannten Datensatz. Reproduziere das Problem mit den [lokalen Emulatoren](/de/cookbook/prototyping.md) oder einem Testprojekt, bevor du Regeln oder Zugangsdaten änderst.
 

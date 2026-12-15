@@ -2,7 +2,7 @@
 description: Choisissez entre un hébergement statique et un serveur pour votre application Nuxt, et configurez l’accès à Firebase pour l’environnement de déploiement.
 ---
 
-# Déployer une application Nuxt
+# Déployer une application Nuxt %{#Deploy-a-Nuxt-app}%
 
 Choisissez un mode de déploiement selon le moment où chaque page a besoin des données Firebase. L’hébergement statique convient aux pages publiques et à l’accès à Firebase depuis le navigateur. Le rendu côté serveur personnalisé et `/api/__session` nécessitent un serveur Nuxt en cours d’exécution.
 

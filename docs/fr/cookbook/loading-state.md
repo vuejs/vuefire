@@ -2,7 +2,7 @@
 description: Distinguez un chargement initial d’un résultat Firebase vide ou d’une lecture échouée grâce aux refs pending et error de VueFire.
 ---
 
-# États de chargement, vide et d’erreur
+# États de chargement, vide et d’erreur %{#Loading-empty-and-error-states}%
 
 Une collection commence par un tableau vide. Vérifiez `pending` et `error` avant de décider d’afficher un état vide. Cet exemple suppose que vous avez [enregistré VueFire](/fr/guide/getting-started.md#Setup) et créé une collection Firestore nommée `todos`.
 

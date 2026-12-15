@@ -2,7 +2,7 @@
 description: Elige una configuración con Vue o Nuxt y descubre cómo VueFire mantiene reactivos los datos de Firebase, los usuarios autenticados y las subidas de archivos.
 ---
 
-# Introducción
+# Introducción %{#Introduction}%
 
 VueFire conecta Firebase con el sistema de reactividad de Vue. Empieza con la [guía de Vue](./getting-started.md) o la [guía de Nuxt](/es/nuxt/getting-started.md) para mostrar una lista de tareas en tu app.
 

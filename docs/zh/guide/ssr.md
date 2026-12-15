@@ -2,7 +2,7 @@
 description: 在 Vue 中于服务端渲染 Firebase 数据，等待未完成的绑定，并用初始状态激活客户端。
 ---
 
-# 服务端渲染 (SSR)
+# 服务端渲染 (SSR) %{#Server-Side-Rendering-SSR-}%
 
 ::: tip 提示
 使用 Nuxt？[Nuxt SSR 指南](/zh/nuxt/ssr.md)介绍了自动激活、查询键和需要登录的页面。下面的手动集成方式适用于其他 Vue 配置。

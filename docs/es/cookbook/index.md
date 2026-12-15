@@ -2,7 +2,7 @@
 description: Encuentra recetas de VueFire para emuladores locales, estados de carga, el uso de ambas bases de datos de Firebase y el uso compartido de datos con Pinia o Vuex.
 ---
 
-# Recetas
+# Recetas %{#Cookbook}%
 
 ## Recetas para Vue %{#Vue-recipes}%
 

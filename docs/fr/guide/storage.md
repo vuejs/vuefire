@@ -2,7 +2,7 @@
 description: Téléversez des fichiers vers Firebase Cloud Storage depuis Vue, suivez la progression et affichez les URL de téléchargement et les métadonnées des fichiers.
 ---
 
-# Firebase Storage
+# Firebase Storage %{#Firebase-Storage}%
 
 Utilisez VueFire pour afficher des fichiers, suivre les téléversements et lire les métadonnées. Avec Nuxt, suivez [Cloud Storage dans Nuxt](/fr/nuxt/storage.md).
 

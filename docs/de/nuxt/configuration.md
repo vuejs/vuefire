@@ -2,7 +2,7 @@
 description: Konfiguriere das Nuxt-VueFire-Modul in nuxt.config.ts und wähle aus, welche Firebase-Funktionen du in deiner App aktivierst.
 ---
 
-# Modulkonfiguration
+# Modulkonfiguration %{#Module-configuration}%
 
 Registriere `nuxt-vuefire` einmal in `nuxt.config.ts`. Lege die Einstellungen deiner Firebase-Web-App unter `vuefire.config` ab und die gewünschten Funktionen daneben. Wenn du ein neues Projekt beginnst, [installiere zuerst die Pakete](./getting-started.md#Installation).
 

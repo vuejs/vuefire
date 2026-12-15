@@ -2,7 +2,7 @@
 description: Passez de VueFire 3.2 à 3.3 et vérifiez l’état des requêtes, les applications Firebase nommées et les erreurs d’autorisation dans vos liaisons.
 ---
 
-# Passer à VueFire 3.3
+# Passer à VueFire 3.3 %{#Upgrade-to-VueFire-3-3}%
 
 Pour une application Vue sous VueFire 3.2, installez la version stable et vérifiez les comportements décrits ci-dessous. Le SDK JS 13 de Firebase est désormais pris en charge. Si vous utilisez déjà une version de Firebase prise en charge, vous pouvez mettre à jour VueFire séparément.
 

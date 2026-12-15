@@ -2,7 +2,7 @@
 description: Déclarez des liaisons Firebase dans les composants Vue avec l’Options API, ou liez et déliez une source depuis une méthode.
 ---
 
-# Données en temps réel avec l’Options API
+# Données en temps réel avec l’Options API %{#Options-API-Realtime-Data}%
 
 Avec l’Options API, déclarez une source fixe dans `firebase` ou `firestore`, ou liez-la depuis une méthode lorsque la source change. Les deux approches gardent les données du composant synchronisées jusqu’à son démontage. Utilisez le [SDK Firebase pour écrire les modifications](./writing-data.md).
 

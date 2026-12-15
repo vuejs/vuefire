@@ -2,7 +2,7 @@
 description: 在 Vue 中将文件上传到 Firebase Cloud Storage，跟踪上传进度，并显示下载 URL 和文件元数据。
 ---
 
-# Firebase 存储
+# Firebase 存储 %{#Firebase-Storage}%
 
 使用 VueFire 显示文件、监控上传并读取元数据。在 Nuxt 中，请参阅 [Nuxt 中的 Cloud Storage](/zh/nuxt/storage.md)。
 

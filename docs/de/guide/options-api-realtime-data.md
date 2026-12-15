@@ -2,7 +2,7 @@
 description: Deklariere Firebase-Bindungen in Vue-Komponenten mit der Options API oder binde und löse eine Quelle aus einer Methode heraus.
 ---
 
-# Echtzeitdaten mit der Options API
+# Echtzeitdaten mit der Options API %{#Options-API-Realtime-Data}%
 
 Mit der Options API deklarierst du eine feste Quelle in `firebase` oder `firestore` oder bindest sie aus einer Methode heraus, wenn sich die Quelle ändert. Beide Ansätze halten die Daten der Komponente bis zum Aushängen synchron. Verwende das [Firebase SDK, um Änderungen zu schreiben](./writing-data.md).
 

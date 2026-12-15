@@ -2,7 +2,7 @@
 description: 在 Vue 组件中使用选项式 API 声明 Firebase 绑定，或者在方法中绑定和解绑数据源。
 ---
 
-# 选项式 API 实时数据
+# 选项式 API 实时数据 %{#Options-API-Realtime-Data}%
 
 使用选项式 API 时，可以在 `firebase` 或 `firestore` 中声明一个固定的数据源；当数据源会变化时，也可以在方法中进行绑定。这两种方式都会让组件的数据保持同步，直到组件卸载。写入变更请使用 [Firebase SDK](./writing-data.md)。
 

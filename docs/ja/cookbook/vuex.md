@@ -2,7 +2,7 @@
 description: Firebase のバインディングを Vue コンポーネントに置いたまま、ミューテーションで変更を Vuex ストアにコミットします。
 ---
 
-# Vuex で VueFire を使う
+# Vuex で VueFire を使う %{#Use-VueFire-with-Vuex}%
 
 VueFire のバインディングはコンポーネントに置き、その結果は Vuex のミューテーションでストアに保存できます。リスナーは自身の ref を更新し、ストアはミューテーションを通じて変更されるため、この方法は Vuex の strict モードでも動作します。
 

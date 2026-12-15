@@ -2,7 +2,7 @@
 description: Wähle ein Setup für Vue oder Nuxt und erfahre, wie VueFire Firebase-Daten, angemeldete Benutzer und Datei-Uploads reaktiv hält.
 ---
 
-# Einführung
+# Einführung %{#Introduction}%
 
 VueFire verbindet Firebase mit dem Reaktivitätssystem von Vue. Starte mit dem [Vue-Leitfaden](./getting-started.md) oder dem [Nuxt-Leitfaden](/de/nuxt/getting-started.md), um eine Liste von Todos in deiner App anzuzeigen.
 

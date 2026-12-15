@@ -2,7 +2,7 @@
 description: Filtrez, triez et limitez les requêtes Firebase dans Vue. Passez une requête réactive à VueFire pour mettre à jour les résultats quand les filtres changent.
 ---
 
-# Interroger les données Firebase
+# Interroger les données Firebase %{#Query-Firebase-data}%
 
 Utilisez le SDK Firebase modulaire pour filtrer, trier et limiter les résultats. Passez la requête obtenue à VueFire pour garder le résultat synchronisé. Pour une application Nuxt, consultez [Données en temps réel dans Nuxt](/fr/nuxt/realtime-data.md).
 

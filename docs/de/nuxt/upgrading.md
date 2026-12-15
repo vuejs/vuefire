@@ -2,7 +2,7 @@
 description: Aktualisiere auf nuxt-vuefire 1.2 mit VueFire 3.3 und prüfe Node.js-Anforderungen, Modulkonfiguration und serverseitiges Rendering.
 ---
 
-# Upgrade auf Nuxt VueFire 1.2
+# Upgrade auf Nuxt VueFire 1.2 %{#Upgrade-to-Nuxt-VueFire-1-2}%
 
 Prüfe beim Upgrade von `nuxt-vuefire@1.2.0` deine Nuxt-Version. Diese Version gab Nuxt 3.1 als Mindestversion an. Neuere Releases setzen **Nuxt 3.6.2 oder neuer** voraus und unterstützen auch Nuxt 4.
 

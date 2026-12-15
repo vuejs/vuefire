@@ -2,7 +2,7 @@
 description: Rendere Firebase-Daten in Vue auf dem Server, warte auf ausstehende Bindungen und hydriere den Client mit dem Anfangszustand.
 ---
 
-# Serverseitiges Rendering (SSR)
+# Serverseitiges Rendering (SSR) %{#Server-Side-Rendering-SSR-}%
 
 ::: tip Tipp
 Du nutzt Nuxt? Der [SSR-Leitfaden für Nuxt](/de/nuxt/ssr.md) behandelt automatische Hydration, Schlüssel für Abfragen und Seiten für angemeldete Benutzer. Die manuelle Integration unten ist für andere Vue-Setups gedacht.

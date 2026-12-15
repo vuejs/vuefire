@@ -2,7 +2,7 @@
 description: Vue アプリに VueFire をインストールして Firebase を登録し、Firestore または Realtime Database の todo リストをリアルタイムに表示します。
 ---
 
-# Vue ではじめる
+# Vue ではじめる %{#Getting-Started-with-Vue}%
 
 このガイドでは、Vue アプリを Firebase に接続して todo のリストを表示します。**Nuxt を使っていますか？** その場合は [Nuxt のセットアップガイド](/ja/nuxt/getting-started.md)に従ってください。Nuxt モジュールが VueFire を登録してくれます。
 

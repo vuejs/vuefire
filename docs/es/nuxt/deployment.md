@@ -2,7 +2,7 @@
 description: Elige entre hosting estático o un servidor para tu app de Nuxt y configura el acceso a Firebase en el entorno de despliegue.
 ---
 
-# Desplegar una app de Nuxt
+# Desplegar una app de Nuxt %{#Deploy-a-Nuxt-app}%
 
 Elige un tipo de despliegue según el momento en que cada página necesite los datos de Firebase. El hosting estático sirve para páginas públicas y para acceder a Firebase desde el navegador. El renderizado personalizado en el servidor y `/api/__session` requieren un servidor de Nuxt en ejecución.
 

@@ -2,7 +2,7 @@
 description: 借助一个小型本地示例，排查 VueFire 中的空结果、读取被拒绝、登录问题以及激活问题。
 ---
 
-# VueFire 故障排查
+# VueFire 故障排查 %{#Troubleshoot-VueFire}%
 
 先从一个小组件和一条已知的记录开始。在修改规则或凭据之前，请先使用[本地模拟器](/zh/cookbook/prototyping.md)或测试项目复现问题。
 

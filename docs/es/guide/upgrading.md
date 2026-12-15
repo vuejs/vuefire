@@ -2,7 +2,7 @@
 description: Actualiza de VueFire 3.2 a 3.3 y revisa el estado de las solicitudes, las apps de Firebase con nombre y los errores de permisos en tus vinculaciones.
 ---
 
-# Actualizar a VueFire 3.3
+# Actualizar a VueFire 3.3 %{#Upgrade-to-VueFire-3-3}%
 
 Si tienes una app de Vue con VueFire 3.2, instala la versión estable y revisa el comportamiento que se describe a continuación. Ahora se admite el SDK de Firebase para JS 13. Si ya usas una versión compatible de Firebase, puedes actualizar VueFire por separado.
 

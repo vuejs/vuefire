@@ -2,7 +2,7 @@
 description: Übergib ein bestehendes Vue-Ref als Ziel einer VueFire-Bindung und steuere die Lebensdauer des Abonnements in einem Pinia-Store.
 ---
 
-# Firebase-Daten an ein bestehendes Ref binden
+# Firebase-Daten an ein bestehendes Ref binden %{#Bind-Firebase-data-to-an-existing-ref}%
 
 Um ein Vue-Ref wiederzuverwenden, übergibst du es als `target` einer Bindung. VueFire aktualisiert das Ref, wenn sich die Quelle ändert. Der Listener gehört zu dem Scope, in dem du ihn erstellst.
 

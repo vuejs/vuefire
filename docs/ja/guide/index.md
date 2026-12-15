@@ -2,7 +2,7 @@
 description: Vue と Nuxt のどちらで使うかを選び、VueFire が Firebase のデータ、サインイン中のユーザー、ファイルのアップロードをリアクティブに保つ仕組みを学びます。
 ---
 
-# はじめに
+# はじめに %{#Introduction}%
 
 VueFire は Firebase を Vue のリアクティビティシステムにつなぎます。アプリで todo のリストを表示するには、[Vue ガイド](./getting-started.md)または [Nuxt ガイド](/ja/nuxt/getting-started.md)から始めてください。
 

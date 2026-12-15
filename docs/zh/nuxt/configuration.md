@@ -2,7 +2,7 @@
 description: 在 nuxt.config.ts 中配置 Nuxt VueFire 模块，并选择要为应用启用哪些 Firebase 功能。
 ---
 
-# 模块配置
+# 模块配置 %{#Module-configuration}%
 
 在 `nuxt.config.ts` 中注册一次 `nuxt-vuefire` 即可。把 Firebase Web 应用的设置放在 `vuefire.config` 下，并把你需要的功能放在它旁边。如果你正在新建项目，请[先安装相关的包](./getting-started.md#Installation)。
 

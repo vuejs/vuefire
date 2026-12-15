@@ -2,7 +2,7 @@
 description: Aktiviere Firebase Authentication in Nuxt und erkenne angemeldete Benutzer beim serverseitigen Rendering über Session-Cookies.
 ---
 
-# Authentifizierung in Nuxt
+# Authentifizierung in Nuxt %{#Authentication-in-Nuxt}%
 
 Mit `auth: true` verfolgst du die Anmeldung. Serverseitiges Rendering ist in Nuxt standardmäßig aktiv, und mit aktiviertem Auth braucht der Server außerdem [Zugangsdaten für das Admin SDK](./getting-started.md#Configuring-the-Admin-SDK) oder [laufende Emulatoren](./emulators.md). Ohne eines von beidem kann Nuxt VueFire 1.2.0 keine Seiten auf dem Server rendern. Für eine Anmeldung nur im Browser setzt du `ssr: false`. Wenn auch ein direkter Request auf eine private Seite den Benutzer erkennen muss, [aktiviere Session-Cookies](#Session-Cookie). Behalte die Firebase-Webkonfiguration aus [Erste Schritte](./getting-started.md#Configuration).
 

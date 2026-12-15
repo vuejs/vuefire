@@ -2,7 +2,7 @@
 description: 升级到搭配 VueFire 3.3 的 nuxt-vuefire 1.2，并检查 Node.js 版本要求、模块配置和服务端渲染。
 ---
 
-# 升级到 Nuxt VueFire 1.2
+# 升级到 Nuxt VueFire 1.2 %{#Upgrade-to-Nuxt-VueFire-1-2}%
 
 从 `nuxt-vuefire@1.2.0` 升级时，请检查你的 Nuxt 版本。该版本声明的最低要求是 Nuxt 3.1。后续版本需要 **Nuxt 3.6.2 或更高版本**，包括 Nuxt 4。
 

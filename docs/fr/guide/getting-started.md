@@ -2,7 +2,7 @@
 description: Installez VueFire dans une application Vue, enregistrez Firebase et affichez une liste de tâches en direct depuis Firestore ou Realtime Database.
 ---
 
-# Premiers pas avec Vue
+# Premiers pas avec Vue %{#Getting-Started-with-Vue}%
 
 Ce guide connecte une application Vue à Firebase et affiche une liste de tâches. **Vous utilisez Nuxt ?** Suivez plutôt le [guide d’installation pour Nuxt](/fr/nuxt/getting-started.md). Le module Nuxt enregistre VueFire pour vous.
 

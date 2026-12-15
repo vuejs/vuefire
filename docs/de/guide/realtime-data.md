@@ -2,7 +2,7 @@
 description: Binde Firestore-Dokumente und -Collections oder Pfade der Realtime Database an Vue-Refs, wechsle Quellen und beende Listener.
 ---
 
-# Echtzeitdaten
+# Echtzeitdaten %{#Realtime-Data}%
 
 VueFire bindet eine Firebase-Quelle an ein Vue-Ref. Rufe das Composable während des Setups der Komponente auf, verwende das Ref in deinem Template und überlass VueFire die Verwaltung des Listeners. [Mit Nuxt kannst du Auto-Imports nutzen](/de/nuxt/realtime-data.md). Für Komponentenoptionen sieh dir die [Options API](./options-api-realtime-data.md) an.
 

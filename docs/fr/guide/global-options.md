@@ -2,7 +2,7 @@
 description: Définissez les options de liaison par défaut de Firestore et Realtime Database pour la Composition API et l’Options API de Vue.
 ---
 
-# Options globales de Firestore et Database
+# Options globales de Firestore et Database %{#Firestore-and-Database-global-Options}%
 
 Définissez les valeurs par défaut avant de créer des liaisons. Elles s’appliquent à la Composition API comme à l’Options API. Modifiez plutôt les options d’une liaison individuelle lorsqu’un seul composant a besoin d’un comportement différent. Dans les applications SSR, gardez des valeurs par défaut partagées indépendantes de l’utilisateur courant.
 

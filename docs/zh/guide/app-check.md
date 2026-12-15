@@ -2,7 +2,7 @@
 description: 使用 VueFire 为 Vue 应用配置 Firebase App Check，并在本地开发期间测试经过验证的请求。
 ---
 
-# Firebase App Check
+# Firebase App Check %{#Firebase-App-Check}%
 
 [App Check](https://firebase.google.com/docs/app-check) 帮助 Firebase 验证请求是否来自你的应用。请使用身份验证来识别用户，并使用安全规则对他们的操作进行授权。在 Nuxt 中，请[配置模块](/zh/nuxt/app-check.md)。
 

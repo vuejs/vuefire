@@ -2,7 +2,7 @@
 description: 通过 VueFire 组合式函数访问 Firebase 服务，并在 Vue 和 Nuxt 中初始化 Analytics 等仅限浏览器的服务。
 ---
 
-# Firebase 服务
+# Firebase 服务 %{#Firebase-Services}%
 
 在组件 setup 中调用某个服务的组合式函数，即可访问由 VueFire 插件配置好的 Firebase 实例。对于 Auth，请先[启用 Auth 模块](./auth.md)。
 
