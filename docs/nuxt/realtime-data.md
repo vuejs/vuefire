@@ -37,13 +37,13 @@ Change `done` to `true` in the console. The item disappears from the list. Give 
 
 ## Add a todo
 
-Place this form next to the list. Write through the Firebase SDK and let the binding update the list. Pushing a second copy into the array would duplicate the work of the listener.
+Save this form in a separate `AddTodo.vue` component and render it next to the list. Write through the Firebase SDK and let the binding update the list. Pushing a second copy into the array would duplicate the work of the listener.
 
 ```vue
 <script setup>
 import { addDoc, collection } from 'firebase/firestore'
 
-const todos = collection(useFirestore(), 'todos')
+const todosRef = collection(useFirestore(), 'todos')
 const text = ref('')
 const saving = ref(false)
 const message = ref('')
@@ -54,7 +54,7 @@ async function addTodo() {
   saving.value = true
   message.value = ''
   try {
-    await addDoc(todos, { text: value, done: false })
+    await addDoc(todosRef, { text: value, done: false })
     text.value = ''
   } catch {
     message.value = 'Could not save this todo. Check your write permissions.'
