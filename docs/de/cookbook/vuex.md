@@ -27,6 +27,8 @@ Installiere den Store mit `app.use(store)`, bevor du deine [Vue-App](/de/guide/g
 
 ## Die benötigten Felder in den Store kopieren %{#Copy-the-fields-your-store-needs}%
 
+Binde `store.state.todos` in genau einer Komponente. Andere Komponenten lesen aus dem Store. Beim Entfernen dieser einen Komponente wird die Liste für alle geleert.
+
 ```vue
 <script setup>
 import { onBeforeUnmount, watchEffect } from 'vue'

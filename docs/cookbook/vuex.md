@@ -27,6 +27,8 @@ Install the store with `app.use(store)` before mounting your [Vue app](/guide/ge
 
 ## Copy the fields your store needs
 
+Mount exactly one binding component for `store.state.todos`. Other components should read from the store. Unmounting the owner clears the list for everyone.
+
 ```vue
 <script setup>
 import { onBeforeUnmount, watchEffect } from 'vue'

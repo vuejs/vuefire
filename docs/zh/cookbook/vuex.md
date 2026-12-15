@@ -27,6 +27,8 @@ export const store = createStore({
 
 ## 复制 store 需要的字段 %{#Copy-the-fields-your-store-needs}%
 
+只能挂载一个负责绑定 `store.state.todos` 的组件，其他组件应从 store 读取数据。卸载负责绑定的组件会清空所有组件共享的列表。
+
 ```vue
 <script setup>
 import { onBeforeUnmount, watchEffect } from 'vue'

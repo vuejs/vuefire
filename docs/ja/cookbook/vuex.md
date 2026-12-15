@@ -27,6 +27,8 @@ export const store = createStore({
 
 ## ストアに必要なフィールドをコピーする %{#Copy-the-fields-your-store-needs}%
 
+`store.state.todos` をバインドするコンポーネントは 1 つだけマウントします。他のコンポーネントはストアから読み取ります。担当するコンポーネントをアンマウントすると、共有リストが空になります。
+
 ```vue
 <script setup>
 import { onBeforeUnmount, watchEffect } from 'vue'

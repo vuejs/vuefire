@@ -27,6 +27,8 @@ Instala el store con `app.use(store)` antes de montar tu [app de Vue](/es/guide/
 
 ## Copiar los campos que necesita tu store %{#Copy-the-fields-your-store-needs}%
 
+Monta un único componente de enlace para `store.state.todos`. Los demás componentes leen los datos del store. Al desmontar el componente responsable, se vacía la lista para todos.
+
 ```vue
 <script setup>
 import { onBeforeUnmount, watchEffect } from 'vue'
