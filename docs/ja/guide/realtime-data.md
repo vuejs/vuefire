@@ -1,0 +1,315 @@
+---
+description: Firestore のドキュメントやコレクション、Realtime Database のパスを Vue の ref にバインドし、ソースを切り替えたりリスナーを停止したりします。
+---
+
+# リアルタイムデータ
+
+VueFire は Firebase のソースを Vue の ref にバインドします。コンポーネントのセットアップ中にコンポーザブルを呼び出し、その ref をテンプレートで使えば、リスナーの管理は VueFire に任せられます。[Nuxt では自動インポートを使えます](/ja/nuxt/realtime-data.md)。コンポーネントオプションについては [Options API](./options-api-realtime-data.md) を参照してください。
+
+| ソース | リスト | 単一のレコード |
+| --- | --- | --- |
+| Firestore | `useCollection()` | `useDocument()` |
+| Realtime Database | `useDatabaseList()` | `useDatabaseObject()` |
+
+## 宣言的なリアルタイムデータ %{#Declarative-realtime-data}%
+
+まずは [Vue のセットアップ](./getting-started.md)から始めてください。これらの例では同じ `todos` リストを使います。コードの上にあるアイコンでデータベースを切り替えられます。以降のコード片では、対応する `db` と SDK のインポートがスコープ内にあることを前提としています。
+
+<FirebaseExample>
+
+```vue
+<script setup>
+import { ref as dbRef } from 'firebase/database'
+import { useDatabase, useDatabaseList, useDatabaseObject } from 'vuefire'
+
+const db = useDatabase()
+const todos = useDatabaseList(dbRef(db, 'todos'))
+const first = useDatabaseObject(dbRef(db, 'todos/first'))
+</script>
+
+<template>
+  <p>{{ todos.length }} todos</p>
+  <p v-if="first">{{ first.text }}</p>
+</template>
+```
+
+```vue
+<script setup>
+import { collection, doc } from 'firebase/firestore'
+import { useCollection, useDocument, useFirestore } from 'vuefire'
+
+const db = useFirestore()
+const todos = useCollection(collection(db, 'todos'))
+const first = useDocument(doc(db, 'todos', 'first'))
+</script>
+
+<template>
+  <p>{{ todos.length }} todos</p>
+  <p v-if="first">{{ first.text }}</p>
+</template>
+```
+
+</FirebaseExample>
+
+ここでの `first` はリテラルのキーまたはドキュメント ID であり、リストの順序とは関係ありません。返されたデータは読み取り専用として扱ってください。データの並べ替えや絞り込みには[クエリ](./querying.md)を、変更の保存には [Firebase の書き込み](./writing-data.md)を使います。
+
+### 購読の切り替え %{#Switch-subscriptions}%
+
+ソースが変わる可能性がある場合は、ゲッター、computed ref、または `shallowRef` を渡します。ソースがまだない間は `null` を返してください。たとえば、[Authentication を有効にして](./auth.md)、サインイン中のユーザーの連絡先を監視できます。
+
+<FirebaseExample>
+
+```js
+import { useCurrentUser } from 'vuefire'
+
+const user = useCurrentUser()
+const contacts = useDatabaseList(
+  () =>
+    user.value ? dbRef(db, 'users/' + user.value.uid + '/contacts') : null,
+  // ソースが変わったら、前のユーザーの連絡先をクリアする
+  { reset: true }
+)
+```
+
+```js
+import { useCurrentUser } from 'vuefire'
+
+const user = useCurrentUser()
+const contacts = useCollection(
+  () =>
+    user.value ? collection(db, 'users', user.value.uid, 'contacts') : null,
+  // ソースが変わったら、前のユーザーの連絡先をクリアする
+  { reset: true }
+)
+```
+
+</FirebaseExample>
+
+ユーザーが変わると、VueFire は前のリスナーを停止します。デフォルトでは、ソースが `null` になった場合でも、新しいソースが読み込まれるまでデータは最後の値を保持します。`reset: true` オプションを指定するとデータがすぐにクリアされるため、サインアウト後に前のユーザーのデータが画面に残りません。元のレコードは Firebase セキュリティルールで保護してください。
+
+### 購読の状態 %{#Subscription-state}%
+
+バインディングを分割代入すると、初回の読み込み状態、エラー、現在の読み取りの Promise にアクセスできます。
+
+```js
+const { data: todos, pending, error, promise } = useCollection(
+  collection(db, 'todos')
+)
+```
+
+空のリストを表示する前に、テンプレートで `pending` と `error` を使ってください。JavaScript では、`promise.value` を await すると現在の結果を取得できます。これらの追加プロパティは列挙不可なので、名前を指定して分割代入してください。`{ ...todos }` のようなスプレッドでは含まれません。
+
+### データを一度だけ取得する %{#Fetching-data-once}%
+
+データを _一度だけ_ 取得するには、[`once`](/api/vuefire/interfaces/UseDocumentOptions.html#once) オプションを渡します。ドキュメントやコレクションの取得が完了すると、購読は自動的に破棄されます。
+
+<FirebaseExample>
+
+```ts{5,8}
+import { useDatabaseList, useDatabaseObject } from 'vuefire'
+import { ref as dbRef } from 'firebase/database'
+
+const todos = useDatabaseList(dbRef(db, 'todos'), {
+  once: true,
+})
+const someTodo = useDatabaseObject(dbRef(db, 'todos/someId'), {
+  once: true,
+})
+```
+
+```ts{5,8}
+import { useCollection, useDocument } from 'vuefire'
+import { collection, doc } from 'firebase/firestore'
+
+const todos = useCollection(collection(db, 'todos'), {
+  once: true,
+})
+const someTodo = useDocument(doc(collection(db, 'todos'), 'someId'), {
+  once: true,
+})
+```
+
+</FirebaseExample>
+
+## VueFire による追加機能 %{#VueFire-additions}%
+
+VueFire は、扱いやすくするためにデータのスナップショットにいくつかのプロパティを追加します。
+
+### ドキュメントの `id` %{#Document-s-id}%
+
+VueFire は、ドキュメント ID またはデータベースのキーを、列挙不可の `id` プロパティとして公開します。オブジェクトをスプレッドすると、このプロパティは含まれません。
+
+<FirebaseExample>
+
+```js
+this.user.id // -KguCoSMemQZw3JD6EPh
+// id は列挙不可
+Object.keys(this.user).includes('id') // false
+
+// 元は `key` 属性から来ている
+dbRef(db, 'users/-KguCoSMemQZw3JD6EPh').key // '-KguCoSMemQZw3JD6EPh'
+// 詳しくは https://firebase.google.com/docs/reference/js/database.datasnapshot.md#datasnapshotkey を参照
+```
+
+```js
+this.user.id // jORwjIykFn1NmkdzTkhU
+// id は列挙不可
+Object.keys(this.user).includes('id') // false
+
+// 元は `id` 属性から来ている
+doc(collection(db, 'users'), 'jORwjIykFn1NmkdzTkhU').id // 'jORwjIykFn1NmkdzTkhU'
+// 詳しくは https://firebase.google.com/docs/reference/js/firestore_.documentreference.md#documentreferenceid を参照
+```
+
+</FirebaseExample>
+
+この挙動は [`serialize`/`converter` オプション](./global-options.md#Custom-serialize-converter)でカスタマイズできます。どちらの場合も、**VueFire が正しく動作するには `id` プロパティを残しておく必要があります**。
+
+### GeoPoint（Firestore のみ） %{#GeoPoints-Firestore-only-}%
+
+VueFire は Firestore の [GeoPoint](https://firebase.google.com/docs/reference/js/firestore_.geopoint) インスタンスをそのまま保持します。`location` フィールドを持つドキュメントであれば、ドキュメントの読み込み後に `city.value.location.latitude` と `city.value.location.longitude` を読み取れます。
+
+### タイムスタンプ（Firestore のみ） %{#Timestamps-Firestore-only-}%
+
+Firestore の [Timestamp](https://firebase.google.com/docs/reference/js/firestore_.timestamp) を JavaScript の Date に変換するには、`event.value.date.toDate()` を使います。先にドキュメントとフィールドが存在することを確認してください。VueFire はデフォルトで、保留中のサーバータイムスタンプを推定値で表します（`snapshotOptions: { serverTimestamps: 'estimate' }`）。`snapshotOptions` を変更した場合や、スナップショットオプションを無視するコンバーターを使った場合は、`null` になることがあります。両方のデータベースについては[タイムスタンプの書き込み](./writing-data.md#Server-timestamps)を参照してください。
+
+### 参照（Firestore のみ） %{#References-Firestore-only-}%
+
+Firestore では[ネストされた参照](https://firebase.google.com/docs/firestore/manage-data/structure-data)を保存できます。これは、ドキュメント内にある別のドキュメントへのポインターと考えることができます。VueFire は、コレクションやドキュメント内で見つかった参照を自動的にバインドします。これはネストされた参照（バインドされた参照の中で見つかった参照）にも適用されます。デフォルトでは、VueFire はその階層（2 階層のネスト）で止まりますが、`maxRefDepth` で変更できます。
+
+_ドキュメント_ を持つ _ユーザー_ がいて、そのドキュメントを他の _ユーザー_ が閲覧しているとします。たとえば **users/1** は次のようになります。
+
+```js
+{
+  name: 'Claire',
+  documents: [
+    // ドキュメントは別の場所に保存されている。ここでは参照だけを保持している
+    doc(collection(db, 'documents'), 'gift-list'),
+  ],
+}
+```
+
+上の例では、`documents` は参照の配列です。`gift-list` で識別されるドキュメントを見てみましょう。
+
+```js
+{
+  content: '...',
+  sharedWith: [
+    doc(collection(db, 'users'), '2'),
+    doc(collection(db, 'users'), '3'),
+  ]
+}
+```
+
+`sharedWith` も参照の配列ですが、こちらの参照先はユーザーです。ユーザーもドキュメントへの参照を持っているため、ネストされた参照をすべて自動的にバインドすると、無限にメモリーを消費するバインディングになりかねません。デフォルトでは、VueFire で `users/1` をバインドすると、次のような結果になります。
+
+```js
+{
+  name: 'Claire',
+  documents: [
+    {
+      content: '...',
+      sharedWith: [
+        {
+          name: 'Chris',
+          documents: [
+            'documents/chris-todo-list',
+          ]
+        },
+        {
+          name: 'Leon',
+          documents: [
+            'documents/leon-todo-list',
+            'documents/leon-book',
+          ],
+        },
+      ],
+    },
+  ],
+}
+```
+
+`documents.sharedWith.documents` は文字列の配列になります。これらの文字列は実際には _パス_ で、`doc(db, 'documents/leon-book')` のように `doc()` に渡すと、ドキュメントへの実際の参照を取得できます。参照ではなく文字列になっているので、VueFire でバインドしたドキュメントをプレーンテキストとして表示できます。
+
+この挙動は [`maxRefDepth` オプション](/api/vuefire/interfaces/UseDocumentOptions.html#maxRefDepth)を指定してカスタマイズできます。
+
+```js
+// maxRefDepth のデフォルト値 2 を上書きする
+useDocument(doc(db, 'users/1'), { maxRefDepth: 1 })
+```
+
+[データの書き込み](./writing-data.md)セクションの[データベースへの参照の書き込み](./writing-data.md#References)も参照してください。
+
+### プリミティブ値（Database のみ） %{#Primitive-values-Database-only-}%
+
+Realtime Database では、文字列、数値、真偽値などのプリミティブ値を _push_ できます。プリミティブ値を含むデータベースの ref に対して `useDatabaseList()` を呼び出すと、**得られる値が少し異なります**。値の配列ではなく、**`$value` と `id` プロパティを持つ**オブジェクトの配列になります。これは、値の追加、更新、削除を行うために、VueFire が各値のキーを追跡する必要があるためです。
+
+```js
+import { ref as databaseRef, push } from 'firebase/database'
+
+const numbersRef = databaseRef(db, 'numbers')
+// いくつか数値を追加する
+push(numbersRef, 24)
+push(numbersRef, 7)
+push(numbersRef, 10)
+
+const numberList = useDatabaseList(numbersRef)
+// [{ $value: 24, id: '...' }, { $value: 7, id: '...' }, { $value: 10, id: '...' }]
+// 順序は異なる場合がある
+```
+
+## TypeScript %{#TypeScript}%
+
+型を指定するには、各コンポーザブル関数を使うときにジェネリック型を渡すだけです。
+
+<FirebaseExample>
+
+```ts
+const contacts = useDatabaseList<Contact>(dbRef(db, 'contacts'))
+const settings = useDatabaseObject<Settings>(dbRef(db, 'settings/someId'))
+```
+
+```ts
+const contacts = useCollection<Contact>(collection(db, 'contacts'))
+const settings = useDocument<Settings>(
+  doc(collection(db, 'settings'), 'someId')
+)
+```
+
+</FirebaseExample>
+
+型注釈が役立つのはコンパイル時だけです。Firestore のドキュメントを読み取るときにフィールドを検証するには、`withConverter()` を使ってください。
+
+### Firestore の `.withConverter()` %{#Firestore-withConverter-}%
+
+リアルタイムに監視するコレクションのコンバーターでは、例外を投げないようにしてください。例外が発生すると初回のスナップショットが中断され、サーバーレンダリング中も含めてバインディングが保留状態のままになることがあります。
+
+この例では、テキストがない、または無効な場合は `Untitled todo` を表示し、真偽値の `true` だけを完了として扱います。これらのデフォルト値は表示されるデータにのみ適用され、保存されているドキュメントは変更しません。
+
+```ts
+import { collection, type FirestoreDataConverter } from 'firebase/firestore'
+import { useCollection, useFirestore } from 'vuefire'
+
+interface Todo {
+  text: string
+  done: boolean
+}
+
+const converter: FirestoreDataConverter<Todo> = {
+  toFirestore: (todo) => todo,
+  fromFirestore(snapshot, options) {
+    const data = snapshot.data(options)
+    const todo = {
+      text: typeof data.text === 'string' ? data.text : 'Untitled todo',
+      done: data.done === true,
+    }
+    // VueFire のデフォルトと同じく、ドキュメント ID を列挙不可にしておく
+    return Object.defineProperty(todo, 'id', { value: snapshot.id })
+  },
+}
+
+const source = collection(useFirestore(), 'todos').withConverter(converter)
+const todos = useCollection(source)
+```
+
+[SSR](./ssr.md) では、シリアライズ可能なプレーンなデータを返してください。VueFire 3.3 では、ネストされたクラスインスタンスはメソッドを保持しますが、VueFire はその中のドキュメント参照をたどりません。Realtime Database では、代わりに[シリアライザー](./global-options.md)を使います。

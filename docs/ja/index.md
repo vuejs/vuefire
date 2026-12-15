@@ -14,10 +14,10 @@ hero:
   actions:
     - theme: brand
       text: "Vue ではじめる"
-      link: /guide/getting-started
+      link: /ja/guide/getting-started
     - theme: alt
       text: "Nuxt ではじめる"
-      link: /nuxt/getting-started
+      link: /ja/nuxt/getting-started
     - theme: alt
       text: "GitHub で見る"
       link: https://github.com/vuejs/vuefire
@@ -25,15 +25,15 @@ hero:
 features:
   - title: "リアルタイムデータ"
     details: "Firestore や Realtime Database を Vue の ref にバインドします。データが変わると VueFire が ref を更新し、コンポーネントがアンマウントされるとリスナーを解除します。"
-    link: /guide/realtime-data
+    link: /ja/guide/realtime-data
     linkText: "データを読み込んで同期する"
   - title: "認証"
     details: "コンポーネントで現在のユーザーを使えます。サインインしたらプロフィールを表示し、サインアウトしたらページを更新します。"
-    link: /guide/auth
+    link: /ja/guide/auth
     linkText: "認証を設定する"
   - title: "Cloud Storage"
     details: "ファイルをアップロードして進捗を表示し、完了したらダウンロードリンクを表示します。"
-    link: /guide/storage
+    link: /ja/guide/storage
     linkText: "ファイルをアップロードする"
 
 footer: "MIT ライセンス | Copyright © 2016-present Eduardo San Martin Morote"
