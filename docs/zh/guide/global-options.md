@@ -52,7 +52,10 @@ const converter = {
   fromFirestore(snapshot, options) {
     const data = firestoreDefaultConverter.fromFirestore(snapshot, options)
     if (data) {
-      Object.defineProperty(data, '$meta', { value: snapshot.metadata })
+      Object.defineProperty(data, '$meta', {
+        value: snapshot.metadata,
+        configurable: true,
+      })
     }
     return data
   },
