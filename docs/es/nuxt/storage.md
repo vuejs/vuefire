@@ -1,0 +1,81 @@
+---
+description: Configura el bucket de Firebase Storage en Nuxt, sube un archivo desde el navegador y muestra su progreso y su URL de descarga.
+---
+
+# Cloud Storage en Nuxt
+
+Copia el nombre del bucket de tu app web de Firebase en `vuefire.config.storageBucket`. Usa el nombre del bucket sin `gs://`. El módulo importa automáticamente los [composables de Storage](./configuration.md#Auto-imports).
+
+## Mostrar un archivo %{#Display-a-file}%
+
+Sube una imagen a `images/banner.jpg` en el [emulador de Storage](./emulators.md) o en un bucket de prueba. Permite que el usuario previsto lea el objeto. Importa el `ref` de Firebase como `storageRef` para distinguirlo del `ref` de Vue.
+
+El archivo puede desaparecer entre el renderizado en el servidor y la primera lectura del navegador. Renderiza el mismo mensaje de carga en el servidor y durante la hidratación. Después del montaje, muestra la imagen solo si la lectura del navegador tiene éxito. Si falla, `refresh()` inicia una nueva solicitud.
+
+```vue
+<script setup>
+import { ref as storageRef } from 'firebase/storage'
+
+const banner = storageRef(useFirebaseStorage(), 'images/banner.jpg')
+const { promise, refresh } = useStorageFileUrl(banner)
+const loading = ref(true)
+const bannerUrl = ref(null)
+
+async function loadBanner(request) {
+  loading.value = true
+  bannerUrl.value = await request
+  loading.value = false
+}
+
+onMounted(() => loadBanner(promise.value))
+</script>
+
+<template>
+  <p v-if="loading">Loading banner…</p>
+  <img v-else-if="bannerUrl" :src="bannerUrl" alt="Project banner" />
+  <div v-else>
+    <p role="alert">
+      Could not load the banner. Check your connection, the file path and Storage read permissions.
+    </p>
+    <button type="button" @click="loadBanner(refresh())">Try again</button>
+  </div>
+</template>
+```
+
+## Sustituir la imagen %{#Replace-the-image}%
+
+Usa este ejemplo en lugar del componente de solo lectura. Escribe siempre en la misma ruta. Para archivos personales, elige una ruta limitada al usuario que ha iniciado sesión y aplica la propiedad de los archivos en las [Storage Security Rules](https://firebase.google.com/docs/storage/security).
+
+```vue
+<script setup>
+import { ref as storageRef } from 'firebase/storage'
+
+const banner = storageRef(useFirebaseStorage(), 'images/banner.jpg')
+const { url, upload, uploadTask, uploadProgress, uploadError } =
+  useStorageFile(banner)
+
+async function replaceBanner(event) {
+  const file = event.target.files?.[0]
+  if (!file) return
+  try {
+    await upload(file)
+  } catch {
+    // VueFire expone el fallo a través de uploadError.
+  } finally {
+    event.target.value = ''
+  }
+}
+</script>
+
+<template>
+  <label>
+    New banner
+    <input type="file" accept="image/jpeg" :disabled="!!uploadTask" @change="replaceBanner" />
+  </label>
+  <progress v-if="uploadTask" :value="uploadProgress ?? 0" max="1">Uploading</progress>
+  <p v-if="uploadError" role="alert">Upload failed. Check Storage write permissions.</p>
+  <a v-else-if="url" :href="url">Open banner</a>
+</template>
+```
+
+El selector de archivos se ejecuta en el navegador. Si el archivo inicial es privado y solo el navegador conoce al usuario actual, coloca el componente dentro de [`<ClientOnly>`](./ssr.md#Browser-only-data). Consulta la [guía de Storage](/es/guide/storage.md) para los metadatos y la gestión de archivos.

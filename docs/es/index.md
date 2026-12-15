@@ -14,10 +14,10 @@ hero:
   actions:
     - theme: brand
       text: "Empezar con Vue"
-      link: /guide/getting-started
+      link: /es/guide/getting-started
     - theme: alt
       text: "Empezar con Nuxt"
-      link: /nuxt/getting-started
+      link: /es/nuxt/getting-started
     - theme: alt
       text: "Ver en GitHub"
       link: https://github.com/vuejs/vuefire
@@ -25,15 +25,15 @@ hero:
 features:
   - title: "Datos en tiempo real"
     details: "Vincula Firestore o Realtime Database a un ref de Vue. VueFire lo actualiza cuando cambian los datos y elimina los listeners cuando tu componente se desmonta."
-    link: /guide/realtime-data
+    link: /es/guide/realtime-data
     linkText: "Leer y sincronizar datos"
   - title: "Autenticación"
     details: "Usa el usuario actual en tus componentes. Muestra su perfil cuando inicia sesión y actualiza la página cuando cierra sesión."
-    link: /guide/auth
+    link: /es/guide/auth
     linkText: "Configurar la autenticación"
   - title: "Cloud Storage"
     details: "Sube archivos, muestra el progreso y ofrece un enlace de descarga cuando termina la subida."
-    link: /guide/storage
+    link: /es/guide/storage
     linkText: "Subir un archivo"
 
 footer: "Licencia MIT | Copyright © 2016-presente Eduardo San Martin Morote"
