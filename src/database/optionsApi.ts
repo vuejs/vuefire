@@ -99,18 +99,22 @@ export function databasePlugin(
     }
 
     // we create a local scope to avoid leaking the effect since it's created outside of the component
-    const scope = getGlobalScope(firebaseApp || useFirebaseApp(), app).run(() =>
-      effectScope()
-    )!
+    const owner = firebaseApp || useFirebaseApp()
+    const scope = getGlobalScope(owner, app).run(() => effectScope())!
 
     // Use the same target for binding and for resetting after a denied read.
     options.target ??= toRef(this.$data as any, key)
     const isList = Array.isArray(options.target.value)
 
-    // add access to global inject
-    const { promise, stop: _unbind } = app.runWithContext(
-      () => scope.run(() => _useDatabaseRef(source, options, isList))!
-    )
+    // Standalone plugins may have only a Firebase-scoped hydration store.
+    const vueApp = firebaseApp ? app : undefined
+    const bind = () =>
+      scope.run(() =>
+        _useDatabaseRef(source, options, isList, firebaseApp, vueApp)
+      )!
+    const { promise, stop: _unbind } = app.runWithContext
+      ? app.runWithContext(bind)
+      : bind()
 
     // override the unbind to also free th variables created
     const unbind: UnbindWithReset = (reset) => {

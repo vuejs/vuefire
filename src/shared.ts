@@ -8,6 +8,7 @@ import type {
 import { StorageReference } from 'firebase/storage'
 import { getCurrentInstance, inject, isRef, isVue2, unref } from 'vue-demi'
 import type {
+  App,
   ComputedRef,
   Ref,
   ShallowRef,
@@ -301,8 +302,12 @@ const ssrContextKey = Symbol.for('v-scx')
  *
  * @internal
  */
-export function useIsSSR(): boolean {
+export function useIsSSR(app?: App): boolean {
   const instance = getCurrentInstance()
+  // Vue 3.2 cannot inject outside a component, e.g. in a click handler.
+  if (!isVue2 && !instance && app && !app.runWithContext) {
+    return !!app._context.provides[ssrContextKey]
+  }
   return !!(isVue2
     ? instance &&
       // @ts-expect-error: Vue 2 only API

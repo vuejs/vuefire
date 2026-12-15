@@ -100,20 +100,22 @@ export const firestorePlugin = function firestorePlugin(
       unbinds[key](options.reset)
     }
 
-    const scope = getGlobalScope(firebaseApp || useFirebaseApp(), app).run(() =>
-      effectScope()
-    )!
-
-    // allow usage of global injects in some composables
-    const { promise, stop: _unbind } = app.runWithContext(
-      () =>
-        scope.run(() =>
-          _useFirestoreRef(docOrCollectionRef, {
-            target,
-            ...options,
-          })
-        )!
-    )
+    const owner = firebaseApp || useFirebaseApp()
+    const scope = getGlobalScope(owner, app).run(() => effectScope())!
+    // Standalone plugins may have only a Firebase-scoped hydration store.
+    const vueApp = firebaseApp ? app : undefined
+    const bind = () =>
+      scope.run(() =>
+        _useFirestoreRef(
+          docOrCollectionRef,
+          { target, ...options },
+          firebaseApp,
+          vueApp
+        )
+      )!
+    const { promise, stop: _unbind } = app.runWithContext
+      ? app.runWithContext(bind)
+      : bind()
 
     // override the unbind to also free th variables created
     const unbind: UnbindWithReset = (reset) => {
