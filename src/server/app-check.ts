@@ -36,7 +36,7 @@ export function VueFireAppCheckServer(
   )!
   app.provide(AppCheckTokenInjectSymbol, providedToken)
 
-  // FIXME: do we need to avoid creating the appcheck instance on the server?
+  // Requests sharing a Firebase app must reuse its token provider.
   if (AppCheckMap.has(firebaseApp)) {
     logger.debug(
       'AppCheck already initialized, skipping server initialization.'

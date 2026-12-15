@@ -1,4 +1,5 @@
 import { deleteApp, initializeApp } from 'firebase/app'
+import { initializeAppCheck } from 'firebase/app-check'
 import { doc, getFirestore } from 'firebase/firestore'
 import { afterAll, describe, expect, it, vi } from 'vitest'
 import { createSSRApp } from 'vue'
@@ -137,6 +138,22 @@ describe('security hardening', () => {
 
     await decodeSessionCookie('cookie-2', {} as any, false)
     expect(verifySessionCookie).toHaveBeenLastCalledWith('cookie-2', false)
+  })
+
+  it('initializes one server provider across requests sharing a Firebase app', async () => {
+    const app = initializeApp({ appId: 'demo-app' }, 'shared-app-check')
+    try {
+      const calls = vi.mocked(initializeAppCheck).mock.calls.length
+      VueFireAppCheckServer(createSSRApp({}), {} as any, app)
+      VueFireAppCheckServer(createSSRApp({}), {} as any, app)
+      expect(initializeAppCheck).toHaveBeenCalledTimes(calls + 1)
+      expect(initializeAppCheck).toHaveBeenLastCalledWith(
+        app,
+        expect.objectContaining({ isTokenAutoRefreshEnabled: false })
+      )
+    } finally {
+      await deleteApp(app)
+    }
   })
 
   it('computes epoch expireTimeMillis in VueFireAppCheckServer and refreshes after expiry without setTimeout', async () => {
