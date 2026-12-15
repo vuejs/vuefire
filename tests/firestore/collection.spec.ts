@@ -21,6 +21,7 @@ import {
 } from 'vue'
 import { _RefFirestore } from '../../src/firestore'
 import {
+  firestoreDefaultConverter,
   useCollection,
   UseCollectionOptions,
   VueFirestoreQueryData,
@@ -485,12 +486,14 @@ describe('Firestore collections', { retry: process.env.CI ? 3 : 1 }, () => {
     // @ts-expect-error: document data by default
     expectType<Ref<number[]>>(useCollection(collection(db, 'todos')))
 
-    // Adds the id
-    // FIXME: this one is any but the test passes
-    expectType<string>(useCollection(collection(db, 'todos')).value[0].id)
-    expectType<string>(
-      useCollection<TodoI>(collection(db, 'todos')).value[0].id
+    // A bare Firebase reference has DocumentData's permissive index signature.
+    const withIds = collection(db, 'todos').withConverter(
+      firestoreDefaultConverter
     )
+    expectTypeOf(useCollection(withIds).value[0]!.id).toEqualTypeOf<string>()
+    expectTypeOf(
+      useCollection<TodoI>(collection(db, 'todos')).value[0].id
+    ).toEqualTypeOf<string>()
     expectType<string>(
       useCollection<unknown>(collection(db, 'todos')).value[0].id
     )
