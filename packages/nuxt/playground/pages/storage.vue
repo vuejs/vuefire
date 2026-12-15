@@ -39,11 +39,6 @@ const {
   upload,
 } = useStorageFile(storageSource)
 
-// TODO: move to tests
-// useStorageTask(storageSource, null).data
-// // should fail
-// useStorageTask(storageSource, new Blob()).data
-
 function uploadPicture() {
   const data = files.value?.item(0)
   if (data) {
