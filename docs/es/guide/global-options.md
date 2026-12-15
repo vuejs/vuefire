@@ -40,3 +40,24 @@ globalFirestoreOptions.converter = {
 </FirebaseExample>
 
 La etiqueta adicional sirve para mostrarla. Al [escribir cambios](./writing-data.md), envía solo los campos que quieras almacenar.
+
+Para acceder a los metadatos de la instantánea en el cliente, añade un campo no enumerable en el convertidor de Firestore. El operador de propagación omitirá ese campo y el convertidor predeterminado no cambiará.
+
+```js
+import { collection } from 'firebase/firestore'
+import { firestoreDefaultConverter, useCollection, useFirestore } from 'vuefire'
+
+const converter = {
+  toFirestore: firestoreDefaultConverter.toFirestore,
+  fromFirestore(snapshot, options) {
+    const data = firestoreDefaultConverter.fromFirestore(snapshot, options)
+    if (data) {
+      Object.defineProperty(data, '$meta', { value: snapshot.metadata })
+    }
+    return data
+  },
+}
+
+const source = collection(useFirestore(), 'todos').withConverter(converter)
+const todos = useCollection(source)
+```

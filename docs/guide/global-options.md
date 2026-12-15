@@ -40,3 +40,24 @@ globalFirestoreOptions.converter = {
 </FirebaseExample>
 
 The extra label is for display. When [writing changes](./writing-data.md), send only the fields you intend to store.
+
+To expose snapshot metadata in a client app, add a non-enumerable field in the Firestore converter. This keeps it out of object spreads without changing the default converter.
+
+```js
+import { collection } from 'firebase/firestore'
+import { firestoreDefaultConverter, useCollection, useFirestore } from 'vuefire'
+
+const converter = {
+  toFirestore: firestoreDefaultConverter.toFirestore,
+  fromFirestore(snapshot, options) {
+    const data = firestoreDefaultConverter.fromFirestore(snapshot, options)
+    if (data) {
+      Object.defineProperty(data, '$meta', { value: snapshot.metadata })
+    }
+    return data
+  },
+}
+
+const source = collection(useFirestore(), 'todos').withConverter(converter)
+const todos = useCollection(source)
+```

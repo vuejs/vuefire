@@ -40,3 +40,24 @@ globalFirestoreOptions.converter = {
 </FirebaseExample>
 
 追加したラベルは表示用です。[変更を書き込む](./writing-data.md)ときは、保存するつもりのフィールドだけを送信してください。
+
+クライアントでスナップショットのメタデータを参照するには、Firestore コンバーターで列挙不可のフィールドを追加します。スプレッド構文でコピーしてもこのフィールドは含まれず、デフォルトのコンバーターも変更されません。
+
+```js
+import { collection } from 'firebase/firestore'
+import { firestoreDefaultConverter, useCollection, useFirestore } from 'vuefire'
+
+const converter = {
+  toFirestore: firestoreDefaultConverter.toFirestore,
+  fromFirestore(snapshot, options) {
+    const data = firestoreDefaultConverter.fromFirestore(snapshot, options)
+    if (data) {
+      Object.defineProperty(data, '$meta', { value: snapshot.metadata })
+    }
+    return data
+  },
+}
+
+const source = collection(useFirestore(), 'todos').withConverter(converter)
+const todos = useCollection(source)
+```

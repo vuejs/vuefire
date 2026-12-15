@@ -40,3 +40,24 @@ globalFirestoreOptions.converter = {
 </FirebaseExample>
 
 额外的标签仅用于显示。在[写入变更](./writing-data.md)时，只发送你打算存储的字段。
+
+要在客户端访问快照元数据，可以在 Firestore 转换器中添加一个不可枚举的字段。这样，展开对象时会忽略该字段，默认转换器也保持不变。
+
+```js
+import { collection } from 'firebase/firestore'
+import { firestoreDefaultConverter, useCollection, useFirestore } from 'vuefire'
+
+const converter = {
+  toFirestore: firestoreDefaultConverter.toFirestore,
+  fromFirestore(snapshot, options) {
+    const data = firestoreDefaultConverter.fromFirestore(snapshot, options)
+    if (data) {
+      Object.defineProperty(data, '$meta', { value: snapshot.metadata })
+    }
+    return data
+  },
+}
+
+const source = collection(useFirestore(), 'todos').withConverter(converter)
+const todos = useCollection(source)
+```
