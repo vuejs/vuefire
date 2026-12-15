@@ -219,6 +219,8 @@ function sidebarGuide(): SidebarGroup {
         text: 'Global Options',
         link: '/guide/global-options',
       },
+      { text: 'Troubleshooting', link: '/guide/troubleshooting' },
+      { text: 'Upgrade to 3.3', link: '/guide/upgrading' },
     ],
   }
 }

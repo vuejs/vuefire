@@ -2,6 +2,8 @@
 
 This guide connects a Vue app to Firebase and displays a list of todos. **Using Nuxt?** Follow the [Nuxt setup guide](/nuxt/getting-started.md) instead. The Nuxt module registers VueFire for you.
 
+To try the examples without a live Firebase project, [start the local emulators](/cookbook/prototyping.md).
+
 ## Installation
 
 Install VueFire and the modular Firebase JS SDK in your Vue project. VueFire supports Vue 2.7 and Vue 3.2+ with Firebase 9–13.
@@ -74,7 +76,7 @@ app.mount('#app')
 
 #### Collections/Lists
 
-Choose [Cloud Firestore or Realtime Database](https://firebase.google.com/docs/database/rtdb-vs-firestore). VueFire supports both. Use the icons above the code to switch examples.
+Choose [Cloud Firestore or Realtime Database](https://firebase.google.com/docs/database/rtdb-vs-firestore). VueFire supports both. Use the buttons above the code to switch examples.
 
 - **Firestore** <FirestoreLogo height="24" style="display: inline; fill: currentColor;" /> — [Create a database](https://firebase.google.com/docs/firestore/quickstart), then add a document to the `todos` collection with a string field named `text` and the value `Buy milk`.
 - **Realtime Database** <RtdbLogo width="24" style="display: inline; fill: currentColor;" /> — [Create a database](https://firebase.google.com/docs/database/web/start), include its `databaseURL` in `src/firebase.js`, and set `todos/first/text` to `Buy milk`.
@@ -110,7 +112,7 @@ const { data: todos, pending, error } = useDatabaseList(dbRef(db, 'todos'))
 
 Run your app. You should see **Buy milk**. Change the text in the Firebase console to **Buy oat milk** and watch the list update without refreshing the page.
 
-Next, [write a todo](./writing-data.md) or [filter the list](./querying.md).
+If the list stays empty, [check the data source and permissions](./troubleshooting.md). Next, [write a todo](./writing-data.md) or [filter the list](./querying.md).
 
 Both composables return a readonly array ref. VueFire manages the subscription and stops listening when the component unmounts. Use the Firebase SDK to write data.
 

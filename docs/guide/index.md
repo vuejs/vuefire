@@ -2,11 +2,13 @@
 
 VueFire connects Firebase to Vue's reactivity system. Start with the [Vue guide](./getting-started.md) or the [Nuxt guide](/nuxt/getting-started.md) to display a list of todos in your app.
 
+Upgrading an existing app? Check the [VueFire 3.3 changes](./upgrading.md) or the [Nuxt 1.2 checklist](/nuxt/upgrading.md).
+
 ## Why VueFire
 
 The Firebase JS SDK lets you subscribe to changes in Cloud Firestore or Realtime Database. In a Vue component, you need to store the results in a ref and stop the listener when the component unmounts.
 
-Here is a simple list using the modular Firebase SDK. Both examples assume you have [initialized Firebase](./getting-started.md#Setup) in `firebase.js`. Switch between databases using the icons above each example.
+Here is a simple list using the modular Firebase SDK. Both examples assume you have [initialized Firebase](./getting-started.md#Setup) in `firebase.js`. Switch between databases using the buttons above each example.
 
 <FirebaseExample id="original">
 
