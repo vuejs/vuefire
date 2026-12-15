@@ -1,5 +1,5 @@
 <script setup>
-import { Bytes } from 'firebase/firestore'
+import { Bytes, Timestamp } from 'firebase/firestore'
 import { signInAnonymously, signOut } from 'firebase/auth'
 import { useSSRInitialState } from 'vuefire'
 
@@ -18,11 +18,13 @@ if (import.meta.server && typeof route.query.leak === 'string') {
 }
 
 useState('binary', () => Bytes.fromBase64String('AQID'))
+const timestamp = useState('timestamp', () => Timestamp.fromMillis(1234))
 </script>
 
 <template>
   <div>{{ projectId }}</div>
   <div data-uid>{{ user?.uid ?? 'anon' }}</div>
+  <div v-if="ready" data-timestamp>{{ timestamp.toMillis() }}</div>
   <button v-if="ready" @click="signInAnonymously(auth)">Sign in</button>
   <button v-if="ready" @click="signOut(auth)">Sign out</button>
 </template>

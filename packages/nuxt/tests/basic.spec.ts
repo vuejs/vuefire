@@ -219,6 +219,8 @@ describe('ssr', async () => {
       const signOut = page.getByRole('button', { name: 'Sign out' })
       const identity = page.locator('[data-uid]')
       await Promise.all([session(204), page.goto(url('/'))])
+      // Verify that hydration restored the Timestamp prototype.
+      expect(await page.locator('[data-timestamp]').textContent()).toBe('1234')
       await Promise.all([session(201), signIn.click()])
       await expect.poll(() => identity.textContent()).not.toBe('anon')
       const uid = await identity.textContent()
