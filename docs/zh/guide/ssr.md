@@ -1,0 +1,171 @@
+---
+description: 在 Vue 中于服务端渲染 Firebase 数据，等待未完成的绑定，并用初始状态激活客户端。
+---
+
+# 服务端渲染 (SSR)
+
+::: tip 提示
+使用 Nuxt？[Nuxt SSR 指南](/zh/nuxt/ssr.md)介绍了自动激活、查询键和需要登录的页面。下面的手动集成方式适用于其他 Vue 配置。
+:::
+
+## VueFire 3.3 中的请求隔离 %{#Request-isolation-in-VueFire-3-3}%
+
+为每个请求创建一个 Vue 应用。Firebase 应用可以共享，但每个 Vue 应用都拥有各自的未完成读取、初始状态和当前用户。请在注册绑定之前安装 VueFire，并且不要把请求数据放在模块级的 ref 中。
+
+对于手动集成，请在渲染之前调用 `useSSRInitialState(undefined, firebaseApp, app)`，并使用框架提供的安全序列化器序列化填充后的状态。在客户端，请在挂载之前把恢复的状态传给 `useSSRInitialState(state, firebaseApp, app)`。对于组件中的绑定，VueFire 会注册预取钩子。对于其他绑定，请[等待未完成的读取](#Usage-outside-of-components)。
+
+## 在 Vitesse 中使用 SSR %{#SSR-with-Vitesse}%
+
+在服务端渲染期间，Vue 会等待组件中的绑定完成。两个示例都会读取一个测验文档，并让 VueFire 注册预取钩子。
+
+<FirebaseExample>
+
+```vue
+<script setup>
+import { ref as dbRef } from 'firebase/database'
+import { useDatabaseObject, useDatabase } from 'vuefire'
+
+const db = useDatabase()
+const quizId = 'first'
+const quizResults = useDatabaseObject(dbRef(db, 'quizzes/' + quizId))
+</script>
+```
+
+```vue
+<script setup>
+import { doc } from 'firebase/firestore'
+import { useDocument, useFirestore } from 'vuefire'
+
+const db = useFirestore()
+const quizId = 'first'
+const quizResults = useDocument(doc(db, 'quizzes', quizId))
+</script>
+```
+
+</FirebaseExample>
+
+你只需要对数据进行转义和序列化并发送到客户端，再处理状态的激活 (hydration)。具体做法取决于你用来实现 SSR 的工具，但应该与下面这个使用 [Vitesse 模板](https://github.com/antfu/vitesse)的示例类似：
+
+添加一个 `src/modules/vuefire.ts`（或 `.js`）文件：
+
+```ts
+// src/modules/vuefire.ts
+import { initializeApp } from 'firebase/app'
+import { VueFire, useSSRInitialState } from 'vuefire'
+import type { UserModule } from '~/types'
+
+export const install: UserModule = ({ isClient, initialState, app }) => {
+  const firebaseApp = initializeApp({
+    // 你的配置
+  })
+
+  app.use(VueFire, { firebaseApp })
+
+  if (isClient) {
+    // 在客户端复用初始状态
+    useSSRInitialState(initialState.vuefire, firebaseApp, app)
+  } else {
+    // 在服务端，确保所有数据都被获取到这个对象中
+    initialState.vuefire = useSSRInitialState(
+      // 让 `useSSRInitialState` 为我们创建初始对象
+      undefined,
+      firebaseApp,
+      app,
+    )
+  }
+}
+```
+
+VueFire 会在组件 setup 中以及 `app.runWithContext()` 内部使用当前的 Vue 应用。在这些上下文之外，请把当前请求的 Vue 应用传给 `useSSRInitialState(state, firebaseApp, app)` 和 `await usePendingPromises(firebaseApp, app)`。在支持 `WeakRef` 的运行时中，如果只安装了一次 VueFire，那么只传入 Firebase 应用的现有调用仍然可以正常工作。在服务端，一旦有多个 Vue 应用共享同一个 Firebase 应用，VueFire 就要求显式传入应用或处于 Vue 上下文中，以免不同请求的数据相互混淆。在浏览器中，这些调用会使用最近安装的应用。
+
+注意，vite-ssg（Vitesse 使用的工具）默认使用 `JSON.stringify()` 序列化状态。这种方式更快，但不支持 `Timestamp`、`GeoPoint`、`Bytes`、`VectorValue` 等 Firestore 值类型以及 Firebase 13 的 BSON 值，而且**如果你的数据来自用户**，还会让应用面临某些攻击。你可以使用自定义的 `transformState` 函数来处理这个问题：
+
+```ts{6-9,18-22}
+// src/main.ts
+// https://github.com/Rich-Harris/devalue#usage
+import * as devalue from 'devalue'
+import { ViteSSG } from 'vite-ssg'
+import App from './App.vue'
+import {
+  devalueCustomParsers,
+  devalueCustomStringifiers,
+} from 'vuefire'
+
+export const createApp = ViteSSG(
+  App,
+  { routes },
+  ({ app, router, initialState }) => {
+    // ...
+  },
+  {
+    transformState(state) {
+      return import.meta.env.SSR
+        ? devalue.stringify(state, devalueCustomStringifiers)
+        : devalue.parse(state, devalueCustomParsers)
+    },
+  }
+)
+```
+
+::: tip 提示
+在 Nuxt 项目中，[`nuxt-vuefire` 插件](../nuxt/ssr.md)已经开箱即用地处理了这一点。
+:::
+
+Web 安全是一个很宽泛的话题，我们无法在这里全面介绍。推荐你阅读以下资源深入了解：
+
+- [vite-ssg 中的状态序列化](https://github.com/antfu/vite-ssg#state-serialization)
+- [Vue.js 的 SSR 最佳实践](https://vuejs.org/guide/best-practices/security.html#server-side-rendering-ssr)
+
+## 手动指定 SSR 键 %{#Manual-SSR-keys}%
+
+只要条件允许，VueFire 会根据文档或集合的路径自动推断出 SSR 键。这意味着在某些场景下，**你必须手动提供 `ssrKey`**：
+
+- 使用 Firestore 查询时
+- 多次绑定同一个文档时
+
+在这些场景中，请把 `ssrKey` 作为第二个参数传给 `useDocument()`、`useCollection()` 等函数：
+
+<FirebaseExample>
+
+```ts
+useDatabaseList(queryRef, { ssrKey: 'my-quiz' })
+```
+
+```ts
+useCollection(queryRef, { ssrKey: 'my-quiz' })
+```
+
+</FirebaseExample>
+
+## 在组件之外使用 %{#Usage-outside-of-components}%
+
+如果你在组件之外使用 VueFire 的组合式函数，例如在 [Pinia](https://pinia.vuejs.org) store 中使用 `useDocument()`，就需要在服务端手动等待数据加载完成。因为 VueFire 无法替你调用 `onServerPrefetch()`，你必须自己手动调用它。VueFire 提供了一个函数，用于获取由各个组合式函数（`useDocument()`、`useDatabaseObject()` 等）创建的所有未完成的 promise。你需要在**任何使用这些数据的组件**中使用它：
+
+```vue
+<script setup>
+import { onServerPrefetch } from 'vue'
+import { useQuizStore } from '~/stores/quiz'
+import { usePendingPromises } from 'vuefire'
+
+// 这个 store 在创建时会在内部调用 `useDocument()`
+const quizStore = useQuizStore()
+
+// `useDocument()` 已在 `useQuizStore()` 中被调用，但这个组件并不知道
+onServerPrefetch(() => usePendingPromises())
+</script>
+```
+
+虽然推荐的做法是使用 `onServerPrefetch()`，但你也可以[使用 `<Suspense>`](https://vuejs.org/guide/built-ins/suspense.html#suspense)，从而在 `setup()` 中使用 `await`：
+
+```vue
+<script setup>
+import { useQuizStore } from '~/stores/quiz'
+import { usePendingPromises } from 'vuefire'
+
+// 这个 store 在创建时会在内部调用 `useDocument()`
+const quizStore = useQuizStore()
+
+// 因为 `useDocument()` 已经被调用
+await usePendingPromises()
+</script>
+```

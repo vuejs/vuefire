@@ -1,0 +1,111 @@
+---
+description: 注册 VueFireAuth，实现用户登录与退出登录，读取当前 Firebase 用户并保护 Vue Router 路由。
+---
+
+# Firebase 身份验证
+
+使用 `VueFireAuth()` 跟踪已登录的用户，并使用 Firebase Auth 的方法来更改会话。对于 Nuxt，请[在模块中启用 Auth](/zh/nuxt/auth.md)，并使用能够感知请求的辅助函数。
+
+## 安装 %{#Installation}%
+
+在 Firebase Authentication 中启用一个登录提供方。在 Vue 3 应用中，请在[注册 VueFire](./getting-started.md#Setup) 时添加 Auth 模块。
+
+```js
+// src/main.js
+import { createApp } from 'vue'
+import { VueFire, VueFireAuth } from 'vuefire'
+import { firebaseApp } from './firebase'
+import App from './App.vue'
+
+const app = createApp(App)
+app.use(VueFire, { firebaseApp, modules: [VueFireAuth()] })
+app.mount('#app')
+```
+
+## Auth 实例 %{#Auth-instance}%
+
+在 setup 中使用 `useFirebaseAuth()` 访问 Auth。它在服务端会返回 `null`。请在用户操作中调用浏览器端的登录方法。
+
+### 提供方 %{#Providers}%
+
+对于 [Google 登录](https://firebase.google.com/docs/auth/web/google-signin)，请启用 Google 提供方并为你网站的域名授权。这个组件使用的是弹出窗口。
+
+```vue
+<script setup>
+import { ref } from 'vue'
+import { GoogleAuthProvider, signInWithPopup, signOut } from 'firebase/auth'
+import { useCurrentUser, useFirebaseAuth } from 'vuefire'
+
+const auth = useFirebaseAuth()
+const user = useCurrentUser()
+const message = ref('')
+
+async function toggleSession() {
+  if (!auth) return
+  message.value = ''
+  try {
+    if (user.value) await signOut(auth)
+    else await signInWithPopup(auth, new GoogleAuthProvider())
+  } catch {
+    message.value = 'Could not update your session. Please try again.'
+  }
+}
+</script>
+
+<template>
+  <p v-if="user === undefined">Checking sign-in…</p>
+  <template v-else>
+    <p v-if="user">Hello {{ user.displayName || user.email || user.uid }}</p>
+    <button @click="toggleSession">{{ user ? 'Sign out' : 'Sign in with Google' }}</button>
+  </template>
+  <p v-if="message" role="alert">{{ message }}</p>
+</template>
+```
+
+如果要使用重定向，请从 `firebase/auth` 中导入 `signInWithRedirect` 和 `getRedirectResult`。在点击事件处理函数中开始重定向，并在浏览器返回后读取其结果。请参阅 [Firebase 的重定向指南](https://firebase.google.com/docs/auth/web/redirect-best-practices)。
+
+## 当前用户 %{#Current-User}%
+
+`useCurrentUser()` 返回一个 ref。在 JavaScript 中使用 `user.value`，在模板中则直接使用 `user`。
+
+| 值 | 显示内容 |
+| --- | --- |
+| `undefined` | Firebase 仍在解析初始会话。 |
+| `null` | 用户已退出登录。请提供登录入口。 |
+| 一个用户对象 | 使用 `uid` 作为身份标识，使用 `displayName` 或 `email` 作为显示名称。 |
+
+可以把[当前用户作为响应式数据源](./realtime-data.md#Switch-subscriptions)，在账号变化时启动和停止监听器。
+
+### 等待用户加载完成 %{#Wait-for-the-user-to-be-loaded}%
+
+`getCurrentUser()` 会一直等待，直到初始状态解析完成。请在安装 VueFire 之后、`app.use(router)` 之前注册 Vue Router 导航守卫，使它能覆盖首次导航。该示例假设已经配置好了路由器，并且有一个公开的 `/login` 页面。
+
+```js
+import { getCurrentUser } from 'vuefire'
+
+router.beforeEach(async (to) => {
+  if (!to.meta.requiresAuth) return
+  const user = await getCurrentUser()
+  if (!user) return '/login'
+})
+```
+
+导航守卫只在导航时运行。如果要在已打开的页面上响应退出登录，请在该页面或布局中侦听 `useCurrentUser()`。数据权限请在 [Firebase 安全规则](https://firebase.google.com/docs/rules)中强制执行。
+
+## 自定义 Auth 依赖 %{#Customize-Auth-dependencies}%
+
+如果你需要控制持久化方式或弹出窗口解析器，请将 modules 数组中的 `VueFireAuth()` 替换为 `VueFireAuthWithDependencies()`。例如，如果要把浏览器会话限制在单个标签页内，请导入以下依赖，并在数组中使用 `authModule`。
+
+```js
+import { VueFireAuthWithDependencies } from 'vuefire'
+import { browserPopupRedirectResolver, browserSessionPersistence } from 'firebase/auth'
+
+const authModule = VueFireAuthWithDependencies({
+  dependencies: {
+    persistence: [browserSessionPersistence],
+    popupRedirectResolver: browserPopupRedirectResolver,
+  },
+})
+```
+
+关于其他环境，请参阅 [Firebase Auth 依赖](https://firebase.google.com/docs/auth/web/custom-dependencies)。
