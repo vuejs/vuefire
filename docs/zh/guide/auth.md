@@ -80,6 +80,8 @@ async function toggleSession() {
 
 在浏览器中保留 `VueFireAuth()` 来跟踪登录状态。向守卫传入 `app` 不会将浏览器会话传给服务端。使用 SSR 时，请为每个请求创建独立的 Vue 应用和路由器。在服务端安装 VueFire 时**不要**添加 `VueFireAuth()`，以免其监听器覆盖已验证的用户。安装 `firebase-admin` 和 `consola`，配置 Admin 凭据并使用名为 `__session` 的 [Firebase 会话 Cookie](https://firebase.google.com/docs/auth/admin/manage-cookies)。
 
+本自定义示例要求由同一台 HTTPS 服务器直接提供应用、SSR 路由和 `/api/session`，以便服务器同时收到 `__session` 和浏览器标识符 Cookie。[Firebase Hosting](https://firebase.google.com/docs/hosting/manage-cache#using_cookies) 将请求重写到 Cloud Functions 或 Cloud Run 时只转发 `__session`，因此无法使用此双 Cookie 方案。
+
 所有标签页共享 `__session`。请使用 Auth 的本地持久化功能让各标签页使用同一账号。此 SSR 流程不能使用 `browserSessionPersistence`。
 
 上面的弹窗示例只处理浏览器登录。使用 SSR 时，请改用下面的函数登录和退出，并传入服务端提供的 CSRF 令牌。换取 Cookie 后请保留浏览器登录状态，以便 `VueFireAuth()` 和客户端守卫识别用户。两个步骤均成功后再导航。若有失败，请显示错误并允许重试。 如果弹窗登录成功后创建 Cookie 失败，请提供单独的重试按钮，用当前用户再次调用 `signInWithSession`。此时点击原来的切换按钮会退出登录。

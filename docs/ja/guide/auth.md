@@ -80,6 +80,8 @@ async function toggleSession() {
 
 ブラウザーでは `VueFireAuth()` でサインインを追跡します。ガードに `app` を渡しても、ブラウザーのセッションはサーバーには届きません。SSR ではリクエストごとに Vue アプリとルーターを作成します。検証済みのユーザーをリスナーが上書きしないように、サーバーでは `VueFireAuth()` を**含めずに** VueFire をインストールします。`firebase-admin` と `consola` をインストールし、Admin の認証情報と `__session` という名前の [Firebase セッション Cookie](https://firebase.google.com/docs/auth/admin/manage-cookies) を設定してください。
 
+この独自の構成では、アプリ、SSR ルート、`/api/session` を同じ HTTPS サーバーから直接配信し、`__session` とブラウザー ID の両方の Cookie を受け取れるようにします。[Firebase Hosting](https://firebase.google.com/docs/hosting/manage-cache#using_cookies) から Cloud Functions や Cloud Run へのリライトでは `__session` しか転送されないため、この 2 つの Cookie を使う構成は利用できません。
+
 すべてのタブで `__session` を共有します。Auth のローカル永続化を使い、全タブで同じアカウントを使用してください。この SSR フローでは `browserSessionPersistence` を使わないでください。
 
 上のポップアップの例はブラウザーだけで認証する場合のものです。SSR ではサインインとサインアウトの呼び出しを以下の関数に置き換え、サーバーが発行した CSRF トークンを渡します。Cookie への交換後も `VueFireAuth()` とクライアント側のガードがユーザーを識別できるよう、ブラウザーのサインイン状態を維持します。両方の処理が完了してから移動し、失敗した場合はエラーを表示して再試行できるようにします。 ポップアップでのサインイン後に Cookie の作成に失敗した場合は、現在のユーザーで `signInWithSession` を再実行する専用の再試行ボタンを用意します。元の切り替えボタンを押すとサインアウトしてしまいます。
