@@ -13,7 +13,9 @@ import { logger } from './logging'
 const FIREBASE_ADMIN_APP_NAME = 'vuefire-admin'
 
 /**
- * Setups a Firebase Admin App or reuses it
+ * Initializes a Firebase Admin app or reuses it.
+ *
+ * @see https://vuefire.vuejs.org/nuxt/getting-started.html#Configuring-the-Admin-SDK
  *
  * @param firebaseAdminOptions - options to pass to the admin app
  * @param name - name of the app
@@ -111,16 +113,6 @@ function getOrInitializeAdminApp(
         logger.debug('Using applicationDefault()')
         credential = applicationDefault()
       }
-      // No credentials were provided, this will fail so we throw an explicit error
-      // TODO: add link to vuefire docs
-      //         logger.warn(
-      //           `\
-      // You must provide admin credentials during development. See https://firebase.google.com/docs/admin/setup#initialize-sdk for more information. It must be made available through GOOGLE_APPLICATION_CREDENTIALS env variable as a full resolved path or a JSON string.
-      // You can also set the FIREBASE_CLIENT_EMAIL, FIREBASE_PRIVATE_KEY and FIREBASE_PROJECT_ID env variables. Note this environment variable is automatically set on Firebase Cloud Functions.\
-      // `
-      //         )
-      //         throw new Error('admin-app/missing-credentials')
-
       // Passing options disables the Admin SDK's automatic FIREBASE_CONFIG
       // handling. Preserve its defaults for both inline and file-based config.
       const platformOptions = FIREBASE_CONFIG
