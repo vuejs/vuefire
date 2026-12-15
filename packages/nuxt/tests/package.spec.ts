@@ -28,6 +28,7 @@ it('loads the built Nuxt module as a callable CommonJS export', async () => {
   expect(vuefire.meta).toMatchObject({
     name: 'vuefire',
     configKey: 'vuefire',
+    compatibility: { nuxt: '>=3.6.2' },
     version: manifest.version,
   })
   expect(await vuefire.getMeta()).toEqual(vuefire.meta)
