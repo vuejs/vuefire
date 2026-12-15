@@ -2,9 +2,11 @@
 
 The Nuxt module initializes Firebase, registers VueFire and auto-imports VueFire composables. If you use Vue without Nuxt, follow the [Vue setup guide](/guide/getting-started.md).
 
+New to Firebase? [Try the emulators](./emulators.md) with a demo project. Updating an existing app? Follow the [1.2 upgrade checklist](./upgrading.md).
+
 ## Installation
 
-Use Node.js 22 or newer. Install the module with VueFire and the Firebase JS SDK in your Nuxt project.
+Use Nuxt 3.1 or newer and Node.js 22 or newer. Install the module with VueFire and the Firebase JS SDK in your Nuxt project.
 
 ::: code-group
 
@@ -70,6 +72,12 @@ In a new Nuxt app, replace the welcome screen in `app/app.vue` (`app.vue` in Nux
 
 Run `npm run dev` and open the app. Change **Buy milk** to **Buy oat milk** in the Firebase console. The list should update without refreshing the page.
 
+### Use Realtime Database instead
+
+Add `databaseURL` to `vuefire.config` and follow the [Realtime Database example](./realtime-data.md#Read-a-Realtime-Database-list). You can use both databases in the same app.
+
+## Server features
+
 ### Configuring the Admin SDK
 
 Server-side authentication needs Admin SDK credentials. On Firebase App Hosting,
@@ -87,47 +95,22 @@ export default defineNuxtConfig({
 })
 ```
 
-In local development it's more convenient to put the `service-account.json` file alongside other files and refer to its path in the environment variable:
-
-```txt
-GOOGLE_APPLICATION_CREDENTIALS=service-account.json
-```
-
-:::tip
-This service account file contains sensitive information and should **not be committed to your repository**. Make sure to exclude it from your version control system:
-
-```sh
-echo service-account.json >> .gitignore
-```
-
-:::
+For local development, [run the emulators](./emulators.md) or [provide server credentials](./environment-variables.md#Admin-SDK). Keep credentials outside the public web app configuration.
 
 ### Additional configuration
 
-If you are using the [Authentication](https://firebase.google.com/docs/auth) module or [AppCheck](https://firebase.google.com/docs/app-check#web), make sure to enable them as well:
-
-```ts{5-7,8-13}
-export default defineNuxtConfig({
-  // ...
-  vuefire: {
-    // ensures the auth module is enabled
-    auth: {
-      enabled: true
-    },
-    appCheck: {
-      // Allows you to use a debug token in development
-      debug: process.env.NODE_ENV !== 'production',
-      isTokenAutoRefreshEnabled: true,
-      provider: 'ReCaptchaV3',
-      // Find the instructions in the Firebase documentation, link above
-      key: '...',
-    },
-  },
-})
-```
+Enable [Auth](./auth.md) to track sign-in and [App Check](./app-check.md) to attest requests. The [configuration reference](./configuration.md) explains which settings apply in the browser and which require a server.
 
 ## Auto imports
 
 Nuxt auto-imports `useFirestore()` and `useCollection()`, so you can omit the import from `vuefire` in the example above. Keep the `collection` import from `firebase/firestore`.
+
+See [all auto-imports](./configuration.md#Auto-imports), including Nuxt's request-aware user helpers.
+
+## Next steps
+
+- [Filter and add todos](./realtime-data.md) or [upload a file](./storage.md).
+- [Protect an account page](./auth.md#Protect-a-route) and [render it on the server](./ssr.md).
+- [Prepare a deployment](./deployment.md) and [check environment variables](./environment-variables.md).
 
 For a complete example, try the [Spark plan starter](https://github.com/posva/nuxt--vuefire-example-spark-plan) or the [Blaze plan starter](https://github.com/posva/nuxt--vuefire-example-blaze-plan).
