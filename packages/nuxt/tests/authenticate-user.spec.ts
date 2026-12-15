@@ -2,25 +2,34 @@ import { beforeEach, describe, expect, it, vi } from 'vitest'
 import { DECODED_ID_TOKEN_SYMBOL, UserSymbol } from '../src/runtime/constants'
 
 const {
+  getAdminAuth,
   createCustomToken,
   signInWithCustomToken,
   setResponseHeader,
   vueFireAuthServer,
   requestEvent,
-} = vi.hoisted(() => ({
-  createCustomToken: vi.fn(async (uid: string) => `custom-${uid}`),
-  signInWithCustomToken: vi.fn(),
-  setResponseHeader: vi.fn(),
-  vueFireAuthServer: vi.fn(),
-  requestEvent: { context: {} as Record<string, unknown> },
-}))
+} = vi.hoisted(() => {
+  const createCustomToken = vi.fn(async (uid: string) => `custom-${uid}`)
+  return {
+    // like firebase-admin: without an app, getAuth() falls back to the default app and throws if there is none
+    getAdminAuth: vi.fn((app?: unknown) => {
+      if (!app) throw new Error('The default Firebase app does not exist.')
+      return { createCustomToken }
+    }),
+    createCustomToken,
+    signInWithCustomToken: vi.fn(),
+    setResponseHeader: vi.fn(),
+    vueFireAuthServer: vi.fn(),
+    requestEvent: { context: {} as Record<string, unknown> },
+  }
+})
 
 vi.mock('#imports', () => ({
   defineNuxtPlugin: (fn: unknown) => fn,
   useRequestEvent: () => requestEvent,
 }))
 vi.mock('firebase-admin/auth', () => ({
-  getAuth: () => ({ createCustomToken }),
+  getAuth: getAdminAuth,
 }))
 vi.mock('firebase/auth', () => ({
   signInWithCustomToken,
@@ -37,6 +46,7 @@ import { logger } from '../src/runtime/logging'
 
 describe('plugin-authenticate-user.server', () => {
   beforeEach(() => {
+    getAdminAuth.mockClear()
     createCustomToken.mockClear()
     signInWithCustomToken.mockClear()
     setResponseHeader.mockClear()
@@ -181,6 +191,22 @@ describe('plugin-authenticate-user.server', () => {
       }
     }
   )
+
+  it('renders anonymous requests without an admin app (SSR + auth without credentials)', async () => {
+    const firebaseApp = { name: '[DEFAULT]' }
+    const vueApp = { id: 'vue-app-no-admin' }
+    const nuxtApp: Record<string, any> = {
+      $firebaseApp: firebaseApp,
+      $firebaseAuth: { currentUser: null },
+      vueApp,
+      payload: {},
+    }
+
+    await (authenticateUserPlugin as (app: unknown) => Promise<void>)(nuxtApp)
+
+    expect(getAdminAuth).not.toHaveBeenCalled()
+    expect(vueFireAuthServer).toHaveBeenCalledWith(firebaseApp, vueApp, null)
+  })
 
   it('passes null to VueFireAuthServer on anonymous requests even if auth has a stale user', async () => {
     const staleUser = { uid: 'stale-uid' }

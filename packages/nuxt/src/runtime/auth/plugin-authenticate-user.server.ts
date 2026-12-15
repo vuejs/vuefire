@@ -17,8 +17,6 @@ import { defineNuxtPlugin, useRequestEvent } from '#imports'
 export default defineNuxtPlugin(async (nuxtApp) => {
   const event = useRequestEvent()
   const firebaseApp = nuxtApp.$firebaseApp as FirebaseApp
-  const firebaseAdminApp = nuxtApp.$firebaseAdminApp as AdminApp
-  const adminAuth = getAdminAuth(firebaseAdminApp)
   const auth = nuxtApp.$firebaseAuth as Auth
 
   const decodedToken = nuxtApp[
@@ -33,6 +31,9 @@ export default defineNuxtPlugin(async (nuxtApp) => {
     // reauthenticate if the user is not the same (e.g. invalidated)
     if (auth.currentUser?.uid !== uid) {
       try {
+        // A uid only comes from a decoded session cookie, which requires the admin app. Without credentials or
+        // emulators there is no admin app, so it must not be read on anonymous requests.
+        const adminAuth = getAdminAuth(nuxtApp.$firebaseAdminApp as AdminApp)
         const customToken = await adminAuth.createCustomToken(uid)
         await signInWithCustomToken(auth, customToken)
       } catch {

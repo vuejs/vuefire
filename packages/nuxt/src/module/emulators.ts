@@ -86,7 +86,7 @@ export async function autodetectEmulators(
   }, {} as FirebaseEmulatorsToEnable)
 
   // remove the emulator if auth is not enabled
-  if (!auth) {
+  if (!auth.enabled) {
     // @ts-expect-error: cannot be deleted without ?: but that creates other errors
     delete emulatorsToEnable.auth
     // in case it was set by the env variable

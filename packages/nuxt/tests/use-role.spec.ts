@@ -185,6 +185,70 @@ describe('App Hosting credentials', () => {
   )
 })
 
+it.each([
+  ['no admin options', undefined],
+  ['admin options without a project', { options: {} }],
+])(
+  'passes the emulator projectId to the admin app with %s',
+  async (_label, admin) => {
+    vi.stubEnv('GOOGLE_APPLICATION_CREDENTIALS', undefined)
+    vi.stubEnv('FIRESTORE_EMULATOR_HOST', undefined)
+    vi.stubEnv('FIREBASE_AUTH_EMULATOR_HOST', undefined)
+    vi.stubGlobal(
+      'fetch',
+      vi.fn(async () =>
+        Response.json({ auth: { host: '127.0.0.1', port: 9099 } })
+      )
+    )
+    const runtimeConfig: Record<string, any> = { public: {} }
+    await setup(
+      {
+        config: { projectId: 'demo-vuefire' },
+        auth: { sessionCookie: true },
+        emulators: true,
+        admin,
+      },
+      {
+        options: {
+          ssr: true,
+          runtimeConfig,
+          rootDir: '/app',
+          build: { transpile: [] },
+        },
+      } as unknown as Nuxt
+    )
+    expect(runtimeConfig.vuefire.admin.options.projectId).toBe('demo-vuefire')
+  }
+)
+
+it.each([
+  [false, false],
+  [{ sessionCookie: true }, true],
+])('connects the Auth emulator only with auth=%j', async (auth, expected) => {
+  vi.stubEnv('FIREBASE_AUTH_EMULATOR_HOST', undefined)
+  vi.stubGlobal(
+    'fetch',
+    vi.fn(async () =>
+      Response.json({ auth: { host: '127.0.0.1', port: 9099 } })
+    )
+  )
+  await setup(
+    { config: { projectId: 'demo-vuefire' }, auth, emulators: true },
+    {
+      options: {
+        ssr: true,
+        runtimeConfig: { public: {} },
+        rootDir: '/app',
+        build: { transpile: [] },
+      },
+    } as unknown as Nuxt
+  )
+  const plugins = vi.mocked(addPlugin).mock.calls.map(([p]) => String(p))
+  expect(plugins.some((p) => p.endsWith('emulators/auth.plugin'))).toBe(
+    expected
+  )
+})
+
 // Linked packages are always bundled, so the fixtures cannot load a second copy of Vue.
 it('bundles VueFire to share the Vue instance of the app', async () => {
   const transpile: string[] = []
