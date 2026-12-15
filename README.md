@@ -18,21 +18,72 @@ Official Firebase bindings for Vue.js. Bind a Firestore collection or a Realtime
 
 ## Get started
 
-**[Vue](https://vuefire.vuejs.org/guide/getting-started.html)** — Install the Firebase SDK and VueFire, then register the VueFire plugin with your Firebase app.
+Choose the setup for your app. Both examples use the [web app configuration from the Firebase console](https://firebase.google.com/docs/web/setup#register-app). Replace the example values with yours. Keep Admin SDK credentials out of this configuration.
+
+### Vue 3
 
 ```sh
 npm install firebase vuefire
 ```
 
-**[Nuxt](https://vuefire.vuejs.org/nuxt/getting-started.html)** — Use Nuxt 3.6.2 or newer (including Nuxt 4) and Node.js 22 or newer. Add `nuxt-vuefire` to `modules` in `nuxt.config.ts` and set `vuefire.config` to your Firebase web app configuration. The module registers the plugin for you. See the [Nuxt guide](https://vuefire.vuejs.org/nuxt/getting-started.html#Installation) for runtime requirements and SSR dependencies.
+Register VueFire before mounting the app. For Vue 2.7, follow the [Vue 2 setup](https://vuefire.vuejs.org/guide/getting-started.html#Vue-2).
+
+```js
+// src/firebase.js
+import { initializeApp } from 'firebase/app'
+
+export const firebaseApp = initializeApp({
+  apiKey: '...',
+  authDomain: '...',
+  projectId: '...',
+  appId: '...',
+})
+```
+
+```js
+// src/main.js
+import { createApp } from 'vue'
+import { VueFire } from 'vuefire'
+import { firebaseApp } from './firebase'
+import App from './App.vue'
+
+createApp(App).use(VueFire, { firebaseApp }).mount('#app')
+```
+
+### Nuxt
+
+Use [Nuxt 3.6.2 or newer](https://vuefire.vuejs.org/nuxt/getting-started.html#Installation) (including Nuxt 4) and Node.js 22 or newer. The module initializes Firebase and registers VueFire for you.
 
 ```sh
 npm install firebase vuefire nuxt-vuefire
 ```
 
+For server-side rendering, enabled by default, also install the [server dependencies](https://vuefire.vuejs.org/nuxt/ssr.html). Skip this command if you use `ssr: false`.
+
+```sh
+npm install firebase-admin firebase-functions @firebase/app-types
+```
+
+```ts
+// nuxt.config.ts
+export default defineNuxtConfig({
+  modules: ['nuxt-vuefire'],
+  vuefire: {
+    config: {
+      apiKey: '...',
+      authDomain: '...',
+      projectId: '...',
+      appId: '...',
+    },
+  },
+})
+```
+
 ## Listen to a Firestore collection
 
-After setup, use this component in either app. It reads the `todos` collection. Give each document a string field named `text` and make sure your app has permission to read the collection.
+[Create a Firestore database](https://firebase.google.com/docs/firestore/quickstart) and add a document to the `todos` collection with a string field `text` set to `Buy milk`. Make sure your app can read the collection. To try this locally, use the [Vue](https://vuefire.vuejs.org/cookbook/prototyping.html) or [Nuxt](https://vuefire.vuejs.org/nuxt/emulators.html) emulator guide.
+
+Put this component in `src/App.vue` for Vue, `app/app.vue` for Nuxt 4, or `app.vue` for Nuxt 3.
 
 <!-- #region firestore-todos -->
 
@@ -59,7 +110,7 @@ const { data: todos, pending, error } = useCollection(collection(db, 'todos'))
 
 <!-- #endregion firestore-todos -->
 
-Edit a todo's `text` in the Firebase console. The list updates without a page refresh. To write data from your app, use the [Firebase SDK](https://firebase.google.com/docs/firestore/manage-data/add-data).
+Run `npm run dev` and open the app. Change `Buy milk` to `Buy oat milk` in the Firebase console or emulator UI. The list updates without a page refresh. To write data from your app, use the [Firebase SDK](https://firebase.google.com/docs/firestore/manage-data/add-data).
 
 ## Explore VueFire
 
