@@ -173,10 +173,7 @@ function updateDataFromDocumentSnapshot<T>(
 ) {
   const currentPath = resolvePath(path)
   const [data, refs] = extractRefs(
-    // Pass snapshot options
-    // @ts-expect-error: FIXME: use better types
     snapshot.data(options.snapshotOptions),
-    walkGet(target, currentPath),
     subs.byKey,
     options
   )
@@ -443,9 +440,7 @@ export function bindCollection<T = unknown>(
       reindexFrom(newIndex)
       const subs = row.subs
       const [data, refs] = extractRefs(
-        // @ts-expect-error: FIXME: wrong cast, needs better types
         doc.data(snapshotOptions),
-        undefined,
         subs.byKey,
         options
       )
@@ -467,11 +462,8 @@ export function bindCollection<T = unknown>(
       const row = arraySubs[oldIndex]
       pendingRows?.add(row)
       const subs = row.subs
-      const oldData = array[oldIndex]
       const [data, refs] = extractRefs(
-        // @ts-expect-error: FIXME: Better types
         doc.data(snapshotOptions),
-        oldData,
         subs.byKey,
         options
       )

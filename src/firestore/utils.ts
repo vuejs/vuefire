@@ -39,19 +39,30 @@ export const firestoreDefaultConverter: FirestoreDataConverter<VueFirestoreDocum
     },
   }
 
+type Subscriptions = Record<
+  string,
+  { path: string; data: () => DocumentData | null }
+>
+type ExtractedRefs = Record<string, DocumentReference>
+
 export function extractRefs(
-  // TODO: should be unknown instead of DocumentData
   doc: DocumentData,
-  oldDoc: DocumentData | void,
-  subs: Record<string, { path: string; data: () => DocumentData | null }>,
+  subs: Subscriptions,
   options: _FirestoreRefOptionsWithDefaults
-): [DocumentData, Record<string, DocumentReference>] {
+): [DocumentData, ExtractedRefs]
+export function extractRefs(
+  doc: unknown,
+  subs: Subscriptions,
+  options: _FirestoreRefOptionsWithDefaults
+): [unknown, ExtractedRefs]
+export function extractRefs(
+  doc: unknown,
+  subs: Subscriptions,
+  options: _FirestoreRefOptionsWithDefaults
+): [unknown, ExtractedRefs] {
   if (!isPOJO(doc)) return [doc, {}]
 
-  const dataAndRefs: [DocumentData, Record<string, DocumentReference>] = [
-    {},
-    {},
-  ]
+  const dataAndRefs: [DocumentData, ExtractedRefs] = [{}, {}]
 
   const subsByPath = Object.keys(subs).reduce(
     (resultSubs, subKey) => {
@@ -64,12 +75,9 @@ export function extractRefs(
 
   function recursiveExtract(
     doc: DocumentData,
-    oldDoc: DocumentData | void,
     path: string,
-    result: [DocumentData, Record<string, DocumentReference>]
+    result: [DocumentData, ExtractedRefs]
   ): void {
-    // make it easier to later on access the value
-    oldDoc = oldDoc || {}
     const [data, refs] = result
     // Add all properties that are not enumerable (not visible in the for loop)
     // getOwnPropertyDescriptors does not exist on IE
@@ -117,22 +125,18 @@ export function extractRefs(
           if (newRef && newRef.path in subsByPath)
             data[key][i] = subsByPath[newRef.path]
         }
-        // the oldArray is in this case the same array with holes unless the array already existed
-        recursiveExtract(ref, oldDoc[key] || data[key], path + key + '.', [
-          data[key],
-          refs,
-        ])
+        recursiveExtract(ref, path + key + '.', [data[key], refs])
       } else if (isPOJO(ref)) {
         // dive into nested refs, class instances (Timestamp, Bytes, BSON types...) are values
         data[key] = {}
-        recursiveExtract(ref, oldDoc[key], path + key + '.', [data[key], refs])
+        recursiveExtract(ref, path + key + '.', [data[key], refs])
       } else {
         data[key] = ref
       }
     }
   }
 
-  recursiveExtract(doc, oldDoc, '', dataAndRefs)
+  recursiveExtract(doc, '', dataAndRefs)
 
   return dataAndRefs
 }

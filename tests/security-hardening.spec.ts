@@ -67,12 +67,11 @@ describe('security hardening', () => {
     expect(walkGet(obj, 'safe.toString')).toBeUndefined()
     expect(walkGet(obj, 'safe.value')).toBe(1)
 
-    const malicious = JSON.parse(
+    const malicious: Record<string, unknown> = JSON.parse(
       '{"__proto__":{"polluted":"yes"},"nested":{"__proto__":{"polluted":"yes"}},"safe":"ok"}'
     )
     const [data, refs] = extractRefs(
       malicious,
-      undefined,
       {},
       {
         maxRefDepth: 2,
@@ -104,7 +103,6 @@ describe('security hardening', () => {
     const ref = doc(db, 'teams/1')
     const [data, refs] = extractRefs(
       { constructor: ref, car: { constructor: 'a', prototype: 'b' } },
-      undefined,
       {},
       firestoreOptionsDefaults
     )
