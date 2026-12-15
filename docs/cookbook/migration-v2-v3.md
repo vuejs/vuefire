@@ -93,17 +93,28 @@ Like its predecessor `serialize`, the default converter adds the `id` property t
 If you were using it locally when calling `$bind()`, you should now use the `.withConverter()` method on your data source. You can reuse the default converter and extend it:
 
 ```ts
+import { collection, type FirestoreDataConverter } from 'firebase/firestore'
 import { firestoreDefaultConverter } from 'vuefire'
 
-const usersRef = collection(db, 'users').withConverter({
-  // you can directly use the default converter
-  toFirestore: firestoreDefaultConverter.toFirestore,
-  fromFirestore: (snapshot, options) => {
-    // or reuse it and extend it
-    const data = firestoreDefaultConverter.fromFirestore(snapshot, options)
-    return new User(data)
+class User {
+  readonly id!: string
+  name: string
+
+  constructor(id: string, name: string) {
+    Object.defineProperty(this, 'id', { value: id, enumerable: false })
+    this.name = name
   }
-})
+}
+
+const userConverter: FirestoreDataConverter<User> = {
+  toFirestore: ({ id, ...fields }) => fields,
+  fromFirestore(snapshot, options) {
+    const data = firestoreDefaultConverter.fromFirestore(snapshot, options)
+    return new User(snapshot.id, data?.name ?? '')
+  },
+}
+
+const usersRef = collection(db, 'users').withConverter(userConverter)
 ```
 
 ### Rename `$bind` to `$firestoreBind`

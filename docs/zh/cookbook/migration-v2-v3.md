@@ -93,17 +93,28 @@ app.use(VueFire, {
 如果你之前是在调用 `$bind()` 时局部使用它的，现在应该在数据源上使用 `.withConverter()` 方法。你可以复用默认的转换器并扩展它：
 
 ```ts
+import { collection, type FirestoreDataConverter } from 'firebase/firestore'
 import { firestoreDefaultConverter } from 'vuefire'
 
-const usersRef = collection(db, 'users').withConverter({
-  // 你可以直接使用默认的转换器
-  toFirestore: firestoreDefaultConverter.toFirestore,
-  fromFirestore: (snapshot, options) => {
-    // 或者复用并扩展它
-    const data = firestoreDefaultConverter.fromFirestore(snapshot, options)
-    return new User(data)
+class User {
+  readonly id!: string
+  name: string
+
+  constructor(id: string, name: string) {
+    Object.defineProperty(this, 'id', { value: id, enumerable: false })
+    this.name = name
   }
-})
+}
+
+const userConverter: FirestoreDataConverter<User> = {
+  toFirestore: ({ id, ...fields }) => fields,
+  fromFirestore(snapshot, options) {
+    const data = firestoreDefaultConverter.fromFirestore(snapshot, options)
+    return new User(snapshot.id, data?.name ?? '')
+  },
+}
+
+const usersRef = collection(db, 'users').withConverter(userConverter)
 ```
 
 ### 将 `$bind` 重命名为 `$firestoreBind` %{#Rename-bind-to-firestoreBind}%

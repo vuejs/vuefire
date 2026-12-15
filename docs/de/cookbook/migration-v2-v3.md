@@ -93,17 +93,28 @@ Wie beim Vorgänger `serialize` fügt der Standard-Converter deinen Daten die Ei
 Wenn du sie lokal beim Aufruf von `$bind()` verwendet hast, nutzt du jetzt die Methode `.withConverter()` an deiner Datenquelle. Du kannst den Standard-Converter wiederverwenden und erweitern:
 
 ```ts
+import { collection, type FirestoreDataConverter } from 'firebase/firestore'
 import { firestoreDefaultConverter } from 'vuefire'
 
-const usersRef = collection(db, 'users').withConverter({
-  // du kannst den Standard-Converter direkt verwenden
-  toFirestore: firestoreDefaultConverter.toFirestore,
-  fromFirestore: (snapshot, options) => {
-    // oder ihn wiederverwenden und erweitern
-    const data = firestoreDefaultConverter.fromFirestore(snapshot, options)
-    return new User(data)
+class User {
+  readonly id!: string
+  name: string
+
+  constructor(id: string, name: string) {
+    Object.defineProperty(this, 'id', { value: id, enumerable: false })
+    this.name = name
   }
-})
+}
+
+const userConverter: FirestoreDataConverter<User> = {
+  toFirestore: ({ id, ...fields }) => fields,
+  fromFirestore(snapshot, options) {
+    const data = firestoreDefaultConverter.fromFirestore(snapshot, options)
+    return new User(snapshot.id, data?.name ?? '')
+  },
+}
+
+const usersRef = collection(db, 'users').withConverter(userConverter)
 ```
 
 ### `$bind` heißt jetzt `$firestoreBind` %{#Rename-bind-to-firestoreBind}%

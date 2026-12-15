@@ -93,17 +93,28 @@ Igual que su predecesora `serialize`, el converter predeterminado añade la prop
 Si lo usabas de forma local al llamar a `$bind()`, ahora debes usar el método `.withConverter()` en tu fuente de datos. Puedes reutilizar el converter predeterminado y ampliarlo:
 
 ```ts
+import { collection, type FirestoreDataConverter } from 'firebase/firestore'
 import { firestoreDefaultConverter } from 'vuefire'
 
-const usersRef = collection(db, 'users').withConverter({
-  // puedes usar directamente el converter predeterminado
-  toFirestore: firestoreDefaultConverter.toFirestore,
-  fromFirestore: (snapshot, options) => {
-    // o reutilizarlo y ampliarlo
-    const data = firestoreDefaultConverter.fromFirestore(snapshot, options)
-    return new User(data)
+class User {
+  readonly id!: string
+  name: string
+
+  constructor(id: string, name: string) {
+    Object.defineProperty(this, 'id', { value: id, enumerable: false })
+    this.name = name
   }
-})
+}
+
+const userConverter: FirestoreDataConverter<User> = {
+  toFirestore: ({ id, ...fields }) => fields,
+  fromFirestore(snapshot, options) {
+    const data = firestoreDefaultConverter.fromFirestore(snapshot, options)
+    return new User(snapshot.id, data?.name ?? '')
+  },
+}
+
+const usersRef = collection(db, 'users').withConverter(userConverter)
 ```
 
 ### Cambio de nombre de `$bind` a `$firestoreBind` %{#Rename-bind-to-firestoreBind}%

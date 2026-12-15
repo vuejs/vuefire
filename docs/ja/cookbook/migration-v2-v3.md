@@ -93,17 +93,28 @@ app.use(VueFire, {
 `$bind()` を呼び出すときにローカルで使っていた場合は、データソースの `.withConverter()` メソッドを使うようにしてください。デフォルトのコンバーターを再利用して拡張できます。
 
 ```ts
+import { collection, type FirestoreDataConverter } from 'firebase/firestore'
 import { firestoreDefaultConverter } from 'vuefire'
 
-const usersRef = collection(db, 'users').withConverter({
-  // デフォルトのコンバーターをそのまま使える
-  toFirestore: firestoreDefaultConverter.toFirestore,
-  fromFirestore: (snapshot, options) => {
-    // または再利用して拡張する
-    const data = firestoreDefaultConverter.fromFirestore(snapshot, options)
-    return new User(data)
+class User {
+  readonly id!: string
+  name: string
+
+  constructor(id: string, name: string) {
+    Object.defineProperty(this, 'id', { value: id, enumerable: false })
+    this.name = name
   }
-})
+}
+
+const userConverter: FirestoreDataConverter<User> = {
+  toFirestore: ({ id, ...fields }) => fields,
+  fromFirestore(snapshot, options) {
+    const data = firestoreDefaultConverter.fromFirestore(snapshot, options)
+    return new User(snapshot.id, data?.name ?? '')
+  },
+}
+
+const usersRef = collection(db, 'users').withConverter(userConverter)
 ```
 
 ### `$bind` から `$firestoreBind` への名前変更 %{#Rename-bind-to-firestoreBind}%

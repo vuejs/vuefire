@@ -291,20 +291,22 @@ import { collection, type FirestoreDataConverter } from 'firebase/firestore'
 import { useCollection, useFirestore } from 'vuefire'
 
 interface Todo {
+  readonly id: string
   text: string
   done: boolean
 }
 
 const converter: FirestoreDataConverter<Todo> = {
-  toFirestore: (todo) => todo,
+  toFirestore: ({ id, ...fields }) => fields,
   fromFirestore(snapshot, options) {
     const data = snapshot.data(options)
     const todo = {
+      id: snapshot.id,
       text: typeof data.text === 'string' ? data.text : 'Untitled todo',
       done: data.done === true,
     }
     // Die Dokument-ID nicht aufzählbar halten, wie es VueFire standardmäßig tut.
-    return Object.defineProperty(todo, 'id', { value: snapshot.id })
+    return Object.defineProperty(todo, 'id', { enumerable: false, writable: false })
   },
 }
 
