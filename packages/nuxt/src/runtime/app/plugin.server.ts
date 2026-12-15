@@ -26,8 +26,9 @@ export default defineNuxtPlugin((nuxtApp) => {
   if (uid) {
     firebaseApp = appCache.get(uid)
     if (!firebaseApp) {
+      // The cache is keyed by UID, but a new entry needs a distinct SDK
+      // name even if the previous app is still being disposed.
       const randomId = Math.random().toString(36).slice(2)
-      // TODO: do we need a randomId?
       const appName = `auth:${uid}:${randomId}`
 
       logger.debug('👤 creating new app', appName)
