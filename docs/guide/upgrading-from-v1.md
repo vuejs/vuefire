@@ -1,4 +1,5 @@
 ---
+search: false
 description: Review the changes to Realtime Database bindings and Firestore support when migrating a legacy VueFire 1 app to version 2.
 ---
 

@@ -1,4 +1,5 @@
 ---
+search: false
 description: Find the current examples for writing Firestore and Realtime Database data with the modular Firebase SDK.
 ---
 

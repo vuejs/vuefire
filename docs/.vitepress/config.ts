@@ -157,25 +157,12 @@ export default defineConfig({
     },
 
     search: {
-      provider: 'algolia',
+      provider: 'local',
       options: {
-        appId: 'O9WVPRF35B',
-        apiKey: '7f026cbac6640bcf8b3f4c5f6f592d7b',
-        indexName: 'vuefire',
-        // algoliaOptions: { facetFilters: ['tags:guide,api'] },
         locales: Object.fromEntries(
           Object.entries(languages).map(([key, strings]) => [
             key,
-            {
-              placeholder: strings.search.placeholder,
-              translations: {
-                modal: strings.searchModal,
-                button: {
-                  buttonText: strings.search.button,
-                  buttonAriaLabel: strings.search.button,
-                },
-              },
-            },
+            { translations: strings.search },
           ])
         ),
       },
