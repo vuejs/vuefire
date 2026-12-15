@@ -1,6 +1,14 @@
 import { createApp } from 'vue'
-import { afterAll, beforeAll, describe, expect, it, vi } from 'vitest'
-import { initializeApp } from 'firebase/app'
+import {
+  afterAll,
+  beforeAll,
+  describe,
+  expect,
+  it,
+  onTestFinished,
+  vi,
+} from 'vitest'
+import { deleteApp, initializeApp } from 'firebase/app'
 import {
   EmailAuthProvider,
   connectAuthEmulator,
@@ -30,21 +38,30 @@ const AUTH_EMULATOR = 'http://127.0.0.1:9099'
 const auth = initializeAuth(firebaseApp, { persistence: inMemoryPersistence })
 connectAuthEmulator(auth, AUTH_EMULATOR, { disableWarnings: true })
 
-// every run signs up new accounts in the shared emulator
-const id = `${Date.now()}-${Math.random().toString(36).slice(2, 8)}`
-const email = `ada-${id}@example.com`
 const password = 'correct-horse'
 
+async function signUp() {
+  const email = `ada-${crypto.randomUUID()}@example.com`
+  const { user } = await createUserWithEmailAndPassword(auth, email, password)
+  // Keep the account reference even when the test signs out.
+  onTestFinished(() => user.delete())
+  await vi.waitFor(() => expect(useCurrentUser().value?.uid).toBe(user.uid))
+  return { user, email }
+}
+
 describe('Auth with the emulator', () => {
+  const app = createApp({ render: () => null })
   beforeAll(() => {
-    createApp({}).use(VueFire, {
+    app.use(VueFire, {
       firebaseApp,
       modules: [VueFireAuthOptionsFromAuth({ auth })],
     })
+    app.mount(document.createElement('div'))
   })
 
   afterAll(async () => {
-    await auth.currentUser?.delete()
+    app.unmount()
+    await deleteApp(firebaseApp)
   })
 
   it('reports when the initial user has loaded', async () => {
@@ -66,9 +83,8 @@ describe('Auth with the emulator', () => {
   })
 
   it('updates the profile of the current user', async () => {
-    const { user } = await createUserWithEmailAndPassword(auth, email, password)
+    await signUp()
     const currentUser = useCurrentUser()
-    await vi.waitFor(() => expect(currentUser.value?.uid).toBe(user.uid))
 
     await updateCurrentUserProfile({
       displayName: 'Ada',
@@ -81,25 +97,22 @@ describe('Auth with the emulator', () => {
   })
 
   it('updates the email of the current user', async () => {
-    const newEmail = `lovelace-${id}@example.com`
+    const { user, email } = await signUp()
+    const newEmail = `lovelace-${crypto.randomUUID()}@example.com`
     await updateCurrentUserEmail(
       newEmail,
       EmailAuthProvider.credential(email, password)
     )
     expect(useCurrentUser().value?.email).toBe(newEmail)
     // the emulator stored the change too
-    await auth.currentUser!.reload()
-    expect(auth.currentUser!.email).toBe(newEmail)
+    await user.reload()
+    expect(user.email).toBe(newEmail)
   })
 
   it('clears the current user on sign out', async () => {
-    const uid = auth.currentUser!.uid
-    // keep a reference to delete the account afterwards
-    const user = auth.currentUser!
+    await signUp()
     await signOut(auth)
     await expect(getCurrentUser()).resolves.toBeNull()
     expect(useCurrentUser().value).toBeNull()
-    await auth.updateCurrentUser(user)
-    expect(auth.currentUser?.uid).toBe(uid)
   })
 })
