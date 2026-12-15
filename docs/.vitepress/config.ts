@@ -1,6 +1,7 @@
 import { defineConfig, DefaultTheme } from 'vitepress'
 import { version } from '../../package.json'
 import { addPageMetadata, isCurrentPage } from './seo'
+import { captureMarkdown, linkMarkdown, writeMarkdown } from './markdown'
 import {
   twitter,
   headTitle,
@@ -36,13 +37,18 @@ export default defineConfig({
   lang: 'en-US',
   title: headTitle,
   description: headDescription,
-  transformPageData: addPageMetadata,
+  transformPageData(page) {
+    addPageMetadata(page)
+    linkMarkdown(page)
+  },
+  buildEnd: writeMarkdown,
   sitemap: {
     hostname: ogUrl,
     transformItems: (items) => items.filter(({ url }) => isCurrentPage(url)),
   },
 
   markdown: {
+    config: captureMarkdown,
     theme: {
       dark: 'one-dark-pro',
       light: 'github-light',
