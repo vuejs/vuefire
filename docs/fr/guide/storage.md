@@ -1,0 +1,100 @@
+---
+description: Téléversez des fichiers vers Firebase Cloud Storage depuis Vue, suivez la progression et affichez les URL de téléchargement et les métadonnées des fichiers.
+---
+
+# Firebase Storage
+
+Utilisez VueFire pour afficher des fichiers, suivre les téléversements et lire les métadonnées. Avec Nuxt, suivez [Cloud Storage dans Nuxt](/fr/nuxt/storage.md).
+
+## Installation %{#Installation}%
+
+Copiez le nom du bucket de votre application web Firebase dans `storageBucket` lors de l’[initialisation de Firebase](./getting-started.md#Setup). Gardez le nom tel qu’il est fourni, sans préfixe `gs://`. Configurez les [Storage Security Rules](https://firebase.google.com/docs/storage/security) pour les utilisateurs et les chemins qui ont besoin d’y accéder.
+
+## Téléverser des fichiers %{#Uploading-Files}%
+
+Ce composant remplace `images/banner.jpg` dans un bucket de test. Utilisez un chemin propre à chaque utilisateur pour les fichiers personnels. Le téléversement démarre lorsque vous sélectionnez un JPEG dans le navigateur.
+
+```vue
+<script setup>
+import { useFirebaseStorage, useStorageFile } from 'vuefire'
+import { ref as storageRef } from 'firebase/storage'
+
+const banner = storageRef(useFirebaseStorage(), 'images/banner.jpg')
+const { url, upload, uploadTask, uploadProgress, uploadError, refresh } =
+  useStorageFile(banner)
+
+async function replaceBanner(event) {
+  const file = event.target.files?.[0]
+  if (!file) return
+  try {
+    await upload(file)
+  } catch {
+    // VueFire expose l'échec via uploadError.
+  } finally {
+    event.target.value = ''
+  }
+}
+</script>
+
+<template>
+  <label>
+    New banner
+    <input type="file" accept="image/jpeg" :disabled="!!uploadTask" @change="replaceBanner" />
+  </label>
+  <progress v-if="uploadTask" :value="uploadProgress ?? 0" max="1">Uploading</progress>
+  <p v-if="uploadError" role="alert">Upload failed. Check Storage write permissions.</p>
+  <a v-else-if="url" :href="url">Open banner</a>
+  <button type="button" @click="refresh()">Refresh banner</button>
+</template>
+```
+
+`uploadProgress` va de zéro à un pendant un transfert. `uploadTask` est remis à zéro à la fin du transfert. Attendez `url` avant de proposer un lien de téléchargement. Si un fichier change en dehors du composant, appelez `refresh()` pour redemander son URL et ses métadonnées.
+
+## Télécharger des fichiers %{#Downloading-Files}%
+
+Si vous n’avez besoin que d’une URL de téléchargement, utilisez `useStorageFileUrl()`. Attendez la requête initiale avant de signaler un fichier manquant.
+
+```vue
+<script setup>
+import { onMounted, ref } from 'vue'
+import { useFirebaseStorage, useStorageFileUrl } from 'vuefire'
+import { ref as storageRef } from 'firebase/storage'
+
+const banner = storageRef(useFirebaseStorage(), 'images/banner.jpg')
+const { url, promise, refresh } = useStorageFileUrl(banner)
+const missing = ref(false)
+
+async function checkBanner(request) {
+  const result = await request
+  if (request === promise.value) missing.value = result === null
+}
+
+onMounted(() => checkBanner(promise.value))
+</script>
+
+<template>
+  <p v-if="missing">Check the file path and Storage read permissions.</p>
+  <img v-else-if="url" :src="url" alt="Project banner" />
+  <p v-else>Loading banner…</p>
+  <button type="button" @click="checkBanner(refresh())">Refresh banner</button>
+</template>
+```
+
+## Métadonnées des fichiers %{#File-metadata}%
+
+Utilisez `useStorageFileMetadata()` pour lire la taille, le type de contenu et les autres métadonnées. Il expose `refresh()` et `update()` pour les modifications explicites. Le composable complet `useStorageFile()` expose aussi `metadata`.
+
+```vue
+<script setup>
+import { ref as storageRef } from 'firebase/storage'
+import { useFirebaseStorage, useStorageFileMetadata } from 'vuefire'
+
+const banner = storageRef(useFirebaseStorage(), 'images/banner.jpg')
+const { metadata, refresh } = useStorageFileMetadata(banner)
+</script>
+
+<template>
+  <p v-if="metadata">{{ metadata.contentType }} · {{ metadata.size }} bytes</p>
+  <button @click="refresh()">Refresh metadata</button>
+</template>
+```
