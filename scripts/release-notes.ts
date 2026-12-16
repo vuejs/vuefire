@@ -286,6 +286,19 @@ export function publishedEntry(
   return { ...entry, range, url: entry.url.replace(entry.range, range) }
 }
 
+// Never look up contributor logins again when retrying a failed write.
+export function savedNotes(
+  file: string,
+  entry: ReturnType<typeof parseChangelog>
+) {
+  const notes = readFileSync(file, 'utf8').trimEnd()
+  if (!notes.endsWith(`\n\n**Full changelog:** ${entry.url}`))
+    throw new Error(
+      `Expected saved release notes for ${entry.tag} at ${entry.range}`
+    )
+  return notes
+}
+
 // A previous attempt may have created the release before losing its response.
 export async function hasMatchingRelease(
   tag: string,
@@ -332,10 +345,10 @@ if (process.argv[1] === fileURLToPath(import.meta.url)) {
   } else if (process.argv[2] === 'render' || process.argv[2] === 'publish') {
     const releaseSha = process.env.RELEASE_SHA!
     const entry = publishedEntry(tag, process.env.BASE_SHA!, releaseSha)
-    const notes = releaseNotes(entry)
     if (process.argv[2] === 'render') {
-      console.log(notes)
+      console.log(releaseNotes(entry))
     } else {
+      const notes = savedNotes(process.env.NOTES_FILE!, entry)
       const exists = await hasMatchingRelease(tag, notes)
       assertRemoteTag(tag, releaseSha)
       if (exists) {

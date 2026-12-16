@@ -20,6 +20,7 @@ import {
   releaseBase,
   releaseNotes,
   resolveTag,
+  savedNotes,
   validateRelease,
   validateVersion,
 } from '../scripts/release-notes'
@@ -71,6 +72,41 @@ it('only attempts creation for a missing release', async () => {
   for (const status of [401, 403, 429, 500])
     await expect(check(status)).rejects.toThrow(`HTTP ${status}`)
   await expect(hasMatchingRelease('v3.4.0', ' ')).rejects.toThrow('Empty')
+})
+
+it('uses the original contributor names when retrying the GitHub release', async () => {
+  const cwd = mkdtempSync(join(tmpdir(), 'vuefire-notes-'))
+  try {
+    const file = join(cwd, 'release-notes.md')
+    const entry = parseChangelog('v3.4.1', header + '\nChanges')
+    const render = (login: string) =>
+      releaseNotes(entry, () => ({
+        authors: new Map(),
+        credits: new Set([login]),
+      }))
+    const original = render('before')
+    writeFileSync(file, original + '\n')
+    const request = async () =>
+      Response.json({
+        tag_name: entry.tag,
+        name: entry.tag,
+        body: original,
+        draft: false,
+        prerelease: false,
+      })
+    await expect(
+      hasMatchingRelease(entry.tag, render('after'), request)
+    ).rejects.toThrow('differs')
+    expect(
+      await hasMatchingRelease(entry.tag, savedNotes(file, entry), request)
+    ).toBe(true)
+    writeFileSync(file, original.replace('v3.4.0', 'v3.3.0'))
+    expect(() => savedNotes(file, entry)).toThrow(
+      'Expected saved release notes'
+    )
+  } finally {
+    rmSync(cwd, { recursive: true, force: true })
+  }
 })
 
 function initRepository(cwd: string) {
