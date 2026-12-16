@@ -42,7 +42,7 @@ export function addPendingPromise(
   app = useFirebaseApp(),
   vueApp?: App,
   isSSR = false
-): (reason?: 'denied') => void {
+): (reason?: 'denied' | 'latest') => boolean | void {
   // Client callers can also consume registered reads with usePendingPromises().
   const registration = getInitialValueTarget(dataSource, ssrKey, app, vueApp)
   if (!registration) {
@@ -104,10 +104,29 @@ export function addPendingPromise(
 
   return (reason) => {
     const index = reads.indexOf(read)
+    if (reason === 'latest') {
+      if (index >= 0) {
+        if (index < reads.length - 1) {
+          reads.splice(index, 1)
+          reads.push(read)
+        }
+        return true
+      }
+      // Re-attach if an earlier publish trimmed this read from the still-active list.
+      const stillCurrent =
+        pendingPromises.get(id) === reads &&
+        (appPendingPromises.get(scopeKey) === pendingPromises ||
+          (reads.length > 0 && !('value' in reads[reads.length - 1]!)))
+      if (stillCurrent) {
+        reads.push(read)
+        return true
+      }
+      return false
+    }
     // A newer read may have replaced this one, and a list emptied earlier may
     // since have been replaced for the same id.
     if (index < 0 && (reason !== 'denied' || pendingPromises.get(id) !== reads))
-      return
+      return false
     // Stopping a binding may restore the previous result. An access denial
     // invalidates that fallback: older reads still in flight and every result
     // read before the denial, including in already-consumed collectors.
@@ -123,6 +142,7 @@ export function addPendingPromise(
       }
     }
     if (!reads.length) pendingPromises.delete(id)
+    return true
   }
 }
 

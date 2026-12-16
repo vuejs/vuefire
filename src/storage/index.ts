@@ -103,7 +103,10 @@ function bindFileUrl(
   ) {
     if (disposed) return
     const sourceKey = source.toString()
-    if (activePending && activePending.sourceKey !== sourceKey) {
+    if (
+      activePending &&
+      (activePending.sourceKey !== sourceKey || !removePendingPromise('latest'))
+    ) {
       releasePending()
     }
     if (!activePending) {
@@ -253,7 +256,10 @@ function bindFileMetadata(
   ) {
     if (disposed) return
     const sourceKey = source.toString()
-    if (activePending && activePending.sourceKey !== sourceKey) {
+    if (
+      activePending &&
+      (activePending.sourceKey !== sourceKey || !activePending.remove('latest'))
+    ) {
       releasePending()
     }
     if (!activePending) {
@@ -300,18 +306,6 @@ function bindFileMetadata(
         return
       }
       activePending = undefined
-      if (valueSource !== sourceKey) {
-        if (pending.createdByUpdate) {
-          pending.remove()
-        } else {
-          removePendingPromise()
-          removePendingPromise = pending.remove
-        }
-        pending.resolve(null)
-        return
-      }
-      // A denied write does not prove lost read access, so keep local metadata,
-      // but never recreate an SSR entry deleted by a denied read.
       const target = getInitialValueTarget(
         source,
         'm ' + sourceKey,
@@ -322,6 +316,22 @@ function bindFileMetadata(
         target &&
           Object.prototype.hasOwnProperty.call(target.initialState, target.key)
       )
+      if (valueSource !== sourceKey) {
+        if (pending.createdByUpdate || hasCached) {
+          pending.remove()
+        } else {
+          removePendingPromise()
+          removePendingPromise = pending.remove
+        }
+        pending.resolve(
+          hasCached
+            ? (target!.initialState[target!.key] as FullMetadata | null)
+            : null
+        )
+        return
+      }
+      // A denied write does not prove lost read access, so keep local metadata,
+      // but never recreate an SSR entry deleted by a denied read.
       if (pending.createdByUpdate || !hasCached) {
         pending.remove()
       } else {

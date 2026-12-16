@@ -617,6 +617,190 @@ it.each(['failed update()', 'dispose'])(
   }
 )
 
+it('waits for a replacement URL refresh after another binding already published', async () => {
+  const first = Promise.withResolvers<string>()
+  const replacement = Promise.withResolvers<string>()
+  url
+    .mockReset()
+    .mockReturnValueOnce(first.promise)
+    .mockResolvedValueOnce('from-second')
+    .mockReturnValueOnce(replacement.promise)
+
+  const app = createApp({}).use(VueFire, { firebaseApp })
+  const state = useSSRInitialState(undefined, firebaseApp, app).s
+  const key = source.toString()
+  const scope1 = effectScope()
+  const scope2 = effectScope()
+  try {
+    const binding1 = app.runWithContext(
+      () => scope1.run(() => useStorageFileUrl(source))!
+    )
+    const binding2 = app.runWithContext(
+      () => scope2.run(() => useStorageFileUrl(source))!
+    )
+    await binding2.promise.value
+    await nextTick()
+    expect(state[key]).toBe('from-second')
+
+    void binding1.refresh()
+    const waiting = usePendingPromises(firebaseApp, app)
+    replacement.resolve('from-replacement')
+    await expect(waiting).resolves.toEqual([[key, 'from-replacement']])
+    expect(state[key]).toBe('from-replacement')
+  } finally {
+    scope1.stop()
+    scope2.stop()
+  }
+})
+
+it('waits for a replacement metadata update after another binding already published', async () => {
+  const first = Promise.withResolvers<{ name: string }>()
+  const replacement = Promise.withResolvers<{ name: string }>()
+  metadata
+    .mockReset()
+    .mockReturnValueOnce(first.promise)
+    .mockResolvedValueOnce({ name: 'from-second' })
+  updated.mockReset().mockReturnValueOnce(replacement.promise)
+
+  const app = createApp({}).use(VueFire, { firebaseApp })
+  const state = useSSRInitialState(undefined, firebaseApp, app).s
+  const key = 'm ' + source.toString()
+  const scope1 = effectScope()
+  const scope2 = effectScope()
+  try {
+    const binding1 = app.runWithContext(
+      () => scope1.run(() => useStorageFileMetadata(source))!
+    )
+    const binding2 = app.runWithContext(
+      () => scope2.run(() => useStorageFileMetadata(source))!
+    )
+    await binding2.promise.value
+    await nextTick()
+    expect(state[key]).toEqual({ name: 'from-second' })
+
+    void binding1.update({})
+    const waiting = usePendingPromises(firebaseApp, app)
+    replacement.resolve({ name: 'from-update' })
+    await expect(waiting).resolves.toEqual([[key, { name: 'from-update' }]])
+    expect(state[key]).toEqual({ name: 'from-update' })
+  } finally {
+    scope1.stop()
+    scope2.stop()
+  }
+})
+
+it('discards an older in-flight read when a replacement refresh is denied', async () => {
+  const denied = Object.assign(new Error('Denied'), {
+    code: 'storage/unauthorized',
+  })
+  const initialB = Promise.withResolvers<string>()
+  const readA = Promise.withResolvers<string>()
+  url
+    .mockReset()
+    .mockReturnValueOnce(initialB.promise)
+    .mockReturnValueOnce(readA.promise)
+    .mockRejectedValueOnce(denied)
+
+  const app = createApp({}).use(VueFire, { firebaseApp })
+  const state = useSSRInitialState(undefined, firebaseApp, app).s
+  const key = source.toString()
+  const scopeA = effectScope()
+  const scopeB = effectScope()
+  try {
+    const bindingB = app.runWithContext(
+      () => scopeB.run(() => useStorageFileUrl(source))!
+    )
+    const bindingA = app.runWithContext(
+      () => scopeA.run(() => useStorageFileUrl(source))!
+    )
+    await bindingB.refresh()
+    expect(bindingB.url.value).toBeNull()
+    expect(state).not.toHaveProperty([key])
+
+    readA.resolve('stale-from-A')
+    await bindingA.promise.value
+    await nextTick()
+    expect(state).not.toHaveProperty([key])
+    await expect(usePendingPromises(firebaseApp, app)).resolves.toEqual([])
+  } finally {
+    scopeA.stop()
+    scopeB.stop()
+  }
+})
+
+it('does not overwrite another binding metadata with null when a replacement update() fails', async () => {
+  const denied = Object.assign(new Error('Denied'), {
+    code: 'storage/unauthorized',
+  })
+  const initialA = Promise.withResolvers<{ name: string }>()
+  metadata
+    .mockReset()
+    .mockReturnValueOnce(initialA.promise)
+    .mockResolvedValueOnce({ name: 'good' })
+  updated.mockReset().mockRejectedValueOnce(denied)
+
+  const app = createApp({}).use(VueFire, { firebaseApp })
+  const state = useSSRInitialState(undefined, firebaseApp, app).s
+  const key = 'm ' + source.toString()
+  const scopeA = effectScope()
+  const scopeB = effectScope()
+  try {
+    const bindingA = app.runWithContext(
+      () => scopeA.run(() => useStorageFileMetadata(source))!
+    )
+    const bindingB = app.runWithContext(
+      () => scopeB.run(() => useStorageFileMetadata(source))!
+    )
+    await bindingB.promise.value
+    await nextTick()
+    expect(state[key]).toEqual({ name: 'good' })
+
+    await expect(bindingA.update({})).rejects.toBe(denied)
+    await nextTick()
+    expect(state[key]).toEqual({ name: 'good' })
+    await expect(usePendingPromises(firebaseApp, app)).resolves.toEqual([
+      [key, { name: 'good' }],
+    ])
+  } finally {
+    scopeA.stop()
+    scopeB.stop()
+  }
+})
+
+it('registers a replacement refresh in a fresh collector after the earlier one was consumed', async () => {
+  const first = Promise.withResolvers<string>()
+  const replacement = Promise.withResolvers<string>()
+  url
+    .mockReset()
+    .mockReturnValueOnce(first.promise)
+    .mockResolvedValueOnce('from-second')
+    .mockReturnValueOnce(replacement.promise)
+
+  const app = createApp({}).use(VueFire, { firebaseApp })
+  const state = useSSRInitialState(undefined, firebaseApp, app).s
+  const key = source.toString()
+  const scope1 = effectScope()
+  const scope2 = effectScope()
+  try {
+    const binding1 = app.runWithContext(
+      () => scope1.run(() => useStorageFileUrl(source))!
+    )
+    app.runWithContext(() => scope2.run(() => useStorageFileUrl(source))!)
+    await expect(usePendingPromises(firebaseApp, app)).resolves.toEqual([
+      [key, 'from-second'],
+    ])
+
+    void binding1.refresh()
+    const waiting = usePendingPromises(firebaseApp, app)
+    replacement.resolve('from-replacement')
+    await expect(waiting).resolves.toEqual([[key, 'from-replacement']])
+    expect(state[key]).toBe('from-replacement')
+  } finally {
+    scope1.stop()
+    scope2.stop()
+  }
+})
+
 it('does not cache the previous file URL or metadata under a new file that fails to load', async () => {
   const next = storageRef(storage, 'ssr/missing.png')
   const selected = shallowRef<typeof source | null>(source)
