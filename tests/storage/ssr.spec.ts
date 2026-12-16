@@ -150,6 +150,100 @@ it('hydrates the latest URL when a refresh replaces the first request', async ()
   expect(state[key]).toBe('second')
 })
 
+it('waits for a replacement URL refresh started during usePendingPromises', async () => {
+  const first = Promise.withResolvers<string>()
+  const second = Promise.withResolvers<string>()
+  url.mockReturnValueOnce(first.promise).mockReturnValueOnce(second.promise)
+  const { binding, state, pending, scope } = setup(() =>
+    useStorageFileUrl(source)
+  )
+  try {
+    const waiting = pending()
+    binding.refresh()
+    first.resolve('first')
+    await Promise.resolve()
+    let settled = false
+    void waiting.then(() => {
+      settled = true
+    })
+    await new Promise((resolve) => setTimeout(resolve))
+    expect(settled).toBe(false)
+
+    second.resolve('second')
+    const key = source.toString()
+    await expect(waiting).resolves.toEqual([[key, 'second']])
+    expect(state[key]).toBe('second')
+    await expect(pending()).resolves.toEqual([])
+  } finally {
+    scope.stop()
+  }
+})
+
+it('resolves usePendingPromises as soon as a faster replacement URL refresh settles', async () => {
+  const first = Promise.withResolvers<string>()
+  const second = Promise.withResolvers<string>()
+  url.mockReturnValueOnce(first.promise).mockReturnValueOnce(second.promise)
+  const { binding, state, pending, scope } = setup(() =>
+    useStorageFileUrl(source)
+  )
+  try {
+    const waiting = pending()
+    binding.refresh()
+    second.resolve('second')
+    const key = source.toString()
+    await expect(waiting).resolves.toEqual([[key, 'second']])
+    expect(state[key]).toBe('second')
+    first.resolve('first')
+    await new Promise((resolve) => setTimeout(resolve))
+    expect(binding.url.value).toBe('second')
+    expect(state[key]).toBe('second')
+  } finally {
+    scope.stop()
+  }
+})
+
+it.each([
+  ['refresh', { name: 'second' }],
+  ['update', { name: 'updated' }],
+] as const)(
+  'waits for a replacement metadata %s started during usePendingPromises',
+  async (action, expected) => {
+    const first = Promise.withResolvers<{ name: string }>()
+    const replacement = Promise.withResolvers<{ name: string }>()
+    metadata.mockReset().mockReturnValueOnce(first.promise)
+    updated.mockReset()
+    if (action === 'refresh') {
+      metadata.mockReturnValueOnce(replacement.promise)
+    } else {
+      updated.mockReturnValueOnce(replacement.promise)
+    }
+
+    const { binding, state, pending, scope } = setup(() =>
+      useStorageFileMetadata(source)
+    )
+    try {
+      const waiting = pending()
+      if (action === 'refresh') void binding.refresh()
+      else void binding.update({})
+      first.resolve({ name: 'first' })
+      let settled = false
+      void waiting.then(() => {
+        settled = true
+      })
+      await new Promise((resolve) => setTimeout(resolve))
+      expect(settled).toBe(false)
+
+      replacement.resolve(expected)
+      const key = 'm ' + source.toString()
+      await expect(waiting).resolves.toEqual([[key, expected]])
+      expect(state[key]).toEqual(expected)
+      await expect(pending()).resolves.toEqual([])
+    } finally {
+      scope.stop()
+    }
+  }
+)
+
 it('hydrates the new file when the selected file changes', async () => {
   const next = storageRef(storage, 'ssr/next.png')
   const selected = shallowRef(source)
