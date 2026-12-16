@@ -18,8 +18,8 @@ export default createConfigForNuxt({
   {
     files: ['**/*.vue'],
     rules: {
-      // Prettier self-closes void elements such as <input />.
-      'vue/html-self-closing': ['warn', { html: { void: 'any' } }],
+      // Prettier handles both <input /> and empty elements like <div></div>.
+      'vue/html-self-closing': 'off',
     },
   },
   {
