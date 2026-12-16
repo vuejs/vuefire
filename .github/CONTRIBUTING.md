@@ -36,6 +36,10 @@ after a failed check so you can fix the changelog. The comparison
 tag must be reachable from HEAD and point to the same commit on `origin`. A dry run skips
 this check because it does not generate changelogs.
 
+Before publishing Nuxt VueFire, the workflow waits up to five minutes for a
+compatible VueFire version on npm. If the check times out, verify that the core
+has been published before rerunning the failed Nuxt VueFire job.
+
 If npm publishing succeeds but the GitHub release fails, rerun only the failed
 `github-release` job. It reads the tagged changelog and looks up contributor
 handles after npm publication, so a GitHub API outage can be retried separately.
