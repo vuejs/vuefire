@@ -398,24 +398,33 @@ async function main() {
     })
   )
 
-  const { yes: isChangelogCorrect } = await prompts({
-    type: 'confirm',
-    name: 'yes',
-    message: 'Are the changelogs correct?',
-    initial: true,
-  })
+  const tags = pkgWithVersions.map(({ name, version }) =>
+    name === MAIN_PKG_NAME ? `v${version}` : `${name}@${version}`
+  )
 
-  if (!isChangelogCorrect) {
-    return
-  }
-
-  // Check every selected package before committing or tagging any of them.
+  // Check every selected package before committing or tagging any of them,
+  // and ask again after a failed check so the changelog can be fixed in place.
   // A dry run doesn't write the new manifests or changelog entries.
-  const tags = pkgWithVersions.map(({ name, version, path }) => {
-    const tag = name === MAIN_PKG_NAME ? `v${version}` : `${name}@${version}`
-    if (!isDryRun) validateRelease(tag, path)
-    return tag
-  })
+  for (;;) {
+    const { yes: isChangelogCorrect } = await prompts({
+      type: 'confirm',
+      name: 'yes',
+      message: 'Are the changelogs correct?',
+      initial: true,
+    })
+
+    if (!isChangelogCorrect) {
+      return
+    }
+
+    if (isDryRun) break
+    try {
+      pkgWithVersions.forEach(({ path }, i) => validateRelease(tags[i]!, path))
+      break
+    } catch (error) {
+      console.error(c.red((error as Error).message))
+    }
+  }
 
   // check for staged and unstaged changes
   const { stdout } = await run('git', ['diff', 'HEAD'], { stdio: 'pipe' })
