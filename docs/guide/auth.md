@@ -80,6 +80,8 @@ Use the [current user as a reactive source](./realtime-data.md#Switch-subscripti
 
 In the browser, keep `VueFireAuth()` to track sign-in. Passing `app` to a guard does not transfer the browser session to the server. For SSR, create a Vue app and router per request. In the server entry, install VueFire **without** `VueFireAuth()` so its listener cannot overwrite the verified user. Install `firebase-admin`, configure Admin credentials and use a [Firebase session cookie](https://firebase.google.com/docs/auth/admin/manage-cookies) named `__session`.
 
+With **VueFire 3.3.0**, also install `consola` for SSR. Starting with **VueFire 3.4** (not yet released), VueFire installs `consola` automatically.
+
 For this custom example, serve the app, SSR routes and `/api/session` directly from the same HTTPS server so it receives both `__session` and the browser ID cookie. [Firebase Hosting rewrites](https://firebase.google.com/docs/hosting/manage-cache#using_cookies) to Cloud Functions or Cloud Run forward only `__session`, so this two-cookie setup cannot be used there.
 
 All tabs share `__session`. Keep the same account across tabs with local Auth persistence. Do not use `browserSessionPersistence` with this SSR flow.
