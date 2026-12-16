@@ -316,6 +316,9 @@ function bindFileMetadata(
         target &&
           Object.prototype.hasOwnProperty.call(target.initialState, target.key)
       )
+      const cached = hasCached
+        ? (target!.initialState[target!.key] as FullMetadata | null)
+        : null
       if (valueSource !== sourceKey) {
         if (pending.createdByUpdate || hasCached) {
           pending.remove()
@@ -323,11 +326,7 @@ function bindFileMetadata(
           removePendingPromise()
           removePendingPromise = pending.remove
         }
-        pending.resolve(
-          hasCached
-            ? (target!.initialState[target!.key] as FullMetadata | null)
-            : null
-        )
+        pending.resolve(cached)
         return
       }
       // A denied write does not prove lost read access, so keep local metadata,
@@ -338,7 +337,7 @@ function bindFileMetadata(
         removePendingPromise()
         removePendingPromise = pending.remove
       }
-      pending.resolve(hasCached ? (metadata.value ?? null) : null)
+      pending.resolve(cached)
     }
     // a failed update must not fail the render
     request.then(commit, fromUpdate ? failUpdate : commit)
