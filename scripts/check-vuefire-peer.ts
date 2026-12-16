@@ -3,14 +3,20 @@ import { setTimeout as delay } from 'node:timers/promises'
 import { fileURLToPath } from 'node:url'
 import semver from 'semver'
 
-async function publishedVersions(): Promise<string[]> {
+class TemporaryRegistryError extends Error {}
+
+async function publishedVersions(timeout: number): Promise<string[]> {
   const response = await fetch('https://registry.npmjs.org/vuefire', {
     headers: {
       Accept: 'application/vnd.npm.install-v1+json',
       'Cache-Control': 'no-cache',
     },
-    signal: AbortSignal.timeout(10000),
+    signal: AbortSignal.timeout(timeout),
   })
+  if (response.status === 429 || response.status >= 500)
+    throw new TemporaryRegistryError(
+      `npm registry returned HTTP ${response.status}`
+    )
   if (!response.ok)
     throw new Error(`npm registry returned HTTP ${response.status}`)
   const pkg = (await response.json()) as { versions: Record<string, unknown> }
@@ -25,11 +31,29 @@ export async function waitForVueFire(
 ) {
   if (!range || !semver.validRange(range))
     throw new Error('Invalid vuefire peer range')
+  const deadline = Date.now() + 300000
+  let lastError: unknown
   for (let attempt = 0; attempt < 21; attempt++) {
-    if (attempt) await wait(15000)
-    const match = semver.maxSatisfying(await versions(), range)
-    if (match) return match
+    const remaining = deadline - Date.now()
+    if (remaining <= 0) break
+    try {
+      const match = semver.maxSatisfying(
+        await versions(Math.min(remaining, 10000)),
+        range
+      )
+      if (match) return match
+      lastError = undefined
+    } catch (error) {
+      const transient =
+        error instanceof TemporaryRegistryError ||
+        (error instanceof Error && error.name === 'TimeoutError')
+      if (!transient) throw error
+      lastError = error
+    }
+    if (attempt === 20 || Date.now() + 15000 >= deadline) break
+    await wait(15000)
   }
+  if (lastError) throw lastError
   throw new Error(
     `No published vuefire version satisfies ${range}. Check the core release before retrying.`
   )
