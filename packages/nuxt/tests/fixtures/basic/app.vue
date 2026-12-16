@@ -27,6 +27,7 @@ const timestamp = useState('timestamp', () => Timestamp.fromMillis(1234))
 
 <template>
   <div>{{ projectId }}</div>
+  <LayerAuth />
   <div data-uid>{{ user?.uid ?? 'anon' }}</div>
   <div v-if="ready" data-timestamp>{{ timestamp.toMillis() }}</div>
   <div v-if="redirectChecked" data-no-redirect />

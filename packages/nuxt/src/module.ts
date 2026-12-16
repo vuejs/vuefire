@@ -343,8 +343,6 @@ export default defineNuxtModule<VueFireNuxtModuleOptions>({
       viteInlineConfig.resolve ??= {}
       viteInlineConfig.resolve.dedupe ??= []
       const clientDeps = [
-        // 'vuefire',
-        // 'nuxt-vuefire',
         'firebase',
         'firebase/app',
         '@firebase/app',
@@ -362,7 +360,8 @@ export default defineNuxtModule<VueFireNuxtModuleOptions>({
         'firebase-admin/app',
         'firebase-admin/app-check',
       ]
-      viteInlineConfig.resolve.dedupe.push(...clientDeps)
+      // Layers with their own VueFire copy must share the app's injection keys.
+      viteInlineConfig.resolve.dedupe.push('vuefire', ...clientDeps)
 
       viteInlineConfig.optimizeDeps ??= {}
       viteInlineConfig.optimizeDeps.exclude ??= []

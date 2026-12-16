@@ -1,6 +1,6 @@
 import { mkdtempSync, rmSync, writeFileSync } from 'node:fs'
 import { join } from 'node:path'
-import { addPlugin, addPluginTemplate } from '@nuxt/kit'
+import { addPlugin, addPluginTemplate, extendViteConfig } from '@nuxt/kit'
 import type { Nuxt } from '@nuxt/schema'
 import { deleteApp, initializeApp } from 'firebase/app'
 import { createApp } from 'vue'
@@ -71,6 +71,21 @@ function renderTemplate(filename: string) {
 }
 
 describe('module setup', () => {
+  it('deduplicates VueFire across layers without excluding it from optimization', async () => {
+    await run({ auth: true })
+    const config = {
+      resolve: { dedupe: ['custom'] },
+      optimizeDeps: { exclude: ['other'] },
+    }
+    const [[extend]] = vi.mocked(extendViteConfig).mock.calls
+    await extend(config)
+    expect(config.resolve.dedupe).toEqual(
+      expect.arrayContaining(['custom', 'vuefire', 'firebase/auth'])
+    )
+    expect(config.optimizeDeps.exclude).toContain('other')
+    expect(config.optimizeDeps.exclude).not.toContain('vuefire')
+  })
+
   it('requires the Firebase config', async () => {
     await expect(
       setup({ emulators: false } as ModuleOptions, {} as Nuxt)

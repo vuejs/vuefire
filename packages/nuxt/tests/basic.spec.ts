@@ -1,8 +1,11 @@
+import { randomUUID } from 'node:crypto'
+import { cpSync, rmSync } from 'node:fs'
+import { join } from 'node:path'
 import { fileURLToPath } from 'node:url'
-import { afterAll, describe, it, expect, vi } from 'vitest'
+import { afterAll, beforeAll, describe, it, expect, vi } from 'vitest'
 import { initializeApp, deleteApp } from 'firebase-admin/app'
 import { getAuth } from 'firebase-admin/auth'
-import { chromium } from 'playwright-core'
+import { chromium, type Browser } from 'playwright-core'
 import { setup, $fetch, url } from '@nuxt/test-utils/e2e'
 
 describe('ssr', async () => {
@@ -11,12 +14,25 @@ describe('ssr', async () => {
   vi.stubEnv('FIREBASE_PRIVATE_KEY', undefined)
   vi.stubEnv('FIREBASE_AUTH_EMULATOR_HOST', '127.0.0.1:9099')
   const admin = initializeApp({ projectId: 'demo-vuefire' }, 'session-tests')
+  // A symlink would resolve to the app's own VueFire and mask duplicate injection keys.
+  const layer = join(import.meta.dirname, '.tmp', 'layer-' + randomUUID())
+  beforeAll(() => {
+    cpSync(join(import.meta.dirname, 'fixtures/layer'), layer, {
+      recursive: true,
+    })
+    const local = join(layer, 'node_modules/vuefire')
+    const root = join(import.meta.dirname, '../../..')
+    cpSync(join(root, 'package.json'), join(local, 'package.json'))
+    cpSync(join(root, 'dist'), join(local, 'dist'), { recursive: true })
+  })
   afterAll(async () => {
+    rmSync(layer, { recursive: true, force: true })
     await deleteApp(admin)
     vi.unstubAllEnvs()
   })
   await setup({
     rootDir: fileURLToPath(new URL('./fixtures/basic', import.meta.url)),
+    nuxtConfig: { extends: [layer] },
     browser: false,
     env: {
       GOOGLE_APPLICATION_CREDENTIALS: '',
@@ -187,18 +203,48 @@ describe('ssr', async () => {
     }
   )
 
+  async function newLocalPage(browser: Browser) {
+    const page = await browser.newPage()
+    page.setDefaultTimeout(8000)
+    await page.route('**/*', (route) => {
+      const { origin } = new URL(route.request().url())
+      return origin === new URL(url('/')).origin ||
+        origin === 'http://127.0.0.1:9099'
+        ? route.continue()
+        : route.abort()
+    })
+    return page
+  }
+
+  it('shares the app Auth instance with a layer that has its own VueFire copy', async () => {
+    expect(await $fetch<string>('/')).toMatch(
+      /data-layer-auth-server[^>]*>shared</
+    )
+    const browser = await chromium.launch({ channel: 'chrome' })
+    try {
+      const page = await newLocalPage(browser)
+      const errors: string[] = []
+      page.on('pageerror', (error) => errors.push(error.toString()))
+      page.on('console', (message) => {
+        if (message.type() === 'error') errors.push(message.text())
+      })
+      await page.goto(url('/'))
+      const result = page.locator('[data-layer-auth]')
+      await result.waitFor().catch(() => {
+        throw new Error(
+          'The layer did not mount its Auth check: ' + JSON.stringify(errors)
+        )
+      })
+      expect(await result.textContent(), JSON.stringify(errors)).toBe('shared')
+    } finally {
+      await browser.close()
+    }
+  }, 30000)
+
   it('hydrates a signed-in user and clears the browser and SSR session on logout', async () => {
     const browser = await chromium.launch({ channel: 'chrome' })
     try {
-      const page = await browser.newPage()
-      page.setDefaultTimeout(8000)
-      await page.route('**/*', (route) => {
-        const { origin } = new URL(route.request().url())
-        return origin === new URL(url('/')).origin ||
-          origin === 'http://127.0.0.1:9099'
-          ? route.continue()
-          : route.abort()
-      })
+      const page = await newLocalPage(browser)
       const errors: string[] = []
       // Only used to explain failures. Blocked requests also log errors.
       const consoleErrors: string[] = []
