@@ -30,7 +30,8 @@ stable release after a beta, compare with the previous stable version and includ
 all changes since then. Keep full commit URLs in the entries for author credits.
 
 If npm publishing succeeds but the GitHub release fails, rerun only the failed
-`github-release` job. It uses the notes prepared before publication.
+`github-release` job. It reads the tagged changelog and looks up contributor
+handles after npm publication, so a GitHub API outage can be retried separately.
 
 ## Project structure
 

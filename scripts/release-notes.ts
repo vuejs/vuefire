@@ -1,5 +1,4 @@
 import { execFileSync } from 'node:child_process'
-import { randomUUID } from 'node:crypto'
 import { appendFileSync, readFileSync } from 'node:fs'
 import { fileURLToPath } from 'node:url'
 
@@ -79,11 +78,7 @@ function mentions(line: string, login: string) {
   return new RegExp(`@${login}(?![a-z0-9-])`, 'i').test(line)
 }
 
-export function releaseNotes(
-  tag: string,
-  changelog: string,
-  getAuthors = contributors
-) {
+export function parseChangelog(tag: string, changelog: string) {
   const { version, name, npmTag } = resolveTag(tag)
   const compare = 'https://github.com/vuejs/vuefire/compare/'
   const sections = changelog.replace(/\r\n/g, '\n').split(/(?=^#{1,2} \[)/m)
@@ -114,6 +109,13 @@ export function releaseNotes(
     )
   }
 
+  return { lines, url, range }
+}
+
+export function releaseNotes(
+  { lines, url, range }: ReturnType<typeof parseChangelog>,
+  getAuthors = contributors
+) {
   const { authors, credits } = getAuthors(range)
   const body = lines
     .map((line) => {
@@ -153,17 +155,27 @@ export function releaseNotes(
   return `${body}\n\n${credit}**Full changelog:** ${url}`
 }
 
-if (process.argv[1] === fileURLToPath(import.meta.url)) {
-  const tag = process.env.GITHUB_REF_NAME!
-  const { path, name, version, npmTag } = resolveTag(tag)
+export function validateRelease(tag: string, path = resolveTag(tag).path) {
+  const { name, version } = resolveTag(tag)
   const pkg = JSON.parse(readFileSync(`${path}/package.json`, 'utf8'))
   if (pkg.name !== name || pkg.version !== version) {
     throw new Error(`Tag ${tag} does not match ${pkg.name}@${pkg.version}`)
   }
-  const notes = releaseNotes(tag, readFileSync(`${path}/CHANGELOG.md`, 'utf8'))
-  const delimiter = randomUUID()
-  appendFileSync(
-    process.env.GITHUB_OUTPUT!,
-    `path=${path}\nnpm_tag=${npmTag}\nnotes<<${delimiter}\n${notes}\n${delimiter}\n`
-  )
+  return parseChangelog(tag, readFileSync(`${path}/CHANGELOG.md`, 'utf8'))
+}
+
+if (process.argv[1] === fileURLToPath(import.meta.url)) {
+  const tag = process.env.GITHUB_REF_NAME!
+  const { path, npmTag } = resolveTag(tag)
+  const entry = validateRelease(tag, path)
+  if (process.argv[2] === 'validate') {
+    appendFileSync(
+      process.env.GITHUB_OUTPUT!,
+      `path=${path}\nnpm_tag=${npmTag}\n`
+    )
+  } else if (process.argv[2] === 'render') {
+    console.log(releaseNotes(entry))
+  } else {
+    throw new Error('Expected validate or render')
+  }
 }

@@ -16,25 +16,21 @@ jobs:
       contents: read
       id-token: write # npm trusted publishing
     outputs:
-      notes: ${{ steps.resolve.outputs.notes }}
       npm_tag: ${{ steps.resolve.outputs.npm_tag }}
 
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           persist-credentials: false
-          fetch-depth: 0 # Include contributors without a changelog entry
       - uses: pnpm/action-setup@73e46992e05b19abd31f2f3c20e0e7370d762115 # v6.1.1
       - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
         with:
           node-version: lts/*
           registry-url: 'https://registry.npmjs.org'
 
-      - name: Validate tag and prepare release notes
+      - name: Validate tag, package version and changelog
         id: resolve
-        env:
-          GH_TOKEN: ${{ github.token }}
-        run: node scripts/release-notes.ts
+        run: node scripts/release-notes.ts validate
 
       - name: Install dependencies
         run: pnpm install --frozen-lockfile
@@ -58,17 +54,31 @@ jobs:
     permissions:
       contents: write
     steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+          fetch-depth: 0 # Include contributors without a changelog entry
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
+        with:
+          node-version: lts/*
+          package-manager-cache: false
+
+      - name: Add contributor credits to the release notes
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: node scripts/release-notes.ts render > "$RUNNER_TEMP/notes.md"
+
       - name: Create GitHub release from the package changelog
         env:
           GH_TOKEN: ${{ github.token }}
-          NOTES: ${{ needs.release.outputs.notes }}
           NPM_TAG: ${{ needs.release.outputs.npm_tag }}
         run: |
-          test -n "$NOTES" && test -n "$NPM_TAG" || exit 1
+          test -s "$RUNNER_TEMP/notes.md"
+          test -n "$NPM_TAG"
           flags=()
           if [[ "$NPM_TAG" != latest ]]; then
             flags+=(--prerelease)
           fi
-          printf '%s\n' "$NOTES" | gh release create "$GITHUB_REF_NAME" \
+          gh release create "$GITHUB_REF_NAME" \
             --repo "$GITHUB_REPOSITORY" --verify-tag --title "$GITHUB_REF_NAME" \
-            --notes-file - "${flags[@]}"
+            --notes-file "$RUNNER_TEMP/notes.md" "${flags[@]}"
