@@ -29,7 +29,7 @@ dist
 
 # Testing
 # Generated plugins written by module-setup.spec.ts
-tests/auth-*/
+tests/auth-*/vuefire-auth-plugin.client.mjs
 reports
 coverage
 *.lcov
