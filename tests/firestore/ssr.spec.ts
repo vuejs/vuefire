@@ -19,8 +19,7 @@ import { clearPendingPromises } from '../../src/ssr/plugin'
 import { _initialStatesMap } from '../../src/ssr/initialState'
 
 describe('Firestore SSR', async () => {
-  const { collection, query, addDoc, setDoc, updateDoc, deleteDoc, doc } =
-    setupFirestoreRefs()
+  const { setDoc, doc } = setupFirestoreRefs()
 
   beforeEach(() => {
     clearPendingPromises(firebaseApp)

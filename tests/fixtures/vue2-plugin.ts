@@ -5,8 +5,8 @@ import { VueFire } from '../../src'
 // Only the Vue 2 constructor surface used by vue-demi's createApp().use().
 export default class Vue {
   static use<T>(
-    plugin: (vue: typeof Vue, options?: T) => void,
-    options?: T
+    _plugin: (vue: typeof Vue, options?: T) => void,
+    _options?: T
   ): typeof Vue {
     return Vue
   }

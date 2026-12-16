@@ -13,7 +13,6 @@ import { ref, Ref } from 'vue-demi'
 import type {
   CollectionReference,
   DocumentChange,
-  DocumentData,
   DocumentReference,
   DocumentSnapshot,
   FirestoreDataConverter,

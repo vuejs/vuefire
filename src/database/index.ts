@@ -1,6 +1,6 @@
 import { Ref, ref } from 'vue-demi'
 import { DatabaseReference, getDatabase, Query } from 'firebase/database'
-import { _Nullable, _RefWithState, MaybeRefOrGetter } from '../shared'
+import type { _Nullable, MaybeRefOrGetter } from '../shared'
 import {
   VueDatabaseDocumentData,
   VueDatabaseQueryData,

@@ -7,13 +7,7 @@ import {
   _RefDatabase,
   useSSRInitialState,
 } from '../../src'
-import {
-  expectType,
-  tds,
-  setupDatabaseRefs,
-  database,
-  firebaseApp,
-} from '../utils'
+import { tds, setupDatabaseRefs, database, firebaseApp } from '../utils'
 import {
   computed,
   nextTick,
@@ -188,7 +182,7 @@ describe('Database objects', () => {
     await set(aRef, { name: 'a' })
     await set(bRef, { name: 'b' })
 
-    const { wrapper, data, promise } = factory({
+    const { data, promise } = factory({
       ref: currentRef,
     })
 
@@ -203,7 +197,7 @@ describe('Database objects', () => {
   })
 
   it('can be bound to a ref of a document', async () => {
-    const { wrapper, data } = factory({})
+    const { wrapper } = factory({})
 
     expect(wrapper.vm.item).toEqual(undefined)
   })

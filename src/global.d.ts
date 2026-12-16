@@ -1,3 +1,3 @@
 // Global compile-time constants
-declare var __BROWSER__: boolean
-declare var __CI__: boolean
+declare const __BROWSER__: boolean
+declare const __CI__: boolean

@@ -35,8 +35,8 @@ export interface OperationsType {
     path: string | number,
     value: T[any]
   ): T[any] | T[any][]
-  add<T extends unknown = unknown>(array: T[], index: number, data: T): T[]
-  remove<T extends unknown = unknown>(array: T[], index: number): T[]
+  add<T = unknown>(array: T[], index: number, data: T): T[]
+  remove<T = unknown>(array: T[], index: number): T[]
 }
 
 /**
