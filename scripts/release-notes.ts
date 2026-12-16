@@ -242,6 +242,32 @@ export function validateRelease(tag: string, path = resolveTag(tag).path) {
   return { ...entry, baseSha }
 }
 
+// A combined release has one trailer per package, even if both bases share a commit.
+export function releaseBase({
+  tag,
+  base,
+  baseSha,
+}: ReturnType<typeof validateRelease>) {
+  return `Release-Base: ${tag} ${base} ${baseSha}`
+}
+
+export function confirmedRelease(tag: string, path = resolveTag(tag).path) {
+  const entry = validateRelease(tag, path)
+  const trailers = execFileSync(
+    'git',
+    ['show', '-s', '--format=%(trailers:key=Release-Base)', 'HEAD'],
+    { cwd: path, encoding: 'utf8' }
+  )
+    .split(/\r?\n/)
+    .filter((line) => line.startsWith(`Release-Base: ${tag} `))
+  if (trailers.length !== 1 || trailers[0] !== releaseBase(entry)) {
+    throw new Error(
+      `Expected the confirmed comparison in the release commit: ${releaseBase(entry)}`
+    )
+  }
+  return entry
+}
+
 // A retry must use the same two commits even if the comparison tag has moved.
 export function publishedEntry(
   tag: string,
@@ -297,7 +323,7 @@ if (process.argv[1] === fileURLToPath(import.meta.url)) {
   const tag = process.env.GITHUB_REF_NAME!
   const { path, npmTag } = resolveTag(tag)
   if (process.argv[2] === 'validate') {
-    const { baseSha } = validateRelease(tag, path)
+    const { baseSha } = confirmedRelease(tag, path)
     const releaseSha = commit('HEAD', path)
     appendFileSync(
       process.env.GITHUB_OUTPUT!,

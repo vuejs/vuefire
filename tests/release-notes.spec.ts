@@ -12,10 +12,12 @@ import { join } from 'node:path'
 import { expect, it } from 'vitest'
 import {
   assertRemoteTag,
+  confirmedRelease,
   hasMatchingRelease,
   packageCredits,
   parseChangelog,
   publishedEntry,
+  releaseBase,
   releaseNotes,
   resolveTag,
   validateRelease,
@@ -157,13 +159,26 @@ it('pins the comparison before npm and renders without the original base tag', (
     const git = initRepository(cwd)
     git('tag', 'v3.4.0')
     const base = git('rev-parse', 'HEAD')
-    git('commit', '--allow-empty', '-m', 'release')
-    const head = git('rev-parse', 'HEAD')
     writeFileSync(
       join(cwd, 'package.json'),
       JSON.stringify({ name: 'vuefire', version: '3.4.1' })
     )
     writeFileSync(join(cwd, 'CHANGELOG.md'), header + '\nRelease notes')
+    const tag = 'v3.4.1'
+    expect(() => confirmedRelease(tag, cwd)).toThrow('confirmed comparison')
+    const trailer = releaseBase(validateRelease(tag, cwd))
+    expect(trailer).toBe(`Release-Base: v3.4.1 v3.4.0 ${base}`)
+    git('commit', '--allow-empty', '-m', 'intermediate')
+    const other = git('rev-parse', 'HEAD')
+    git(
+      'commit',
+      '--allow-empty',
+      '-m',
+      'release',
+      '-m',
+      trailer + '\nRelease-Base: nuxt-vuefire@1.3.0 nuxt-vuefire@1.2.0 ' + other
+    )
+    const head = git('rev-parse', 'HEAD')
     execFileSync(
       process.execPath,
       [join(process.cwd(), 'scripts/release-notes.ts'), 'validate'],
@@ -180,7 +195,8 @@ it('pins the comparison before npm and renders without the original base tag', (
     expect(readFileSync(output, 'utf8')).toBe(
       `path=.\nnpm_tag=latest\nbase_sha=${base}\nrelease_sha=${head}\n`
     )
-    git('tag', '-f', 'v3.4.0')
+    git('tag', '-f', 'v3.4.0', other)
+    expect(() => confirmedRelease(tag, cwd)).toThrow('confirmed comparison')
     expect(publishedEntry('v3.4.1', base, head, cwd).range).toBe(
       `${base}...${head}`
     )
@@ -198,7 +214,7 @@ it('pins the comparison before npm and renders without the original base tag', (
   } finally {
     rmSync(cwd, { recursive: true, force: true })
   }
-}, 15000)
+}, 30000)
 
 it.each(['v', 'nuxt-vuefire@'])(
   'requires a stable base for %s stable releases',

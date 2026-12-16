@@ -8,6 +8,7 @@ import { spawn } from 'node:child_process'
 import { hasReleaseChanges } from './release-changes.ts'
 import {
   assertRemoteTag,
+  releaseBase,
   validateRelease,
   validateVersion,
 } from './release-notes.ts'
@@ -406,6 +407,7 @@ async function main() {
   const tags = pkgWithVersions.map(({ name, version }) =>
     name === MAIN_PKG_NAME ? `v${version}` : `${name}@${version}`
   )
+  let bases: string[] = []
 
   // Check every selected package before committing or tagging any of them,
   // and ask again after a failed check so the changelog can be fixed in place.
@@ -424,9 +426,10 @@ async function main() {
 
     if (isDryRun) break
     try {
-      pkgWithVersions.forEach(({ path }, i) => {
-        const { base, baseSha } = validateRelease(tags[i]!, path)
-        assertRemoteTag(base, baseSha, path)
+      bases = pkgWithVersions.map(({ path }, i) => {
+        const entry = validateRelease(tags[i]!, path)
+        assertRemoteTag(entry.base, entry.baseSha, path)
+        return releaseBase(entry)
       })
       break
     } catch (error) {
@@ -443,9 +446,12 @@ async function main() {
       'commit',
       '-m',
       `release: ${pkgWithVersions.map(({ name, version }) => `${name}@${version}`).join(' ')}`,
+      '-m',
+      bases.join('\n'),
     ])
   } else {
     console.log('No changes to commit.')
+    if (!isDryRun) return
   }
 
   step('\nCreating tags...')

@@ -33,8 +33,11 @@ At the changelog confirmation prompt in `pnpm release`, fill in any empty
 sections, including dependency-only releases. The script checks all selected
 packages before it creates the release commit or any tags, and asks again
 after a failed check so you can fix the changelog. The comparison
-tag must be reachable from HEAD and point to the same commit on `origin`. A dry run skips
-this check because it does not generate changelogs.
+tag must be reachable from HEAD and point to the same commit on `origin`.
+The release commit records a `Release-Base: <release-tag> <base-tag> <base-sha>`
+trailer per package. The npm job rejects a missing or changed comparison,
+even if the new base is also an ancestor. Use `pnpm release` to create the
+commit and tags. A dry run skips this check because it does not generate changelogs.
 
 Before publishing Nuxt VueFire, the workflow waits up to five minutes for a
 compatible VueFire version on npm. If the check times out, verify that the core
