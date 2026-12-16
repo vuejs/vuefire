@@ -123,6 +123,25 @@ describe('SSR pending promises', () => {
     expect(getInitialValue(document, key, null, app)).toBeNull()
   })
 
+  it('does not publish an older in-flight read from a consumed collector after a later denial', async () => {
+    const key = 'consumed-denial'
+    const first = Promise.withResolvers<string>()
+    addPendingPromise(first.promise, document, key, app)
+    const waiting = usePendingPromises(app)
+
+    const denyLater = addPendingPromise(
+      new Promise(() => {}),
+      document,
+      key,
+      app
+    )
+    denyLater('denied')
+
+    first.resolve('stale-secret')
+    await expect(waiting).resolves.toEqual([[key, null]])
+    expect(getInitialValue(document, key, null, app)).toBeNull()
+  })
+
   it('keeps newer registrations when an earlier read is denied', async () => {
     const key = 'allowed'
     const deny = addPendingPromise(Promise.resolve(null), document, key, app)

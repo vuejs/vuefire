@@ -12,9 +12,17 @@ import { getSSRScope } from './scope'
 import { noop } from '../shared'
 import { getInitialValueTarget } from './initialState'
 
+interface KeyReadState {
+  seq: number
+  deniedThrough: number
+  denials: number
+}
+
 interface PendingRead {
   key: string
   promise: Promise<unknown>
+  order: number
+  state: KeyReadState
   value?: unknown
   version?: number
 }
@@ -24,7 +32,14 @@ export const appPendingPromises = new WeakMap<
   Map<string, PendingRead[]>
 >()
 
-const appDenialVersions = new WeakMap<App | FirebaseApp, Map<string, number>>()
+const appKeyStates = new WeakMap<App | FirebaseApp, Map<string, KeyReadState>>()
+
+function isInvalidated(read: PendingRead) {
+  return (
+    read.order <= read.state.deniedThrough ||
+    ('value' in read && read.version !== read.state.denials)
+  )
+}
 
 export function clearPendingPromises(app: App | FirebaseApp) {
   appPendingPromises.delete(app)
@@ -59,36 +74,35 @@ export function addPendingPromise(
     appPendingPromises.set(scopeKey, new Map())
   }
   const pendingPromises = appPendingPromises.get(scopeKey)!
-  let denialVersions = appDenialVersions.get(scopeKey)
-  if (!denialVersions) {
-    denialVersions = new Map()
-    appDenialVersions.set(scopeKey, denialVersions)
+  let keyStates = appKeyStates.get(scopeKey)
+  if (!keyStates) {
+    keyStates = new Map()
+    appKeyStates.set(scopeKey, keyStates)
   }
 
   const { id, key, initialState } = registration
+  let state = keyStates.get(id)
+  if (!state) {
+    state = { seq: 0, deniedThrough: 0, denials: 0 }
+    keyStates.set(id, state)
+  }
   const reads = pendingPromises.get(id) || []
-  const read: PendingRead = { key, promise }
+  const read: PendingRead = { key, promise, order: ++state.seq, state }
   reads.push(read)
   pendingPromises.set(id, reads)
-  const currentDenialVersion = () => denialVersions.get(id) ?? 0
 
   // Keep earlier reads as fallbacks until the newest active read succeeds.
   function publishLatest() {
     const latest = reads[reads.length - 1]
-    if (
-      latest &&
-      'value' in latest &&
-      latest.version === currentDenialVersion()
-    ) {
+    if (latest && 'value' in latest && !isInvalidated(latest)) {
       initialState[key] = latest.value
       reads.splice(0, reads.length - 1)
     }
   }
 
   function dropStaleResults() {
-    const version = currentDenialVersion()
     for (let i = reads.length - 1; i >= 0; i--) {
-      if ('value' in reads[i]! && reads[i]!.version !== version) {
+      if (isInvalidated(reads[i]!)) {
         reads.splice(i, 1)
       }
     }
@@ -97,7 +111,7 @@ export function addPendingPromise(
   promise
     .then((value) => {
       read.value = value
-      read.version = currentDenialVersion()
+      read.version = state.denials
       if (reads[reads.length - 1] === read) publishLatest()
     })
     .catch(noop)
@@ -110,6 +124,7 @@ export function addPendingPromise(
           reads.splice(index, 1)
           reads.push(read)
         }
+        read.order = ++state.seq
         return true
       }
       // Re-attach if an earlier publish trimmed this read from the still-active list.
@@ -119,6 +134,7 @@ export function addPendingPromise(
           (reads.length > 0 && !('value' in reads[reads.length - 1]!)))
       if (stillCurrent) {
         reads.push(read)
+        read.order = ++state.seq
         return true
       }
       return false
@@ -131,7 +147,8 @@ export function addPendingPromise(
     // invalidates that fallback: older reads still in flight and every result
     // read before the denial, including in already-consumed collectors.
     if (reason === 'denied') {
-      denialVersions.set(id, currentDenialVersion() + 1)
+      state.denials++
+      state.deniedThrough = Math.max(state.deniedThrough, read.order)
       reads.splice(0, index + 1)
       dropStaleResults()
     } else {
@@ -154,7 +171,7 @@ async function resolvePendingRead(reads: PendingRead[]) {
     read = reads[reads.length - 1]
     value = await read.promise
   } while (reads.length && reads[reads.length - 1] !== read)
-  return [read.key, value] as const
+  return [read.key, isInvalidated(read) ? null : value] as const
 }
 
 /**
