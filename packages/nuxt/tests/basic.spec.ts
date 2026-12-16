@@ -233,7 +233,15 @@ describe('ssr', async () => {
       })
       expect(await timestamp.textContent()).toBe('1234')
       // getRedirectResult() needs a working browser resolver even with no pending sign-in.
-      await page.locator('[data-no-redirect]').waitFor({ state: 'attached' })
+      await page
+        .locator('[data-no-redirect]')
+        .waitFor({ state: 'attached', timeout: 10_000 })
+        .catch(() => {
+          throw new Error(
+            'getRedirectResult() did not resolve to null: ' +
+              JSON.stringify([...errors, ...consoleErrors])
+          )
+        })
       await Promise.all([session(201), signIn.click()])
       await expect.poll(() => identity.textContent()).not.toBe('anon')
       const uid = await identity.textContent()
