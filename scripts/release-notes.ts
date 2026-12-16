@@ -41,22 +41,38 @@ function contributors(range: string) {
     const [sha, login] = row.trim().split('\t')
     if (login && !['posva', 'Tkkg1994'].includes(login)) authors.set(sha, login)
   }
-  // Include documentation and test contributors even without a changelog bullet.
+  return { authors, credits: packageCredits(range, authors) }
+}
+
+// Include documentation and test contributors even without a changelog bullet.
+export function packageCredits(
+  range: string,
+  authors: Map<string, string>,
+  cwd = process.cwd()
+) {
   const [base, tag] = range.split('...')
   const paths = tag.startsWith('v')
-    ? ['src', 'tests', 'docs/guide', 'docs/*/guide', 'package.json']
-    : ['packages/nuxt', 'docs/nuxt', 'docs/*/nuxt']
+    ? [
+        'src',
+        'tests',
+        'package.json',
+        'docs/guide',
+        'docs/cookbook',
+        ':(glob)docs/*/guide/**',
+        ':(glob)docs/*/cookbook/**',
+      ]
+    : ['packages/nuxt', 'docs/nuxt', ':(glob)docs/*/nuxt/**']
   const commits = execFileSync(
     'git',
     ['log', '--format=%H', `${base}..${tag}`, '--', ...paths],
-    { encoding: 'utf8' }
+    { encoding: 'utf8', cwd }
   )
   const credits = new Set<string>()
   for (const sha of commits.trim().split(/\r?\n/)) {
     const login = authors.get(sha)
     if (login) credits.add(login)
   }
-  return { authors, credits }
+  return credits
 }
 
 function mentions(line: string, login: string) {

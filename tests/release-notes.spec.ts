@@ -1,7 +1,20 @@
 // @vitest-environment node
-import { readFileSync } from 'node:fs'
+import { execFileSync } from 'node:child_process'
+import {
+  mkdirSync,
+  mkdtempSync,
+  readFileSync,
+  rmSync,
+  writeFileSync,
+} from 'node:fs'
+import { tmpdir } from 'node:os'
+import { join } from 'node:path'
 import { expect, it } from 'vitest'
-import { releaseNotes, resolveTag } from '../scripts/release-notes'
+import {
+  packageCredits,
+  releaseNotes,
+  resolveTag,
+} from '../scripts/release-notes'
 
 const noAuthors = () => ({
   authors: new Map<string, string>(),
@@ -63,6 +76,58 @@ it.each([
     true
   )
 })
+
+it('credits translated guides and cookbooks only in their own package', () => {
+  const cwd = mkdtempSync(join(tmpdir(), 'vuefire-credits-'))
+  const git = (...args: string[]) =>
+    execFileSync(
+      'git',
+      [
+        '-c',
+        'user.name=Test',
+        '-c',
+        'user.email=test@example.org',
+        '-c',
+        'commit.gpgSign=false',
+        '-c',
+        'tag.gpgSign=false',
+        ...args,
+      ],
+      { cwd, encoding: 'utf8' }
+    ).trim()
+  try {
+    git('init', '-q')
+    git('commit', '--allow-empty', '-m', 'base')
+    git('tag', 'v1.0.0')
+    git('tag', 'nuxt-vuefire@1.0.0')
+    const authors = new Map<string, string>()
+    for (const path of [
+      'guide',
+      'de/guide',
+      'cookbook',
+      'fr/cookbook',
+      'nuxt',
+      'ja/nuxt',
+    ]) {
+      const dir = join(cwd, 'docs', path)
+      mkdirSync(dir, { recursive: true })
+      writeFileSync(join(dir, 'example.md'), path)
+      git('add', 'docs')
+      git('commit', '-m', path)
+      authors.set(git('rev-parse', 'HEAD'), path)
+    }
+    git('tag', 'v1.1.0')
+    git('tag', 'nuxt-vuefire@1.1.0')
+    expect(packageCredits('v1.0.0...v1.1.0', authors, cwd)).toEqual(
+      new Set(['guide', 'de/guide', 'cookbook', 'fr/cookbook'])
+    )
+    expect(
+      packageCredits('nuxt-vuefire@1.0.0...nuxt-vuefire@1.1.0', authors, cwd)
+    ).toEqual(new Set(['nuxt', 'ja/nuxt']))
+  } finally {
+    rmSync(cwd, { recursive: true, force: true })
+  }
+}, 30000)
 
 it('credits contributors once, preserves existing thanks and includes docs authors', () => {
   const sha = 'a'.repeat(40)
