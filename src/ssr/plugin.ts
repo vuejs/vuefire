@@ -16,12 +16,15 @@ interface PendingRead {
   key: string
   promise: Promise<unknown>
   value?: unknown
+  version?: number
 }
 
 export const appPendingPromises = new WeakMap<
   App | FirebaseApp,
   Map<string, PendingRead[]>
 >()
+
+const appDenialVersions = new WeakMap<App | FirebaseApp, Map<string, number>>()
 
 export function clearPendingPromises(app: App | FirebaseApp) {
   appPendingPromises.delete(app)
@@ -56,25 +59,45 @@ export function addPendingPromise(
     appPendingPromises.set(scopeKey, new Map())
   }
   const pendingPromises = appPendingPromises.get(scopeKey)!
+  let denialVersions = appDenialVersions.get(scopeKey)
+  if (!denialVersions) {
+    denialVersions = new Map()
+    appDenialVersions.set(scopeKey, denialVersions)
+  }
 
   const { id, key, initialState } = registration
   const reads = pendingPromises.get(id) || []
   const read: PendingRead = { key, promise }
   reads.push(read)
   pendingPromises.set(id, reads)
+  const currentDenialVersion = () => denialVersions.get(id) ?? 0
 
   // Keep earlier reads as fallbacks until the newest active read succeeds.
   function publishLatest() {
     const latest = reads[reads.length - 1]
-    if (latest && 'value' in latest) {
+    if (
+      latest &&
+      'value' in latest &&
+      latest.version === currentDenialVersion()
+    ) {
       initialState[key] = latest.value
       reads.splice(0, reads.length - 1)
+    }
+  }
+
+  function dropStaleResults() {
+    const version = currentDenialVersion()
+    for (let i = reads.length - 1; i >= 0; i--) {
+      if ('value' in reads[i]! && reads[i]!.version !== version) {
+        reads.splice(i, 1)
+      }
     }
   }
 
   promise
     .then((value) => {
       read.value = value
+      read.version = currentDenialVersion()
       if (reads[reads.length - 1] === read) publishLatest()
     })
     .catch(noop)
@@ -87,15 +110,19 @@ export function addPendingPromise(
       return
     // Stopping a binding may restore the previous result. An access denial
     // invalidates that fallback: older reads still in flight and every result
-    // read before the denial.
+    // read before the denial, including in already-consumed collectors.
     if (reason === 'denied') {
+      denialVersions.set(id, currentDenialVersion() + 1)
       reads.splice(0, index + 1)
-      for (let i = reads.length - 1; i >= 0; i--) {
-        if ('value' in reads[i]!) reads.splice(i, 1)
+      dropStaleResults()
+    } else {
+      reads.splice(index, 1)
+      if (index === reads.length) {
+        dropStaleResults()
+        publishLatest()
       }
-    } else reads.splice(index, 1)
+    }
     if (!reads.length) pendingPromises.delete(id)
-    else if (!reason && index === reads.length) publishLatest()
   }
 }
 

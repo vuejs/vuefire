@@ -237,9 +237,11 @@ function bindFileMetadata(
   function releasePending(reason?: 'denied') {
     const pending = activePending
     activePending = undefined
-    pending?.remove(reason)
+    // Drop the previous read before the active update so removing the update
+    // cannot republish an invalidated fallback from a consumed collector.
     removePendingPromise(reason)
     removePendingPromise = noop
+    pending?.remove(reason)
     pending?.resolve(null)
   }
 

@@ -565,6 +565,58 @@ it.each(['denied update()', 'dispose during update()'])(
   }
 )
 
+it.each(['failed update()', 'dispose'])(
+  'does not restore a deleted SSR metadata entry from a consumed collector on %s',
+  async (action) => {
+    const denied = Object.assign(new Error('Denied'), {
+      code: 'storage/unauthorized',
+    })
+    const app = createApp({}).use(VueFire, { firebaseApp })
+    const state = useSSRInitialState(undefined, firebaseApp, app).s
+    const key = 'm ' + source.toString()
+    const scopeA = effectScope()
+    const scopeB = effectScope()
+    const deferredUpdate = Promise.withResolvers<never>()
+    metadata
+      .mockReset()
+      .mockResolvedValueOnce({ name: 'secret' })
+      .mockRejectedValueOnce(denied)
+    updated.mockReset().mockReturnValueOnce(deferredUpdate.promise)
+
+    try {
+      const bindingA = app.runWithContext(
+        () => scopeA.run(() => useStorageFileMetadata(source))!
+      )
+      await bindingA.promise.value
+      await nextTick()
+      expect(state[key]).toEqual({ name: 'secret' })
+
+      const updatePromise = bindingA.update({})
+      const waiting = usePendingPromises(firebaseApp, app)
+
+      const bindingB = app.runWithContext(
+        () => scopeB.run(() => useStorageFileMetadata(source))!
+      )
+      await bindingB.promise.value
+      expect(state).not.toHaveProperty([key])
+
+      if (action === 'dispose') {
+        updatePromise.catch(() => {})
+        scopeA.stop()
+      }
+      deferredUpdate.reject(denied)
+      await expect(updatePromise).rejects.toBe(denied)
+      await expect(waiting).resolves.toEqual([[key, null]])
+      await nextTick()
+      expect(bindingA.metadata.value).toEqual({ name: 'secret' })
+      expect(state).not.toHaveProperty([key])
+    } finally {
+      scopeA.stop()
+      scopeB.stop()
+    }
+  }
+)
+
 it('does not cache the previous file URL or metadata under a new file that fails to load', async () => {
   const next = storageRef(storage, 'ssr/missing.png')
   const selected = shallowRef<typeof source | null>(source)
