@@ -332,6 +332,51 @@ export async function hasMatchingRelease(
   return true
 }
 
+function createRelease(tag: string, releaseSha: string, notes: string) {
+  const { npmTag } = resolveTag(tag)
+  execFileSync(
+    'gh',
+    [
+      'release',
+      'create',
+      tag,
+      '--repo',
+      'vuejs/vuefire',
+      '--verify-tag',
+      '--target',
+      releaseSha,
+      '--title',
+      tag,
+      '--notes-file',
+      '-',
+      ...(npmTag === 'latest' ? [] : ['--prerelease']),
+    ],
+    { input: notes, stdio: ['pipe', 'inherit', 'inherit'] }
+  )
+}
+
+export async function publishRelease(
+  tag: string,
+  releaseSha: string,
+  notes: string,
+  {
+    lookup = hasMatchingRelease,
+    check = assertRemoteTag,
+    create = createRelease,
+  } = {}
+) {
+  const exists = await lookup(tag, notes)
+  check(tag, releaseSha)
+  if (exists) {
+    console.log(`Verified existing GitHub release for ${tag}`)
+    return
+  }
+  create(tag, releaseSha, notes)
+  // GitHub ignores --target for existing tags. The repository ruleset prevents
+  // moves; fail visibly if protection was bypassed during the write.
+  check(tag, releaseSha)
+}
+
 if (process.argv[1] === fileURLToPath(import.meta.url)) {
   const tag = process.env.GITHUB_REF_NAME!
   const { path, npmTag } = resolveTag(tag)
@@ -349,31 +394,7 @@ if (process.argv[1] === fileURLToPath(import.meta.url)) {
       console.log(releaseNotes(entry))
     } else {
       const notes = savedNotes(process.env.NOTES_FILE!, entry)
-      const exists = await hasMatchingRelease(tag, notes)
-      assertRemoteTag(tag, releaseSha)
-      if (exists) {
-        console.log(`Verified existing GitHub release for ${tag}`)
-      } else {
-        execFileSync(
-          'gh',
-          [
-            'release',
-            'create',
-            tag,
-            '--repo',
-            'vuejs/vuefire',
-            '--verify-tag',
-            '--target',
-            releaseSha,
-            '--title',
-            tag,
-            '--notes-file',
-            '-',
-            ...(npmTag === 'latest' ? [] : ['--prerelease']),
-          ],
-          { input: notes, stdio: ['pipe', 'inherit', 'inherit'] }
-        )
-      }
+      await publishRelease(tag, releaseSha, notes)
     }
   } else {
     throw new Error('Expected validate, render or publish')

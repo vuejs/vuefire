@@ -1,0 +1,13 @@
+{
+  "name": "Protect VueFire release tags",
+  "target": "tag",
+  "enforcement": "active",
+  "bypass_actors": [],
+  "conditions": {
+    "ref_name": {
+      "include": ["refs/tags/v[0-9]*", "refs/tags/nuxt-vuefire@[0-9]*"],
+      "exclude": []
+    }
+  },
+  "rules": [{ "type": "update" }, { "type": "deletion" }]
+}

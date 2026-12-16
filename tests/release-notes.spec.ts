@@ -9,7 +9,7 @@ import {
 } from 'node:fs'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
-import { expect, it } from 'vitest'
+import { expect, it, vi } from 'vitest'
 import {
   assertRemoteTag,
   confirmedRelease,
@@ -17,6 +17,7 @@ import {
   packageCredits,
   parseChangelog,
   publishedEntry,
+  publishRelease,
   releaseBase,
   releaseNotes,
   resolveTag,
@@ -60,6 +61,34 @@ it.each(['v3.4.0', 'nuxt-vuefire@1.3.0-beta.0'])(
     }
   }
 )
+
+it('checks the release tag before and after creation and never rewrites a release', async () => {
+  const tag = 'v3.4.1'
+  const sha = 'a'.repeat(40)
+  let remote = 'b'.repeat(40)
+  const check = (name: string, expected: string) => {
+    expect(name).toBe(tag)
+    if (remote !== expected) throw new Error('Tag moved')
+  }
+  const create = vi.fn(() => {
+    remote = 'c'.repeat(40)
+  })
+  const publish = (exists: boolean) =>
+    publishRelease(tag, sha, 'Notes', {
+      lookup: async () => exists,
+      check,
+      create,
+    })
+  await expect(publish(false)).rejects.toThrow('Tag moved')
+  expect(create).not.toHaveBeenCalled()
+  remote = sha
+  await expect(publish(false)).rejects.toThrow('Tag moved')
+  expect(create).toHaveBeenCalledExactlyOnceWith(tag, sha, 'Notes')
+  await expect(publish(true)).rejects.toThrow('Tag moved')
+  remote = sha
+  await publish(true)
+  expect(create).toHaveBeenCalledTimes(1)
+})
 
 it('only attempts creation for a missing release', async () => {
   const check = (status: number) =>

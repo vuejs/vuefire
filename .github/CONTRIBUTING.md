@@ -29,6 +29,15 @@ manifest version and the comparison link in the heading match the tag. For a
 stable release after a beta, compare with the previous stable version and include
 all changes since then. Keep full commit URLs in the entries for author credits.
 
+**Repository setup.** Before releasing, a repository administrator should
+import [the release tag ruleset](rulesets/release-tags.json) under **Settings →
+Rules → Rulesets** and verify it is active without bypass actors. It allows
+creating release tags and prevents moving or deleting them. Committing the
+JSON alone does not enable protection. GitHub ignores the target commit when
+creating a release for an existing tag. The workflow checks the tag before
+and after creation, but only server-side protection prevents a concurrent move.
+If the final check fails, inspect the published tag and release before retrying.
+
 At the changelog confirmation prompt in `pnpm release`, fill in any empty
 sections, including dependency-only releases. The script checks all selected
 packages before it creates the release commit or any tags, and asks again
