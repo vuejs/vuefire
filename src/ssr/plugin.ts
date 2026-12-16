@@ -84,7 +84,8 @@ export function addPendingPromise(
     if (index < 0) {
       // A newer read already replaced this one, but its finished result was
       // read before the denial too.
-      if (reason === 'denied') {
+      // A list emptied earlier may since have been replaced for the same id.
+      if (reason === 'denied' && pendingPromises.get(id) === reads) {
         for (let i = reads.length - 1; i >= 0; i--) {
           if ('value' in reads[i]!) reads.splice(i, 1)
         }
