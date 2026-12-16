@@ -6,14 +6,16 @@ export default createConfigForNuxt({
   features: {
     // Rules for module authors
     tooling: true,
-    // Rules for formatting
-    stylistic: true,
+    // Prettier handles formatting across the workspace.
+    stylistic: false,
   },
-  dirs: {
-    src: ['./playground'],
+}).append(
+  {
+    ignores: ['playground/**', '**/typed-router.d.ts'],
   },
-}).append({
-  rules: {
-    '@typescript-eslint/no-explicit-any': 'off',
-  },
-})
+  {
+    rules: {
+      '@typescript-eslint/no-explicit-any': 'off',
+    },
+  }
+)

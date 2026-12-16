@@ -5,6 +5,8 @@ import type { VueFireNuxtModuleOptionsResolved } from './options'
  * Detects the emulators to enable based on their API. Returns an object of all the emulators that should be enabled.
  *
  * @param options - The module options
+ * @param options.emulators - Emulator host and activation settings
+ * @param options.auth - Whether to connect to the Auth emulator
  * @param logger - The logger instance
  */
 export async function autodetectEmulators(
@@ -72,7 +74,7 @@ export async function autodetectEmulators(
           port = Number(url.port)
           // we do not return here as we want to check the firebase.json file and ensure the values match
           // return acc
-        } catch (err) {
+        } catch {
           logger.error(
             `The "${envKey}" env variable is set but it is not a valid URL. It should be something like "127.0.0.1:8080". It will be ignored in favor of the "firebase.json" values.`
           )

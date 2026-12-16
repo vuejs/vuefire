@@ -1,5 +1,7 @@
 import { beforeEach, describe, expect, it, vi } from 'vitest'
+import authenticateUserPlugin from '../src/runtime/auth/plugin-authenticate-user.server'
 import { DECODED_ID_TOKEN_SYMBOL, UserSymbol } from '../src/runtime/constants'
+import { logger } from '../src/runtime/logging'
 
 const {
   getAdminAuth,
@@ -40,9 +42,6 @@ vi.mock('h3', () => ({
 vi.mock('vuefire/server', () => ({
   VueFireAuthServer: vueFireAuthServer,
 }))
-
-import authenticateUserPlugin from '../src/runtime/auth/plugin-authenticate-user.server'
-import { logger } from '../src/runtime/logging'
 
 describe('plugin-authenticate-user.server', () => {
   beforeEach(() => {
