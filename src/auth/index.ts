@@ -78,7 +78,10 @@ export function VueFireAuth(initialUser?: _Nullable<User>): VueFireModule {
   return VueFireAuthWithDependencies({
     initialUser,
     dependencies: {
-      popupRedirectResolver: browserPopupRedirectResolver,
+      // The Node SDK exports an unsupported-operation error instead of a resolver class.
+      ...(typeof browserPopupRedirectResolver === 'function'
+        ? { popupRedirectResolver: browserPopupRedirectResolver }
+        : {}),
       persistence: [
         indexedDBLocalPersistence,
         browserLocalPersistence,

@@ -10,7 +10,7 @@ import {
 } from 'firebase/auth'
 import { VueFire, VueFireAuth, useFirebaseAuth } from '../../src'
 
-// The Node build of firebase/auth cannot initialize the browser dependencies.
+// Simulate the browser SDK. The Node SDK's defaults are covered in user.spec.ts.
 const auth = vi.hoisted(() => ({ onIdTokenChanged: vi.fn(() => () => {}) }))
 vi.mock('firebase/auth', async (importOriginal) => ({
   ...(await importOriginal<typeof import('firebase/auth')>()),

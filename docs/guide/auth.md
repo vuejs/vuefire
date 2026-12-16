@@ -180,6 +180,8 @@ A guard runs on navigation. To react to logout on an already open page, watch `u
 
 ## Customize Auth dependencies
 
+`VueFireAuth()` skips the browser popup and redirect resolver when tests load the Node.js build of Firebase Auth. If you pass your own dependencies, omit the resolver in that environment.
+
 Replace `VueFireAuth()` in the modules array with `VueFireAuthWithDependencies()` if you need control over persistence or the popup resolver. For example, to keep a browser session in one tab, import these dependencies and use `authModule` in the array.
 
 Use this example only for client-side Auth. Separate tab accounts can cause SSR to render another user’s data from the shared cookie.

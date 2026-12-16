@@ -4,11 +4,29 @@ import { createApp } from 'vue'
 import { expect, it } from 'vitest'
 import {
   VueFire,
+  VueFireAuth,
   VueFireAuthOptionsFromAuth,
   VueFireAuthWithDependencies,
   getCurrentUser,
   useCurrentUser,
+  useFirebaseAuth,
 } from '../../src'
+
+it('initializes default Auth with the Node SDK in a simulated browser', async () => {
+  const firebaseApp = initializeApp(
+    { apiKey: 'demo-key', projectId: 'demo-vuefire' },
+    'default-auth'
+  )
+  try {
+    const app = createApp({})
+    app.use(VueFire, { firebaseApp, modules: [VueFireAuth()] })
+    const auth = app.runWithContext(() => useFirebaseAuth())
+    expect(auth?.app).toBe(firebaseApp)
+    await expect(getCurrentUser(firebaseApp.name)).resolves.toBeNull()
+  } finally {
+    await deleteApp(firebaseApp)
+  }
+})
 
 it('reports a missing auth module before the first listener is installed', async () => {
   const firebaseApp = initializeApp(
