@@ -6,6 +6,7 @@ import semver, { type ReleaseType } from 'semver'
 import prompts from '@posva/prompts'
 import { spawn } from 'node:child_process'
 import { hasReleaseChanges } from './release-changes.ts'
+import { validateRelease } from './release-notes.ts'
 
 /**
  * Simple console colors
@@ -408,6 +409,14 @@ async function main() {
     return
   }
 
+  // Check every selected package before committing or tagging any of them.
+  // A dry run doesn't write the new manifests or changelog entries.
+  const tags = pkgWithVersions.map(({ name, version, path }) => {
+    const tag = name === MAIN_PKG_NAME ? `v${version}` : `${name}@${version}`
+    if (!isDryRun) validateRelease(tag, path)
+    return tag
+  })
+
   // check for staged and unstaged changes
   const { stdout } = await run('git', ['diff', 'HEAD'], { stdio: 'pipe' })
   if (stdout) {
@@ -423,14 +432,7 @@ async function main() {
   }
 
   step('\nCreating tags...')
-  const versionsToPush: string[] = []
-  for (const pkg of pkgWithVersions) {
-    const tagName =
-      pkg.name === MAIN_PKG_NAME
-        ? `v${pkg.version}`
-        : `${pkg.name}@${pkg.version}`
-
-    versionsToPush.push(`refs/tags/${tagName}`)
+  for (const tagName of tags) {
     await runIfNotDry('git', [
       'tag',
       '-a',
@@ -443,8 +445,8 @@ async function main() {
   step('\nPushing to Github...')
   // NOTE: push tags one by one, GitHub silently skips push events when >3
   // tags are pushed in a single command, so CI workflows would never trigger.
-  for (const tag of versionsToPush) {
-    await runIfNotDry('git', ['push', 'origin', tag])
+  for (const tag of tags) {
+    await runIfNotDry('git', ['push', 'origin', `refs/tags/${tag}`])
   }
   await runIfNotDry('git', ['push'])
 }

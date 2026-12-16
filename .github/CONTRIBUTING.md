@@ -29,6 +29,11 @@ manifest version and the comparison link in the heading match the tag. For a
 stable release after a beta, compare with the previous stable version and include
 all changes since then. Keep full commit URLs in the entries for author credits.
 
+At the changelog confirmation prompt in `pnpm release`, fill in any empty
+sections, including dependency-only releases. The script checks all selected
+packages before it creates the release commit or any tags. A dry run skips
+this check because it does not generate changelogs.
+
 If npm publishing succeeds but the GitHub release fails, rerun only the failed
 `github-release` job. It reads the tagged changelog and looks up contributor
 handles after npm publication, so a GitHub API outage can be retried separately.

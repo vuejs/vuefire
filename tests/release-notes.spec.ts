@@ -15,6 +15,7 @@ import {
   parseChangelog,
   releaseNotes,
   resolveTag,
+  validateRelease,
 } from '../scripts/release-notes'
 
 const noAuthors = () => ({
@@ -23,6 +24,30 @@ const noAuthors = () => ({
 })
 const compare = 'https://github.com/vuejs/vuefire/compare/'
 const header = `## [3.4.1](${compare}v3.4.0...v3.4.1)`
+
+it.each(['v', 'nuxt-vuefire@'])(
+  'checks the generated %s files before tagging',
+  (prefix) => {
+    const path = mkdtempSync(join(tmpdir(), 'vuefire-preflight-'))
+    try {
+      const tag = prefix + '1.1.2'
+      const { name, version } = resolveTag(tag)
+      const manifest = join(path, 'package.json')
+      const changelog = join(path, 'CHANGELOG.md')
+      const section = `## [1.1.2](${compare}${prefix}1.1.1...${tag}) (2026-04-15)`
+      const prior = '\n\n## [1.1.1](older)\nPrevious changes'
+      writeFileSync(manifest, JSON.stringify({ name, version: '1.1.1' }))
+      expect(() => validateRelease(tag, path)).toThrow('does not match')
+      writeFileSync(manifest, JSON.stringify({ name, version }))
+      writeFileSync(changelog, section + '\n  \n' + prior)
+      expect(() => validateRelease(tag, path)).toThrow('empty changelog entry')
+      writeFileSync(changelog, section + '\nUpdate dependencies' + prior)
+      expect(validateRelease(tag, path).lines).toEqual(['Update dependencies'])
+    } finally {
+      rmSync(path, { recursive: true, force: true })
+    }
+  }
+)
 
 it('validates the package before npm without git, gh or a token', () => {
   const cwd = mkdtempSync(join(tmpdir(), 'vuefire-validate-'))

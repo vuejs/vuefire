@@ -95,10 +95,12 @@ export function parseChangelog(tag: string, changelog: string) {
     !range ||
     !base ||
     range !== `${base}...${tag}` ||
-    base === tag ||
-    !lines.join('').trim()
+    base === tag
   ) {
     throw new Error(`Invalid changelog entry for ${tag}`)
+  }
+  if (!lines.join('').trim()) {
+    throw new Error(`Add release notes to the empty changelog entry for ${tag}`)
   }
   const previous = resolveTag(base)
   if (previous.name !== name)
