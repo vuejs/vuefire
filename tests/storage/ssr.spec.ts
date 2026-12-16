@@ -5,7 +5,7 @@ import {
   ref as storageRef,
   updateMetadata,
 } from 'firebase/storage'
-import { createApp, effectScope, nextTick, shallowRef } from 'vue'
+import { createApp, effectScope, nextTick, shallowRef, watch } from 'vue'
 import { expect, it, vi } from 'vitest'
 import {
   VueFire,
@@ -264,6 +264,65 @@ it('hydrates the new file when the selected file changes', async () => {
     ])
     expect(state).not.toHaveProperty([source.toString()])
     expect(state).not.toHaveProperty(['m ' + source.toString()])
+  } finally {
+    scope.stop()
+  }
+})
+
+it('keeps waiting on the new source when a sync watcher switches refs during refresh()', async () => {
+  const next = storageRef(storage, 'ssr/next.png')
+  const selectedUrl = shallowRef(source)
+  const selectedMeta = shallowRef(source)
+  const staleUrl = Promise.withResolvers<string>()
+  const staleMeta = Promise.withResolvers<{ name: string }>()
+  url
+    .mockReset()
+    .mockResolvedValueOnce('initial-url')
+    .mockReturnValueOnce(staleUrl.promise)
+    .mockResolvedValue('next-url')
+  metadata
+    .mockReset()
+    .mockResolvedValueOnce({ name: 'initial-meta' })
+    .mockReturnValueOnce(staleMeta.promise)
+    .mockResolvedValue({ name: 'next-meta' })
+
+  const { binding, state, pending, scope } = setup(() => ({
+    fileUrl: useStorageFileUrl(() => selectedUrl.value),
+    fileMeta: useStorageFileMetadata(() => selectedMeta.value),
+  }))
+  try {
+    await pending()
+    let switchedUrl = false
+    let switchedMeta = false
+    watch(
+      binding.fileUrl.promise,
+      () => {
+        if (switchedUrl) return
+        switchedUrl = true
+        selectedUrl.value = next
+        void binding.fileUrl.refresh()
+      },
+      { flush: 'sync' }
+    )
+    watch(
+      binding.fileMeta.promise,
+      () => {
+        if (switchedMeta) return
+        switchedMeta = true
+        selectedMeta.value = next
+        void binding.fileMeta.refresh()
+      },
+      { flush: 'sync' }
+    )
+
+    void binding.fileUrl.refresh()
+    void binding.fileMeta.refresh()
+    await expect(pending()).resolves.toEqual([
+      [next.toString(), 'next-url'],
+      ['m ' + next.toString(), { name: 'next-meta' }],
+    ])
+    expect(state[next.toString()]).toBe('next-url')
+    expect(state['m ' + next.toString()]).toEqual({ name: 'next-meta' })
   } finally {
     scope.stop()
   }

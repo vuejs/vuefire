@@ -101,7 +101,7 @@ function bindFileUrl(
     source: StorageReference,
     request: Promise<string | null>
   ) {
-    if (disposed) return
+    if (disposed || promise.value !== request) return
     const sourceKey = source.toString()
     if (
       activePending &&
@@ -254,7 +254,7 @@ function bindFileMetadata(
     request: Promise<FullMetadata | null>,
     fromUpdate = false
   ) {
-    if (disposed) return
+    if (disposed || promise.value !== request) return
     const sourceKey = source.toString()
     if (
       activePending &&
