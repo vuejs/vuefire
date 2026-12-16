@@ -1,5 +1,9 @@
 {
-  "include": ["../src/**/*.ts", "../packages/nuxt/src/**/*.ts"],
+  "include": [
+    "../src/**/*.ts",
+    "../packages/nuxt/src/**/*.ts",
+    "./typedoc-nuxt.d.ts"
+  ],
   "exclude": [
     "**/*.spec.ts",
     "../packages/nuxt/playground",
