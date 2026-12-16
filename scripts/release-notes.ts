@@ -12,17 +12,26 @@ const headings = new Map([
 const versionPattern =
   /^(?:0|[1-9]\d*)\.(?:0|[1-9]\d*)\.(?:0|[1-9]\d*)(?:-(alpha|beta|rc)\.(?:0|[1-9]\d*))?$/
 
+// The workflow runs before dependencies are installed. Match semver's numeric limits here.
+function matchVersion(version: string) {
+  const match = versionPattern.exec(version)
+  if (!match || version.length > 256) return null
+  const core = version.split('-')[0]!
+  return core.split('.').every((part) => Number.isSafeInteger(Number(part)))
+    ? match
+    : null
+}
+
 export function validateVersion(version: string) {
   return (
-    versionPattern.test(version) ||
-    'Use X.Y.Z or X.Y.Z-alpha.N, -beta.N or -rc.N'
+    !!matchVersion(version) || 'Use X.Y.Z or X.Y.Z-alpha.N, -beta.N or -rc.N'
   )
 }
 
 export function resolveTag(tag: string) {
   const prefix = tag.startsWith('v') ? 'v' : 'nuxt-vuefire@'
   const version = tag.slice(prefix.length)
-  const match = versionPattern.exec(version)
+  const match = matchVersion(version)
   if (!tag.startsWith(prefix) || !match)
     throw new Error(`Unsupported release tag: ${tag}`)
   const npmTag = match[1] ?? 'latest'

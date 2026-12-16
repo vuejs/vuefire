@@ -234,6 +234,8 @@ it.each([
   'v3.4.0',
   '3.04.0',
   '3.4.0-rc.01',
+  '9007199254740992.0.0',
+  '3.4.0-beta.' + '9'.repeat(246),
 ])(
   'rejects unsupported custom version %s at the prompt and in CI',
   (version) => {
