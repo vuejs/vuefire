@@ -69,6 +69,23 @@ describe('SSR pending promises', () => {
     await expect(usePendingPromises(app)).resolves.toEqual([])
   })
 
+  it('drops finished fallbacks when an already replaced read is denied', async () => {
+    const key = 'replaced'
+    const deny = addPendingPromise(new Promise(() => {}), document, key, app)
+    addPendingPromise(Promise.resolve('secret'), document, key, app)
+    await new Promise((resolve) => setTimeout(resolve))
+    expect(getInitialValue(document, key, null, app)).toBe('secret')
+    deny('denied')
+    const stopNewer = addPendingPromise(
+      new Promise(() => {}),
+      document,
+      key,
+      app
+    )
+    stopNewer()
+    await expect(usePendingPromises(app)).resolves.toEqual([])
+  })
+
   it('keeps newer registrations when an earlier read is denied', async () => {
     const key = 'allowed'
     const deny = addPendingPromise(Promise.resolve(null), document, key, app)

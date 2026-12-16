@@ -431,6 +431,57 @@ it('does not recreate a deleted SSR metadata entry when update() fails during us
   }
 })
 
+it.each(['denied update()', 'dispose during update()'])(
+  'does not recreate a deleted SSR metadata entry after a %s when the denied read registered first',
+  async (action) => {
+    const denied = Object.assign(new Error('Denied'), {
+      code: 'storage/unauthorized',
+    })
+    const app = createApp({}).use(VueFire, { firebaseApp })
+    const state = useSSRInitialState(undefined, firebaseApp, app).s
+    const key = 'm ' + source.toString()
+    const scopeA = effectScope()
+    const scopeB = effectScope()
+    const deniedRead = Promise.withResolvers<never>()
+    const deferredUpdate = Promise.withResolvers<never>()
+    metadata
+      .mockReset()
+      .mockReturnValueOnce(deniedRead.promise)
+      .mockResolvedValueOnce({ name: 'secret' })
+    updated.mockReset().mockReturnValueOnce(deferredUpdate.promise)
+
+    try {
+      const bindingB = app.runWithContext(
+        () => scopeB.run(() => useStorageFileMetadata(source))!
+      )
+      const bindingA = app.runWithContext(
+        () => scopeA.run(() => useStorageFileMetadata(source))!
+      )
+      await bindingA.promise.value
+      await nextTick()
+      expect(state[key]).toEqual({ name: 'secret' })
+
+      deniedRead.reject(denied)
+      await bindingB.promise.value
+      expect(state).not.toHaveProperty([key])
+
+      const updatePromise = bindingA.update({})
+      if (action === 'dispose during update()') {
+        updatePromise.catch(() => {})
+        scopeA.stop()
+      }
+      deferredUpdate.reject(denied)
+      await expect(updatePromise).rejects.toBe(denied)
+      await nextTick()
+      expect(state).not.toHaveProperty([key])
+      await expect(usePendingPromises(firebaseApp, app)).resolves.toEqual([])
+    } finally {
+      scopeA.stop()
+      scopeB.stop()
+    }
+  }
+)
+
 it('does not cache the previous file URL or metadata under a new file that fails to load', async () => {
   const next = storageRef(storage, 'ssr/missing.png')
   const selected = shallowRef<typeof source | null>(source)
