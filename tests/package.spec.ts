@@ -23,9 +23,12 @@ function loadPackage(name: string, source: string, probe: string) {
     }).trim()
     const pkg = join(cwd, 'node_modules', name)
     mkdirSync(pkg, { recursive: true })
-    execFileSync('tar', ['-xf', archive, '-C', pkg, '--strip-components=1'], {
-      cwd,
-    })
+    // GNU tar on Windows cannot open an absolute `C:\` path for -C
+    execFileSync(
+      'tar',
+      ['-xf', archive, '-C', `node_modules/${name}`, '--strip-components=1'],
+      { cwd }
+    )
     const manifest = JSON.parse(readFileSync(join(pkg, 'package.json'), 'utf8'))
 
     // Link only the package's runtime dependencies and the app's Vue/Firebase SDKs.
