@@ -305,6 +305,51 @@ it.each([
   }
 )
 
+it('hydrates a refresh() that replaces a pending update()', async () => {
+  metadata
+    .mockReset()
+    .mockResolvedValueOnce({ name: 'first' })
+    .mockResolvedValueOnce({ name: 'second' })
+  updated.mockReset().mockReturnValueOnce(new Promise(() => {}))
+
+  const { binding, state, pending, scope } = setup(() =>
+    useStorageFileMetadata(source)
+  )
+  const key = 'm ' + source.toString()
+  try {
+    await expect(pending()).resolves.toEqual([[key, { name: 'first' }]])
+    binding.update({})
+    const waiting = pending()
+    await binding.refresh()
+    await expect(waiting).resolves.toEqual([[key, { name: 'second' }]])
+    expect(state[key]).toEqual({ name: 'second' })
+  } finally {
+    scope.stop()
+  }
+})
+
+it('publishes nothing new when update() fails on a binding that never loaded', async () => {
+  const denied = Object.assign(new Error('Denied'), {
+    code: 'storage/unauthorized',
+  })
+  metadata.mockReset().mockRejectedValueOnce(new Error('offline'))
+  updated.mockReset().mockRejectedValueOnce(denied)
+
+  const { binding, state, pending, scope } = setup(() =>
+    useStorageFileMetadata(source)
+  )
+  const key = 'm ' + source.toString()
+  try {
+    await binding.promise.value
+    await expect(binding.update({})).rejects.toBe(denied)
+    expect(binding.metadata.value).toBeUndefined()
+    await expect(pending()).resolves.toEqual([[key, null]])
+    expect(state[key]).toBeNull()
+  } finally {
+    scope.stop()
+  }
+})
+
 it('keeps loaded metadata and SSR state when update() is denied', async () => {
   const denied = Object.assign(new Error('Denied'), {
     code: 'storage/unauthorized',
