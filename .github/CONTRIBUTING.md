@@ -31,7 +31,8 @@ all changes since then. Keep full commit URLs in the entries for author credits.
 
 At the changelog confirmation prompt in `pnpm release`, fill in any empty
 sections, including dependency-only releases. The script checks all selected
-packages before it creates the release commit or any tags. A dry run skips
+packages before it creates the release commit or any tags. The comparison
+tag must be available locally and reachable from HEAD. A dry run skips
 this check because it does not generate changelogs.
 
 If npm publishing succeeds but the GitHub release fails, rerun only the failed

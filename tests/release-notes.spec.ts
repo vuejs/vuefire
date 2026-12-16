@@ -25,6 +25,28 @@ const noAuthors = () => ({
 const compare = 'https://github.com/vuejs/vuefire/compare/'
 const header = `## [3.4.1](${compare}v3.4.0...v3.4.1)`
 
+function initRepository(cwd: string) {
+  const git = (...args: string[]) =>
+    execFileSync(
+      'git',
+      [
+        '-c',
+        'user.name=Test',
+        '-c',
+        'user.email=test@example.org',
+        '-c',
+        'commit.gpgSign=false',
+        '-c',
+        'tag.gpgSign=false',
+        ...args,
+      ],
+      { cwd, encoding: 'utf8' }
+    ).trim()
+  git('init', '-q')
+  git('commit', '--allow-empty', '-m', 'base')
+  return git
+}
+
 it.each(['v', 'nuxt-vuefire@'])(
   'checks the generated %s files before tagging',
   (prefix) => {
@@ -42,17 +64,30 @@ it.each(['v', 'nuxt-vuefire@'])(
       writeFileSync(changelog, section + '\n  \n' + prior)
       expect(() => validateRelease(tag, path)).toThrow('empty changelog entry')
       writeFileSync(changelog, section + '\nUpdate dependencies' + prior)
+      const git = initRepository(path)
+      expect(() => validateRelease(tag, path)).toThrow(
+        'missing from the history'
+      )
+      git('tag', prefix + '1.1.1')
       expect(validateRelease(tag, path).lines).toEqual(['Update dependencies'])
+      git('checkout', '-q', '--orphan', 'unrelated')
+      git('commit', '--allow-empty', '-m', 'unrelated history')
+      expect(() => validateRelease(tag, path)).toThrow(
+        'missing from the history'
+      )
     } finally {
       rmSync(path, { recursive: true, force: true })
     }
-  }
+  },
+  15000
 )
 
-it('validates the package before npm without git, gh or a token', () => {
+it('validates the package before npm with local git and no GitHub token', () => {
   const cwd = mkdtempSync(join(tmpdir(), 'vuefire-validate-'))
   const output = join(cwd, 'outputs')
   try {
+    const git = initRepository(cwd)
+    git('tag', 'v3.4.0')
     writeFileSync(
       join(cwd, 'package.json'),
       JSON.stringify({ name: 'vuefire', version: '3.4.1' })
@@ -63,7 +98,12 @@ it('validates the package before npm without git, gh or a token', () => {
       [join(process.cwd(), 'scripts/release-notes.ts'), 'validate'],
       {
         cwd,
-        env: { PATH: '', GITHUB_OUTPUT: output, GITHUB_REF_NAME: 'v3.4.1' },
+        env: {
+          PATH: process.env.PATH,
+          GH_HOST: 'github.invalid',
+          GITHUB_OUTPUT: output,
+          GITHUB_REF_NAME: 'v3.4.1',
+        },
       }
     )
     expect(readFileSync(output, 'utf8')).toBe('path=.\nnpm_tag=latest\n')
@@ -123,25 +163,8 @@ it.each([
 
 it('credits translated guides and cookbooks only in their own package', () => {
   const cwd = mkdtempSync(join(tmpdir(), 'vuefire-credits-'))
-  const git = (...args: string[]) =>
-    execFileSync(
-      'git',
-      [
-        '-c',
-        'user.name=Test',
-        '-c',
-        'user.email=test@example.org',
-        '-c',
-        'commit.gpgSign=false',
-        '-c',
-        'tag.gpgSign=false',
-        ...args,
-      ],
-      { cwd, encoding: 'utf8' }
-    ).trim()
   try {
-    git('init', '-q')
-    git('commit', '--allow-empty', '-m', 'base')
+    const git = initRepository(cwd)
     git('tag', 'v1.0.0')
     git('tag', 'nuxt-vuefire@1.0.0')
     const authors = new Map<string, string>()

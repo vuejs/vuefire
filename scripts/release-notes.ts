@@ -111,7 +111,7 @@ export function parseChangelog(tag: string, changelog: string) {
     )
   }
 
-  return { lines, url, range }
+  return { lines, url, range, base }
 }
 
 export function releaseNotes(
@@ -163,7 +163,24 @@ export function validateRelease(tag: string, path = resolveTag(tag).path) {
   if (pkg.name !== name || pkg.version !== version) {
     throw new Error(`Tag ${tag} does not match ${pkg.name}@${pkg.version}`)
   }
-  return parseChangelog(tag, readFileSync(`${path}/CHANGELOG.md`, 'utf8'))
+  const entry = parseChangelog(
+    tag,
+    readFileSync(`${path}/CHANGELOG.md`, 'utf8')
+  )
+  const base = execFileSync(
+    'git',
+    ['tag', '--list', '--merged', 'HEAD', entry.base],
+    {
+      cwd: path,
+      encoding: 'utf8',
+    }
+  ).trim()
+  if (base !== entry.base) {
+    throw new Error(
+      `Comparison tag ${entry.base} is missing from the history of ${tag}`
+    )
+  }
+  return entry
 }
 
 if (process.argv[1] === fileURLToPath(import.meta.url)) {
