@@ -94,6 +94,33 @@ visit('/').click({ target: document.querySelector('a') })
 assert.equal(visit('/').redirect, '/es/?from=docs#top')
 assert.equal(visit('/', ['de'], null).redirect, undefined)
 
+// The theme must be correct before Vue hydrates, even if storage access throws.
+const appearance = read('index.html').match(
+  /<script id="check-dark-mode">([\s\S]*?)<\/script>/
+)
+assert.ok(appearance, 'Missing initial colour scheme script')
+function startsDark(systemDark, preference) {
+  const { classList } = document.documentElement
+  classList.remove('dark')
+  runInNewContext(appearance[1], {
+    document,
+    window: { matchMedia: () => ({ matches: systemDark }) },
+    localStorage: {
+      getItem() {
+        if (preference === 'blocked') throw new Error('Storage disabled')
+        return preference
+      },
+    },
+  })
+  return classList.contains('dark')
+}
+for (const systemDark of [true, false]) {
+  assert.equal(startsDark(systemDark, 'blocked'), systemDark)
+  assert.equal(startsDark(systemDark, 'auto'), systemDark)
+  assert.equal(startsDark(systemDark, 'light'), false)
+  assert.equal(startsDark(systemDark, 'dark'), true)
+}
+
 const sourceBase =
   'https://github.com/vuejs/vuefire/blob/' +
   (process.env.GITHUB_SHA || 'main') +
