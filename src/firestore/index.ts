@@ -6,7 +6,7 @@ import {
 } from 'firebase/firestore'
 import { ref } from 'vue-demi'
 import { useFirebaseApp } from '../app'
-import type { _Nullable, _RefWithState, MaybeRefOrGetter } from '../shared'
+import type { _Nullable, MaybeRefOrGetter } from '../shared'
 import {
   VueFirestoreDocumentData,
   VueFirestoreQueryData,

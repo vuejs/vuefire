@@ -42,7 +42,6 @@ import {
   firestoreOptionsDefaults,
   isAccessDenied,
   FirestoreRefOptions,
-  _FirestoreRefOptionsWithDefaults,
 } from './bind'
 
 export interface _UseFirestoreRefOptions<TData = unknown>

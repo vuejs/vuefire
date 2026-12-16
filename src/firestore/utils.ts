@@ -10,7 +10,6 @@ import {
 import { isDocumentRef, isPOJO, isUnsafeKey } from '../shared'
 import { serializeFirestoreValue, parseFirestoreValue } from './ssr'
 import { VueFirestoreDocumentData } from '.'
-import type { _UseFirestoreRefOptions } from './useFirestoreRef'
 import { _FirestoreRefOptionsWithDefaults } from './bind'
 
 export type FirestoreReference = Query | DocumentReference | CollectionReference

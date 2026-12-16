@@ -87,11 +87,11 @@ export function mockWarn() {
   })
 
   afterEach(() => {
-    const assertedArray = Array.from(asserted)
+    const assertedArray = Array.from(asserted.values())
     const nonAssertedWarnings = warn.mock.calls
       .map((args) => args[0])
       .filter((received) => {
-        return !assertedArray.some(([key, assertedMsg]) => {
+        return !assertedArray.some((assertedMsg) => {
           return typeof assertedMsg === 'string'
             ? received.indexOf(assertedMsg) > -1
             : assertedMsg.test(received)
@@ -107,13 +107,13 @@ export function mockWarn() {
   })
 }
 
-interface MockWarnMatcher<R = unknown> {
+interface MockWarnMatcher {
   toHaveBeenWarned(): void
   toHaveBeenWarnedLast(): void
   toHaveBeenWarnedTimes(n: number): void
 }
 
 declare module 'vitest' {
-  interface Assertion<T = any> extends MockWarnMatcher<T> {}
+  interface Assertion extends MockWarnMatcher {}
   interface AsymmetricMatchersContaining extends MockWarnMatcher {}
 }

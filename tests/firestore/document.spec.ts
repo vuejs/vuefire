@@ -1,7 +1,6 @@
 import { mount } from '@vue/test-utils'
 import { beforeEach, describe, expect, expectTypeOf, it } from 'vitest'
 import {
-  addDoc,
   doc as originalDoc,
   DocumentData,
   DocumentReference,
@@ -234,7 +233,7 @@ describe('Firestore documents', { retry: 3 }, () => {
     })
     await setDoc(itemRef, new MyName('a'))
 
-    const { wrapper, data, promise } = factory({ ref: itemRef })
+    const { wrapper, promise } = factory({ ref: itemRef })
 
     await promise.value
 
@@ -359,7 +358,7 @@ describe('Firestore documents', { retry: 3 }, () => {
       useDocument<TodoI>(doc(db, 'todos', '1')).value!.id
     ).toBeString()
 
-    useDocument(
+    void useDocument(
       doc(db, 'todos').withConverter<TodoI, DocumentData>({
         fromFirestore: (snapshot) => {
           const data = snapshot.data()
@@ -377,7 +376,7 @@ describe('Firestore documents', { retry: 3 }, () => {
     expectType<Ref<number | null | undefined>>(
       useDocument<number>(itemRef).data
     )
-    // @ts-expect-error
+    // @ts-expect-error: the document value is numeric
     expectType<Ref<string | null>>(useDocument<number>(itemRef))
 
     const refWithConverter = itemRef.withConverter<number, DocumentData>({
@@ -398,7 +397,7 @@ describe('Firestore documents', { retry: 3 }, () => {
     // @ts-expect-error: string is not assignable to number
     expectType<Ref<string>>(useDocument(refWithConverter))
     // @ts-expect-error: no id when a custom converter is used
-    useDocument(refWithConverter).value.id
+    void useDocument(refWithConverter).value?.id
 
     // destructuring
     expectTypeOf(useDocument(itemRef).data).toEqualTypeOf<

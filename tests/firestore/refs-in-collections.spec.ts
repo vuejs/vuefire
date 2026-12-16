@@ -15,7 +15,7 @@ import {
 } from '../../src'
 
 describe('Firestore refs in collections', async () => {
-  const { collection, query, addDoc, setDoc, updateDoc, deleteDoc, doc } =
+  const { collection, addDoc, setDoc, updateDoc, deleteDoc, doc } =
     setupFirestoreRefs()
 
   function factory<T = DocumentData>({

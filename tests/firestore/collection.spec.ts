@@ -174,7 +174,7 @@ describe('Firestore collections', { retry: process.env.CI ? 3 : 1 }, () => {
   })
 
   it('sets pending while loading', async () => {
-    const { wrapper, listRef, pending, promise } = factory<{ name: string }>()
+    const { pending, promise } = factory<{ name: string }>()
 
     expect(pending.value).toBe(true)
     await promise.value
@@ -183,7 +183,7 @@ describe('Firestore collections', { retry: process.env.CI ? 3 : 1 }, () => {
 
   it('sets pending while loading with a query', async () => {
     const listRef = collection<{ name: string }>()
-    const { wrapper, listQuery, pending, promise } = factoryQuery<{
+    const { pending, promise } = factoryQuery<{
       name: string
     }>({
       ref: query(listRef, where('name', '==', 'a')),
@@ -213,7 +213,7 @@ describe('Firestore collections', { retry: process.env.CI ? 3 : 1 }, () => {
   })
 
   it('can add an array with null to the collection', async () => {
-    const { wrapper, listRef, data } = factory<{
+    const { wrapper, listRef } = factory<{
       list: Array<number | null>
     }>()
 
@@ -330,7 +330,7 @@ describe('Firestore collections', { retry: process.env.CI ? 3 : 1 }, () => {
   })
 
   it('awaits before setting the value if wait', async () => {
-    const { wrapper, listRef, data } = factory({
+    const { listRef, data } = factory({
       options: {
         wait: true,
         target: ref([{ name: 'old' }]),
@@ -370,9 +370,9 @@ describe('Firestore collections', { retry: process.env.CI ? 3 : 1 }, () => {
   }
 
   it('can be bound to a ref of a query', async () => {
-    const { showFinished, listToDisplay, listRef } = await createFilteredLists()
+    const { showFinished, listToDisplay } = await createFilteredLists()
 
-    const { wrapper, data, promise } = factoryQuery({
+    const { data, promise } = factoryQuery({
       ref: listToDisplay,
       options: { ssrKey: 'list' },
     })
@@ -447,7 +447,7 @@ describe('Firestore collections', { retry: process.env.CI ? 3 : 1 }, () => {
     let changeCount = 0
     watch(
       () => target.value,
-      (newData) => {
+      () => {
         changeCount++
       },
       { deep: true, flush: 'sync' }
@@ -508,7 +508,7 @@ describe('Firestore collections', { retry: process.env.CI ? 3 : 1 }, () => {
       toFirestore: (todo) => todo,
     })
     // @ts-expect-error: no id with custom converter
-    useCollection(typedTodos).value[0].id
+    void useCollection(typedTodos).value[0].id
 
     expectTypeOf(useCollection<TodoI>(collection(db, 'todos'))).toMatchTypeOf<
       Ref<TodoI[]>
@@ -541,7 +541,7 @@ describe('Firestore collections', { retry: process.env.CI ? 3 : 1 }, () => {
     expectType<Ref<number[]>>(useCollection(refWithConverter).data)
     // @ts-expect-error: no id with converter
     expectType<Ref<number[]>>(useCollection(refWithConverter).data.value.id)
-    // @ts-expect-error
+    // @ts-expect-error: the converter returns numbers
     expectType<Ref<string[]>>(useCollection(refWithConverter))
   })
 })

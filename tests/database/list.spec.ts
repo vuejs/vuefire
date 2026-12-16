@@ -27,7 +27,7 @@ import {
 import { mockWarn } from '../vitest-mock-warn'
 
 describe('Database lists', () => {
-  const { databaseRef, push, set, remove, update } = setupDatabaseRefs()
+  const { databaseRef, push, remove, update } = setupDatabaseRefs()
   mockWarn()
 
   function factory<T = unknown>({
@@ -116,7 +116,7 @@ describe('Database lists', () => {
   })
 
   it('add items to the list', async () => {
-    const { wrapper, data, listRef } = factory()
+    const { wrapper, listRef } = factory()
 
     expect(wrapper.vm.list).toEqual([])
 
@@ -133,7 +133,7 @@ describe('Database lists', () => {
     const { wrapper, listRef } = factory<{ name: string }>()
 
     const aRef = await push(listRef, { name: 'a' })
-    const bRef = await push(listRef, { name: 'b' })
+    await push(listRef, { name: 'b' })
     const cRef = await push(listRef, { name: 'c' })
 
     await remove(aRef)
@@ -150,7 +150,7 @@ describe('Database lists', () => {
     const { wrapper, listRef } = factory<{ name: string }>()
 
     const aRef = await push(listRef, { name: 'a' })
-    const bRef = await push(listRef, { name: 'b' })
+    await push(listRef, { name: 'b' })
     const cRef = await push(listRef, { name: 'c' })
 
     await update(aRef, { name: 'aa' })
@@ -247,7 +247,7 @@ describe('Database lists', () => {
   })
 
   it('awaits before setting the value if wait', async () => {
-    const { wrapper, listRef, data } = factory({
+    const { listRef, data } = factory({
       options: {
         wait: true,
         target: ref([{ name: 'old' }]),
@@ -271,7 +271,7 @@ describe('Database lists', () => {
     // Using a query failed when using equalTo(true, 'finished')...
     const listToDisplay = computed(() => (showFinished.value ? listA : listB))
 
-    const { wrapper, data, promise } = factory({
+    const { data, promise } = factory({
       ref: listToDisplay,
     })
 
@@ -298,7 +298,7 @@ describe('Database lists', () => {
     await push(listA, { text: 'task 4' })
     const showFinished = ref(true)
 
-    const { wrapper, data, promise } = factory({
+    const { data, promise } = factory({
       ref: () => (showFinished.value ? listA : listB),
     })
 
@@ -320,9 +320,9 @@ describe('Database lists', () => {
     const listRef = databaseRef()
     const orderedListRef = query(listRef, orderByChild('n'))
     const a = await push(listRef, { name: 'a', n: 0 })
-    const b = await push(listRef, { name: 'b', n: 10 })
+    await push(listRef, { name: 'b', n: 10 })
     const c = await push(listRef, { name: 'c', n: 20 })
-    const { wrapper, data } = factory<{ name: string }>({
+    const { data } = factory<{ name: string }>({
       ref: orderedListRef,
     })
 
@@ -394,7 +394,7 @@ describe('Database lists', () => {
     let changeCount = 0
     watch(
       () => target.value,
-      (newData) => {
+      () => {
         changeCount++
       },
       { deep: true, flush: 'sync' }

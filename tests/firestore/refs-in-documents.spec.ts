@@ -11,7 +11,7 @@ import { VueFirestoreDocumentData, _RefFirestore } from '../../src/firestore'
 import { UseDocumentOptions, useDocument } from '../../src'
 
 describe('Firestore refs in documents', async () => {
-  const { collection, query, addDoc, setDoc, updateDoc, deleteDoc, doc } =
+  const { collection, addDoc, setDoc, updateDoc, deleteDoc, doc } =
     setupFirestoreRefs()
 
   function factory<T = DocumentData>({
@@ -69,7 +69,7 @@ describe('Firestore refs in documents', async () => {
 
   it('waits for refs in a document', async () => {
     const docRef = await addDoc(listOfRefs, { a: aRef })
-    const { data, pending, promise } = factory({ ref: docRef })
+    const { data, promise } = factory({ ref: docRef })
 
     await promise.value
     expect(data.value).toEqual({
@@ -79,7 +79,7 @@ describe('Firestore refs in documents', async () => {
 
   it('binds newly added refs', async () => {
     const docRef = await addDoc(listOfRefs, { a: aRef })
-    const { data, pending, promise } = factory({ ref: docRef })
+    const { data, promise } = factory({ ref: docRef })
 
     await promise.value
     await updateDoc(docRef, { b: bRef })
@@ -94,7 +94,7 @@ describe('Firestore refs in documents', async () => {
 
   it('subscribes to changes in nested refs', async () => {
     const docRef = await addDoc(listOfRefs, { a: aRef })
-    const { data, pending, promise } = factory({ ref: docRef })
+    const { data, promise } = factory({ ref: docRef })
 
     await promise.value
     await setDoc(aRef, { b: bRef })
@@ -115,7 +115,7 @@ describe('Firestore refs in documents', async () => {
 
   it('refs are also serialized with the converter', async () => {
     const docRef = await addDoc(listOfRefs, { a: aRef })
-    const { data, pending, promise } = factory({ ref: docRef })
+    const { data, promise } = factory({ ref: docRef })
 
     await promise.value
     // NOTE: why does toEqual fail here?
@@ -127,7 +127,7 @@ describe('Firestore refs in documents', async () => {
 
   it('unsubscribes from a ref if it is replaced', async () => {
     const docRef = await addDoc(listOfRefs, { a: aRef })
-    const { data, pending, promise } = factory({ ref: docRef })
+    const { data, promise } = factory({ ref: docRef })
 
     await promise.value
     await updateDoc(docRef, { a: 'plain' })
@@ -140,7 +140,7 @@ describe('Firestore refs in documents', async () => {
 
   it('keeps null for non existing refs', async () => {
     const docRef = await addDoc(listOfRefs, { a: emptyRef })
-    const { data, pending, promise } = factory({ ref: docRef })
+    const { data, promise } = factory({ ref: docRef })
 
     await promise.value
     expect(data.value).toEqual({ a: null })
@@ -156,7 +156,7 @@ describe('Firestore refs in documents', async () => {
 
   it('can have a max depth of 0', async () => {
     const docRef = await addDoc(listOfRefs, { a: aRef })
-    const { data, pending, promise } = factory({
+    const { data, promise } = factory({
       ref: docRef,
       options: { maxRefDepth: 0 },
     })
@@ -168,7 +168,7 @@ describe('Firestore refs in documents', async () => {
   // https://github.com/vuejs/vuefire/pull/1223
   it('sets the path even if the value was null before', async () => {
     const docRef = await addDoc(listOfRefs, { a: null })
-    const { data, pending, promise } = factory({
+    const { data, promise } = factory({
       ref: docRef,
       options: { maxRefDepth: 0 },
     })
@@ -199,7 +199,7 @@ describe('Firestore refs in documents', async () => {
   it('does not fail with cyclic refs', async () => {
     const docRef = await addDoc(listOfRefs, {})
     await setDoc(docRef, { ref: docRef })
-    const { data, pending, promise } = factory({ ref: docRef })
+    const { data, promise } = factory({ ref: docRef })
 
     await promise.value
     expect(data.value).toEqual({
@@ -213,7 +213,7 @@ describe('Firestore refs in documents', async () => {
 
   it('should remove elements from arrays', async () => {
     const docRef = await addDoc(listOfRefs, { a: [aRef, bRef, cRef] })
-    const { data, pending, promise } = factory({
+    const { data, promise } = factory({
       ref: docRef,
       options: { maxRefDepth: 0 },
     })
@@ -229,7 +229,7 @@ describe('Firestore refs in documents', async () => {
 
   it('keeps empty refs when a document is updated', async () => {
     const docRef = await addDoc(listOfRefs, { a: emptyRef, b: 'b' })
-    const { data, pending, promise } = factory({ ref: docRef })
+    const { data, promise } = factory({ ref: docRef })
 
     await updateDoc(docRef, { b: 'other' })
     await promise.value

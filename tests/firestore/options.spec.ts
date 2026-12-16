@@ -15,7 +15,7 @@ const component = defineComponent({
 })
 
 describe('Firestore: Options API', () => {
-  const { collection, doc, addDoc, setDoc } = setupFirestoreRefs()
+  const { collection, doc, addDoc } = setupFirestoreRefs()
 
   describe('$firestoreBind', () => {
     function factory(pluginOptions?: FirestorePluginOptions) {
