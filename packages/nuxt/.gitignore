@@ -28,6 +28,8 @@ dist
 .env
 
 # Testing
+# Generated plugins written by module-setup.spec.ts
+tests/auth-*/
 reports
 coverage
 *.lcov
