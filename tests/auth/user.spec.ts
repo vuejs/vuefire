@@ -1,5 +1,10 @@
 import { deleteApp, initializeApp } from 'firebase/app'
-import { type Auth, type User, inMemoryPersistence } from 'firebase/auth'
+import {
+  type Auth,
+  type User,
+  browserPopupRedirectResolver,
+  inMemoryPersistence,
+} from 'firebase/auth'
 import { createApp } from 'vue'
 import { expect, it } from 'vitest'
 import {
@@ -17,6 +22,8 @@ it('initializes default Auth with the Node SDK in a simulated browser', async ()
     { apiKey: 'demo-key', projectId: 'demo-vuefire' },
     'default-auth'
   )
+  // Fail if Vitest stops loading the Node build, which this test is about.
+  expect(typeof browserPopupRedirectResolver).not.toBe('function')
   try {
     const app = createApp({})
     app.use(VueFire, { firebaseApp, modules: [VueFireAuth()] })
