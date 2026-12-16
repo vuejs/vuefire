@@ -27,14 +27,15 @@ jobs:
 
     steps:
       - name: Checkout
-        uses: actions/checkout@v6
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
+          persist-credentials: false
           fetch-depth: 0 # needed for changelogithub
 
       - name: Resolve tag info
         id: resolve
         run: |
-          echo "Resolving tag info…"
+          echo "Resolving tag info."
 
           TAG="${GITHUB_REF#refs/tags/}"
           echo "Current tag: $TAG"
@@ -57,7 +58,7 @@ jobs:
             )
 
             if [[ -z "${MAP[$PKG_NAME]}" ]]; then
-              echo "❌ Unknown package name '$PKG_NAME'" >&2
+              echo "? Unknown package name '$PKG_NAME'" >&2
               exit 1
             fi
 
@@ -112,10 +113,10 @@ jobs:
           echo "  NPM_TAG=$NPM_TAG"
 
       - name: Install pnpm
-        uses: pnpm/action-setup@v4
+        uses: pnpm/action-setup@73e46992e05b19abd31f2f3c20e0e7370d762115 # v6.1.1
 
       - name: Setup node
-        uses: actions/setup-node@v6
+        uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
         with:
           node-version: lts/*
           cache: pnpm
