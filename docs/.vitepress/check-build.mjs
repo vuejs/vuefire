@@ -46,12 +46,12 @@ function visit(
   storage = localStorage
 ) {
   let redirect
-  let click
+  const listeners = {}
   runInNewContext(preference[2], {
     document: {
       currentScript: { dataset: { locales: preference[1] } },
       addEventListener(event, handler) {
-        if (event === 'click') click = handler
+        listeners[event] = handler
       },
     },
     Element,
@@ -67,7 +67,7 @@ function visit(
       },
     },
   })
-  return { redirect, click }
+  return { redirect, ...listeners }
 }
 
 assert.equal(visit('/').redirect, '/de/?from=docs#top')
@@ -86,8 +86,23 @@ for (const path of ['/ja/', '/guide/auth.html', '/api/vuefire/']) {
 }
 document.body.innerHTML =
   '<div class="VPNavBarExtra"><div class="translations"><a href="/">English</a></div></div>'
-visit('/fr/').click({ target: document.querySelector('a') })
-assert.equal(visit('/').redirect, undefined)
+const english = document.querySelector('a')
+for (const [event, options] of [
+  ['click', {}],
+  ['click', { ctrlKey: true }],
+  ['click', { metaKey: true }],
+  ['click', { shiftKey: true }],
+  ['auxclick', { button: 1 }],
+]) {
+  localStorage.setItem('vuefire-docs-language', 'fr')
+  visit('/fr/')[event]({ target: english, ...options })
+  assert.equal(visit('/').redirect, undefined, JSON.stringify(options))
+}
+// Opening a context menu or downloading a link is not a language selection.
+localStorage.setItem('vuefire-docs-language', 'fr')
+visit('/fr/').auxclick({ target: english, button: 2 })
+visit('/fr/').click({ target: english, altKey: true })
+assert.equal(visit('/').redirect, '/fr/?from=docs#top')
 document.body.innerHTML =
   '<div class="VPNavScreenTranslations"><a href="/es/">Español</a></div>'
 visit('/').click({ target: document.querySelector('a') })
