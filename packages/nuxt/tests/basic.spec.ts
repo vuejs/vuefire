@@ -202,7 +202,7 @@ describe('ssr', async () => {
       const errors: string[] = []
       // Only used to explain failures. Blocked requests also log errors.
       const consoleErrors: string[] = []
-      page.on('pageerror', (error) => errors.push(error.name))
+      page.on('pageerror', (error) => errors.push(error.toString()))
       page.on('console', (message) => {
         if (/hydration.*mismatch/i.test(message.text()))
           errors.push('hydration mismatch')
