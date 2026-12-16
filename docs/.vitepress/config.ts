@@ -1,4 +1,4 @@
-import { existsSync } from 'node:fs'
+import { existsSync, readFileSync } from 'node:fs'
 import { join } from 'node:path'
 import { fileURLToPath } from 'node:url'
 import { defineConfig, DefaultTheme } from 'vitepress'
@@ -60,6 +60,25 @@ export default defineConfig({
   description: headDescription,
   // Git dates for the sitemap's <lastmod> and the page footer.
   lastUpdated: true,
+  transformHead({ head }) {
+    // VitePress 1.6 reads localStorage before checking the system colour scheme.
+    const index = head.findIndex(
+      ([tag, attrs]) => tag === 'script' && attrs.id === 'check-dark-mode'
+    )
+    if (index === -1) return
+    const [, attrs, script] = head[index]
+    // Replace the page's entry without modifying the shared site head.
+    head[index] = [
+      'script',
+      attrs,
+      `try {
+        ${script}
+      } catch {
+        if (window.matchMedia?.('(prefers-color-scheme: dark)').matches)
+          document.documentElement.classList.add('dark')
+      }`,
+    ]
+  },
   transformPageData(page) {
     // The language menu should open a locale home for English-only pages.
     if (
@@ -115,6 +134,12 @@ export default defineConfig({
   },
 
   head: [
+    // Choose the landing page before the English home renders.
+    [
+      'script',
+      { 'data-locales': Object.keys(languages).join(' ') },
+      readFileSync(join(docsDir, '.vitepress/language-preference.js'), 'utf8'),
+    ],
     ['meta', { name: 'theme-color', content: '#ffca28' }],
     ['link', { rel: 'icon', href: '/logo.svg', type: 'image/svg+xml' }],
     [

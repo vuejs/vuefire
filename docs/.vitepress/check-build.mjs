@@ -4,6 +4,8 @@ import { existsSync, readFileSync, readdirSync } from 'node:fs'
 import { createRequire } from 'node:module'
 import { join } from 'node:path'
 import { fileURLToPath, pathToFileURL } from 'node:url'
+import { runInNewContext } from 'node:vm'
+import { Window } from 'happy-dom'
 import { tokenize } from './search.mjs'
 
 const dist = fileURLToPath(new URL('./dist/', import.meta.url))
@@ -31,6 +33,108 @@ const headings = (html) =>
 
 assert.ok(read('robots.txt').includes('Sitemap: ' + site + 'sitemap.xml'))
 assert.ok(index.includes(site + 'llms-full.txt'))
+
+// Exercise the actual inline script after VitePress has rendered and minified it.
+const preference = read('index.html').match(
+  /<script data-locales="([^"]+)">([\s\S]*?)<\/script>/
+)
+assert.ok(preference, 'Missing language preference script')
+const { document, Element, localStorage } = new Window({ url: site })
+function visit(
+  pathname,
+  languages = ['it-CH', 'de-CH'],
+  storage = localStorage
+) {
+  let redirect
+  const listeners = {}
+  runInNewContext(preference[2], {
+    document: {
+      currentScript: { dataset: { locales: preference[1] } },
+      addEventListener(event, handler) {
+        listeners[event] = handler
+      },
+    },
+    Element,
+    localStorage: storage,
+    navigator: { languages },
+    location: {
+      origin: new URL(site).origin,
+      pathname,
+      search: '?from=docs',
+      hash: '#top',
+      replace(url) {
+        redirect = url
+      },
+    },
+  })
+  return { redirect, ...listeners }
+}
+
+assert.equal(visit('/').redirect, '/de/?from=docs#top')
+assert.equal(visit('/', ['en-US', 'fr']).redirect, undefined)
+assert.equal(visit('/', ['zh-Hans']).redirect, '/zh/?from=docs#top')
+localStorage.setItem('vuefire-docs-language', '//example.org')
+assert.equal(visit('/', ['it']).redirect, undefined)
+document.body.innerHTML =
+  '<div class="VPNavBarTranslations"><a href="/fr/guide/auth.html"><span>Français</span></a></div>'
+visit('/guide/auth.html').click({ target: document.querySelector('span') })
+document.body.innerHTML = '<a href="/ja/">Japanese guide</a>'
+visit('/fr/').click({ target: document.querySelector('a') })
+assert.equal(visit('/').redirect, '/fr/?from=docs#top')
+for (const path of ['/ja/', '/guide/auth.html', '/api/vuefire/']) {
+  assert.equal(visit(path).redirect, undefined, path)
+}
+document.body.innerHTML =
+  '<div class="VPNavBarExtra"><div class="translations"><a href="/">English</a></div></div>'
+const english = document.querySelector('a')
+for (const [event, options] of [
+  ['click', {}],
+  ['click', { ctrlKey: true }],
+  ['click', { metaKey: true }],
+  ['click', { shiftKey: true }],
+  ['auxclick', { button: 1 }],
+]) {
+  localStorage.setItem('vuefire-docs-language', 'fr')
+  visit('/fr/')[event]({ target: english, ...options })
+  assert.equal(visit('/').redirect, undefined, JSON.stringify(options))
+}
+// Opening a context menu or downloading a link is not a language selection.
+localStorage.setItem('vuefire-docs-language', 'fr')
+visit('/fr/').auxclick({ target: english, button: 2 })
+visit('/fr/').click({ target: english, altKey: true })
+assert.equal(visit('/').redirect, '/fr/?from=docs#top')
+document.body.innerHTML =
+  '<div class="VPNavScreenTranslations"><a href="/es/">Español</a></div>'
+visit('/').click({ target: document.querySelector('a') })
+assert.equal(visit('/').redirect, '/es/?from=docs#top')
+assert.equal(visit('/', ['de'], null).redirect, undefined)
+
+// The theme must be correct before Vue hydrates, even if storage access throws.
+const appearance = read('index.html').match(
+  /<script id="check-dark-mode">([\s\S]*?)<\/script>/
+)
+assert.ok(appearance, 'Missing initial colour scheme script')
+function startsDark(systemDark, preference) {
+  const { classList } = document.documentElement
+  classList.remove('dark')
+  runInNewContext(appearance[1], {
+    document,
+    window: { matchMedia: () => ({ matches: systemDark }) },
+    localStorage: {
+      getItem() {
+        if (preference === 'blocked') throw new Error('Storage disabled')
+        return preference
+      },
+    },
+  })
+  return classList.contains('dark')
+}
+for (const systemDark of [true, false]) {
+  assert.equal(startsDark(systemDark, 'blocked'), systemDark)
+  assert.equal(startsDark(systemDark, 'auto'), systemDark)
+  assert.equal(startsDark(systemDark, 'light'), false)
+  assert.equal(startsDark(systemDark, 'dark'), true)
+}
 
 const sourceBase =
   'https://github.com/vuejs/vuefire/blob/' +
