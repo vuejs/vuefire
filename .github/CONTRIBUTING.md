@@ -21,6 +21,58 @@ Here are some guidelines to make the process smoother:
 - **Send coherent history** - Make sure your commits message means something
 - **Consider our release cycle** - We try to follow [SemVer v2.0.0](http://semver.org/). Randomly breaking public APIs is not an option.
 
+## Release notes
+
+The release workflow takes the GitHub release body from the matching entry in
+`CHANGELOG.md` or `packages/nuxt/CHANGELOG.md`. Before tagging, check that the
+manifest version and the comparison link in the heading match the tag. For a
+stable release after a beta, compare with the previous stable version and include
+all changes since then. Keep full commit URLs in the entries for author credits.
+
+**Repository setup.** Before releasing, a repository administrator should
+import [the release tag ruleset](rulesets/release-tags.json) under **Settings →
+Rules → Rulesets** and verify it is active without bypass actors. It allows
+creating release tags and prevents moving or deleting them. Committing the
+JSON alone does not enable protection. GitHub ignores the target commit when
+creating a release for an existing tag. The workflow checks the tag before
+and after creation, but only server-side protection prevents a concurrent move.
+If the final check fails, inspect the published tag and release before retrying.
+
+At the changelog confirmation prompt in `pnpm release`, fill in any empty
+sections, including dependency-only releases. The script checks all selected
+packages before it creates the release commit or any tags, and asks again
+after a failed check so you can fix the changelog. The comparison
+tag must be reachable from HEAD and point to the same commit on `origin`.
+The release commit records a `Release-Base: <release-tag> <base-tag> <base-sha>`
+trailer per package. The npm job rejects a missing or changed comparison,
+even if the new base is also an ancestor. A dry run skips this check because
+it does not generate changelogs.
+
+To prepare a stable release manually and push the tags separately, edit both
+manifests and changelogs, then run the first command below. Use the actual
+tags for the packages being released. Review the output and include it as the
+last paragraph of the release commit. Run the second command on that clean
+commit before pushing. Both commands are read-only.
+
+```sh
+node scripts/release-notes.ts prepare v3.4.0 nuxt-vuefire@1.3.0
+node scripts/release-notes.ts check v3.4.0 nuxt-vuefire@1.3.0
+```
+
+Before publishing Nuxt VueFire, the workflow waits up to five minutes for a
+compatible VueFire version on npm. If the check times out, verify that the core
+has been published before rerunning the failed Nuxt VueFire job.
+
+After npm succeeds, use **Re-run failed jobs** if a later step fails.
+The `release-notes` job reads the tagged changelog, looks up contributor
+handles and saves the rendered notes as a workflow artifact. The full comparison
+link and credits use the exact commits recorded by the npm job. Retrying
+`github-release` reuses the same artifact even if a contributor changes their
+username. If the artifact has expired or was deleted, verify the release manually.
+A retry accepts an existing published release only if its tag still points to
+the published commit and its title, notes and prerelease status match. If they
+differ, inspect the release manually. The workflow never overwrites it.
+
 ## Project structure
 
 ### Root
