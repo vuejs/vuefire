@@ -125,7 +125,7 @@
     "commit-msg": "node scripts/verifyCommit.mjs"
   },
   "lint-staged": {
-    "*.{js,mjs,json,cjs}": [
+    "*.{js,mjs,json,cjs,vue}": [
       "prettier --write"
     ],
     "*.ts?(x)": [
