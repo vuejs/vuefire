@@ -90,6 +90,28 @@ it('checks the release tag before and after creation and never rewrites a releas
   expect(create).toHaveBeenCalledTimes(1)
 })
 
+it('rechecks the tag even if the create response was lost', async () => {
+  const lost = new Error('Lost response')
+  const moved = new Error('Tag moved')
+  const check = vi.fn()
+  const publish = () =>
+    publishRelease('v3.4.1', 'a'.repeat(40), 'Notes', {
+      lookup: async () => false,
+      check,
+      create: () => {
+        throw lost
+      },
+    })
+  await expect(publish()).rejects.toBe(lost)
+  expect(check).toHaveBeenCalledTimes(2)
+  check
+    .mockImplementationOnce(() => {})
+    .mockImplementationOnce(() => {
+      throw moved
+    })
+  await expect(publish()).rejects.toMatchObject({ errors: [lost, moved] })
+})
+
 it('only attempts creation for a missing release', async () => {
   const check = (status: number) =>
     hasMatchingRelease(

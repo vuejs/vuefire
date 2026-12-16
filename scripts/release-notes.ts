@@ -377,9 +377,21 @@ export async function publishRelease(
     console.log(`Verified existing GitHub release for ${tag}`)
     return
   }
-  create(tag, releaseSha, notes)
-  // GitHub ignores --target for existing tags. The repository ruleset prevents
-  // moves; fail visibly if protection was bypassed during the write.
+  // GitHub ignores --target for existing tags. Check even if the CLI lost
+  // the response, keeping both errors if the tag also changed.
+  try {
+    create(tag, releaseSha, notes)
+  } catch (error) {
+    try {
+      check(tag, releaseSha)
+    } catch (tagError) {
+      throw new AggregateError(
+        [error, tagError],
+        `Check the release and tag for ${tag}`
+      )
+    }
+    throw error
+  }
   check(tag, releaseSha)
 }
 
