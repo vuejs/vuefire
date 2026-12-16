@@ -78,7 +78,9 @@ async function toggleSession() {
 
 ### 等待用户加载完成 %{#Wait-for-the-user-to-be-loaded}%
 
-在浏览器中保留 `VueFireAuth()` 来跟踪登录状态。向守卫传入 `app` 不会将浏览器会话传给服务端。使用 SSR 时，请为每个请求创建独立的 Vue 应用和路由器。在服务端安装 VueFire 时**不要**添加 `VueFireAuth()`，以免其监听器覆盖已验证的用户。安装 `firebase-admin` 和 `consola`，配置 Admin 凭据并使用名为 `__session` 的 [Firebase 会话 Cookie](https://firebase.google.com/docs/auth/admin/manage-cookies)。
+在浏览器中保留 `VueFireAuth()` 来跟踪登录状态。向守卫传入 `app` 不会将浏览器会话传给服务端。使用 SSR 时，请为每个请求创建独立的 Vue 应用和路由器。在服务端安装 VueFire 时**不要**添加 `VueFireAuth()`，以免其监听器覆盖已验证的用户。安装 `firebase-admin`，配置 Admin 凭据并使用名为 `__session` 的 [Firebase 会话 Cookie](https://firebase.google.com/docs/auth/admin/manage-cookies)。
+
+使用 **VueFire 3.1.9 至 3.3.0** 的 `vuefire/server` 时，需单独安装 `consola`。从 **VueFire 3.4**（尚未发布）开始，VueFire 会自动安装 `consola`。
 
 本自定义示例要求由同一台 HTTPS 服务器直接提供应用、SSR 路由和 `/api/session`，以便服务器同时收到 `__session` 和浏览器标识符 Cookie。[Firebase Hosting](https://firebase.google.com/docs/hosting/manage-cache#using_cookies) 将请求重写到 Cloud Functions 或 Cloud Run 时只转发 `__session`，因此无法使用此双 Cookie 方案。
 

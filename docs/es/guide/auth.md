@@ -78,7 +78,9 @@ Usa el [usuario actual como fuente reactiva](./realtime-data.md#Switch-subscript
 
 ### Esperar a que se cargue el usuario %{#Wait-for-the-user-to-be-loaded}%
 
-En el navegador, conserva `VueFireAuth()` para seguir la sesión. Pasar `app` al guard no transfiere la sesión al servidor. Con SSR, crea una aplicación Vue y un router por solicitud. En el servidor, instala VueFire **sin** `VueFireAuth()` para evitar que su listener sobrescriba el usuario verificado. Instala `firebase-admin` y `consola`, configura las credenciales de Admin y usa una [cookie de sesión de Firebase](https://firebase.google.com/docs/auth/admin/manage-cookies) llamada `__session`.
+En el navegador, conserva `VueFireAuth()` para seguir la sesión. Pasar `app` al guard no transfiere la sesión al servidor. Con SSR, crea una aplicación Vue y un router por solicitud. En el servidor, instala VueFire **sin** `VueFireAuth()` para evitar que su listener sobrescriba el usuario verificado. Instala `firebase-admin`, configura las credenciales de Admin y usa una [cookie de sesión de Firebase](https://firebase.google.com/docs/auth/admin/manage-cookies) llamada `__session`.
+
+Si usas `vuefire/server` con las versiones **3.1.9 a 3.3.0** de VueFire, instala `consola` por separado. A partir de **VueFire 3.4** (aún sin publicar), `consola` se instala automáticamente.
 
 Para este ejemplo personalizado, sirve la aplicación, las rutas SSR y `/api/session` directamente desde el mismo servidor HTTPS para que reciba tanto `__session` como la cookie de identificación del navegador. Las reescrituras de [Firebase Hosting](https://firebase.google.com/docs/hosting/manage-cache#using_cookies) a Cloud Functions o Cloud Run solo reenvían `__session`, por lo que esta configuración de dos cookies no funciona allí.
 

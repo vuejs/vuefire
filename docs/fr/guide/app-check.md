@@ -33,7 +33,9 @@ app.mount('#app')
 
 Pour la v3, importez `ReCaptchaV3Provider` et utilisez-le avec votre clé de site v3. Dans les applications SSR, gardez les fournisseurs propres au navigateur dans le point d’entrée client.
 
-Pour les lectures protégées en SSR, installez `firebase-admin` et `consola` et configurez des identifiants serveur permettant de créer des jetons App Check. Uniquement dans le point d’entrée serveur, après avoir installé VueFire et avant de lire les données, passez l’application Vue de la requête et son application web Firebase avec `appId`.
+Pour les lectures protégées en SSR, installez `firebase-admin` et configurez des identifiants serveur permettant de créer des jetons App Check. Uniquement dans le point d’entrée serveur, après avoir installé VueFire et avant de lire les données, passez l’application Vue de la requête et son application web Firebase avec `appId`.
+
+Si vous utilisez `vuefire/server` avec les versions **3.1.9 à 3.3.0** de VueFire, installez `consola` séparément. À partir de **VueFire 3.4** (version à venir), `consola` sera installé automatiquement.
 
 ```js
 import { ensureAdminApp, VueFireAppCheckServer } from 'vuefire/server'

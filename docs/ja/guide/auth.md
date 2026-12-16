@@ -78,7 +78,9 @@ async function toggleSession() {
 
 ### ユーザーの読み込みを待つ %{#Wait-for-the-user-to-be-loaded}%
 
-ブラウザーでは `VueFireAuth()` でサインインを追跡します。ガードに `app` を渡しても、ブラウザーのセッションはサーバーには届きません。SSR ではリクエストごとに Vue アプリとルーターを作成します。検証済みのユーザーをリスナーが上書きしないように、サーバーでは `VueFireAuth()` を**含めずに** VueFire をインストールします。`firebase-admin` と `consola` をインストールし、Admin の認証情報と `__session` という名前の [Firebase セッション Cookie](https://firebase.google.com/docs/auth/admin/manage-cookies) を設定してください。
+ブラウザーでは `VueFireAuth()` でサインインを追跡します。ガードに `app` を渡しても、ブラウザーのセッションはサーバーには届きません。SSR ではリクエストごとに Vue アプリとルーターを作成します。検証済みのユーザーをリスナーが上書きしないように、サーバーでは `VueFireAuth()` を**含めずに** VueFire をインストールします。`firebase-admin` をインストールし、Admin の認証情報と `__session` という名前の [Firebase セッション Cookie](https://firebase.google.com/docs/auth/admin/manage-cookies) を設定してください。
+
+**VueFire 3.1.9 から 3.3.0 まで**のバージョンで `vuefire/server` を使う場合は、`consola` を別途インストールしてください。**VueFire 3.4**（未リリース）以降は、`consola` が自動的にインストールされます。
 
 この独自の構成では、アプリ、SSR ルート、`/api/session` を同じ HTTPS サーバーから直接配信し、`__session` とブラウザー ID の両方の Cookie を受け取れるようにします。[Firebase Hosting](https://firebase.google.com/docs/hosting/manage-cache#using_cookies) から Cloud Functions や Cloud Run へのリライトでは `__session` しか転送されないため、この 2 つの Cookie を使う構成は利用できません。
 
