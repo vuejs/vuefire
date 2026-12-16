@@ -81,22 +81,19 @@ export function addPendingPromise(
 
   return (reason) => {
     const index = reads.indexOf(read)
-    if (index < 0) {
-      // A newer read already replaced this one, but its finished result was
-      // read before the denial too.
-      // A list emptied earlier may since have been replaced for the same id.
-      if (reason === 'denied' && pendingPromises.get(id) === reads) {
-        for (let i = reads.length - 1; i >= 0; i--) {
-          if ('value' in reads[i]!) reads.splice(i, 1)
-        }
-        if (!reads.length) pendingPromises.delete(id)
-      }
+    // A newer read may have replaced this one, and a list emptied earlier may
+    // since have been replaced for the same id.
+    if (index < 0 && (reason !== 'denied' || pendingPromises.get(id) !== reads))
       return
-    }
     // Stopping a binding may restore the previous result. An access denial
-    // invalidates that fallback, including older reads still in flight.
-    if (reason === 'denied') reads.splice(0, index + 1)
-    else reads.splice(index, 1)
+    // invalidates that fallback: older reads still in flight and every result
+    // read before the denial.
+    if (reason === 'denied') {
+      reads.splice(0, index + 1)
+      for (let i = reads.length - 1; i >= 0; i--) {
+        if ('value' in reads[i]!) reads.splice(i, 1)
+      }
+    } else reads.splice(index, 1)
     if (!reads.length) pendingPromises.delete(id)
     else if (!reason && index === reads.length) publishLatest()
   }

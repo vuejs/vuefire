@@ -106,6 +106,23 @@ describe('SSR pending promises', () => {
     await expect(usePendingPromises(app)).resolves.toEqual([[key, 'current']])
   })
 
+  it('drops results finished after a read that is later denied', async () => {
+    const key = 'finished'
+    const deny = addPendingPromise(new Promise(() => {}), document, key, app)
+    addPendingPromise(Promise.resolve('stale'), document, key, app)
+    const stopNewest = addPendingPromise(
+      new Promise(() => {}),
+      document,
+      key,
+      app
+    )
+    await new Promise((resolve) => setTimeout(resolve))
+    deny('denied')
+    stopNewest()
+    await expect(usePendingPromises(app)).resolves.toEqual([])
+    expect(getInitialValue(document, key, null, app)).toBeNull()
+  })
+
   it('keeps newer registrations when an earlier read is denied', async () => {
     const key = 'allowed'
     const deny = addPendingPromise(Promise.resolve(null), document, key, app)
