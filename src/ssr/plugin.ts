@@ -33,6 +33,15 @@ export const appPendingPromises = new WeakMap<
 >()
 
 const appKeyStates = new WeakMap<App | FirebaseApp, Map<string, KeyReadState>>()
+const TAIL_MOVED = Symbol()
+const listWaiters = new WeakMap<PendingRead[], Set<() => void>>()
+
+function notifyTailMoved(reads: PendingRead[]) {
+  const waiters = listWaiters.get(reads)
+  if (waiters) {
+    for (const notify of waiters) notify()
+  }
+}
 
 function isInvalidated(read: PendingRead) {
   return (
@@ -120,11 +129,13 @@ export function addPendingPromise(
     const index = reads.indexOf(read)
     if (reason === 'latest') {
       if (index >= 0) {
-        if (index < reads.length - 1) {
+        const moved = index < reads.length - 1
+        if (moved) {
           reads.splice(index, 1)
           reads.push(read)
         }
         read.order = ++state.seq
+        if (moved) notifyTailMoved(reads)
         return true
       }
       // Re-attach if an earlier publish trimmed this read from the still-active list.
@@ -135,6 +146,7 @@ export function addPendingPromise(
       if (stillCurrent) {
         reads.push(read)
         read.order = ++state.seq
+        notifyTailMoved(reads)
         return true
       }
       return false
@@ -167,10 +179,28 @@ async function resolvePendingRead(reads: PendingRead[]) {
   // A once binding can stop while SSR is already waiting on its promise.
   let read: PendingRead
   let value: unknown
-  do {
-    read = reads[reads.length - 1]
-    value = await read.promise
-  } while (reads.length && reads[reads.length - 1] !== read)
+  while (true) {
+    read = reads[reads.length - 1]!
+    let notify!: () => void
+    const moved = new Promise<typeof TAIL_MOVED>((resolve) => {
+      notify = () => resolve(TAIL_MOVED)
+    })
+    let waiters = listWaiters.get(reads)
+    if (!waiters) {
+      waiters = new Set()
+      listWaiters.set(reads, waiters)
+    }
+    waiters.add(notify)
+    let result: unknown
+    try {
+      result = await Promise.race([read.promise, moved])
+    } finally {
+      waiters.delete(notify)
+    }
+    if (result === TAIL_MOVED && reads.length) continue
+    value = result === TAIL_MOVED ? null : result
+    if (!reads.length || reads[reads.length - 1] === read) break
+  }
   return [read.key, isInvalidated(read) ? null : value] as const
 }
 

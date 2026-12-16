@@ -712,6 +712,38 @@ it('waits for a replacement URL refresh after another binding already published'
   }
 })
 
+it('switches an active SSR wait to a promoted replacement without waiting on a slower sibling', async () => {
+  const initialA = Promise.withResolvers<string>()
+  const slowB = Promise.withResolvers<string>()
+  const replacementA = Promise.withResolvers<string>()
+  url
+    .mockReset()
+    .mockReturnValueOnce(initialA.promise)
+    .mockReturnValueOnce(slowB.promise)
+    .mockReturnValueOnce(replacementA.promise)
+
+  const app = createApp({}).use(VueFire, { firebaseApp })
+  const state = useSSRInitialState(undefined, firebaseApp, app).s
+  const key = source.toString()
+  const scopeA = effectScope()
+  const scopeB = effectScope()
+  try {
+    const bindingA = app.runWithContext(
+      () => scopeA.run(() => useStorageFileUrl(source))!
+    )
+    app.runWithContext(() => scopeB.run(() => useStorageFileUrl(source))!)
+    const waiting = usePendingPromises(firebaseApp, app)
+
+    void bindingA.refresh()
+    replacementA.resolve('from-A-refresh')
+    await expect(waiting).resolves.toEqual([[key, 'from-A-refresh']])
+    expect(state[key]).toBe('from-A-refresh')
+  } finally {
+    scopeA.stop()
+    scopeB.stop()
+  }
+})
+
 it('waits for a replacement metadata update after another binding already published', async () => {
   const first = Promise.withResolvers<{ name: string }>()
   const replacement = Promise.withResolvers<{ name: string }>()
