@@ -869,6 +869,50 @@ it('keeps newer cached metadata from another binding when a failed update() repl
   }
 })
 
+it('returns null to SSR waiters when a sibling refresh is denied in the same turn as a failed update()', async () => {
+  const denied = Object.assign(new Error('Denied'), {
+    code: 'storage/unauthorized',
+  })
+  const deniedRefreshB = Promise.withResolvers<never>()
+  const pendingRefreshA = Promise.withResolvers<{ name: string }>()
+  const deferredUpdate = Promise.withResolvers<never>()
+  metadata
+    .mockReset()
+    .mockResolvedValueOnce({ name: 'secret' })
+    .mockReturnValueOnce(deniedRefreshB.promise)
+    .mockReturnValueOnce(pendingRefreshA.promise)
+  updated.mockReset().mockReturnValueOnce(deferredUpdate.promise)
+
+  const app = createApp({}).use(VueFire, { firebaseApp })
+  const state = useSSRInitialState(undefined, firebaseApp, app).s
+  const key = 'm ' + source.toString()
+  const scopeA = effectScope()
+  const scopeB = effectScope()
+  try {
+    const bindingA = app.runWithContext(
+      () => scopeA.run(() => useStorageFileMetadata(source))!
+    )
+    await expect(usePendingPromises(firebaseApp, app)).resolves.toEqual([
+      [key, { name: 'secret' }],
+    ])
+
+    app.runWithContext(() => scopeB.run(() => useStorageFileMetadata(source))!)
+    void bindingA.refresh()
+    const updatePromise = bindingA.update({})
+    const waiting = usePendingPromises(firebaseApp, app)
+
+    deferredUpdate.reject(denied)
+    deniedRefreshB.reject(denied)
+    await expect(updatePromise).rejects.toBe(denied)
+    await expect(waiting).resolves.toEqual([[key, null]])
+    expect(state).not.toHaveProperty([key])
+    expect(bindingA.metadata.value).toEqual({ name: 'secret' })
+  } finally {
+    scopeA.stop()
+    scopeB.stop()
+  }
+})
+
 it('registers a replacement refresh in a fresh collector after the earlier one was consumed', async () => {
   const first = Promise.withResolvers<string>()
   const replacement = Promise.withResolvers<string>()

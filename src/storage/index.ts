@@ -231,7 +231,9 @@ function bindFileMetadata(
   let activePending:
     | {
         sourceKey: string
-        resolve: (value: FullMetadata | null) => void
+        resolve: (
+          value: FullMetadata | null | PromiseLike<FullMetadata | null>
+        ) => void
         remove: ReturnType<typeof addPendingPromise>
         createdByUpdate: boolean
       }
@@ -267,7 +269,9 @@ function bindFileMetadata(
         removePendingPromise()
         removePendingPromise = noop
       }
-      let resolve!: (value: FullMetadata | null) => void
+      let resolve!: (
+        value: FullMetadata | null | PromiseLike<FullMetadata | null>
+      ) => void
       const tracked = new Promise<FullMetadata | null>((r) => {
         resolve = r
       })
@@ -316,8 +320,25 @@ function bindFileMetadata(
         target &&
           Object.prototype.hasOwnProperty.call(target.initialState, target.key)
       )
+      // Re-check the SSR cache on the next microtask so a sibling read denied
+      // in the same turn invalidates the fallback value seen by SSR waiters.
       const cached = hasCached
-        ? (target!.initialState[target!.key] as FullMetadata | null)
+        ? Promise.resolve().then(() => {
+            if (
+              target &&
+              Object.prototype.hasOwnProperty.call(
+                target.initialState,
+                target.key
+              )
+            ) {
+              return target.initialState[target.key] as FullMetadata | null
+            }
+            if (removePendingPromise === pending.remove) {
+              removePendingPromise = noop
+            }
+            pending.remove()
+            return null
+          })
         : null
       if (valueSource !== sourceKey) {
         if (pending.createdByUpdate || hasCached) {
