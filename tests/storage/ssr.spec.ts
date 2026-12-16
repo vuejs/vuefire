@@ -247,14 +247,26 @@ it.each([
 it('hydrates the new file when the selected file changes', async () => {
   const next = storageRef(storage, 'ssr/next.png')
   const selected = shallowRef(source)
-  url.mockResolvedValueOnce('first').mockResolvedValueOnce('next')
-  const { state, pending } = setup(() =>
-    useStorageFileUrl(() => selected.value)
+  url.mockReset().mockResolvedValueOnce('first').mockResolvedValueOnce('next')
+  metadata
+    .mockReset()
+    .mockResolvedValueOnce({ name: 'first' })
+    .mockResolvedValueOnce({ name: 'next' })
+  const { state, pending, scope } = setup(() =>
+    useStorageFile(() => selected.value)
   )
-  selected.value = next
-  await nextTick()
-  await expect(pending()).resolves.toEqual([[next.toString(), 'next']])
-  expect(state).not.toHaveProperty([source.toString()])
+  try {
+    selected.value = next
+    await nextTick()
+    await expect(pending()).resolves.toEqual([
+      [next.toString(), 'next'],
+      ['m ' + next.toString(), { name: 'next' }],
+    ])
+    expect(state).not.toHaveProperty([source.toString()])
+    expect(state).not.toHaveProperty(['m ' + source.toString()])
+  } finally {
+    scope.stop()
+  }
 })
 
 it('keeps the loaded URL when a refresh fails', async () => {
@@ -268,10 +280,9 @@ it('keeps the loaded URL when a refresh fails', async () => {
 })
 
 it('does not register a refresh after disposal', async () => {
-  url.mockResolvedValue('late')
-  const { binding, scope, state, pending } = setup(() =>
-    useStorageFileUrl(source)
-  )
+  url.mockReset().mockResolvedValue('late')
+  metadata.mockReset().mockResolvedValue({ name: 'late' })
+  const { binding, scope, state, pending } = setup(() => useStorageFile(source))
   scope.stop()
   await binding.refresh()
   await expect(pending()).resolves.toEqual([])
@@ -367,6 +378,33 @@ it('keeps loaded metadata and SSR state when update() is denied', async () => {
     expect(binding.metadata.value).toEqual({ name: 'first' })
     expect(state[key]).toEqual({ name: 'first' })
     await expect(pending()).resolves.toEqual([])
+  } finally {
+    scope.stop()
+  }
+})
+
+it('keeps loaded metadata when a failed update() replaces an in-flight refresh()', async () => {
+  const denied = Object.assign(new Error('Denied'), {
+    code: 'storage/unauthorized',
+  })
+  const pendingRefresh = Promise.withResolvers<{ name: string }>()
+  metadata
+    .mockReset()
+    .mockResolvedValueOnce({ name: 'first' })
+    .mockReturnValueOnce(pendingRefresh.promise)
+  updated.mockReset().mockRejectedValueOnce(denied)
+
+  const { binding, state, pending, scope } = setup(() =>
+    useStorageFileMetadata(source)
+  )
+  const key = 'm ' + source.toString()
+  try {
+    await expect(pending()).resolves.toEqual([[key, { name: 'first' }]])
+    void binding.refresh()
+    await expect(binding.update({})).rejects.toBe(denied)
+    expect(binding.metadata.value).toEqual({ name: 'first' })
+    expect(state[key]).toEqual({ name: 'first' })
+    await expect(pending()).resolves.toEqual([[key, { name: 'first' }]])
   } finally {
     scope.stop()
   }
