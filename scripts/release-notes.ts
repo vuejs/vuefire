@@ -169,6 +169,34 @@ export function releaseNotes(
   return `${body}\n\n${credit}**Full changelog:** ${url}`
 }
 
+export function assertRemoteTag(
+  tag: string,
+  expected: string,
+  cwd = process.cwd()
+) {
+  const ref = `refs/tags/${tag}`
+  const rows = execFileSync(
+    'git',
+    ['ls-remote', '--tags', 'origin', ref, ref + '^{}'],
+    { cwd, encoding: 'utf8' }
+  )
+  const refs = new Map(
+    rows
+      .trim()
+      .split('\n')
+      .map((row) => {
+        const [sha, name] = row.trim().split('\t')
+        return [name, sha] as const
+      })
+  )
+  // An annotated tag points at a tag object. Compare the underlying commit.
+  const remote = refs.get(ref + '^{}') || refs.get(ref)
+  if (remote !== expected)
+    throw new Error(
+      `Expected ${tag} at ${expected} on origin, found ${remote || 'no tag'}`
+    )
+}
+
 export function validateRelease(tag: string, path = resolveTag(tag).path) {
   const { name, version } = resolveTag(tag)
   const pkg = JSON.parse(readFileSync(`${path}/package.json`, 'utf8'))
@@ -192,7 +220,15 @@ export function validateRelease(tag: string, path = resolveTag(tag).path) {
       `Comparison tag ${entry.base} is missing from the history of ${tag}`
     )
   }
-  return entry
+  const baseSha = execFileSync(
+    'git',
+    ['rev-parse', '--verify', `refs/tags/${entry.base}^{commit}`],
+    {
+      cwd: path,
+      encoding: 'utf8',
+    }
+  ).trim()
+  return { ...entry, baseSha }
 }
 
 if (process.argv[1] === fileURLToPath(import.meta.url)) {

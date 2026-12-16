@@ -11,6 +11,7 @@ import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 import { expect, it } from 'vitest'
 import {
+  assertRemoteTag,
   packageCredits,
   parseChangelog,
   releaseNotes,
@@ -47,6 +48,28 @@ function initRepository(cwd: string) {
   git('commit', '--allow-empty', '-m', 'base')
   return git
 }
+
+it('checks both kinds of comparison tag against origin before tagging', () => {
+  const cwd = mkdtempSync(join(tmpdir(), 'vuefire-origin-'))
+  try {
+    const git = initRepository(cwd)
+    const base = git('rev-parse', 'HEAD')
+    git('tag', 'v1.0.0')
+    git('tag', '-a', 'nuxt-vuefire@1.0.0', '-m', 'Nuxt')
+    const origin = join(cwd, 'remote.git')
+    git('clone', '--quiet', '--bare', '--no-local', cwd, origin)
+    git('remote', 'add', 'origin', origin)
+    assertRemoteTag('v1.0.0', base, cwd)
+    assertRemoteTag('nuxt-vuefire@1.0.0', base, cwd)
+    git('tag', 'v1.0.1')
+    expect(() => assertRemoteTag('v1.0.1', base, cwd)).toThrow('no tag')
+    git('commit', '--allow-empty', '-m', 'changed')
+    const other = git('rev-parse', 'HEAD')
+    expect(() => assertRemoteTag('v1.0.0', other, cwd)).toThrow(base)
+  } finally {
+    rmSync(cwd, { recursive: true, force: true })
+  }
+}, 15000)
 
 it.each(['v', 'nuxt-vuefire@'])(
   'checks the generated %s files before tagging',

@@ -6,7 +6,11 @@ import semver, { type ReleaseType } from 'semver'
 import prompts from '@posva/prompts'
 import { spawn } from 'node:child_process'
 import { hasReleaseChanges } from './release-changes.ts'
-import { validateRelease, validateVersion } from './release-notes.ts'
+import {
+  assertRemoteTag,
+  validateRelease,
+  validateVersion,
+} from './release-notes.ts'
 
 /**
  * Simple console colors
@@ -420,7 +424,10 @@ async function main() {
 
     if (isDryRun) break
     try {
-      pkgWithVersions.forEach(({ path }, i) => validateRelease(tags[i]!, path))
+      pkgWithVersions.forEach(({ path }, i) => {
+        const { base, baseSha } = validateRelease(tags[i]!, path)
+        assertRemoteTag(base, baseSha, path)
+      })
       break
     } catch (error) {
       console.error(c.red((error as Error).message))
