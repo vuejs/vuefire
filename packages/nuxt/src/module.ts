@@ -508,51 +508,61 @@ export type {
 
 export type { VueFireNuxtModuleOptions } from './module/options'
 
+/**
+ * Type Extensions
+ */
+
+/**
+ * Augments the Nuxt Runtime Config with the VueFire module options.
+ */
+interface VueFireRuntimeConfig {
+  /**
+   * Runtime config for the VueFire module.
+   */
+  vuefire?: {
+    /**
+     * Firebase Admin SDK Options passed to the Nuxt VueFire module
+     * @internal
+     */
+    admin?: VueFireNuxtModuleOptionsResolved['admin']
+
+    /**
+     * Authentication options.
+     * @internal
+     */
+    auth?: VueFireNuxtModuleOptionsResolved['auth']
+  }
+}
+
+interface VueFirePublicRuntimeConfig {
+  /**
+   * Public Runtime config for the VueFire module.
+   */
+  vuefire?: {
+    /**
+     * Emulators to enable.
+     *
+     * @internal
+     */
+    emulators?: FirebaseEmulatorsToEnable
+
+    /**
+     * Firebase config to initialize the app.
+     * @internal
+     */
+    config?: FirebaseOptions
+
+    /**
+     * AppCheck options.
+     * @internal
+     */
+    appCheck?: VueFireNuxtModuleOptionsResolved['appCheck']
+  }
+}
+
 declare module '@nuxt/schema' {
-  interface RuntimeConfig {
-    /**
-     * Runtime config for the VueFire module.
-     */
-    vuefire?: {
-      /**
-       * Firebase Admin SDK Options passed to the Nuxt VueFire module
-       * @internal
-       */
-      admin?: VueFireNuxtModuleOptionsResolved['admin']
-
-      /**
-       * Authentication options.
-       * @internal
-       */
-      auth?: VueFireNuxtModuleOptionsResolved['auth']
-    }
-  }
-
-  interface PublicRuntimeConfig {
-    /**
-     * Public Runtime config for the VueFire module.
-     */
-    vuefire?: {
-      /**
-       * Emulators to enable.
-       *
-       * @internal
-       */
-      emulators?: FirebaseEmulatorsToEnable
-
-      /**
-       * Firebase config to initialize the app.
-       * @internal
-       */
-      config?: FirebaseOptions
-
-      /**
-       * AppCheck options.
-       * @internal
-       */
-      appCheck?: VueFireNuxtModuleOptionsResolved['appCheck']
-    }
-  }
+  export interface RuntimeConfig extends VueFireRuntimeConfig {}
+  export interface PublicRuntimeConfig extends VueFirePublicRuntimeConfig {}
 }
 
 declare module '#app' {
