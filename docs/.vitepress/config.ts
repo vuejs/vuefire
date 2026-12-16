@@ -1,4 +1,4 @@
-import { existsSync } from 'node:fs'
+import { existsSync, readFileSync } from 'node:fs'
 import { join } from 'node:path'
 import { fileURLToPath } from 'node:url'
 import { defineConfig, DefaultTheme } from 'vitepress'
@@ -115,6 +115,12 @@ export default defineConfig({
   },
 
   head: [
+    // Choose the landing page before the English home renders.
+    [
+      'script',
+      { 'data-locales': Object.keys(languages).join(' ') },
+      readFileSync(join(docsDir, '.vitepress/language-preference.js'), 'utf8'),
+    ],
     ['meta', { name: 'theme-color', content: '#ffca28' }],
     ['link', { rel: 'icon', href: '/logo.svg', type: 'image/svg+xml' }],
     [

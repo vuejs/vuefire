@@ -4,6 +4,8 @@ import { existsSync, readFileSync, readdirSync } from 'node:fs'
 import { createRequire } from 'node:module'
 import { join } from 'node:path'
 import { fileURLToPath, pathToFileURL } from 'node:url'
+import { runInNewContext } from 'node:vm'
+import { Window } from 'happy-dom'
 import { tokenize } from './search.mjs'
 
 const dist = fileURLToPath(new URL('./dist/', import.meta.url))
@@ -31,6 +33,66 @@ const headings = (html) =>
 
 assert.ok(read('robots.txt').includes('Sitemap: ' + site + 'sitemap.xml'))
 assert.ok(index.includes(site + 'llms-full.txt'))
+
+// Exercise the actual inline script after VitePress has rendered and minified it.
+const preference = read('index.html').match(
+  /<script data-locales="([^"]+)">([\s\S]*?)<\/script>/
+)
+assert.ok(preference, 'Missing language preference script')
+const { document, Element, localStorage } = new Window({ url: site })
+function visit(
+  pathname,
+  languages = ['it-CH', 'de-CH'],
+  storage = localStorage
+) {
+  let redirect
+  let click
+  runInNewContext(preference[2], {
+    document: {
+      currentScript: { dataset: { locales: preference[1] } },
+      addEventListener(event, handler) {
+        if (event === 'click') click = handler
+      },
+    },
+    Element,
+    localStorage: storage,
+    navigator: { languages },
+    location: {
+      origin: new URL(site).origin,
+      pathname,
+      search: '?from=docs',
+      hash: '#top',
+      replace(url) {
+        redirect = url
+      },
+    },
+  })
+  return { redirect, click }
+}
+
+assert.equal(visit('/').redirect, '/de/?from=docs#top')
+assert.equal(visit('/', ['en-US', 'fr']).redirect, undefined)
+assert.equal(visit('/', ['zh-Hans']).redirect, '/zh/?from=docs#top')
+localStorage.setItem('vuefire-docs-language', '//example.org')
+assert.equal(visit('/', ['it']).redirect, undefined)
+document.body.innerHTML =
+  '<div class="VPNavBarTranslations"><a href="/fr/guide/auth.html"><span>Français</span></a></div>'
+visit('/guide/auth.html').click({ target: document.querySelector('span') })
+document.body.innerHTML = '<a href="/ja/">Japanese guide</a>'
+visit('/fr/').click({ target: document.querySelector('a') })
+assert.equal(visit('/').redirect, '/fr/?from=docs#top')
+for (const path of ['/ja/', '/guide/auth.html', '/api/vuefire/']) {
+  assert.equal(visit(path).redirect, undefined, path)
+}
+document.body.innerHTML =
+  '<div class="VPNavBarExtra"><div class="translations"><a href="/">English</a></div></div>'
+visit('/fr/').click({ target: document.querySelector('a') })
+assert.equal(visit('/').redirect, undefined)
+document.body.innerHTML =
+  '<div class="VPNavScreenTranslations"><a href="/es/">Español</a></div>'
+visit('/').click({ target: document.querySelector('a') })
+assert.equal(visit('/').redirect, '/es/?from=docs#top')
+assert.equal(visit('/', ['de'], null).redirect, undefined)
 
 const sourceBase =
   'https://github.com/vuejs/vuefire/blob/' +
