@@ -44,6 +44,9 @@ If npm publishing succeeds but the GitHub release fails, rerun only the failed
 `github-release` job. It reads the tagged changelog and looks up contributor
 handles after npm publication. The full comparison link and credits use the
 exact base and release commits recorded by the npm job, including on a retry.
+A retry accepts an existing published release only if its tag still points to
+the published commit and its title, notes and prerelease status match. If they
+differ, inspect the release manually. The workflow never overwrites it.
 
 ## Project structure
 

@@ -16,7 +16,6 @@ jobs:
       contents: read
       id-token: write # npm trusted publishing
     outputs:
-      npm_tag: ${{ steps.resolve.outputs.npm_tag }}
       base_sha: ${{ steps.resolve.outputs.base_sha }}
       release_sha: ${{ steps.resolve.outputs.release_sha }}
 
@@ -71,24 +70,9 @@ jobs:
           node-version: lts/*
           package-manager-cache: false
 
-      - name: Add contributor credits to the release notes
+      - name: Create or verify the GitHub release
         env:
           BASE_SHA: ${{ needs.release.outputs.base_sha }}
           RELEASE_SHA: ${{ needs.release.outputs.release_sha }}
           GH_TOKEN: ${{ github.token }}
-        run: node scripts/release-notes.ts render > "$RUNNER_TEMP/notes.md"
-
-      - name: Create GitHub release from the package changelog
-        env:
-          GH_TOKEN: ${{ github.token }}
-          NPM_TAG: ${{ needs.release.outputs.npm_tag }}
-        run: |
-          test -s "$RUNNER_TEMP/notes.md"
-          test -n "$NPM_TAG"
-          flags=()
-          if [[ "$NPM_TAG" != latest ]]; then
-            flags+=(--prerelease)
-          fi
-          gh release create "$GITHUB_REF_NAME" \
-            --repo "$GITHUB_REPOSITORY" --verify-tag --title "$GITHUB_REF_NAME" \
-            --notes-file "$RUNNER_TEMP/notes.md" "${flags[@]}"
+        run: node scripts/release-notes.ts publish

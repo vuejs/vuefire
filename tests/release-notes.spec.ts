@@ -12,6 +12,7 @@ import { join } from 'node:path'
 import { expect, it } from 'vitest'
 import {
   assertRemoteTag,
+  hasMatchingRelease,
   packageCredits,
   parseChangelog,
   publishedEntry,
@@ -27,6 +28,48 @@ const noAuthors = () => ({
 })
 const compare = 'https://github.com/vuejs/vuefire/compare/'
 const header = `## [3.4.1](${compare}v3.4.0...v3.4.1)`
+
+it.each(['v3.4.0', 'nuxt-vuefire@1.3.0-beta.0'])(
+  'reconciles an existing release for %s without overwriting it',
+  async (tag) => {
+    const notes = 'Changes\n\n**Full changelog:** ' + compare + 'base...head'
+    const release = {
+      tag_name: tag,
+      name: tag,
+      body: notes.replaceAll('\n', '\r\n') + '\r\n',
+      draft: false,
+      prerelease: tag.includes('-beta'),
+    }
+    const check = (changes = {}) =>
+      hasMatchingRelease(tag, notes, async () =>
+        Response.json({ ...release, ...changes })
+      )
+    expect(await check()).toBe(true)
+    for (const changes of [
+      { tag_name: 'v1.0.0' },
+      { name: 'Other' },
+      { draft: true },
+      { prerelease: !release.prerelease },
+      { body: null },
+      { body: notes.replace('base...head', 'other...head') },
+    ]) {
+      await expect(check(changes)).rejects.toThrow('differs')
+    }
+  }
+)
+
+it('only attempts creation for a missing release', async () => {
+  const check = (status: number) =>
+    hasMatchingRelease(
+      'v3.4.0',
+      'Notes',
+      async () => new Response(null, { status })
+    )
+  expect(await check(404)).toBe(false)
+  for (const status of [401, 403, 429, 500])
+    await expect(check(status)).rejects.toThrow(`HTTP ${status}`)
+  await expect(hasMatchingRelease('v3.4.0', ' ')).rejects.toThrow('Empty')
+})
 
 function initRepository(cwd: string) {
   const git = (...args: string[]) =>

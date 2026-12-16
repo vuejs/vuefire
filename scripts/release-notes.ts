@@ -251,6 +251,39 @@ export function publishedEntry(
   return { ...entry, range, url: entry.url.replace(entry.range, range) }
 }
 
+// A previous attempt may have created the release before losing its response.
+export async function hasMatchingRelease(
+  tag: string,
+  notes: string,
+  request = fetch
+) {
+  const { npmTag } = resolveTag(tag)
+  if (!notes.trim()) throw new Error('Empty GitHub release notes')
+  const response = await request(
+    `https://api.github.com/repos/vuejs/vuefire/releases/tags/${encodeURIComponent(tag)}`,
+    {
+      headers: { Authorization: `Bearer ${process.env.GH_TOKEN}` },
+      signal: AbortSignal.timeout(15000),
+    }
+  )
+  if (response.status === 404) return false
+  if (!response.ok)
+    throw new Error(`GitHub release lookup failed: HTTP ${response.status}`)
+  const existing = await response.json()
+  if (
+    existing.tag_name !== tag ||
+    existing.name !== tag ||
+    existing.draft !== false ||
+    existing.prerelease !== (npmTag !== 'latest') ||
+    existing.body?.replace(/\r\n/g, '\n').trimEnd() !== notes.trimEnd()
+  ) {
+    throw new Error(
+      `Existing GitHub release for ${tag} differs from the expected release`
+    )
+  }
+  return true
+}
+
 if (process.argv[1] === fileURLToPath(import.meta.url)) {
   const tag = process.env.GITHUB_REF_NAME!
   const { path, npmTag } = resolveTag(tag)
@@ -261,14 +294,40 @@ if (process.argv[1] === fileURLToPath(import.meta.url)) {
       process.env.GITHUB_OUTPUT!,
       `path=${path}\nnpm_tag=${npmTag}\nbase_sha=${baseSha}\nrelease_sha=${releaseSha}\n`
     )
-  } else if (process.argv[2] === 'render') {
-    const entry = publishedEntry(
-      tag,
-      process.env.BASE_SHA!,
-      process.env.RELEASE_SHA!
-    )
-    console.log(releaseNotes(entry))
+  } else if (process.argv[2] === 'render' || process.argv[2] === 'publish') {
+    const releaseSha = process.env.RELEASE_SHA!
+    const entry = publishedEntry(tag, process.env.BASE_SHA!, releaseSha)
+    const notes = releaseNotes(entry)
+    if (process.argv[2] === 'render') {
+      console.log(notes)
+    } else {
+      const exists = await hasMatchingRelease(tag, notes)
+      assertRemoteTag(tag, releaseSha)
+      if (exists) {
+        console.log(`Verified existing GitHub release for ${tag}`)
+      } else {
+        execFileSync(
+          'gh',
+          [
+            'release',
+            'create',
+            tag,
+            '--repo',
+            'vuejs/vuefire',
+            '--verify-tag',
+            '--target',
+            releaseSha,
+            '--title',
+            tag,
+            '--notes-file',
+            '-',
+            ...(npmTag === 'latest' ? [] : ['--prerelease']),
+          ],
+          { input: notes, stdio: ['pipe', 'inherit', 'inherit'] }
+        )
+      }
+    }
   } else {
-    throw new Error('Expected validate or render')
+    throw new Error('Expected validate, render or publish')
   }
 }
