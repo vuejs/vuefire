@@ -6,7 +6,7 @@ import semver, { type ReleaseType } from 'semver'
 import prompts from '@posva/prompts'
 import { spawn } from 'node:child_process'
 import { hasReleaseChanges } from './release-changes.ts'
-import { validateRelease } from './release-notes.ts'
+import { validateRelease, validateVersion } from './release-notes.ts'
 
 /**
  * Simple console colors
@@ -304,13 +304,14 @@ async function main() {
           name: 'version',
           message: `Input custom version (${c.boldWhite(name)})`,
           initial: version,
+          validate: validateVersion,
         })
       ).version
     } else {
       version = release
     }
 
-    if (!semver.valid(version)) {
+    if (!semver.valid(version) || validateVersion(version) !== true) {
       throw new Error(`invalid target version: ${version}`)
     }
 

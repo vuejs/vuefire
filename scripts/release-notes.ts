@@ -9,11 +9,23 @@ const headings = new Map([
   ['Performance Improvements', '🏎'],
 ])
 
+const versionPattern =
+  /^(?:0|[1-9]\d*)\.(?:0|[1-9]\d*)\.(?:0|[1-9]\d*)(?:-(alpha|beta|rc)\.(?:0|[1-9]\d*))?$/
+
+export function validateVersion(version: string) {
+  return (
+    versionPattern.test(version) ||
+    'Use X.Y.Z or X.Y.Z-alpha.N, -beta.N or -rc.N'
+  )
+}
+
 export function resolveTag(tag: string) {
-  const match =
-    /^(v|nuxt-vuefire@)(\d+\.\d+\.\d+(?:-(alpha|beta|rc)\.\d+)?)$/.exec(tag)
-  if (!match) throw new Error(`Unsupported release tag: ${tag}`)
-  const [, prefix, version, npmTag = 'latest'] = match
+  const prefix = tag.startsWith('v') ? 'v' : 'nuxt-vuefire@'
+  const version = tag.slice(prefix.length)
+  const match = versionPattern.exec(version)
+  if (!tag.startsWith(prefix) || !match)
+    throw new Error(`Unsupported release tag: ${tag}`)
+  const npmTag = match[1] ?? 'latest'
   return {
     path: prefix === 'v' ? '.' : 'packages/nuxt',
     name: prefix === 'v' ? 'vuefire' : 'nuxt-vuefire',

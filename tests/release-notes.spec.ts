@@ -16,6 +16,7 @@ import {
   releaseNotes,
   resolveTag,
   validateRelease,
+  validateVersion,
 } from '../scripts/release-notes'
 
 const noAuthors = () => ({
@@ -136,7 +137,25 @@ it.each([
   ['nuxt-vuefire@1.3.0-rc.2', 'packages/nuxt', 'rc'],
 ])('routes %s to its package and npm channel', (tag, path, npmTag) => {
   expect(resolveTag(tag)).toMatchObject({ path, npmTag })
+  expect(validateVersion(resolveTag(tag).version)).toBe(true)
 })
+
+it.each([
+  '3.4.0-next.0',
+  '3.4.0-beta',
+  '3.4.0+build.1',
+  'v3.4.0',
+  '3.04.0',
+  '3.4.0-rc.01',
+])(
+  'rejects unsupported custom version %s at the prompt and in CI',
+  (version) => {
+    expect(validateVersion(version)).toEqual(expect.any(String))
+    for (const prefix of ['v', 'nuxt-vuefire@']) {
+      expect(() => resolveTag(prefix + version)).toThrow()
+    }
+  }
+)
 
 it.each(['v3', 'v3.4.0-next.1', 'other@1.0.0', 'nuxt-vuefire@v1.0.0'])(
   'rejects %s instead of publishing to latest',
