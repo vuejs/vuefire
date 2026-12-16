@@ -57,21 +57,18 @@ async function lostFocus() {
         type="text"
         @keydown.esc="isEditing = false"
         @blur="lostFocus"
-      >
+      />
       <button>Save</button>
-      <button type="button" @click="isEditing = false">
-        Cancel
-      </button>
+      <button type="button" @click="isEditing = false">Cancel</button>
     </form>
     <template v-else>
-      <input v-model="finished" type="checkbox">
+      <input v-model="finished" type="checkbox" />
       <span
         :class="todo.finished ? 'line-through' : ''"
         @dblclick="startEdit"
-      >{{ todo.text }}</span>
+        >{{ todo.text }}</span
+      >
     </template>
-    <button @click="$emit('delete', todo.id)">
-      Delete
-    </button>
+    <button @click="$emit('delete', todo.id)">Delete</button>
   </li>
 </template>
