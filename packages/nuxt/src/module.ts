@@ -465,7 +465,10 @@ function renderVueFireAuthClientPluginTemplate(
     }
     const id = `${authOptions.popupRedirectResolver}PopupRedirectResolver`
     firebaseAuthImports.push(id)
-    dependencyLines.push(`popupRedirectResolver: ${id},`)
+    // Vitest can load the Node SDK even when running this client plugin.
+    dependencyLines.push(
+      `...(typeof ${id} === 'function' ? { popupRedirectResolver: ${id} } : {}),`
+    )
   }
 
   const firebaseImportBlock = firebaseAuthImports.length

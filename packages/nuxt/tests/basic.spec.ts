@@ -202,7 +202,7 @@ describe('ssr', async () => {
       const errors: string[] = []
       // Only used to explain failures. Blocked requests also log errors.
       const consoleErrors: string[] = []
-      page.on('pageerror', (error) => errors.push(error.name))
+      page.on('pageerror', (error) => errors.push(error.toString()))
       page.on('console', (message) => {
         if (/hydration.*mismatch/i.test(message.text()))
           errors.push('hydration mismatch')
@@ -232,6 +232,16 @@ describe('ssr', async () => {
         )
       })
       expect(await timestamp.textContent()).toBe('1234')
+      // getRedirectResult() needs a working browser resolver even with no pending sign-in.
+      await page
+        .locator('[data-no-redirect]')
+        .waitFor({ state: 'attached', timeout: 10_000 })
+        .catch(() => {
+          throw new Error(
+            'getRedirectResult() did not resolve to null: ' +
+              JSON.stringify([...errors, ...consoleErrors])
+          )
+        })
       await Promise.all([session(201), signIn.click()])
       await expect.poll(() => identity.textContent()).not.toBe('anon')
       const uid = await identity.textContent()

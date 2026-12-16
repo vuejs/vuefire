@@ -106,6 +106,8 @@ export default defineNuxtConfig({
 - `popupRedirectResolver` defaults to `'browser'`. Set it to `false` only if you do not use popup or redirect sign-in.
 - `errorMap` defaults to `'debug'` in development and `'prod'` in production. Set it to `false` to omit the explicit error map.
 
+When Vitest loads the Node.js build of Firebase Auth, Nuxt VueFire skips the browser resolver automatically. You can keep the default configuration in tests. Run popup and redirect sign-in tests in a real browser.
+
 See [Firebase Auth dependencies](https://firebase.google.com/docs/auth/web/custom-dependencies) for the underlying SDK options.
 
 ## Session Cookie

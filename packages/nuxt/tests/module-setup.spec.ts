@@ -1,9 +1,14 @@
+import { mkdtempSync, rmSync, writeFileSync } from 'node:fs'
+import { join } from 'node:path'
 import { addPlugin, addPluginTemplate } from '@nuxt/kit'
 import type { Nuxt } from '@nuxt/schema'
+import { deleteApp, initializeApp } from 'firebase/app'
+import { createApp } from 'vue'
 import { afterEach, describe, expect, it, vi } from 'vitest'
 import setup from '../src/module'
 
 const warn = vi.hoisted(() => vi.fn())
+vi.mock('#imports', () => ({ defineNuxtPlugin: (plugin: unknown) => plugin }))
 vi.mock('consola', () => ({
   consola: {
     withTag: () => ({ debug: vi.fn(), warn, info: vi.fn(), error: vi.fn() }),
@@ -200,9 +205,44 @@ describe('plugin templates', () => {
     expect(contents).toContain('indexedDBLocalPersistence')
     expect(contents).toContain('browserLocalPersistence')
     expect(contents).toContain(
-      'popupRedirectResolver: browserPopupRedirectResolver,'
+      'popupRedirectResolver: browserPopupRedirectResolver'
     )
     expect(contents).toMatch(/errorMap: (debug|prod)ErrorMap,/)
+  })
+
+  it('initializes the generated client plugin with the Node Auth SDK', async () => {
+    await run({ auth: true })
+    const filename = 'vuefire-auth-plugin.client.mjs'
+    const dir = mkdtempSync(join(import.meta.dirname, 'auth-'))
+    const firebaseApp = initializeApp(
+      { apiKey: 'demo-key', projectId: 'demo-vuefire' },
+      'nuxt-client'
+    )
+    try {
+      const path = join(dir, filename)
+      writeFileSync(path, renderTemplate(filename)())
+      const { default: plugin } = await import(path)
+      const { provide } = plugin({
+        $firebaseApp: firebaseApp,
+        vueApp: createApp({}),
+        payload: {},
+      })
+      const auth = provide.firebaseAuth
+      expect(auth.app).toBe(firebaseApp)
+      await auth.authStateReady()
+      expect(auth.currentUser).toBeNull()
+    } finally {
+      rmSync(dir, { recursive: true, force: true })
+      await deleteApp(firebaseApp)
+    }
+  })
+
+  it('omits the disabled resolver while keeping the other Auth dependencies', async () => {
+    await run({ auth: { popupRedirectResolver: false } })
+    const contents = renderTemplate('vuefire-auth-plugin.client.mjs')()
+    expect(contents).not.toContain('browserPopupRedirectResolver')
+    expect(contents).not.toContain('popupRedirectResolver:')
+    expect(contents).toContain('browserLocalPersistence')
   })
 
   it('omits the firebase/auth import without dependencies', async () => {

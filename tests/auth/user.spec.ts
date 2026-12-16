@@ -1,14 +1,39 @@
 import { deleteApp, initializeApp } from 'firebase/app'
-import { type Auth, type User, inMemoryPersistence } from 'firebase/auth'
+import {
+  type Auth,
+  type User,
+  browserPopupRedirectResolver,
+  inMemoryPersistence,
+} from 'firebase/auth'
 import { createApp } from 'vue'
 import { expect, it } from 'vitest'
 import {
   VueFire,
+  VueFireAuth,
   VueFireAuthOptionsFromAuth,
   VueFireAuthWithDependencies,
   getCurrentUser,
   useCurrentUser,
+  useFirebaseAuth,
 } from '../../src'
+
+it('initializes default Auth with the Node SDK in a simulated browser', async () => {
+  // Fail if Vitest stops loading the Node build, which this test is about.
+  expect(typeof browserPopupRedirectResolver).not.toBe('function')
+  const firebaseApp = initializeApp(
+    { apiKey: 'demo-key', projectId: 'demo-vuefire' },
+    'default-auth'
+  )
+  try {
+    const app = createApp({})
+    app.use(VueFire, { firebaseApp, modules: [VueFireAuth()] })
+    const auth = app.runWithContext(() => useFirebaseAuth())
+    expect(auth?.app).toBe(firebaseApp)
+    await expect(getCurrentUser(firebaseApp.name)).resolves.toBeNull()
+  } finally {
+    await deleteApp(firebaseApp)
+  }
+})
 
 it('reports a missing auth module before the first listener is installed', async () => {
   const firebaseApp = initializeApp(
