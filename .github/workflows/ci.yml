@@ -42,6 +42,9 @@ jobs:
       - name: Prettier
         run: pnpm run lint
 
+      - name: ESLint (VueFire)
+        run: pnpm run lint:core
+
       - name: ESLint (Nuxt)
         working-directory: ./packages/nuxt
         run: pnpm run lint

@@ -52,13 +52,14 @@
     "release": "node scripts/release.ts",
     "changelog": "conventional-changelog -p angular -i CHANGELOG.md --commit-path src -l vuefire -r 1",
     "play": "pnpm run -C playground dev",
-    "lint": "prettier -c \"{src,__tests__,e2e}/**/*.[jt]s?(x)\" \"packages/nuxt/{src,tests}/**/*.{ts,vue}\" packages/nuxt/eslint.config.mjs",
+    "lint": "prettier -c \"{src,tests}/**/*.[jt]s?(x)\" eslint.config.mjs \"packages/nuxt/{src,tests}/**/*.{ts,vue}\" packages/nuxt/eslint.config.mjs",
+    "lint:core": "eslint --max-warnings 0 src tests eslint.config.mjs",
     "lint:fix": "pnpm run lint --write",
     "test:types": "tsc --project tsconfig.json",
     "test:unit": "vitest --coverage",
     "firebase:emulators": "firebase emulators:start",
     "test:dev": "vitest --ui",
-    "test": "pnpm run lint && pnpm -C packages/nuxt run lint && pnpm run test:types && pnpm run build && pnpm run size && pnpm run -C packages/nuxt build && pnpm run test:unit run",
+    "test": "pnpm run lint && pnpm run lint:core && pnpm -C packages/nuxt run lint && pnpm run test:types && pnpm run build && pnpm run size && pnpm run -C packages/nuxt build && pnpm run test:unit run",
     "prepare": "simple-git-hooks"
   },
   "keywords": [
@@ -91,8 +92,11 @@
     }
   },
   "devDependencies": {
+    "@eslint/js": "^10.0.1",
     "@posva/prompts": "^2.4.4",
     "@types/semver": "^7.8.0",
+    "@typescript-eslint/eslint-plugin": "^8.75.0",
+    "@typescript-eslint/parser": "^8.75.0",
     "@vitest/coverage-v8": "^4.1.12",
     "@vitest/ui": "^4.1.12",
     "@vue/test-utils": "^2.6.0",
@@ -102,6 +106,7 @@
     "devalue": "^5.9.4",
     "enquirer": "^2.4.1",
     "esbuild": "^0.28.2",
+    "eslint": "^10.17.0",
     "firebase": "^13.5.0",
     "firebase-admin": "^14.6.0",
     "firebase-tools": "^15.39.0",
