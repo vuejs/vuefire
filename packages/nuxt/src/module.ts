@@ -565,7 +565,6 @@ declare module '@nuxt/schema' {
   export interface PublicRuntimeConfig extends VueFirePublicRuntimeConfig {}
 }
 
-// @ts-ignore: #app not found error when building
 declare module '#app' {
   interface NuxtApp {
     /**

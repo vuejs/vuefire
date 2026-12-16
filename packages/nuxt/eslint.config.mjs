@@ -6,14 +6,35 @@ export default createConfigForNuxt({
   features: {
     // Rules for module authors
     tooling: true,
-    // Rules for formatting
-    stylistic: true,
+    // Parse TypeScript in Vue files even when workspace auto-detection fails.
+    typescript: true,
+    // Prettier handles formatting across the workspace.
+    stylistic: false,
   },
-  dirs: {
-    src: ['./playground'],
+}).append(
+  {
+    ignores: ['playground/**', '**/typed-router.d.ts'],
   },
-}).append({
-  rules: {
-    '@typescript-eslint/no-explicit-any': 'off',
+  {
+    files: ['**/*.vue'],
+    rules: {
+      // Prettier handles both <input /> and empty elements like <div></div>.
+      'vue/html-self-closing': 'off',
+    },
   },
-})
+  {
+    // Inherit VueFire's defaults so Nuxt's generated runtime config keeps its inferred types.
+    files: ['src/module.ts'],
+    rules: {
+      '@typescript-eslint/no-empty-object-type': [
+        'error',
+        { allowInterfaces: 'with-single-extends' },
+      ],
+    },
+  },
+  {
+    rules: {
+      '@typescript-eslint/no-explicit-any': 'off',
+    },
+  }
+)

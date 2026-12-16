@@ -52,13 +52,13 @@
     "release": "node scripts/release.ts",
     "changelog": "conventional-changelog -p angular -i CHANGELOG.md --commit-path src -l vuefire -r 1",
     "play": "pnpm run -C playground dev",
-    "lint": "prettier -c --parser typescript \"{src,__tests__,e2e}/**/*.[jt]s?(x)\"",
+    "lint": "prettier -c \"{src,__tests__,e2e}/**/*.[jt]s?(x)\" \"packages/nuxt/{src,tests}/**/*.{ts,vue}\" packages/nuxt/eslint.config.mjs",
     "lint:fix": "pnpm run lint --write",
     "test:types": "tsc --project tsconfig.json",
     "test:unit": "vitest --coverage",
     "firebase:emulators": "firebase emulators:start",
     "test:dev": "vitest --ui",
-    "test": "pnpm run lint && pnpm run test:types && pnpm run build && pnpm run size && pnpm run -C packages/nuxt build && pnpm run test:unit run",
+    "test": "pnpm run lint && pnpm -C packages/nuxt run lint && pnpm run test:types && pnpm run build && pnpm run size && pnpm run -C packages/nuxt build && pnpm run test:unit run",
     "prepare": "simple-git-hooks"
   },
   "keywords": [
@@ -125,7 +125,7 @@
     "commit-msg": "node scripts/verifyCommit.mjs"
   },
   "lint-staged": {
-    "*.{js,mjs,json,cjs}": [
+    "*.{js,mjs,json,cjs,vue}": [
       "prettier --write"
     ],
     "*.ts?(x)": [

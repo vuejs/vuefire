@@ -5,7 +5,7 @@ import {
 import { useNuxtApp } from '#imports'
 
 /**
- * @inheritDoc {getCurrentUser}
+ * Waits for the current Nuxt app's initial auth state and returns the user or `null`.
  */
 export const getCurrentUser = (name?: string) => {
   const nuxtApp = useNuxtApp()
@@ -14,7 +14,7 @@ export const getCurrentUser = (name?: string) => {
 }
 
 /**
- * @inheritDoc {useCurrentUser}
+ * Returns the reactive user for the current Nuxt app.
  */
 export const useCurrentUser = (name?: string) => {
   const nuxtApp = useNuxtApp()

@@ -1,6 +1,6 @@
 import { type FirebaseApp, initializeApp } from 'firebase/app'
-import { type User } from 'firebase/auth'
-import { type DecodedIdToken } from 'firebase-admin/auth'
+import type { User } from 'firebase/auth'
+import type { DecodedIdToken } from 'firebase-admin/auth'
 import { _stopGlobalScope } from 'vuefire/server'
 import { logger } from '../logging'
 import { DECODED_ID_TOKEN_SYMBOL } from '../constants'

@@ -1,4 +1,5 @@
 import { consola as consolaBase } from 'consola'
+
 export type { LogType } from 'consola'
 
 const nuxtVueFireConsola = consolaBase.withTag('nuxt-vuefire')

@@ -5,13 +5,17 @@ const router = useRouter()
 const routes = router
   .getRoutes()
   // remove dynamic routes
-  .filter(route => route.path !== '/' && !route.path.includes(':') && !route.children.length)
+  .filter(
+    (route) =>
+      route.path !== '/' && !route.path.includes(':') && !route.children.length
+  )
   .map((route) => {
     return {
       to: route.name ? { name: route.name } : route.path,
       label: route.path,
     }
-  }).sort((a, b) => a.label.localeCompare(b.label))
+  })
+  .sort((a, b) => a.label.localeCompare(b.label))
 </script>
 
 <template>
@@ -19,9 +23,7 @@ const routes = router
     <nav class="nav-links">
       <ul>
         <li>
-          <NuxtLink to="/">
-            Home
-          </NuxtLink>
+          <NuxtLink to="/"> Home </NuxtLink>
         </li>
         <li v-for="route in routes">
           <NuxtLink :to="route.to">
@@ -31,7 +33,7 @@ const routes = router
       </ul>
     </nav>
 
-    <hr>
+    <hr />
 
     <NuxtPage />
   </div>
