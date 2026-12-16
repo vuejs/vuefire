@@ -10,6 +10,28 @@ const noAuthors = () => ({
 const compare = 'https://github.com/vuejs/vuefire/compare/'
 const header = `## [3.4.1](${compare}v3.4.0...v3.4.1)`
 
+it.each(['v', 'nuxt-vuefire@'])(
+  'requires a stable base for %s stable releases',
+  (prefix) => {
+    const tag = prefix + '3.4.1'
+    for (const channel of ['alpha', 'beta', 'rc']) {
+      const entry = `# [3.4.1](${compare}${tag}-${channel}.0...${tag})\nChanges`
+      expect(() => releaseNotes(tag, entry, noAuthors)).toThrow(
+        'previous stable'
+      )
+    }
+    const beta = tag + '-beta.1'
+    const range = `${tag}-beta.0...${beta}`
+    expect(
+      releaseNotes(
+        beta,
+        `# [3.4.1-beta.1](${compare}${range})\nChanges`,
+        noAuthors
+      )
+    ).toContain(range)
+  }
+)
+
 it.each([
   ['v3.4.0', '.', 'latest'],
   ['v3.4.0-alpha.1', '.', 'alpha'],
@@ -74,6 +96,7 @@ it.each([
   '',
   header,
   header + '\n\n# [3.4.0](older)\nOther',
+  header.replace('v3.4.0', 'v3.4.1') + '\nSelf comparison',
   header.replace('...v3.4.1', '...v3.4.2') + '\nWrong target',
   header.replace('v3.4.0', 'nuxt-vuefire@1.2.0') + '\nWrong package',
 ])('rejects a missing, empty or mismatched changelog entry', (changelog) => {

@@ -68,7 +68,7 @@ export function releaseNotes(
   changelog: string,
   getAuthors = contributors
 ) {
-  const { version, name } = resolveTag(tag)
+  const { version, name, npmTag } = resolveTag(tag)
   const compare = 'https://github.com/vuejs/vuefire/compare/'
   const sections = changelog.replace(/\r\n/g, '\n').split(/(?=^#{1,2} \[)/m)
   const section = sections.find(
@@ -84,10 +84,18 @@ export function releaseNotes(
     !range ||
     !base ||
     range !== `${base}...${tag}` ||
-    resolveTag(base).name !== name ||
+    base === tag ||
     !lines.join('').trim()
   ) {
     throw new Error(`Invalid changelog entry for ${tag}`)
+  }
+  const previous = resolveTag(base)
+  if (previous.name !== name)
+    throw new Error(`Wrong package in comparison for ${tag}`)
+  if (npmTag === 'latest' && previous.npmTag !== 'latest') {
+    throw new Error(
+      `Compare ${tag} with the previous stable release instead of ${base}`
+    )
   }
 
   const { authors, credits } = getAuthors(range)
