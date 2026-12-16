@@ -217,6 +217,49 @@ it.each(['v', 'nuxt-vuefire@'])(
   15000
 )
 
+it('prepares and checks a manual stable release without creating or pushing tags', () => {
+  const cwd = mkdtempSync(join(tmpdir(), 'vuefire-stable-'))
+  try {
+    const git = initRepository(cwd)
+    const base = git('rev-parse', 'HEAD')
+    const tags = ['v3.4.1', 'nuxt-vuefire@1.3.0']
+    git('tag', 'v3.4.0')
+    git('tag', 'nuxt-vuefire@1.2.0')
+    git('remote', 'add', 'origin', cwd)
+    for (const tag of tags) {
+      const { name, path, version } = resolveTag(tag)
+      const dir = join(cwd, path)
+      mkdirSync(dir, { recursive: true })
+      writeFileSync(
+        join(dir, 'package.json'),
+        JSON.stringify({ name, version })
+      )
+      const previous = path === '.' ? 'v3.4.0' : 'nuxt-vuefire@1.2.0'
+      writeFileSync(
+        join(dir, 'CHANGELOG.md'),
+        `## [${version}](${compare}${previous}...${tag})\nChanges`
+      )
+    }
+    const run = (command: string) =>
+      execFileSync(
+        process.execPath,
+        [join(process.cwd(), 'scripts/release-notes.ts'), command, ...tags],
+        { cwd, encoding: 'utf8' }
+      ).trim()
+    const trailers = run('prepare')
+    expect(trailers).toBe(
+      `Release-Base: v3.4.1 v3.4.0 ${base}\nRelease-Base: nuxt-vuefire@1.3.0 nuxt-vuefire@1.2.0 ${base}`
+    )
+    git('add', '.')
+    git('commit', '-m', 'release: stable', '-m', trailers)
+    expect(run('check')).toBe(trailers)
+    expect(git('tag', '--list', ...tags)).toBe('')
+    expect(git('status', '--porcelain')).toBe('')
+  } finally {
+    rmSync(cwd, { recursive: true, force: true })
+  }
+}, 30000)
+
 it('pins the comparison before npm and renders without the original base tag', () => {
   const cwd = mkdtempSync(join(tmpdir(), 'vuefire-validate-'))
   const output = join(cwd, 'outputs')

@@ -45,8 +45,19 @@ after a failed check so you can fix the changelog. The comparison
 tag must be reachable from HEAD and point to the same commit on `origin`.
 The release commit records a `Release-Base: <release-tag> <base-tag> <base-sha>`
 trailer per package. The npm job rejects a missing or changed comparison,
-even if the new base is also an ancestor. Use `pnpm release` to create the
-commit and tags. A dry run skips this check because it does not generate changelogs.
+even if the new base is also an ancestor. A dry run skips this check because
+it does not generate changelogs.
+
+To prepare a stable release manually and push the tags separately, edit both
+manifests and changelogs, then run the first command below. Use the actual
+tags for the packages being released. Review the output and include it as the
+last paragraph of the release commit. Run the second command on that clean
+commit before pushing. Both commands are read-only.
+
+```sh
+node scripts/release-notes.ts prepare v3.4.0 nuxt-vuefire@1.3.0
+node scripts/release-notes.ts check v3.4.0 nuxt-vuefire@1.3.0
+```
 
 Before publishing Nuxt VueFire, the workflow waits up to five minutes for a
 compatible VueFire version on npm. If the check times out, verify that the core

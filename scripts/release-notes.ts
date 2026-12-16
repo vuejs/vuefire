@@ -251,6 +251,12 @@ export function releaseBase({
   return `Release-Base: ${tag} ${base} ${baseSha}`
 }
 
+export function prepareRelease(tag: string, path = resolveTag(tag).path) {
+  const entry = validateRelease(tag, path)
+  assertRemoteTag(entry.base, entry.baseSha, path)
+  return releaseBase(entry)
+}
+
 export function confirmedRelease(tag: string, path = resolveTag(tag).path) {
   const entry = validateRelease(tag, path)
   const trailers = execFileSync(
@@ -377,26 +383,46 @@ export async function publishRelease(
   check(tag, releaseSha)
 }
 
-if (process.argv[1] === fileURLToPath(import.meta.url)) {
+async function main() {
+  const command = process.argv[2]
+  if (command === 'prepare' || command === 'check') {
+    const tags = process.argv.slice(3)
+    if (!tags.length) throw new Error('Specify the release tags')
+    if (
+      command === 'check' &&
+      execFileSync('git', ['diff', '--name-only', 'HEAD']).length
+    )
+      throw new Error('Check the release on a clean commit')
+    const trailers = tags.map((tag) => {
+      if (command === 'prepare') return prepareRelease(tag)
+      const entry = confirmedRelease(tag)
+      assertRemoteTag(entry.base, entry.baseSha)
+      return releaseBase(entry)
+    })
+    console.log(trailers.join('\n'))
+    return
+  }
   const tag = process.env.GITHUB_REF_NAME!
   const { path, npmTag } = resolveTag(tag)
-  if (process.argv[2] === 'validate') {
+  if (command === 'validate') {
     const { baseSha } = confirmedRelease(tag, path)
     const releaseSha = commit('HEAD', path)
     appendFileSync(
       process.env.GITHUB_OUTPUT!,
       `path=${path}\nnpm_tag=${npmTag}\nbase_sha=${baseSha}\nrelease_sha=${releaseSha}\n`
     )
-  } else if (process.argv[2] === 'render' || process.argv[2] === 'publish') {
+  } else if (command === 'render' || command === 'publish') {
     const releaseSha = process.env.RELEASE_SHA!
     const entry = publishedEntry(tag, process.env.BASE_SHA!, releaseSha)
-    if (process.argv[2] === 'render') {
+    if (command === 'render') {
       console.log(releaseNotes(entry))
     } else {
       const notes = savedNotes(process.env.NOTES_FILE!, entry)
       await publishRelease(tag, releaseSha, notes)
     }
   } else {
-    throw new Error('Expected validate, render or publish')
+    throw new Error('Expected prepare, check, validate, render or publish')
   }
 }
+
+if (process.argv[1] === fileURLToPath(import.meta.url)) await main()
