@@ -305,6 +305,132 @@ it.each([
   }
 )
 
+it('keeps loaded metadata and SSR state when update() is denied', async () => {
+  const denied = Object.assign(new Error('Denied'), {
+    code: 'storage/unauthorized',
+  })
+  metadata.mockReset().mockResolvedValueOnce({ name: 'first' })
+  updated.mockReset().mockRejectedValueOnce(denied)
+
+  const { binding, state, pending, scope } = setup(() =>
+    useStorageFileMetadata(source)
+  )
+  const key = 'm ' + source.toString()
+  try {
+    await expect(pending()).resolves.toEqual([[key, { name: 'first' }]])
+    await expect(binding.update({})).rejects.toBe(denied)
+    expect(binding.metadata.value).toEqual({ name: 'first' })
+    expect(state[key]).toEqual({ name: 'first' })
+    await expect(pending()).resolves.toEqual([])
+  } finally {
+    scope.stop()
+  }
+})
+
+it('preserves an earlier pending read when a subsequent update() is denied before usePendingPromises', async () => {
+  const denied = Object.assign(new Error('Denied'), {
+    code: 'storage/unauthorized',
+  })
+  metadata.mockReset().mockResolvedValueOnce({ name: 'first' })
+  updated.mockReset().mockRejectedValueOnce(denied)
+
+  const { binding, state, pending, scope } = setup(() =>
+    useStorageFileMetadata(source)
+  )
+  const key = 'm ' + source.toString()
+  try {
+    await binding.promise.value
+    await expect(binding.update({})).rejects.toBe(denied)
+    expect(binding.metadata.value).toEqual({ name: 'first' })
+    expect(state[key]).toEqual({ name: 'first' })
+    await expect(pending()).resolves.toEqual([[key, { name: 'first' }]])
+  } finally {
+    scope.stop()
+  }
+})
+
+it('does not recreate a deleted SSR metadata entry when update() is denied', async () => {
+  const denied = Object.assign(new Error('Denied'), {
+    code: 'storage/unauthorized',
+  })
+  const app = createApp({}).use(VueFire, { firebaseApp })
+  const state = useSSRInitialState(undefined, firebaseApp, app).s
+  const key = 'm ' + source.toString()
+  const scopeA = effectScope()
+  const scopeB = effectScope()
+  metadata
+    .mockReset()
+    .mockResolvedValueOnce({ name: 'secret' })
+    .mockRejectedValueOnce(denied)
+  updated.mockReset().mockRejectedValueOnce(denied)
+
+  try {
+    const bindingA = app.runWithContext(
+      () => scopeA.run(() => useStorageFileMetadata(source))!
+    )
+    await bindingA.promise.value
+    await nextTick()
+    expect(state[key]).toEqual({ name: 'secret' })
+
+    const bindingB = app.runWithContext(
+      () => scopeB.run(() => useStorageFileMetadata(source))!
+    )
+    await bindingB.promise.value
+    await nextTick()
+    expect(bindingB.metadata.value).toBeNull()
+    expect(state).not.toHaveProperty([key])
+
+    await expect(bindingA.update({})).rejects.toBe(denied)
+    await nextTick()
+    expect(bindingA.metadata.value).toEqual({ name: 'secret' })
+    expect(state).not.toHaveProperty([key])
+    await expect(usePendingPromises(firebaseApp, app)).resolves.toEqual([])
+  } finally {
+    scopeA.stop()
+    scopeB.stop()
+  }
+})
+
+it('does not recreate a deleted SSR metadata entry when update() fails during usePendingPromises', async () => {
+  const denied = Object.assign(new Error('Denied'), {
+    code: 'storage/unauthorized',
+  })
+  const app = createApp({}).use(VueFire, { firebaseApp })
+  const state = useSSRInitialState(undefined, firebaseApp, app).s
+  const key = 'm ' + source.toString()
+  const scopeA = effectScope()
+  const scopeB = effectScope()
+  const deferredUpdate = Promise.withResolvers<never>()
+  metadata
+    .mockReset()
+    .mockResolvedValueOnce({ name: 'secret' })
+    .mockRejectedValueOnce(denied)
+  updated.mockReset().mockReturnValueOnce(deferredUpdate.promise)
+
+  try {
+    const bindingA = app.runWithContext(
+      () => scopeA.run(() => useStorageFileMetadata(source))!
+    )
+    await bindingA.promise.value
+    const bindingB = app.runWithContext(
+      () => scopeB.run(() => useStorageFileMetadata(source))!
+    )
+    await bindingB.promise.value
+    expect(state).not.toHaveProperty([key])
+
+    const updatePromise = bindingA.update({})
+    const waiting = usePendingPromises(firebaseApp, app)
+    deferredUpdate.reject(denied)
+    await expect(updatePromise).rejects.toBe(denied)
+    await expect(waiting).resolves.toEqual([[key, null]])
+    expect(bindingA.metadata.value).toEqual({ name: 'secret' })
+    expect(state).not.toHaveProperty([key])
+  } finally {
+    scopeA.stop()
+    scopeB.stop()
+  }
+})
+
 it('does not cache the previous file URL or metadata under a new file that fails to load', async () => {
   const next = storageRef(storage, 'ssr/missing.png')
   const selected = shallowRef<typeof source | null>(source)

@@ -229,12 +229,15 @@ function bindFileMetadata(
     | {
         sourceKey: string
         resolve: (value: FullMetadata | null) => void
+        remove: ReturnType<typeof addPendingPromise>
+        createdByUpdate: boolean
       }
     | undefined
 
   function releasePending(reason?: 'denied') {
     const pending = activePending
     activePending = undefined
+    pending?.remove(reason)
     removePendingPromise(reason)
     removePendingPromise = noop
     pending?.resolve(null)
@@ -243,7 +246,8 @@ function bindFileMetadata(
   // Keep an active SSR wait connected when a newer request supersedes the first.
   function registerRequest(
     source: StorageReference,
-    request: Promise<FullMetadata | null>
+    request: Promise<FullMetadata | null>,
+    fromUpdate = false
   ) {
     if (disposed) return
     const sourceKey = source.toString()
@@ -251,32 +255,81 @@ function bindFileMetadata(
       releasePending()
     }
     if (!activePending) {
-      removePendingPromise()
+      if (!fromUpdate) {
+        removePendingPromise()
+        removePendingPromise = noop
+      }
       let resolve!: (value: FullMetadata | null) => void
       const tracked = new Promise<FullMetadata | null>((r) => {
         resolve = r
       })
-      activePending = { sourceKey, resolve }
-      removePendingPromise = addPendingPromise(
+      const remove = addPendingPromise(
         tracked,
         source,
         'm ' + sourceKey,
         firebaseApp,
         vueApp
       )
+      activePending = {
+        sourceKey,
+        resolve,
+        remove,
+        createdByUpdate: fromUpdate,
+      }
+    } else if (!fromUpdate && activePending.createdByUpdate) {
+      removePendingPromise()
+      removePendingPromise = noop
+      activePending.createdByUpdate = false
     }
     const pending = activePending
-    const finish = () => {
+    const commit = () => {
       if (disposed || promise.value !== request || activePending !== pending) {
         return
       }
       activePending = undefined
+      removePendingPromise()
+      removePendingPromise = pending.remove
       pending.resolve(
         valueSource === sourceKey ? (metadata.value ?? null) : null
       )
     }
+    const failUpdate = () => {
+      if (disposed || promise.value !== request || activePending !== pending) {
+        return
+      }
+      activePending = undefined
+      if (valueSource !== sourceKey) {
+        if (pending.createdByUpdate) {
+          pending.remove()
+        } else {
+          removePendingPromise()
+          removePendingPromise = pending.remove
+        }
+        pending.resolve(null)
+        return
+      }
+      // A denied write does not prove lost read access, so keep local metadata,
+      // but never recreate an SSR entry deleted by a denied read.
+      const target = getInitialValueTarget(
+        source,
+        'm ' + sourceKey,
+        firebaseApp,
+        vueApp
+      )
+      const hasCached = Boolean(
+        target &&
+          Object.prototype.hasOwnProperty.call(target.initialState, target.key)
+      )
+      if (pending.createdByUpdate || !hasCached) {
+        pending.remove()
+      } else {
+        removePendingPromise()
+        removePendingPromise = pending.remove
+      }
+      pending.resolve(hasCached ? (metadata.value ?? null) : null)
+    }
     // a failed update must not fail the render
-    request.then(finish, finish)
+    request.then(commit, fromUpdate ? failUpdate : commit)
   }
 
   function clear(source: StorageReference, clearBinding = true) {
@@ -331,7 +384,7 @@ function bindFileMetadata(
         }
       )
       promise.value = request
-      registerRequest(storageSource, request)
+      registerRequest(storageSource, request, true)
     } else if (process.env.NODE_ENV !== 'production') {
       console.warn('[VueFire]: "update()" called with no storage source.')
     }
