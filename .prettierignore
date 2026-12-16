@@ -1,2 +1,5 @@
 typed-router.d.ts
 *.ejs
+packages/nuxt/tests/.tmp/
+packages/nuxt/tests/**/.nuxt/
+packages/nuxt/tests/**/.output/

@@ -16,7 +16,8 @@ Here are some guidelines to make the process smoother:
 
 - **Add a test** - New features and bugfixes need tests. If you find it difficult to test, please tell us in the pull request and we will try to help you!
 - **Document any change in behaviour** - Make sure the `README.md` and any other relevant documentation are kept up-to-date.
-- **Run tests locally** - Run `pnpm exec firebase emulators:exec --project demo-vuefire --only "auth,firestore,database,storage" "pnpm test"` to verify formatting, types, builds, bundle size checks, and tests.
+- **Check formatting and linting** - Run `pnpm run lint` for Prettier and `pnpm -C packages/nuxt run lint` for ESLint on the Nuxt module and its tests.
+- **Run tests locally** - Run `pnpm exec firebase emulators:exec --project demo-vuefire --only "auth,firestore,database,storage" "pnpm test"` to run both checks, type checking, builds, bundle size checks, and tests.
 - **One pull request per feature** - If you want to do more than one thing, send multiple pull requests.
 - **Send coherent history** - Make sure your commits message means something
 - **Consider our release cycle** - We try to follow [SemVer v2.0.0](http://semver.org/). Randomly breaking public APIs is not an option.
