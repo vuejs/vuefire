@@ -42,7 +42,8 @@ has been published before rerunning the failed Nuxt VueFire job.
 
 If npm publishing succeeds but the GitHub release fails, rerun only the failed
 `github-release` job. It reads the tagged changelog and looks up contributor
-handles after npm publication, so a GitHub API outage can be retried separately.
+handles after npm publication. The full comparison link and credits use the
+exact base and release commits recorded by the npm job, including on a retry.
 
 ## Project structure
 

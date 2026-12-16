@@ -14,6 +14,7 @@ import {
   assertRemoteTag,
   packageCredits,
   parseChangelog,
+  publishedEntry,
   releaseNotes,
   resolveTag,
   validateRelease,
@@ -106,12 +107,15 @@ it.each(['v', 'nuxt-vuefire@'])(
   15000
 )
 
-it('validates the package before npm with local git and no GitHub token', () => {
+it('pins the comparison before npm and renders without the original base tag', () => {
   const cwd = mkdtempSync(join(tmpdir(), 'vuefire-validate-'))
   const output = join(cwd, 'outputs')
   try {
     const git = initRepository(cwd)
     git('tag', 'v3.4.0')
+    const base = git('rev-parse', 'HEAD')
+    git('commit', '--allow-empty', '-m', 'release')
+    const head = git('rev-parse', 'HEAD')
     writeFileSync(
       join(cwd, 'package.json'),
       JSON.stringify({ name: 'vuefire', version: '3.4.1' })
@@ -130,11 +134,28 @@ it('validates the package before npm with local git and no GitHub token', () => 
         },
       }
     )
-    expect(readFileSync(output, 'utf8')).toBe('path=.\nnpm_tag=latest\n')
+    expect(readFileSync(output, 'utf8')).toBe(
+      `path=.\nnpm_tag=latest\nbase_sha=${base}\nrelease_sha=${head}\n`
+    )
+    git('tag', '-f', 'v3.4.0')
+    expect(publishedEntry('v3.4.1', base, head, cwd).range).toBe(
+      `${base}...${head}`
+    )
+    git('tag', '-d', 'v3.4.0')
+    const entry = publishedEntry('v3.4.1', base, head, cwd)
+    expect(releaseNotes(entry, noAuthors)).toContain(
+      `${compare}${base}...${head}`
+    )
+    expect(() => publishedEntry('v3.4.1', base, base, cwd)).toThrow(
+      'exact commits'
+    )
+    expect(() => publishedEntry('v3.4.1', '', head, cwd)).toThrow(
+      'exact commits'
+    )
   } finally {
     rmSync(cwd, { recursive: true, force: true })
   }
-})
+}, 15000)
 
 it.each(['v', 'nuxt-vuefire@'])(
   'requires a stable base for %s stable releases',
@@ -227,12 +248,14 @@ it('credits translated guides and cookbooks only in their own package', () => {
     }
     git('tag', 'v1.1.0')
     git('tag', 'nuxt-vuefire@1.1.0')
-    expect(packageCredits('v1.0.0...v1.1.0', authors, cwd)).toEqual(
+    const range =
+      git('rev-parse', 'v1.0.0') + '...' + git('rev-parse', 'v1.1.0')
+    expect(packageCredits(range, authors, 'v1.1.0', cwd)).toEqual(
       new Set(['guide', 'de/guide', 'cookbook', 'fr/cookbook'])
     )
-    expect(
-      packageCredits('nuxt-vuefire@1.0.0...nuxt-vuefire@1.1.0', authors, cwd)
-    ).toEqual(new Set(['nuxt', 'ja/nuxt']))
+    expect(packageCredits(range, authors, 'nuxt-vuefire@1.1.0', cwd)).toEqual(
+      new Set(['nuxt', 'ja/nuxt'])
+    )
   } finally {
     rmSync(cwd, { recursive: true, force: true })
   }

@@ -17,6 +17,8 @@ jobs:
       id-token: write # npm trusted publishing
     outputs:
       npm_tag: ${{ steps.resolve.outputs.npm_tag }}
+      base_sha: ${{ steps.resolve.outputs.base_sha }}
+      release_sha: ${{ steps.resolve.outputs.release_sha }}
 
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
@@ -62,6 +64,7 @@ jobs:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           persist-credentials: false
+          ref: ${{ needs.release.outputs.release_sha }}
           fetch-depth: 0 # Include contributors without a changelog entry
       - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
         with:
@@ -70,6 +73,8 @@ jobs:
 
       - name: Add contributor credits to the release notes
         env:
+          BASE_SHA: ${{ needs.release.outputs.base_sha }}
+          RELEASE_SHA: ${{ needs.release.outputs.release_sha }}
           GH_TOKEN: ${{ github.token }}
         run: node scripts/release-notes.ts render > "$RUNNER_TEMP/notes.md"
 

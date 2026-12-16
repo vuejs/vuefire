@@ -35,7 +35,7 @@ export function resolveTag(tag: string) {
 }
 
 // Use the range chosen in the changelog, even when a beta is the closest tag.
-function contributors(range: string) {
+function contributors(range: string, tag: string) {
   const rows = execFileSync(
     'gh',
     [
@@ -52,16 +52,17 @@ function contributors(range: string) {
     const [sha, login] = row.trim().split('\t')
     if (login && !['posva', 'Tkkg1994'].includes(login)) authors.set(sha, login)
   }
-  return { authors, credits: packageCredits(range, authors) }
+  return { authors, credits: packageCredits(range, authors, tag) }
 }
 
 // Include documentation and test contributors even without a changelog bullet.
 export function packageCredits(
   range: string,
   authors: Map<string, string>,
+  tag: string,
   cwd = process.cwd()
 ) {
-  const [base, tag] = range.split('...')
+  const [base, head] = range.split('...')
   const paths = tag.startsWith('v')
     ? [
         'src',
@@ -75,7 +76,7 @@ export function packageCredits(
     : ['packages/nuxt', 'docs/nuxt', ':(glob)docs/*/nuxt/**']
   const commits = execFileSync(
     'git',
-    ['log', '--format=%H', `${base}..${tag}`, '--', ...paths],
+    ['log', '--format=%H', `${base}..${head}`, '--', ...paths],
     { encoding: 'utf8', cwd }
   )
   const credits = new Set<string>()
@@ -123,14 +124,14 @@ export function parseChangelog(tag: string, changelog: string) {
     )
   }
 
-  return { lines, url, range, base }
+  return { lines, url, range, base, tag }
 }
 
 export function releaseNotes(
-  { lines, url, range }: ReturnType<typeof parseChangelog>,
+  { lines, url, range, tag }: ReturnType<typeof parseChangelog>,
   getAuthors = contributors
 ) {
-  const { authors, credits } = getAuthors(range)
+  const { authors, credits } = getAuthors(range, tag)
   const body = lines
     .map((line) => {
       if (line.startsWith('### ')) {
@@ -197,16 +198,24 @@ export function assertRemoteTag(
     )
 }
 
-export function validateRelease(tag: string, path = resolveTag(tag).path) {
+function readEntry(tag: string, path: string) {
   const { name, version } = resolveTag(tag)
   const pkg = JSON.parse(readFileSync(`${path}/package.json`, 'utf8'))
   if (pkg.name !== name || pkg.version !== version) {
     throw new Error(`Tag ${tag} does not match ${pkg.name}@${pkg.version}`)
   }
-  const entry = parseChangelog(
-    tag,
-    readFileSync(`${path}/CHANGELOG.md`, 'utf8')
-  )
+  return parseChangelog(tag, readFileSync(`${path}/CHANGELOG.md`, 'utf8'))
+}
+
+function commit(ref: string, cwd: string) {
+  return execFileSync('git', ['rev-parse', '--verify', `${ref}^{commit}`], {
+    cwd,
+    encoding: 'utf8',
+  }).trim()
+}
+
+export function validateRelease(tag: string, path = resolveTag(tag).path) {
+  const entry = readEntry(tag, path)
   const base = execFileSync(
     'git',
     ['tag', '--list', '--merged', 'HEAD', entry.base],
@@ -220,27 +229,44 @@ export function validateRelease(tag: string, path = resolveTag(tag).path) {
       `Comparison tag ${entry.base} is missing from the history of ${tag}`
     )
   }
-  const baseSha = execFileSync(
-    'git',
-    ['rev-parse', '--verify', `refs/tags/${entry.base}^{commit}`],
-    {
-      cwd: path,
-      encoding: 'utf8',
-    }
-  ).trim()
+  const baseSha = commit(`refs/tags/${entry.base}`, path)
   return { ...entry, baseSha }
+}
+
+// A retry must use the same two commits even if the comparison tag has moved.
+export function publishedEntry(
+  tag: string,
+  baseSha: string,
+  releaseSha: string,
+  path = resolveTag(tag).path
+) {
+  if (
+    ![baseSha, releaseSha].every((sha) => /^[0-9a-f]{40}$/.test(sha)) ||
+    commit('HEAD', path) !== releaseSha
+  ) {
+    throw new Error('Expected the exact commits from the npm job')
+  }
+  const entry = readEntry(tag, path)
+  const range = `${baseSha}...${releaseSha}`
+  return { ...entry, range, url: entry.url.replace(entry.range, range) }
 }
 
 if (process.argv[1] === fileURLToPath(import.meta.url)) {
   const tag = process.env.GITHUB_REF_NAME!
   const { path, npmTag } = resolveTag(tag)
-  const entry = validateRelease(tag, path)
   if (process.argv[2] === 'validate') {
+    const { baseSha } = validateRelease(tag, path)
+    const releaseSha = commit('HEAD', path)
     appendFileSync(
       process.env.GITHUB_OUTPUT!,
-      `path=${path}\nnpm_tag=${npmTag}\n`
+      `path=${path}\nnpm_tag=${npmTag}\nbase_sha=${baseSha}\nrelease_sha=${releaseSha}\n`
     )
   } else if (process.argv[2] === 'render') {
+    const entry = publishedEntry(
+      tag,
+      process.env.BASE_SHA!,
+      process.env.RELEASE_SHA!
+    )
     console.log(releaseNotes(entry))
   } else {
     throw new Error('Expected validate or render')
