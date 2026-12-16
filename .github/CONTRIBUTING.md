@@ -21,6 +21,17 @@ Here are some guidelines to make the process smoother:
 - **Send coherent history** - Make sure your commits message means something
 - **Consider our release cycle** - We try to follow [SemVer v2.0.0](http://semver.org/). Randomly breaking public APIs is not an option.
 
+## Release notes
+
+The release workflow takes the GitHub release body from the matching entry in
+`CHANGELOG.md` or `packages/nuxt/CHANGELOG.md`. Before tagging, check that the
+manifest version and the comparison link in the heading match the tag. For a
+stable release after a beta, compare with the previous stable version and include
+all changes since then. Keep full commit URLs in the entries for author credits.
+
+If npm publishing succeeds but the GitHub release fails, rerun only the failed
+`github-release` job. It uses the notes prepared before publication.
+
 ## Project structure
 
 ### Root

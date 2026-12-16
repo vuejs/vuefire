@@ -1,0 +1,145 @@
+import { execFileSync } from 'node:child_process'
+import { randomUUID } from 'node:crypto'
+import { appendFileSync, readFileSync } from 'node:fs'
+import { fileURLToPath } from 'node:url'
+
+const headings = new Map([
+  ['Security', '🔒'],
+  ['Features', '🚀'],
+  ['Bug Fixes', '🐞'],
+  ['Performance Improvements', '🏎'],
+])
+
+export function resolveTag(tag: string) {
+  const match =
+    /^(v|nuxt-vuefire@)(\d+\.\d+\.\d+(?:-(alpha|beta|rc)\.\d+)?)$/.exec(tag)
+  if (!match) throw new Error(`Unsupported release tag: ${tag}`)
+  const [, prefix, version, npmTag = 'latest'] = match
+  return {
+    path: prefix === 'v' ? '.' : 'packages/nuxt',
+    name: prefix === 'v' ? 'vuefire' : 'nuxt-vuefire',
+    version,
+    npmTag,
+  }
+}
+
+// Use the range chosen in the changelog, even when a beta is the closest tag.
+function contributors(range: string) {
+  const rows = execFileSync(
+    'gh',
+    [
+      'api',
+      '--paginate',
+      `repos/vuejs/vuefire/compare/${range}?per_page=100`,
+      '--jq',
+      '.commits[] | select(.author.type == "User") | [.sha, .author.login] | @tsv',
+    ],
+    { encoding: 'utf8' }
+  )
+  const authors = new Map<string, string>()
+  for (const row of rows.trim().split('\n')) {
+    const [sha, login] = row.trim().split('\t')
+    if (login && !['posva', 'Tkkg1994'].includes(login)) authors.set(sha, login)
+  }
+  // Include documentation and test contributors even without a changelog bullet.
+  const [base, tag] = range.split('...')
+  const paths = tag.startsWith('v')
+    ? ['src', 'tests', 'docs/guide', 'docs/*/guide', 'package.json']
+    : ['packages/nuxt', 'docs/nuxt', 'docs/*/nuxt']
+  const commits = execFileSync(
+    'git',
+    ['log', '--format=%H', `${base}..${tag}`, '--', ...paths],
+    { encoding: 'utf8' }
+  )
+  const credits = new Set<string>()
+  for (const sha of commits.trim().split(/\r?\n/)) {
+    const login = authors.get(sha)
+    if (login) credits.add(login)
+  }
+  return { authors, credits }
+}
+
+function mentions(line: string, login: string) {
+  return new RegExp(`@${login}(?![a-z0-9-])`, 'i').test(line)
+}
+
+export function releaseNotes(
+  tag: string,
+  changelog: string,
+  getAuthors = contributors
+) {
+  const { version, name } = resolveTag(tag)
+  const compare = 'https://github.com/vuejs/vuefire/compare/'
+  const sections = changelog.replace(/\r\n/g, '\n').split(/(?=^#{1,2} \[)/m)
+  const section = sections.find(
+    (s) => s.startsWith(`# [${version}](`) || s.startsWith(`## [${version}](`)
+  )
+  if (!section) throw new Error(`Missing changelog section for ${tag}`)
+  const [header, ...lines] = section.trim().split('\n')
+  const url = header.match(/\]\(([^)]+)\)/)?.[1]
+  const range = url?.slice(compare.length)
+  const base = range?.split('...')[0]
+  if (
+    !url?.startsWith(compare) ||
+    !range ||
+    !base ||
+    range !== `${base}...${tag}` ||
+    resolveTag(base).name !== name ||
+    !lines.join('').trim()
+  ) {
+    throw new Error(`Invalid changelog entry for ${tag}`)
+  }
+
+  const { authors, credits } = getAuthors(range)
+  const body = lines
+    .map((line) => {
+      if (line.startsWith('### ')) {
+        const title = line.slice(4)
+        const emoji = headings.get(title)
+        if (emoji) return `### ${emoji} ${title}`
+      }
+      if (!/^[-*] /.test(line)) return line
+      const handles = new Set<string>()
+      for (const [, sha] of line.matchAll(
+        /github\.com\/vuejs\/vuefire\/commit\/([a-f0-9]{40})\)/g
+      )) {
+        const login = authors.get(sha)
+        if (login) {
+          credits.add(login)
+          if (!mentions(line, login)) handles.add(`@${login}`)
+        }
+      }
+      return handles.size ? `${line} by ${[...handles].join(', ')}` : line
+    })
+    .join('\n')
+    .trim()
+
+  const thanks = [...credits]
+    .sort()
+    .filter(
+      (login) =>
+        !lines.some(
+          (line) => line.startsWith('Thanks ') && mentions(line, login)
+        )
+    )
+    .map((login) => `@${login}`)
+  const credit = thanks.length
+    ? `Thanks to ${thanks.join(', ')} for their contributions.\n\n`
+    : ''
+  return `${body}\n\n${credit}**Full changelog:** ${url}`
+}
+
+if (process.argv[1] === fileURLToPath(import.meta.url)) {
+  const tag = process.env.GITHUB_REF_NAME!
+  const { path, name, version, npmTag } = resolveTag(tag)
+  const pkg = JSON.parse(readFileSync(`${path}/package.json`, 'utf8'))
+  if (pkg.name !== name || pkg.version !== version) {
+    throw new Error(`Tag ${tag} does not match ${pkg.name}@${pkg.version}`)
+  }
+  const notes = releaseNotes(tag, readFileSync(`${path}/CHANGELOG.md`, 'utf8'))
+  const delimiter = randomUUID()
+  appendFileSync(
+    process.env.GITHUB_OUTPUT!,
+    `path=${path}\nnpm_tag=${npmTag}\nnotes<<${delimiter}\n${notes}\n${delimiter}\n`
+  )
+}
