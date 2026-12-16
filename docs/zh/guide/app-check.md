@@ -33,7 +33,7 @@ app.mount('#app')
 
 如果使用 v3，请导入 `ReCaptchaV3Provider`，并配合你的 v3 网站密钥使用。在 SSR 应用中，请把浏览器专用的提供方放在客户端入口文件中。
 
-要在 SSR 期间读取受保护的数据，请安装 `firebase-admin` 和 `consola` 并配置能签发 App Check 令牌的服务端凭据。仅在服务端入口中，安装 VueFire 后、读取数据前，传入本次请求的 Vue 应用和配置了 `appId` 的 Firebase Web 应用。
+要在 SSR 期间读取受保护的数据，请安装 `firebase-admin` 并配置能签发 App Check 令牌的服务端凭据。仅在服务端入口中，安装 VueFire 后、读取数据前，传入本次请求的 Vue 应用和配置了 `appId` 的 Firebase Web 应用。
 
 ```js
 import { ensureAdminApp, VueFireAppCheckServer } from 'vuefire/server'
