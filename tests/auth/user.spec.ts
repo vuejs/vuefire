@@ -18,12 +18,12 @@ import {
 } from '../../src'
 
 it('initializes default Auth with the Node SDK in a simulated browser', async () => {
+  // Fail if Vitest stops loading the Node build, which this test is about.
+  expect(typeof browserPopupRedirectResolver).not.toBe('function')
   const firebaseApp = initializeApp(
     { apiKey: 'demo-key', projectId: 'demo-vuefire' },
     'default-auth'
   )
-  // Fail if Vitest stops loading the Node build, which this test is about.
-  expect(typeof browserPopupRedirectResolver).not.toBe('function')
   try {
     const app = createApp({})
     app.use(VueFire, { firebaseApp, modules: [VueFireAuth()] })
