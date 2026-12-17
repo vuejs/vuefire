@@ -132,6 +132,8 @@ export default defineNuxtConfig({
 
 El módulo envía un ID token reciente a `/api/__session` y guarda la sesión resultante en la cookie `__session`. En la siguiente solicitud de página, el servidor verifica la cookie antes de renderizar. Cierra la sesión para borrarla.
 
+Espera a que termine cada inicio o cierre de sesión antes de iniciar otro. **A partir de `nuxt-vuefire` 1.3.0 (aún sin publicar)**, Firebase rechaza el inicio de sesión con `auth/login-blocked` si otro inicio o cierre de sesión lo sustituye mientras el módulo prepara la solicitud de la cookie. El módulo no puede cancelar el inicio de sesión mientras Firebase comprueba las credenciales. Gestiona el error antes de redirigir al usuario.
+
 De forma predeterminada, la cookie usa `secure: true`, `httpOnly: true`, `sameSite: 'lax'` y `path: '/'`. La sesión de Firebase dura cinco días. Pasar un objeto de opciones con `maxAge` en segundos solo cambia la duración de la cookie en el navegador. Una cookie más larga no puede ampliar la sesión de Firebase.
 
 **Las comprobaciones de revocación están activadas de forma predeterminada.** La verificación añade una consulta del usuario para las cookies válidas. Una sesión revocada, un usuario desactivado o eliminado, o una verificación fallida dan lugar a un renderizado sin sesión iniciada. Establecer `sessionCookie: { checkRevoked: false }` omite esa consulta y puede dejar utilizables las sesiones revocadas hasta que caduquen. Las sesiones nuevas siempre comprueban la revocación. `decodeSessionCookie()` de `vuefire/server` usa el mismo valor predeterminado. Consulta [la gestión de sesiones de Firebase](https://firebase.google.com/docs/auth/admin/manage-cookies).
