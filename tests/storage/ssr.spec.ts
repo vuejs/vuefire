@@ -1330,7 +1330,11 @@ it.each(['missing', 'offline'])(
     const next = storageRef(storage, 'ssr/next.png')
     const selected = shallowRef(source)
     const missing = failure === 'missing'
-    const error = missing ? missingObject : new Error('offline')
+    const error = missing
+      ? missingObject
+      : Object.assign(new Error('offline'), {
+          code: 'storage/retry-limit-exceeded',
+        })
     const key = next.toString()
     const cached = { name: 'cached' }
     url
@@ -1379,15 +1383,32 @@ it.each(['missing', 'offline'])(
   }
 )
 
-it('clears hydrated URL and metadata when Firebase confirms the file is missing', async () => {
-  url
-    .mockReset()
-    .mockResolvedValueOnce('cached')
-    .mockRejectedValueOnce(missingObject)
+it('keeps an initially missing URL and metadata undefined', async () => {
+  url.mockReset().mockRejectedValueOnce(missingObject)
+  metadata.mockReset().mockRejectedValueOnce(missingObject)
+  const { app, scope, bind } = setupFileReads()
+  try {
+    const { fileUrl, fileMeta } = bind()
+    await expect(
+      Promise.all([fileUrl.promise.value, fileMeta.promise.value])
+    ).resolves.toEqual([null, null])
+    expect(fileUrl.url.value).toBeUndefined()
+    expect(fileMeta.metadata.value).toBeUndefined()
+    expect(useSSRInitialState(undefined, firebaseApp, app).s).toEqual({})
+  } finally {
+    scope.stop()
+  }
+})
+
+it.each([
+  missingObject,
+  Object.assign(new Error('Signed out'), { code: 'storage/unauthenticated' }),
+])('clears hydrated URL and metadata on $code', async (error) => {
+  url.mockReset().mockResolvedValueOnce('cached').mockRejectedValueOnce(error)
   metadata
     .mockReset()
     .mockResolvedValueOnce({ name: 'cached' })
-    .mockRejectedValueOnce(missingObject)
+    .mockRejectedValueOnce(error)
   const { app, scope, bind } = setupFileReads()
   try {
     bind()
