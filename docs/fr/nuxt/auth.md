@@ -94,8 +94,8 @@ Si `<NuxtLink>` ouvre `/account` mais que vous êtes redirigé vers `/login` lor
 
 Si vous utilisez `'**': { prerender: true }`, ajoutez une exception pour chaque route protégée.
 
-- Pour le **SSR**, utilisez `'/account': { prerender: false }`. [Configurez l’Admin SDK et activez les cookies de session](#Session-Cookie) pour que le serveur puisse identifier l’utilisateur à chaque requête.
-- Si vous utilisez **Auth uniquement dans le navigateur**, indiquez `'/account': { prerender: false, ssr: false }`. Avec un [hébergement statique](./deployment.md#Client-only-app), configurez votre hébergement pour qu’il serve `index.html` lors d’un accès direct aux routes rendues côté client.
+- Pour le **SSR**, utilisez `'/account': { prerender: false }`. Il faut un serveur Nuxt actif avec [l’Admin SDK configuré et les cookies de session activés](#Session-Cookie).
+- Si vous utilisez **Auth uniquement dans le navigateur**, indiquez `'/account': { prerender: false, ssr: false }`. Sur un hébergement statique, ajoutez une règle de réécriture pour que les requêtes vers `/account` reçoivent le fichier `200.html` généré par Nuxt. Réservez `index.html` aux [applications entièrement rendues côté client](./deployment.md#Client-only-app).
 
 ## Personnaliser les dépendances d’Auth %{#Customizing-your-Auth-dependencies}%
 

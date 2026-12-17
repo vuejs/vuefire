@@ -94,8 +94,8 @@ If `<NuxtLink>` opens `/account` but reloading the page or visiting it directly 
 
 If you use `'**': { prerender: true }`, add an exception for each protected route.
 
-- For **SSR**, use `'/account': { prerender: false }`. [Configure the Admin SDK and enable session cookies](#Session-Cookie) so the server can identify the user on each request.
-- For **browser-only Auth**, use `'/account': { prerender: false, ssr: false }`. On [static hosting](./deployment.md#Client-only-app), configure the host to serve `index.html` for direct visits to client-rendered routes.
+- For **SSR**, use `'/account': { prerender: false }`. This requires a running Nuxt server with [the Admin SDK and session cookies](#Session-Cookie) configured.
+- For **browser-only Auth**, use `'/account': { prerender: false, ssr: false }`. On a static host, rewrite requests for `/account` to Nuxt's generated SPA fallback (`200.html`). Use `index.html` only for a [fully client-rendered app](./deployment.md#Client-only-app).
 
 ## Customizing your Auth dependencies
 

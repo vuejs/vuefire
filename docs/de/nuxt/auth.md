@@ -94,8 +94,8 @@ Wenn du `/account` über `<NuxtLink>` öffnen kannst, aber beim Neuladen oder be
 
 Wenn du `'**': { prerender: true }` verwendest, füge für jede geschützte Route eine Ausnahme hinzu.
 
-- Für **SSR** verwendest du `'/account': { prerender: false }`. [Konfiguriere das Admin SDK und aktiviere Session-Cookies](#Session-Cookie), damit der Server den Benutzer bei jeder Anfrage erkennen kann.
-- Wenn du **Auth nur im Browser** nutzt, verwende `'/account': { prerender: false, ssr: false }`. Konfiguriere bei [statischem Hosting](./deployment.md#Client-only-app) den Host so, dass er beim direkten Aufruf clientseitig gerenderter Routen `index.html` ausliefert.
+- Für **SSR** verwendest du `'/account': { prerender: false }`. Dafür brauchst du einen laufenden Nuxt-Server mit [konfiguriertem Admin SDK und aktivierten Session-Cookies](#Session-Cookie).
+- Wenn du **Auth nur im Browser** nutzt, verwende `'/account': { prerender: false, ssr: false }`. Bei statischem Hosting sollte eine Rewrite-Regel für `/account` die von Nuxt generierte `200.html` ausliefern. Verwende `index.html` nur für eine [rein clientseitig gerenderte App](./deployment.md#Client-only-app).
 
 ## Auth-Abhängigkeiten anpassen %{#Customizing-your-Auth-dependencies}%
 

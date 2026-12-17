@@ -94,8 +94,8 @@ Si puedes abrir `/account` con `<NuxtLink>` pero acabas en `/login` al recargar 
 
 Si usas `'**': { prerender: true }`, añade una excepción para cada ruta protegida.
 
-- Para **SSR**, usa `'/account': { prerender: false }`. [Configura el Admin SDK y activa las cookies de sesión](#Session-Cookie) para que el servidor pueda identificar al usuario en cada solicitud.
-- Si usas **Auth solo en el navegador**, configura `'/account': { prerender: false, ssr: false }`. Con [alojamiento estático](./deployment.md#Client-only-app), configura el servidor para que devuelva `index.html` al acceder directamente a las rutas renderizadas en el cliente.
+- Para **SSR**, usa `'/account': { prerender: false }`. Necesitas un servidor Nuxt en ejecución con [el Admin SDK configurado y las cookies de sesión activadas](#Session-Cookie).
+- Si usas **Auth solo en el navegador**, configura `'/account': { prerender: false, ssr: false }`. En un alojamiento estático, configura una regla de reescritura para que las solicitudes a `/account` reciban el archivo `200.html` generado por Nuxt. Usa `index.html` solo si [toda la app se renderiza en el cliente](./deployment.md#Client-only-app).
 
 ## Personalizar tus dependencias de Auth %{#Customizing-your-Auth-dependencies}%
 

@@ -94,8 +94,8 @@ watch(user, (current, previous) => {
 
 `'**': { prerender: true }` を使っている場合は、保護するルートごとに例外を追加してください。
 
-- **SSR** では `'/account': { prerender: false }` を指定します。リクエストごとにサーバーがユーザーを識別できるように、[Admin SDK を設定し、セッション Cookie を有効にします](#Session-Cookie)。
-- **ブラウザーのみで認証する場合**は `'/account': { prerender: false, ssr: false }` を指定します。[静的ホスティング](./deployment.md#Client-only-app)では、クライアント側でレンダリングするルートに直接アクセスしたときに `index.html` を返すようにホストを設定してください。
+- **SSR** では `'/account': { prerender: false }` を指定します。[Admin SDK を設定し、セッション Cookie を有効にした](#Session-Cookie) Nuxt サーバーを稼働させる必要があります。
+- **ブラウザーのみで認証する場合**は `'/account': { prerender: false, ssr: false }` を指定します。静的ホスティングでは、`/account` へのリクエストに対して Nuxt が生成した SPA 用のフォールバックファイル `200.html` を返すようにリライトルールを設定します。`index.html` は[アプリ全体をクライアント側でレンダリングする場合](./deployment.md#Client-only-app)にのみ使ってください。
 
 ## Auth の依存関係をカスタマイズする %{#Customizing-your-Auth-dependencies}%
 
