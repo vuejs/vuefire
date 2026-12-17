@@ -10,7 +10,6 @@
     "../packages/nuxt/src/runtime"
   ],
   "compilerOptions": {
-    "baseUrl": ".",
     "rootDir": "..",
     "outDir": "dist",
     "sourceMap": false,

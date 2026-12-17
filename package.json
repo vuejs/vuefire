@@ -127,7 +127,7 @@
     "simple-git-hooks": "^2.14.0",
     "typedoc": "^0.28.20",
     "typedoc-plugin-markdown": "^4.14.1",
-    "typescript": "~5.9.3",
+    "typescript": "~6.0.3",
     "unbuild": "^3.6.1",
     "vite": "^8.4.2",
     "vitepress": "1.6.4",

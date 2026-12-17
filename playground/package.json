@@ -24,7 +24,7 @@
     "@vitejs/plugin-vue": "^5.2.4",
     "@vue/tsconfig": "^0.5.1",
     "@vueuse/core": "^10.8.0",
-    "typescript": "~5.9.3",
+    "typescript": "~6.0.3",
     "unplugin-vue-router": "^0.10.8",
     "vite": "^6.4.5",
     "vue-tsc": "^3.4.1"
