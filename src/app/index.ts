@@ -29,17 +29,18 @@ export function _setAppContextResolver(
 }
 
 // @internal
-export function _getCurrentVueApp(app?: App): App | undefined {
-  return (
-    app ||
-    (canInject() &&
-      inject(
-        _VueAppInjectionKey,
-        // avoid the inject not found warning
-        null
-      )) ||
-    getAppContext?.()?.vueApp
-  )
+export function _getCurrentVueApp(
+  app?: App,
+  firebaseApp?: FirebaseApp
+): App | undefined {
+  if (app) return app
+  const injected = canInject() && inject(_VueAppInjectionKey, null)
+  if (injected) return injected
+
+  // A different Firebase app must resolve its own SSR owner.
+  const context = getAppContext?.()
+  if (!firebaseApp || context?.firebaseApp === firebaseApp)
+    return context?.vueApp
 }
 
 /**

@@ -29,7 +29,7 @@ export function registerSSRApp(firebaseApp: FirebaseApp, app: App) {
 }
 
 export function getSSRScope(firebaseApp?: FirebaseApp, app?: App) {
-  const vueApp = _getCurrentVueApp(app)
+  const vueApp = _getCurrentVueApp(app, firebaseApp)
   if (vueApp) return vueApp
 
   firebaseApp ||= useFirebaseApp()

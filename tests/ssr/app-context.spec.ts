@@ -1,9 +1,9 @@
 // @vitest-environment node
 import { AsyncLocalStorage } from 'node:async_hooks'
-import { deleteApp, initializeApp } from 'firebase/app'
+import { deleteApp, type FirebaseApp, initializeApp } from 'firebase/app'
 import { doc, getFirestore } from 'firebase/firestore'
 import { expect, it } from 'vitest'
-import { createSSRApp, h } from 'vue'
+import { type App, createSSRApp, h } from 'vue'
 import { renderToString } from 'vue/server-renderer'
 import { getInitialValue } from '../../src/ssr/initialState'
 import {
@@ -21,6 +21,11 @@ import { VueFireAuthServer } from '../../src/server'
 import { addPendingPromise } from '../../src/ssr/plugin'
 import { _setAppContextResolver } from '../../src/app'
 
+const requests = new AsyncLocalStorage<{
+  firebaseApp: FirebaseApp
+  vueApp: App
+}>()
+
 it('resolves services and hydration from the active request after await', async () => {
   const options = {
     projectId: 'demo-vuefire',
@@ -29,11 +34,7 @@ it('resolves services and hydration from the active request after await', async 
   }
   const shared = initializeApp(options, 'shared-session')
   const other = initializeApp(options, 'other-session')
-  const requests = new AsyncLocalStorage<{
-    firebaseApp: typeof shared
-    vueApp: ReturnType<typeof createSSRApp>
-  }>()
-  const install = (firebaseApp: typeof shared) => {
+  const install = (firebaseApp: FirebaseApp) => {
     const vueApp = createSSRApp({}).use(VueFire, {
       firebaseApp,
       _getAppContext: () => requests.getStore(),
@@ -72,6 +73,52 @@ it('resolves services and hydration from the active request after await', async 
   } finally {
     _setAppContextResolver(undefined)
     await Promise.all([deleteApp(shared), deleteApp(other)])
+  }
+})
+
+it('keeps hydration and pending reads with the requested Firebase app after await', async () => {
+  const options = { projectId: 'demo-vuefire' }
+  const current = initializeApp(options, 'current')
+  const other = initializeApp(options, 'other')
+  try {
+    const app = createSSRApp({}).use(VueFire, {
+      firebaseApp: current,
+      _getAppContext: () => requests.getStore(),
+    })
+    const owner = createSSRApp({}).use(VueFire, { firebaseApp: other })
+    const state = useSSRInitialState(undefined, current, app)
+    const otherState = useSSRInitialState(undefined, other, owner)
+    const source = doc(getFirestore(current), 'profiles/current')
+    const otherSource = doc(getFirestore(other), 'profiles/other')
+    addPendingPromise(Promise.resolve('current'), source, null, current, app)
+    addPendingPromise(Promise.resolve('other'), otherSource, null, other, owner)
+
+    await requests.run({ firebaseApp: current, vueApp: app }, async () => {
+      await Promise.resolve()
+      expect(useSSRInitialState(undefined, other)).toBe(otherState)
+      const replacement = useSSRInitialState(
+        { f: { profile: 'other' }, r: {}, s: {}, u: {} },
+        other
+      )
+      expect(useSSRInitialState(undefined, other, owner)).toBe(replacement)
+      expect(useSSRInitialState(undefined, current, app)).toBe(state)
+      await expect(usePendingPromises(other)).resolves.toEqual([
+        [otherSource.path, 'other'],
+      ])
+      await expect(usePendingPromises()).resolves.toEqual([
+        [source.path, 'current'],
+      ])
+      await expect(usePendingPromises(other, owner)).resolves.toEqual([])
+
+      // A second owner makes the choice ambiguous, even inside another request.
+      createSSRApp({}).use(VueFire, { firebaseApp: other })
+      expect(() => useSSRInitialState(undefined, other)).toThrow(/Vue app/)
+      expect(() => usePendingPromises(other)).toThrow(/Vue app/)
+      expect(useSSRInitialState(undefined, other, owner)).toBe(replacement)
+    })
+  } finally {
+    _setAppContextResolver(undefined)
+    await Promise.all([deleteApp(current), deleteApp(other)])
   }
 })
 
