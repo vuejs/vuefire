@@ -35,7 +35,7 @@ export function VueFireVite(): Plugin {
       // The browser entry re-exports @firebase/firestore. Only follow this
       // known facade. Keep dynamic lookup for aliases or incomplete metadata.
       const facade = await this.load({
-        id: entry.id,
+        ...entry,
         resolveDependencies: true,
       })
       if (
@@ -44,16 +44,20 @@ export function VueFireVite(): Plugin {
         facade.importedIds.length !== 1
       )
         return
-      const [sdk] = facade.importedIds
+      // An external dependency may have a normal absolute path and no module
+      // info yet. Loading it here would register it as an internal module.
+      const sdk = await this.resolve('@firebase/firestore', entry.id)
       if (
-        sdk.includes('\0') ||
+        !sdk ||
+        sdk.external ||
+        sdk.id !== facade.importedIds[0] ||
+        sdk.id.includes('\0') ||
         !/\/node_modules\/@firebase\/firestore\/dist\/index\.esm(2017)?\.js$/.test(
-          sdk
-        ) ||
-        this.getModuleInfo(sdk)?.isExternal
+          sdk.id
+        )
       )
         return
-      const { exports } = await this.load({ id: sdk })
+      const { exports } = await this.load(sdk)
       if (
         !exports?.includes('Bytes') ||
         exports.includes('*') ||

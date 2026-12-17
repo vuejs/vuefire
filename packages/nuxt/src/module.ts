@@ -385,7 +385,7 @@ export default defineNuxtModule<VueFireNuxtModuleOptions>({
   },
 })
 
-// VueFire 3.3 supports the same payloads but has no Vite entry point.
+// VueFire 3.3 has no Vite entry point. Keep its existing payload handlers.
 function firestorePayloadPlugin() {
   const require = createRequire(import.meta.url)
   let entry: string

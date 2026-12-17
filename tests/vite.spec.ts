@@ -2,13 +2,14 @@
 import { createRequire } from 'node:module'
 import { resolve } from 'node:path'
 import { build, type Plugin } from 'vite'
-import { describe, expect, it } from 'vitest'
+import { describe, expect, it, vi } from 'vitest'
 import { VueFireVite } from '../src/vite'
 
 // Exercise the published module layout and the bundler's real export metadata.
 // The SDK fixture keeps the CI matrix independent of installed Firebase versions.
 const require = createRequire(import.meta.url)
 const lookup = resolve('dist/firestore/ssr-sdk.mjs').replaceAll('\\', '/')
+const sourceLookup = lookup.replace('/dist/', '/src/')
 const facade = '/nested/node_modules/firebase/firestore/dist/esm/index.esm.js'
 const sdk = '/nested/node_modules/@firebase/firestore/dist/index.esm2017.js'
 const vectors = ['VectorValue', 'vector']
@@ -85,6 +86,54 @@ describe('Firestore SSR tree shaking', () => {
     expect(await bundle(['vector'])).toContain('marker-unusedAPI')
   })
 
+  it.each(['external', 'different', 'internal'] as const)(
+    'respects %s SDK resolutions and preserves plugin metadata',
+    async (mode) => {
+      const transform = VueFireVite().transform
+      if (typeof transform !== 'function') throw new Error('Missing transform')
+      const entry = { id: facade, meta: { custom: true } }
+      const dependency = {
+        id: mode === 'different' ? '/other' + sdk : sdk,
+        external: mode === 'external' ? 'absolute' : false,
+        moduleSideEffects: false,
+      }
+      const context = {
+        resolve: vi
+          .fn()
+          .mockResolvedValueOnce(entry)
+          .mockResolvedValueOnce(dependency),
+        load: vi
+          .fn()
+          .mockResolvedValueOnce({ exports: ['*'], importedIds: [sdk] })
+          .mockResolvedValueOnce({ exports: ['Bytes', ...vectors] }),
+      }
+      const result = await Reflect.apply(transform, context, [
+        '',
+        sourceLookup,
+        {},
+      ])
+      expect(context.resolve).toHaveBeenCalledWith(
+        'firebase/firestore',
+        sourceLookup
+      )
+      expect(context.resolve).toHaveBeenCalledWith(
+        '@firebase/firestore',
+        facade
+      )
+      expect(context.load).toHaveBeenCalledWith({
+        ...entry,
+        resolveDependencies: true,
+      })
+      if (mode === 'internal') {
+        expect(context.load).toHaveBeenCalledWith(dependency)
+        expect(result?.code).toContain('VectorValue')
+      } else {
+        expect(context.load).toHaveBeenCalledTimes(1)
+        expect(result).toBeUndefined()
+      }
+    }
+  )
+
   it('never probes the SDK for server builds or another VueFire installation', async () => {
     const plugin = VueFireVite()
     expect(plugin.apply).toBe('build')
@@ -95,10 +144,9 @@ describe('Firestore SSR tree shaking', () => {
         throw new Error('Unexpected SDK load')
       },
     }
-    const own = lookup.replace('/dist/', '/src/')
     for (const [id, ssr] of [
-      [own, true],
-      ['/other' + own, false],
+      [sourceLookup, true],
+      ['/other' + sourceLookup, false],
     ] as const) {
       expect(
         await Reflect.apply(transform, context, ['', id, { ssr }])
