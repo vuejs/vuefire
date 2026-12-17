@@ -4,6 +4,7 @@ import { addPlugin, addPluginTemplate, extendViteConfig } from '@nuxt/kit'
 import type { Nuxt } from '@nuxt/schema'
 import { deleteApp, initializeApp } from 'firebase/app'
 import { createApp } from 'vue'
+import type { UserConfig } from 'vite'
 import { afterEach, describe, expect, it, vi } from 'vitest'
 import setup from '../src/module'
 
@@ -79,6 +80,16 @@ describe('module setup', () => {
       expect(plugins.some((p) => p.endsWith('/firestore-payload-plugin'))).toBe(
         firestorePayload !== false
       )
+      const [[extend]] = vi.mocked(extendViteConfig).mock.calls
+      const config: UserConfig = {}
+      await extend(config)
+      const plugin = expect.objectContaining({
+        name: 'vuefire:firestore-ssr',
+        apply: 'build',
+      })
+      if (firestorePayload !== false)
+        expect(config.plugins).toContainEqual(plugin)
+      else expect(config.plugins).not.toContainEqual(plugin)
     }
   )
 

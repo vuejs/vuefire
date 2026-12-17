@@ -30,9 +30,25 @@ describe('ssr', async () => {
     await deleteApp(admin)
     vi.unstubAllEnvs()
   })
+  let clientLookup = ''
   await setup({
     rootDir: fileURLToPath(new URL('./fixtures/basic', import.meta.url)),
-    nuxtConfig: { extends: [layer] },
+    nuxtConfig: {
+      extends: [layer],
+      hooks: {
+        'vite:extendConfig'(config, { isClient }) {
+          if (!isClient) return
+          config.plugins ??= []
+          config.plugins.push({
+            name: 'test-firestore-codecs',
+            enforce: 'post',
+            transform(code, id) {
+              if (id.endsWith('/firestore/ssr-sdk.mjs')) clientLookup = code
+            },
+          })
+        },
+      },
+    },
     browser: false,
     env: {
       GOOGLE_APPLICATION_CREDENTIALS: '',
@@ -40,6 +56,12 @@ describe('ssr', async () => {
       FIREBASE_AUTH_EMULATOR_HOST: '127.0.0.1:9099',
       FIREBASE_CONFIG: JSON.stringify({ projectId: 'demo-vuefire' }),
     },
+  })
+
+  it('imports the installed Firestore codecs by name in the client build', () => {
+    expect(clientLookup).toContain('VectorValue')
+    expect(clientLookup).toContain('BsonObjectId')
+    expect(clientLookup).not.toMatch(/import\s*\*/)
   })
 
   it('renders the configured Firebase app on the server', async () => {
