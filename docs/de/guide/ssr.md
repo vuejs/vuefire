@@ -116,6 +116,23 @@ Websicherheit ist ein weites Feld, das wir hier nicht abdecken können. Wir empf
 - [Serialisierung des Zustands in vite-ssg](https://github.com/antfu/vite-ssg#state-serialization)
 - [SSR-Best-Practices für Vue.js](https://vuejs.org/guide/best-practices/security.html#server-side-rendering-ssr)
 
+## Kleinere Firestore-Client-Bundles %{#Smaller-Firestore-client-bundles}%
+
+Mit VueFire 3.3 behältst du die obige Serialisierung bei.
+
+**Ab VueFire 3.4 (noch nicht veröffentlicht)** kannst du für die `devalue`-Hilfsfunktionen `VueFireVite()` in die Plugin-Liste deiner `vite.config.ts` aufnehmen. Vite entfernt dann ungenutzte Firestore-Exporte aus dem Client-Build für die Produktion. Sind die SDK-Exporte nicht eindeutig, bleibt der bisherige Zugriff erhalten.
+
+```ts
+import { defineConfig } from 'vite'
+import { VueFireVite } from 'vuefire/vite'
+
+export default defineConfig({
+  plugins: [VueFireVite()],
+})
+```
+
+Mit `nuxt-vuefire` 1.3 (noch nicht veröffentlicht) und VueFire 3.4 bindet Nuxt das Plugin bei aktivierten Firestore-Payloads automatisch ein.
+
 ## Manuelle SSR-Schlüssel %{#Manual-SSR-keys}%
 
 VueFire leitet nach Möglichkeit automatisch einen SSR-Schlüssel aus dem Pfad des Dokuments oder der Collection ab. Es gibt daher einige Fälle, in denen **du manuell einen `ssrKey` angeben musst**:

@@ -116,6 +116,23 @@ Nuxt プロジェクトでは、[`nuxt-vuefire` プラグイン](../nuxt/ssr.md)
 - [vite-ssg での状態のシリアライズ](https://github.com/antfu/vite-ssg#state-serialization)
 - [Vue.js における SSR のベストプラクティス](https://vuejs.org/guide/best-practices/security.html#server-side-rendering-ssr)
 
+## Firestore のクライアントバンドルを小さくする %{#Smaller-Firestore-client-bundles}%
+
+VueFire 3.3 では上記のシリアライズ設定をそのまま使用してください。
+
+**VueFire 3.4（未リリース）以降**で `devalue` のヘルパーを使用する場合は、`vite.config.ts` のプラグインに `VueFireVite()` を追加できます。Vite は本番用クライアントビルドから未使用の Firestore エクスポートを除外します。SDK のエクスポートを特定できない場合は従来の方法で参照します。
+
+```ts
+import { defineConfig } from 'vite'
+import { VueFireVite } from 'vuefire/vite'
+
+export default defineConfig({
+  plugins: [VueFireVite()],
+})
+```
+
+`nuxt-vuefire` 1.3（未リリース）と VueFire 3.4 を併用すると、Firestore ペイロードが有効な場合に Nuxt がプラグインを自動で追加します。
+
 ## 手動の SSR キー %{#Manual-SSR-keys}%
 
 VueFire は可能な限り、ドキュメントやコレクションのパスに基づいて SSR キーを自動的に推測します。そのため、**`ssrKey` を手動で指定しなければならない**場面がいくつかあります。
