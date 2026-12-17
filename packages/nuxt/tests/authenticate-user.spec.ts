@@ -161,14 +161,19 @@ describe('plugin-authenticate-user.server', () => {
   })
 
   it('keeps anonymous status local to the verified session for a cached UID (#1613)', async () => {
+    const refresh = vi.fn()
     class CachedUser {
       uid = 'shared'
       isAnonymous = false
       getIdToken() {
+        refresh(this)
         return Promise.resolve(this.uid)
       }
+      toJSON() {
+        return { isAnonymous: this.isAnonymous }
+      }
     }
-    const cached = Object.freeze(new CachedUser())
+    const cached = new CachedUser()
     const auth = { currentUser: cached }
     async function render(provider: string) {
       const app: Record<string, any> = {
@@ -193,7 +198,9 @@ describe('plugin-authenticate-user.server', () => {
     const linked = await render('password')
     expect(anonymous.isAnonymous).toBe(true)
     expect(anonymous).toBeInstanceOf(CachedUser)
+    expect(anonymous.toJSON().isAnonymous).toBe(true)
     expect(await anonymous.getIdToken()).toBe(cached.uid)
+    expect(refresh.mock.calls[0][0]).toBe(cached)
     expect(linked).toBe(cached)
     expect(linked.isAnonymous).toBe(false)
     expect(auth.currentUser).toBe(cached)

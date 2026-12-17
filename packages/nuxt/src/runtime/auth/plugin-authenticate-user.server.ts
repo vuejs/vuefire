@@ -48,8 +48,18 @@ export default defineNuxtPlugin(async (nuxtApp) => {
     // Custom-token sign-in loses the anonymous flag. Restore it from the
     // verified session without changing the SDK user cached for this UID.
     if (user && decodedToken.firebase?.sign_in_provider === 'anonymous') {
-      user = Object.assign(Object.create(Object.getPrototypeOf(user)), user, {
-        isAnonymous: true,
+      user = new Proxy(user, {
+        get(target, key) {
+          if (key === 'isAnonymous') return true
+          // Firebase checks this === auth.currentUser during token refresh.
+          // Let toJSON read the request's flag, but run SDK operations on the original.
+          const value = Reflect.get(target, key)
+          return typeof value === 'function' &&
+            key !== 'toJSON' &&
+            key !== 'constructor'
+            ? value.bind(target)
+            : value
+        },
       })
     }
 
