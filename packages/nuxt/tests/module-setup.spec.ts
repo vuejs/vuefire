@@ -275,7 +275,9 @@ describe('plugin templates', () => {
     async (ssr) => {
       await run({}, { ssr })
       const contents = renderTemplate('vuefire-plugin.mjs')()
-      expect(contents).toContain('nuxtApp.vueApp.use(VueFire, { firebaseApp })')
+      expect(contents).toContain(
+        'nuxtApp.vueApp.use(VueFire, { firebaseApp, _getAppContext: nuxtApp._vuefireGetAppContext })'
+      )
       expect(contents.includes('useSSRInitialState(undefined')).toBe(ssr)
     }
   )

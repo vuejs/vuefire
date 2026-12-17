@@ -187,6 +187,24 @@ describe('ssr', async () => {
     return { html, cache: response.headers.get('cache-control') }
   }
 
+  it('keeps the request app after await in plugins and middleware (#1573, #1596)', async () => {
+    const [a, b] = await Promise.all([createSession(), createSession()])
+    async function check(cookie?: string) {
+      const response = await fetch(url('/?context=1'), {
+        headers: cookie ? { cookie } : {},
+      })
+      expect(response.status).toBe(200)
+      expect(response.headers.get('x-plugin-context')).toBe('matched')
+      expect(response.headers.get('x-middleware-context')).toBe('matched')
+    }
+    await Promise.all([
+      check(a.cookie),
+      check(a.cookie),
+      check(b.cookie),
+      check(),
+    ])
+  })
+
   it('keeps the anonymous session local when reloading the user during SSR', async () => {
     const { cookie } = await createSession()
     const html = await $fetch<string>('/?reload=1', { headers: { cookie } })

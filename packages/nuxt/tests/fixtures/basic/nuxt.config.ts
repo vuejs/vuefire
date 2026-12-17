@@ -3,6 +3,7 @@
 import MyModule from '../../../dist/module.mjs'
 
 export default defineNuxtConfig({
+  srcDir: '.',
   modules: [
     MyModule,
     (_options, nuxt) => {
