@@ -58,7 +58,7 @@ function loadPackage(name: string, source: string, probe: string) {
   }
 }
 
-it('loads vuefire/server via import and require without an app dependency on consola', () => {
+it('loads vuefire/server and vuefire/vite without app dependencies on consola or Vite', () => {
   const result = loadPackage(
     'vuefire',
     resolve('.'),
