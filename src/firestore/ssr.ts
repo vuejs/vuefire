@@ -1,17 +1,9 @@
-import * as sdk from 'firebase/firestore'
-
-// Older Firebase SDKs don't export vectors or BSON types. Look them up via a
-// dynamic key so bundlers (Rollup / Rolldown) don't emit IMPORT_IS_UNDEFINED
-// warnings when building against Firebase 9-12.
-function optionalExport<K extends keyof typeof sdk>(
-  name: K
-): (typeof sdk)[K] | undefined {
-  return (sdk as Record<string, any>)[name]
-}
+import { Bytes } from 'firebase/firestore'
+import { optionalExport } from './ssr-sdk'
 
 export function serializeFirestoreValue(value: unknown) {
   if (!value || typeof value !== 'object') return
-  if (value instanceof sdk.Bytes)
+  if (value instanceof Bytes)
     return ['Bytes', value.toBase64(), value.subtype] as const
   const VectorValue = optionalExport('VectorValue')
   if (VectorValue && value instanceof VectorValue)
@@ -42,7 +34,7 @@ export function parseFirestoreValue(
 ): object {
   switch (data[0]) {
     case 'Bytes':
-      return sdk.Bytes.fromBase64String(data[1], data[2])
+      return Bytes.fromBase64String(data[1], data[2])
     case 'Vector':
       return optionalExport('vector')!(data[1])
     case 'ObjectId':

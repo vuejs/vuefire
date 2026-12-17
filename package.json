@@ -19,6 +19,14 @@
       "import": "./dist/index.mjs",
       "require": "./dist/index.cjs"
     },
+    "./vite": {
+      "types": {
+        "import": "./dist/vite.d.mts",
+        "require": "./dist/vite.d.cts"
+      },
+      "import": "./dist/vite.mjs",
+      "require": "./dist/vite.cjs"
+    },
     "./server": {
       "types": {
         "import": "./dist/server/index.d.mts",
