@@ -1,4 +1,5 @@
 // @vitest-environment node
+import { AsyncLocalStorage } from 'node:async_hooks'
 import { deleteApp, initializeApp } from 'firebase/app'
 import { doc, getFirestore } from 'firebase/firestore'
 import { expect, it } from 'vitest'
@@ -9,12 +10,70 @@ import {
   VueFire,
   getCurrentUser,
   useCurrentUser,
+  useDatabase,
   useFirebaseApp,
+  useFirebaseStorage,
+  useFirestore,
   usePendingPromises,
   useSSRInitialState,
 } from '../../src'
 import { VueFireAuthServer } from '../../src/server'
 import { addPendingPromise } from '../../src/ssr/plugin'
+import { _setAppContextResolver } from '../../src/app'
+
+it('resolves services and hydration from the active request after await', async () => {
+  const options = {
+    projectId: 'demo-vuefire',
+    databaseURL: 'https://demo-vuefire.firebaseio.com',
+    storageBucket: 'demo-vuefire.appspot.com',
+  }
+  const shared = initializeApp(options, 'shared-session')
+  const other = initializeApp(options, 'other-session')
+  const requests = new AsyncLocalStorage<{
+    firebaseApp: typeof shared
+    vueApp: ReturnType<typeof createSSRApp>
+  }>()
+  const install = (firebaseApp: typeof shared) => {
+    const vueApp = createSSRApp({}).use(VueFire, {
+      firebaseApp,
+      _getAppContext: () => requests.getStore(),
+    })
+    return { firebaseApp, vueApp }
+  }
+  const first = install(shared)
+  const second = install(shared)
+  const third = install(other)
+  const read = (context: typeof first) =>
+    requests.run(context, async () => {
+      await Promise.resolve()
+      const { firebaseApp, vueApp } = context
+      expect(useFirebaseApp()).toBe(firebaseApp)
+      expect(useFirestore().app).toBe(firebaseApp)
+      expect(useDatabase().app).toBe(firebaseApp)
+      expect(useFirebaseStorage().app).toBe(firebaseApp)
+      expect(useFirestore(other.name).app).toBe(other)
+      expect(third.vueApp.runWithContext(useFirebaseApp)).toBe(other)
+      const state = useSSRInitialState(undefined, firebaseApp)
+      expect(state).toBe(useSSRInitialState(undefined, firebaseApp, vueApp))
+      return state
+    })
+
+  try {
+    const [a, b] = await Promise.all([read(first), read(second), read(third)])
+    expect(a).not.toBe(b)
+    expect(() => useFirebaseApp()).toThrow(/no-app/)
+    const guest = initializeApp(options)
+    try {
+      await read(first)
+      expect(useFirebaseApp()).toBe(guest)
+    } finally {
+      await deleteApp(guest)
+    }
+  } finally {
+    _setAppContextResolver(undefined)
+    await Promise.all([deleteApp(shared), deleteApp(other)])
+  }
+})
 
 it('isolates hydration and pending reads in app.runWithContext without a component', async () => {
   const firebaseApp = initializeApp({ projectId: 'demo-vuefire' }, 'shared')
