@@ -132,6 +132,8 @@ export default defineNuxtConfig({
 
 モジュールは新しい ID トークンを `/api/__session` に POST し、得られたセッションを `__session` Cookie に保存します。次のページリクエストでは、サーバーがレンダリングの前に Cookie を検証します。Cookie をクリアするにはサインアウトします。
 
+ログインやログアウトが完了してから、次の操作を開始してください。**`nuxt-vuefire` 1.3.0（未リリース）以降**、モジュールが Cookie のリクエストを準備している間に別のログインまたはログアウトが優先されると、Firebase は先のログインを `auth/login-blocked` エラーで拒否します。Firebase が認証情報を確認している間は、モジュールからログインをキャンセルできません。リダイレクトする前にこのエラーを処理してください。
+
 デフォルトでは、Cookie は `secure: true`、`httpOnly: true`、`sameSite: 'lax'`、`path: '/'` を使います。Firebase のセッションの有効期間は 5 日間です。`maxAge`（秒単位）を含むオプションオブジェクトを渡すと、ブラウザーの Cookie の有効期間だけが変わります。Cookie の有効期間を長くしても、Firebase のセッションは延長できません。
 
 **取り消しの確認はデフォルトで有効です**。検証では、有効な Cookie に対してユーザーの検索が追加で行われます。セッションが取り消されている、ユーザーが無効化または削除されている、あるいは検証に失敗した場合は、サインアウト状態でレンダリングされます。`sessionCookie: { checkRevoked: false }` を設定するとこの検索がスキップされ、取り消されたセッションが有効期限まで使える状態になる可能性があります。新しいセッションでは常に取り消しが確認されます。`vuefire/server` の `decodeSessionCookie()` も同じデフォルトを使います。[Firebase のセッション管理](https://firebase.google.com/docs/auth/admin/manage-cookies)を参照してください。

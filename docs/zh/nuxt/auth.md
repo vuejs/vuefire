@@ -132,6 +132,8 @@ export default defineNuxtConfig({
 
 该模块会把一个新的 ID 令牌 POST 到 `/api/__session`，并将生成的会话存储在 `__session` cookie 中。在下一次页面请求时，服务器会在渲染之前验证这个 cookie。退出登录即可清除它。
 
+请等待每次登录或退出登录操作完成后再开始下一次操作。**从 `nuxt-vuefire` 1.3.0（尚未发布）起**，如果在模块准备 cookie 请求期间，新的登录或退出登录操作取代了先前的登录操作，Firebase 会拒绝先前的登录并返回 `auth/login-blocked` 错误。Firebase 仍在验证凭据时，模块无法取消登录。请在重定向前处理该错误。
+
 默认情况下，该 cookie 使用 `secure: true`、`httpOnly: true`、`sameSite: 'lax'` 和 `path: '/'`。Firebase 会话的有效期为五天。传入一个以秒为单位设置 `maxAge` 的选项对象，只会改变浏览器 cookie 的有效期。更长的 cookie 有效期并不能延长 Firebase 会话。
 
 **撤销检查默认开启。** 验证时会为有效的 cookie 额外查询一次用户。如果会话已被撤销、用户已被停用或删除，或者验证失败，页面都会以未登录状态渲染。设置 `sessionCookie: { checkRevoked: false }` 会跳过这次查询，可能导致已撤销的会话在过期之前仍然可用。新会话始终会检查撤销状态。`vuefire/server` 中的 `decodeSessionCookie()` 也使用相同的默认值。请参阅 [Firebase 会话管理](https://firebase.google.com/docs/auth/admin/manage-cookies)。

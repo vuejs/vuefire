@@ -134,6 +134,8 @@ export default defineNuxtConfig({
 
 The module posts a fresh ID token to `/api/__session` and stores the resulting session in the `__session` cookie. On the next page request the server verifies the cookie before rendering. Sign out to clear it.
 
+Wait for each sign-in or sign-out to finish before starting another. **From `nuxt-vuefire` 1.3.0 (unreleased)**, Firebase rejects a sign-in with `auth/login-blocked` if a newer sign-in or sign-out supersedes it while the module is preparing its cookie request. The module cannot cancel a sign-in while Firebase is still checking credentials. Handle the rejection before redirecting.
+
 By default the cookie uses `secure: true`, `httpOnly: true`, `sameSite: 'lax'` and `path: '/'`. The Firebase session lasts five days. Passing an options object with `maxAge` in seconds changes the browser cookie's lifetime only. A longer cookie cannot extend the Firebase session.
 
 **Revocation checks are on by default.** Verification adds a user lookup for valid cookies. A revoked session, a disabled or deleted user, or failed verification results in a signed-out render. Setting `sessionCookie: { checkRevoked: false }` skips that lookup and may leave revoked sessions usable until expiry. New sessions always check revocation. `decodeSessionCookie()` from `vuefire/server` uses the same default. See [Firebase session management](https://firebase.google.com/docs/auth/admin/manage-cookies).
