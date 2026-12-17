@@ -123,19 +123,33 @@ describe('module setup', () => {
     }
   )
 
-  it('deduplicates VueFire across layers without excluding it from optimization', async () => {
+  it('keeps the auth plugin and middleware on one VueFire instance with a cold Vite cache', async () => {
+    await run({ auth: true })
+    const config: UserConfig = {}
+    const [[extend]] = vi.mocked(extendViteConfig).mock.calls
+    await extend(config)
+    expect(config.resolve?.dedupe).toContain('vuefire')
+    expect(config.optimizeDeps?.exclude).toContain('vuefire')
+  })
+
+  it('preserves existing Vite settings and layer deduplication', async () => {
     await run({ auth: true })
     const config = {
       resolve: { dedupe: ['custom'] },
-      optimizeDeps: { exclude: ['other'] },
+      optimizeDeps: { exclude: ['other', 'vuefire'], include: ['custom'] },
     }
     const [[extend]] = vi.mocked(extendViteConfig).mock.calls
     await extend(config)
     expect(config.resolve.dedupe).toEqual(
       expect.arrayContaining(['custom', 'vuefire', 'firebase/auth'])
     )
-    expect(config.optimizeDeps.exclude).toContain('other')
-    expect(config.optimizeDeps.exclude).not.toContain('vuefire')
+    expect(config.optimizeDeps.include).toEqual(['custom'])
+    expect(config.optimizeDeps.exclude).toEqual(
+      expect.arrayContaining(['other', 'firebase/auth', 'firebase-admin/app'])
+    )
+    expect(
+      config.optimizeDeps.exclude.filter((id) => id === 'vuefire')
+    ).toHaveLength(1)
   })
 
   it('requires the Firebase config', async () => {
