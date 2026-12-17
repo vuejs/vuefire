@@ -26,6 +26,7 @@ const auth = { currentUser: null as User | null }
 beforeEach(async () => {
   vi.resetModules()
   auth.currentUser = null
+  vi.mocked(logger.warn).mockClear()
   post.mockReset().mockResolvedValue('')
   vi.stubGlobal('$fetch', post)
   const { default: plugin } = await import(
@@ -140,6 +141,19 @@ it('ignores an old user refresh until Firebase installs the new user', async () 
   auth.currentUser = next
   await refresh(next)
   expect(tokens()).toEqual(['b-token', 'b-token'])
+})
+
+it('replays a deferred refresh if the new sign-in cannot get its token', async () => {
+  const current = user('a')
+  auth.currentUser = current
+  const token = Promise.withResolvers<string>()
+  const attempt = mintCookie(user('b', () => token.promise))
+  await refresh(current)
+  expect(tokens()).toEqual([])
+  token.reject(new Error('No token'))
+  await expect(attempt).rejects.toThrow('No token')
+  await flush()
+  expect(tokens()).toEqual(['a-token'])
 })
 
 it.each([
@@ -261,16 +275,69 @@ it.each(['timeout', 'another tab'])(
       auth.currentUser = next
       await refresh(next)
       expect(tokens().at(-1)).toBe('b-token')
+      await mintCookie(user('c'))
+      vi.mocked(beforeAuthStateChanged).mock.lastCall![2]!()
+      await vi.advanceTimersByTimeAsync(0)
+      expect(tokens().slice(-2)).toEqual(['c-token', 'b-token'])
     } finally {
       vi.useRealTimers()
     }
   }
 )
 
+it('resumes immediate rollback when an interrupted user is installed late', async () => {
+  const first = user('a')
+  await refresh(null)
+  await mintCookie(first)
+  auth.currentUser = user('b')
+  await refresh(auth.currentUser)
+  auth.currentUser = first
+  await refresh(first)
+  await mintCookie(user('c'))
+  vi.mocked(beforeAuthStateChanged).mock.lastCall![2]!()
+  await flush()
+  expect(tokens().slice(-2)).toEqual(['c-token', 'a-token'])
+})
+
+it('keeps immediate rollback after a remote logout and a local logout abort', async () => {
+  auth.currentUser = user('a')
+  await refresh(auth.currentUser)
+  await mintCookie(null)
+  auth.currentUser = null
+  await refresh(null)
+  vi.mocked(beforeAuthStateChanged).mock.lastCall![2]!()
+  await mintCookie(user('b'))
+  vi.mocked(beforeAuthStateChanged).mock.lastCall![2]!()
+  await flush()
+  expect(tokens().slice(-2)).toEqual(['b-token', undefined])
+})
+
+it('does not mistake a remote logout for completion of a timed-out logout', async () => {
+  vi.useFakeTimers()
+  try {
+    auth.currentUser = user('a')
+    await refresh(auth.currentUser)
+    await mintCookie(null)
+    await vi.advanceTimersByTimeAsync(30_000)
+    auth.currentUser = null
+    await refresh(null)
+    await mintCookie(user('b'))
+    vi.mocked(beforeAuthStateChanged).mock.lastCall![2]!()
+    await vi.advanceTimersByTimeAsync(0)
+    expect(tokens().at(-1)).toBe('b-token')
+    vi.mocked(beforeAuthStateChanged).mock.lastCall![2]!()
+    await vi.advanceTimersByTimeAsync(0)
+    expect(tokens().slice(-2)).toEqual(['b-token', undefined])
+  } finally {
+    vi.useRealTimers()
+  }
+})
+
 it('handles a failed background POST without rejecting the listener', async () => {
   auth.currentUser = user('a')
   post.mockRejectedValueOnce(new Error('failed'))
   await refresh(auth.currentUser)
+  expect(logger.warn).toHaveBeenCalledTimes(1)
   expect(logger.warn).toHaveBeenCalledWith(
     'Failed to refresh the session cookie'
   )

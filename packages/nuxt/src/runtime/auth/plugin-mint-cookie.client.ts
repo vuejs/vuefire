@@ -16,7 +16,9 @@ export default defineNuxtPlugin((nuxtApp) => {
   let previousUser: User | null | undefined
   let externalChange = 0
   let preparing = false
-  let ambiguousAbort = false
+  let deferred: User | null | undefined
+  let unconfirmed = 0
+  const interrupted = new WeakSet<User>()
   let installing: { user: User | null; finish: () => void } | undefined
   let lastRequest: Promise<unknown> = Promise.resolve()
 
@@ -27,14 +29,25 @@ export default defineNuxtPlugin((nuxtApp) => {
       preparing = true
       try {
         await mintCookie(user, true)
+      } catch (error) {
+        if (id === change && deferred === auth.currentUser) {
+          void refresh(deferred)
+        }
+        throw error
       } finally {
-        if (id === change) preparing = false
+        if (id === change) {
+          deferred = undefined
+          preparing = false
+        }
       }
     },
     () => {
-      // After a timeout or an interruption, an abort may belong to an older
-      // attempt. Leave reconciliation to the listener or the bounded wait.
-      if (!ambiguousAbort) rollback()
+      // An abort can belong to an interrupted attempt. Once all outstanding
+      // callbacks have settled, there is no newer installation to protect.
+      if (settle() && installing) {
+        installing.finish()
+        void refresh(auth.currentUser)
+      }
     }
   )
 
@@ -43,28 +56,35 @@ export default defineNuxtPlugin((nuxtApp) => {
     // Storage events from another tab and signOut() as a guest bypass
     // beforeAuthStateChanged. Ignore the initial notification and token renewals.
     if (installing?.user === user) {
+      settle()
       installing.finish()
     } else if (previousUser !== undefined && (!user || user !== previousUser)) {
+      // Only a User object can identify a late installation. A null event
+      // may equally be a sign-out from another tab.
+      if (user && interrupted.delete(user)) settle()
       externalChange = ++change
       preparing = false
-      if (installing) {
-        ambiguousAbort = true
-        installing.finish()
-      }
+      deferred = undefined
+      interruptInstallation()
     }
     previousUser = user
-    if (preparing || installing) return
+    if (preparing) {
+      deferred = user
+      return
+    }
+    if (installing) return
     return refresh(user)
   })
 
   // Firebase identifies neither the user nor the attempt in onAbort. Let
   // only one successful POST at a time await installation or rollback.
   function waitForInstallation(user: User | null) {
+    unconfirmed++
     return new Promise<void>((resolve) => {
       // A persistence failure after middleware can leave both callbacks silent.
       const timer = setTimeout(() => {
-        ambiguousAbort = true
-        rollback()
+        interruptInstallation()
+        void refresh(auth.currentUser)
       }, REQUEST_TIMEOUT)
       installing = {
         user,
@@ -77,10 +97,15 @@ export default defineNuxtPlugin((nuxtApp) => {
     })
   }
 
-  function rollback() {
-    if (!installing) return
-    installing.finish()
-    void refresh(auth.currentUser)
+  function interruptInstallation() {
+    if (installing?.user) interrupted.add(installing.user)
+    installing?.finish()
+  }
+
+  function settle() {
+    // A logout in another tab can report null before a local logout aborts.
+    if (unconfirmed > 0) unconfirmed--
+    return unconfirmed === 0
   }
 
   function refresh(user: User | null) {
