@@ -54,6 +54,20 @@ export function clearPendingPromises(app: App | FirebaseApp) {
   appPendingPromises.delete(app)
 }
 
+// Live bindings register only their initial read. After a source switch,
+// invalidate the denied key without touching the original registration.
+export function denyLiveRead(id: string, app: FirebaseApp, vueApp?: App) {
+  const scope = getSSRScope(app, vueApp)
+  const state = appKeyStates.get(scope)?.get(id)
+  if (state) {
+    state.denials++
+    state.deniedThrough = state.seq
+    const pending = appPendingPromises.get(scope)
+    pending?.get(id)?.splice(0)
+    pending?.delete(id)
+  }
+}
+
 export function addPendingPromise(
   promise: Promise<unknown>,
   dataSource:

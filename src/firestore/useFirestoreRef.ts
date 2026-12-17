@@ -35,7 +35,7 @@ import {
   _Simplify,
 } from '../shared'
 import { getInitialValue, getInitialValueTarget } from '../ssr/initialState'
-import { addPendingPromise } from '../ssr/plugin'
+import { addPendingPromise, denyLiveRead } from '../ssr/plugin'
 import {
   bindCollection,
   bindDocument,
@@ -150,14 +150,17 @@ export function _useFirestoreRef(
         if (isAccessDenied(reason)) {
           // Clearing reactive state can synchronously stop this binding, which
           // would restore an earlier read. Discard those first.
-          removePendingPromise('denied')
           const target = getInitialValueTarget(
             source,
             options.ssrKey,
             firebaseApp,
             vueApp
           )
-          if (target) delete target.initialState[target.key]
+          if (target) {
+            if (register) removePendingPromise('denied')
+            else denyLiveRead(target.id, firebaseApp, vueApp)
+            delete target.initialState[target.key]
+          }
         }
         error.value = reason
       }
