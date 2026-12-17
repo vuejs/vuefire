@@ -39,6 +39,14 @@ Copy the values from your Firebase web app. Omit `databaseURL` and `storageBucke
 
 See the [module option types](/api/nuxt-vuefire/interfaces/VueFireNuxtModuleOptions.md) for the complete signatures. Restart Nuxt after changing module options.
 
+### Firestore payloads
+
+With `nuxt-vuefire` 1.2, keep the configuration above. The module always includes Firestore payload handlers.
+
+**From `nuxt-vuefire` 1.3 (unreleased)**, an app that only uses Auth can set `firestorePayload: false` under `vuefire` to keep these handlers from pulling Firestore into the client bundle.
+
+Leave the default (`true`) if your Nuxt payload can contain Firestore values such as `Timestamp`, `GeoPoint` or `Bytes`, even when only server code creates them. The option preserves non-enumerable document IDs in both modes. Other imports can still bring Firestore into your bundle.
+
 ## Auto-imports
 
 In a Nuxt app with auto-imports enabled, use these functions directly inside component setup. Import Firebase SDK functions such as `collection`, `doc` and `signOut` from their Firebase packages.
