@@ -5,21 +5,23 @@ import {
   DocumentReference,
   Query as FirestoreQuery,
 } from 'firebase/firestore'
-import { StorageReference } from 'firebase/storage'
+import type { FullMetadata, StorageReference } from 'firebase/storage'
 import type { App } from 'vue-demi'
 import { useFirebaseApp } from '../app'
 import { getSSRScope } from './scope'
-import { noop } from '../shared'
+import { isStorageReference, noop } from '../shared'
 import { getInitialValueTarget } from './initialState'
 
 interface KeyReadState {
   seq: number
+  published: number
   deniedThrough: number
   denials: number
 }
 
 interface PendingRead {
   key: string
+  storage?: Record<string, unknown>
   promise: Promise<unknown>
   order: number
   state: KeyReadState
@@ -33,6 +35,9 @@ export const appPendingPromises = new WeakMap<
 >()
 
 const appKeyStates = new WeakMap<App | FirebaseApp, Map<string, KeyReadState>>()
+// A failed Storage request may reuse the current cache, but cannot publish
+// the binding's local value as a successful read.
+const STORAGE_FALLBACK = Symbol()
 const TAIL_MOVED = Symbol()
 const listWaiters = new WeakMap<PendingRead[], Set<() => void>>()
 
@@ -54,19 +59,88 @@ export function clearPendingPromises(app: App | FirebaseApp) {
   appPendingPromises.delete(app)
 }
 
+// Live bindings register only their initial read. After a source switch,
+// invalidate the denied key without touching the original registration.
+export function denyLiveRead(id: string, app: FirebaseApp, vueApp?: App) {
+  const scope = getSSRScope(app, vueApp)
+  const state = appKeyStates.get(scope)?.get(id)
+  if (state) {
+    state.denials++
+    state.deniedThrough = state.seq
+    const pending = appPendingPromises.get(scope)
+    pending?.get(id)?.splice(0)
+    pending?.delete(id)
+  }
+}
+
+type DataSource =
+  | DocumentReference<unknown>
+  | FirestoreQuery<unknown>
+  | CollectionReference<unknown>
+  | DatabaseQuery
+  | StorageReference
+type RemovePendingRead = (reason?: 'denied' | 'latest') => boolean | void
+
 export function addPendingPromise(
   promise: Promise<unknown>,
-  dataSource:
-    | DocumentReference<unknown>
-    | FirestoreQuery<unknown>
-    | CollectionReference<unknown>
-    | DatabaseQuery
-    | StorageReference,
-  ssrKey?: string | null | undefined,
+  dataSource: DataSource,
+  ssrKey?: string | null,
   app = useFirebaseApp(),
   vueApp?: App,
   isSSR = false
-): (reason?: 'denied' | 'latest') => boolean | void {
+): RemovePendingRead {
+  const { remove, record } = registerPendingRead(
+    promise,
+    dataSource,
+    ssrKey,
+    app,
+    vueApp,
+    isSSR
+  )
+  promise.then(record).catch(noop)
+  return remove
+}
+
+// Storage controls settlement because a refresh can replace a running request.
+// Publish synchronously before a caller awaiting the SDK result can refresh again.
+export function createStorageRead(
+  source: StorageReference,
+  ssrKey: string | undefined,
+  app: FirebaseApp,
+  vueApp?: App
+) {
+  let resolve!: (value: unknown) => void
+  const promise = new Promise<unknown>((r) => {
+    resolve = r
+  })
+  const { remove, record } = registerPendingRead(
+    promise,
+    source,
+    ssrKey,
+    app,
+    vueApp
+  )
+  return {
+    remove,
+    cancel() {
+      resolve(null)
+    },
+    finish(value: string | FullMetadata | null) {
+      const result = value ?? STORAGE_FALLBACK
+      record(result)
+      resolve(result)
+    },
+  }
+}
+
+function registerPendingRead(
+  promise: Promise<unknown>,
+  dataSource: DataSource,
+  ssrKey: string | null | undefined,
+  app: FirebaseApp,
+  vueApp?: App,
+  isSSR = false
+) {
   // Client callers can also consume registered reads with usePendingPromises().
   const registration = getInitialValueTarget(dataSource, ssrKey, app, vueApp)
   if (!registration) {
@@ -75,7 +149,7 @@ export function addPendingPromise(
         '[VueFire SSR]: Could not get the path of the data source. Pass a unique ssrKey for queries.'
       )
     }
-    return noop
+    return { remove: noop, record: noop }
   }
 
   const scopeKey = getSSRScope(app, vueApp)
@@ -92,20 +166,29 @@ export function addPendingPromise(
   const { id, key, initialState } = registration
   let state = keyStates.get(id)
   if (!state) {
-    state = { seq: 0, deniedThrough: 0, denials: 0 }
+    state = { seq: 0, published: 0, deniedThrough: 0, denials: 0 }
     keyStates.set(id, state)
   }
   const reads = pendingPromises.get(id) || []
   const read: PendingRead = { key, promise, order: ++state.seq, state }
+  if (isStorageReference(dataSource)) read.storage = initialState
   reads.push(read)
   pendingPromises.set(id, reads)
 
   // Keep earlier reads as fallbacks until the newest active read succeeds.
   function publishLatest() {
-    const latest = reads[reads.length - 1]
+    let index = reads.length - 1
+    while (index >= 0 && reads[index]!.value === STORAGE_FALLBACK) index--
+    const latest = reads[index]
     if (latest && 'value' in latest && !isInvalidated(latest)) {
+      // A replacement in a consumed list can finish before a slower sibling
+      // in another list. Both collectors share the same hydration entry.
+      if (latest.storage) {
+        if (latest.order < latest.state.published) return
+        latest.state.published = latest.order
+      }
       initialState[key] = latest.value
-      reads.splice(0, reads.length - 1)
+      reads.splice(0, index)
     }
   }
 
@@ -117,62 +200,70 @@ export function addPendingPromise(
     }
   }
 
-  promise
-    .then((value) => {
-      read.value = value
-      read.version = state.denials
-      if (reads[reads.length - 1] === read) publishLatest()
-    })
-    .catch(noop)
+  const record = (value: unknown) => {
+    read.value = value
+    read.version = state.denials
+    const last = reads[reads.length - 1]
+    if (last !== read && last?.value !== STORAGE_FALLBACK) return
+    if (
+      value === STORAGE_FALLBACK &&
+      !state.denials &&
+      !(key in initialState)
+    ) {
+      // A missing file hydrates as null. Never recreate an evicted entry.
+      initialState[key] = null
+    }
+    publishLatest()
+  }
 
-  return (reason) => {
+  const remove: RemovePendingRead = (reason) => {
     const index = reads.indexOf(read)
     if (reason === 'latest') {
-      if (index >= 0) {
-        const moved = index < reads.length - 1
-        if (moved) {
-          reads.splice(index, 1)
-          reads.push(read)
-        }
-        read.order = ++state.seq
-        if (moved) notifyTailMoved(reads)
-        return true
-      }
-      // Re-attach if an earlier publish trimmed this read from the still-active list.
-      const stillCurrent =
-        pendingPromises.get(id) === reads &&
-        (appPendingPromises.get(scopeKey) === pendingPromises ||
-          (reads.length > 0 && !('value' in reads[reads.length - 1]!)))
-      if (stillCurrent) {
+      // A resolved sibling may have trimmed this read while the collector
+      // still waits. Conversely a fallback can leave a finished list intact.
+      if (
+        pendingPromises.get(id) !== reads ||
+        (appPendingPromises.get(scopeKey) !== pendingPromises &&
+          !listWaiters.get(reads)?.size)
+      )
+        return false
+
+      read.order = ++state.seq
+      if (index !== reads.length - 1) {
+        if (index >= 0) reads.splice(index, 1)
         reads.push(read)
-        read.order = ++state.seq
         notifyTailMoved(reads)
-        return true
       }
-      return false
+      return true
     }
-    // A newer read may have replaced this one, and a list emptied earlier may
-    // since have been replaced for the same id.
-    if (index < 0 && (reason !== 'denied' || pendingPromises.get(id) !== reads))
-      return false
     // Stopping a binding may restore the previous result. An access denial
     // invalidates that fallback: older reads still in flight and every result
     // read before the denial, including in already-consumed collectors.
     if (reason === 'denied') {
+      // A Storage refresh can replace the entire list. Only a previous
+      // denial for this key can discard a still-running Storage request.
+      if (read.storage) {
+        if (read.order <= state.deniedThrough) return false
+      } else if (index < 0 && pendingPromises.get(id) !== reads) {
+        return false
+      }
       state.denials++
       state.deniedThrough = Math.max(state.deniedThrough, read.order)
       reads.splice(0, index + 1)
       dropStaleResults()
     } else {
+      if (index < 0) return false
       reads.splice(index, 1)
       if (index === reads.length) {
         dropStaleResults()
         publishLatest()
       }
     }
-    if (!reads.length) pendingPromises.delete(id)
+    if (!reads.length && pendingPromises.get(id) === reads)
+      pendingPromises.delete(id)
     return true
   }
+  return { remove, record }
 }
 
 async function resolvePendingRead(reads: PendingRead[]) {
@@ -201,11 +292,12 @@ async function resolvePendingRead(reads: PendingRead[]) {
     value = result === TAIL_MOVED ? null : result
     if (!reads.length || reads[reads.length - 1] === read) break
   }
-  return [read.key, isInvalidated(read) ? null : value] as const
+  return { read, value }
 }
 
 /**
- * Allows awaiting for all pending data sources. Useful to wait for SSR
+ * Consumes the current list of pending reads. A replacement Storage request
+ * for the same binding and file stays with the call already waiting for it.
  *
  * @param app - the firebase app
  * @param vueApp - optional Vue app instance to isolate pending reads per request
@@ -215,7 +307,23 @@ export function usePendingPromises(app?: FirebaseApp, vueApp?: App) {
   const scopeKey = getSSRScope(app, vueApp)
   const pendingPromises = appPendingPromises.get(scopeKey)
   const p = pendingPromises
-    ? Promise.all(Array.from(pendingPromises.values(), resolvePendingRead))
+    ? Promise.all(
+        Array.from(pendingPromises.values(), resolvePendingRead)
+      ).then((results) =>
+        results.map(({ read, value }) => {
+          // A sibling denial can arrive while another key is still pending.
+          // Resolve fallbacks only when the whole collection is ready.
+          if (isInvalidated(read)) value = null
+          else if (
+            read.storage &&
+            (value === STORAGE_FALLBACK ||
+              (value !== null && read.order < read.state.published))
+          ) {
+            value = read.storage[read.key] ?? null
+          }
+          return [read.key, value] as const
+        })
+      )
     : Promise.resolve([])
 
   // consume the promises

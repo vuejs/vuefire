@@ -160,6 +160,8 @@ it('waits for a replacement URL refresh started during usePendingPromises', asyn
   try {
     const waiting = pending()
     binding.refresh()
+    // The first collector owns this replacement until it settles.
+    await expect(pending()).resolves.toEqual([])
     first.resolve('first')
     await Promise.resolve()
     let settled = false
@@ -676,6 +678,286 @@ it.each(['failed update()', 'dispose'])(
   }
 )
 
+it('follows a refresh started by a sibling response while the first collector still waits', async () => {
+  const sibling = Promise.withResolvers<string>()
+  const replacement = Promise.withResolvers<string>()
+  url
+    .mockReset()
+    .mockReturnValueOnce(new Promise(() => {}))
+    .mockReturnValueOnce(sibling.promise)
+    .mockReturnValueOnce(replacement.promise)
+  const { binding, pending, scope } = setup(() => ({
+    first: useStorageFileUrl(source),
+    second: useStorageFileUrl(source),
+  }))
+  try {
+    const waiting = pending()
+    sibling.resolve('sibling')
+    await binding.second.promise.value
+    void binding.first.refresh()
+    const next = pending()
+    await nextTick()
+    replacement.resolve('replacement')
+    await expect(waiting).resolves.toEqual([[source.toString(), 'replacement']])
+    await expect(next).resolves.toEqual([])
+  } finally {
+    scope.stop()
+  }
+})
+
+it('registers a refresh in a new collector after a sibling fallback finished the first', async () => {
+  url
+    .mockReset()
+    .mockReturnValueOnce(new Promise(() => {}))
+    .mockRejectedValueOnce(new Error('offline'))
+    .mockResolvedValueOnce('fresh')
+  const { binding, pending, scope } = setup(() => {
+    const first = useStorageFileUrl(source)
+    useStorageFileUrl(source)
+    return first
+  })
+  try {
+    await expect(pending()).resolves.toEqual([[source.toString(), null]])
+    void binding.refresh()
+    await expect(pending()).resolves.toEqual([[source.toString(), 'fresh']])
+  } finally {
+    scope.stop()
+  }
+})
+
+it('keeps the latest refresh when a slower sibling belongs to a second collector', async () => {
+  const sibling = Promise.withResolvers<string>()
+  url
+    .mockReset()
+    .mockReturnValueOnce(new Promise(() => {}))
+    .mockReturnValueOnce(sibling.promise)
+    .mockResolvedValueOnce('latest')
+  const app = createApp({}).use(VueFire, { firebaseApp })
+  const scope = effectScope()
+  const bind = () =>
+    app.runWithContext(() => scope.run(() => useStorageFileUrl(source))!)
+  const key = source.toString()
+  try {
+    const first = bind()
+    const waiting = usePendingPromises(firebaseApp, app)
+    bind()
+    void first.refresh()
+    const second = usePendingPromises(firebaseApp, app)
+    await expect(waiting).resolves.toEqual([[key, 'latest']])
+    sibling.resolve('older')
+    await expect(second).resolves.toEqual([[key, 'latest']])
+    expect(useSSRInitialState(undefined, firebaseApp, app).s[key]).toBe(
+      'latest'
+    )
+  } finally {
+    scope.stop()
+  }
+})
+
+function setupFileReads() {
+  const app = createApp({}).use(VueFire, { firebaseApp })
+  const scope = effectScope()
+  const bind = () =>
+    app.runWithContext(
+      () =>
+        scope.run(() => ({
+          fileUrl: useStorageFileUrl(source),
+          fileMeta: useStorageFileMetadata(source),
+        }))!
+    )
+  return { app, scope, bind }
+}
+
+it.each([false, true])(
+  'evicts published Storage data on the first late denial (separate collector: %s)',
+  async (separate) => {
+    const late = Promise.withResolvers<never>()
+    const slow = Promise.withResolvers<string>()
+    const other = storageRef(storage, 'ssr/other.png')
+    const key = source.toString()
+    const fresh = { name: 'fresh' }
+    url
+      .mockReset()
+      .mockReturnValueOnce(late.promise)
+      .mockResolvedValueOnce('fresh')
+      .mockReturnValueOnce(slow.promise)
+    metadata
+      .mockReset()
+      .mockReturnValueOnce(late.promise)
+      .mockResolvedValueOnce(fresh)
+    const { app, scope, bind } = setupFileReads()
+    const state = useSSRInitialState(undefined, firebaseApp, app).s
+    try {
+      const first = bind()
+      const earlier = separate
+        ? usePendingPromises(firebaseApp, app)
+        : undefined
+      const second = bind()
+      // Keep the collection open after both results for the shared file arrive.
+      app.runWithContext(() => scope.run(() => useStorageFileUrl(other)))
+      const waiting = usePendingPromises(firebaseApp, app)
+      await Promise.all([
+        second.fileUrl.promise.value,
+        second.fileMeta.promise.value,
+      ])
+      expect(state).toEqual({ [key]: 'fresh', ['m ' + key]: fresh })
+
+      // Starting the successful request later does not establish that access
+      // is still allowed when the first denial arrives.
+      late.reject(
+        Object.assign(new Error('Denied'), { code: 'storage/unauthorized' })
+      )
+      await Promise.all([
+        first.fileUrl.promise.value,
+        first.fileMeta.promise.value,
+      ])
+      expect(state).toEqual({})
+      expect(first.fileUrl.url.value).toBeNull()
+      expect(first.fileMeta.metadata.value).toBeNull()
+      expect(second.fileUrl.url.value).toBe('fresh')
+      expect(second.fileMeta.metadata.value).toEqual(fresh)
+
+      const cleared = [
+        [key, null],
+        ['m ' + key, null],
+      ]
+      if (earlier) await expect(earlier).resolves.toEqual(cleared)
+      slow.resolve('other')
+      await expect(waiting).resolves.toEqual([
+        ...cleared,
+        [other.toString(), 'other'],
+      ])
+      expect(state).toEqual({ [other.toString()]: 'other' })
+    } finally {
+      scope.stop()
+    }
+  }
+)
+
+it.each([false, true])(
+  'honors a first denial after a sibling replaces the pending list (refresh settled: %s)',
+  async (settled) => {
+    const late = Promise.withResolvers<never>()
+    const refresh = Promise.withResolvers<string>()
+    url
+      .mockReset()
+      .mockReturnValueOnce(late.promise)
+      .mockResolvedValueOnce('first')
+      .mockReturnValueOnce(refresh.promise)
+    metadata
+      .mockReset()
+      .mockReturnValueOnce(late.promise)
+      .mockResolvedValueOnce({ name: 'first' })
+      .mockReturnValueOnce(refresh.promise.then((name) => ({ name })))
+    const { app, scope, bind } = setupFileReads()
+    const key = source.toString()
+    const state = useSSRInitialState(undefined, firebaseApp, app).s
+    try {
+      const first = bind()
+      const sibling = bind()
+      await Promise.all([
+        sibling.fileUrl.promise.value,
+        sibling.fileMeta.promise.value,
+      ])
+      expect(state).toEqual({ [key]: 'first', ['m ' + key]: { name: 'first' } })
+
+      // The sibling trimmed the first read. Refreshing now replaces the list.
+      const refreshed = Promise.all([
+        sibling.fileUrl.refresh(),
+        sibling.fileMeta.refresh(),
+      ])
+      if (settled) {
+        refresh.resolve('fresh')
+        await refreshed
+        expect(state).toEqual({
+          [key]: 'fresh',
+          ['m ' + key]: { name: 'fresh' },
+        })
+      }
+      late.reject(
+        Object.assign(new Error('Denied'), { code: 'storage/unauthorized' })
+      )
+      await Promise.all([
+        first.fileUrl.promise.value,
+        first.fileMeta.promise.value,
+      ])
+      expect(state).toEqual({})
+
+      if (settled) {
+        await expect(usePendingPromises(firebaseApp, app)).resolves.toEqual([
+          [key, null],
+          ['m ' + key, null],
+        ])
+      } else {
+        // The old list must not unregister the still-running refresh.
+        refresh.resolve('fresh')
+        await refreshed
+        await expect(usePendingPromises(firebaseApp, app)).resolves.toEqual([
+          [key, 'fresh'],
+          ['m ' + key, { name: 'fresh' }],
+        ])
+      }
+    } finally {
+      scope.stop()
+    }
+  }
+)
+
+it.each([false, true])(
+  'ignores a late denial from an already discarded Storage read (separate collector: %s)',
+  async (separate) => {
+    const late = Promise.withResolvers<never>()
+    const denied = Object.assign(new Error('Denied'), {
+      code: 'storage/unauthorized',
+    })
+    const fresh = { name: 'fresh' }
+    url
+      .mockReset()
+      .mockReturnValueOnce(late.promise)
+      .mockRejectedValueOnce(denied)
+      .mockResolvedValueOnce('fresh')
+    metadata
+      .mockReset()
+      .mockReturnValueOnce(late.promise)
+      .mockRejectedValueOnce(denied)
+      .mockResolvedValueOnce(fresh)
+    const { app, scope, bind } = setupFileReads()
+    const key = source.toString()
+    try {
+      const first = bind()
+      const waiting = separate
+        ? usePendingPromises(firebaseApp, app)
+        : undefined
+      const second = bind()
+      await Promise.all([
+        second.fileUrl.promise.value,
+        second.fileMeta.promise.value,
+      ])
+      const third = bind()
+      await Promise.all([
+        third.fileUrl.promise.value,
+        third.fileMeta.promise.value,
+      ])
+      await nextTick()
+      const state = useSSRInitialState(undefined, firebaseApp, app).s
+      expect(state).toEqual({ [key]: 'fresh', ['m ' + key]: fresh })
+      late.reject(denied)
+      await Promise.all([
+        first.fileUrl.promise.value,
+        first.fileMeta.promise.value,
+        waiting,
+      ])
+      await expect(usePendingPromises(firebaseApp, app)).resolves.toEqual([
+        [key, 'fresh'],
+        ['m ' + key, fresh],
+      ])
+      expect(state).toEqual({ [key]: 'fresh', ['m ' + key]: fresh })
+    } finally {
+      scope.stop()
+    }
+  }
+)
+
 it('waits for a replacement URL refresh after another binding already published', async () => {
   const first = Promise.withResolvers<string>()
   const replacement = Promise.withResolvers<string>()
@@ -901,47 +1183,106 @@ it('keeps newer cached metadata from another binding when a failed update() repl
   }
 })
 
-it('returns null to SSR waiters when a sibling refresh is denied in the same turn as a failed update()', async () => {
+it.each(['immediate', 'on rejection', 'after rejection'])(
+  'does not restore metadata when a sibling read is denied %s during a failed update',
+  async (timing) => {
+    const denied = Object.assign(new Error('Denied'), {
+      code: 'storage/unauthorized',
+    })
+    const deniedRefreshB = Promise.withResolvers<never>()
+    const pendingRefreshA = Promise.withResolvers<{ name: string }>()
+    const deferredUpdate = Promise.withResolvers<never>()
+    metadata
+      .mockReset()
+      .mockResolvedValueOnce({ name: 'secret' })
+      .mockReturnValueOnce(deniedRefreshB.promise)
+      .mockReturnValueOnce(pendingRefreshA.promise)
+    updated.mockReset().mockReturnValueOnce(deferredUpdate.promise)
+
+    const app = createApp({}).use(VueFire, { firebaseApp })
+    const state = useSSRInitialState(undefined, firebaseApp, app).s
+    const key = 'm ' + source.toString()
+    const scopeA = effectScope()
+    const scopeB = effectScope()
+    try {
+      const bindingA = app.runWithContext(
+        () => scopeA.run(() => useStorageFileMetadata(source))!
+      )
+      await expect(usePendingPromises(firebaseApp, app)).resolves.toEqual([
+        [key, { name: 'secret' }],
+      ])
+
+      app.runWithContext(
+        () => scopeB.run(() => useStorageFileMetadata(source))!
+      )
+      void bindingA.refresh()
+      const updatePromise = bindingA.update({})
+      const waiting = usePendingPromises(firebaseApp, app)
+
+      if (timing === 'on rejection') {
+        void updatePromise.catch(() => deniedRefreshB.reject(denied))
+      } else if (timing === 'after rejection') {
+        void updatePromise.catch(() =>
+          queueMicrotask(() => deniedRefreshB.reject(denied))
+        )
+      }
+      deferredUpdate.reject(denied)
+      if (timing === 'immediate') deniedRefreshB.reject(denied)
+      await expect(updatePromise).rejects.toBe(denied)
+      await expect(waiting).resolves.toEqual([[key, null]])
+      expect(state).not.toHaveProperty([key])
+      expect(bindingA.metadata.value).toEqual({ name: 'secret' })
+    } finally {
+      scopeA.stop()
+      scopeB.stop()
+    }
+  }
+)
+
+it('does not republish local URL or metadata on an offline refresh after a sibling denial', async () => {
   const denied = Object.assign(new Error('Denied'), {
     code: 'storage/unauthorized',
   })
-  const deniedRefreshB = Promise.withResolvers<never>()
-  const pendingRefreshA = Promise.withResolvers<{ name: string }>()
-  const deferredUpdate = Promise.withResolvers<never>()
+  const offline = new Error('offline')
+  url
+    .mockReset()
+    .mockResolvedValueOnce('previous')
+    .mockRejectedValueOnce(denied)
+    .mockRejectedValueOnce(offline)
+    .mockResolvedValueOnce('new')
   metadata
     .mockReset()
-    .mockResolvedValueOnce({ name: 'secret' })
-    .mockReturnValueOnce(deniedRefreshB.promise)
-    .mockReturnValueOnce(pendingRefreshA.promise)
-  updated.mockReset().mockReturnValueOnce(deferredUpdate.promise)
-
+    .mockResolvedValueOnce({ name: 'previous' })
+    .mockRejectedValueOnce(denied)
+    .mockRejectedValueOnce(offline)
+    .mockResolvedValueOnce({ name: 'new' })
   const app = createApp({}).use(VueFire, { firebaseApp })
+  const scope = effectScope()
+  const bind = () =>
+    app.runWithContext(() => scope.run(() => useStorageFile(source))!)
   const state = useSSRInitialState(undefined, firebaseApp, app).s
-  const key = 'm ' + source.toString()
-  const scopeA = effectScope()
-  const scopeB = effectScope()
+  const key = source.toString()
   try {
-    const bindingA = app.runWithContext(
-      () => scopeA.run(() => useStorageFileMetadata(source))!
-    )
+    const first = bind()
+    await usePendingPromises(firebaseApp, app)
+    bind()
+    await usePendingPromises(firebaseApp, app)
+    expect(state).toEqual({})
+
+    await first.refresh()
     await expect(usePendingPromises(firebaseApp, app)).resolves.toEqual([
-      [key, { name: 'secret' }],
+      [key, null],
+      ['m ' + key, null],
     ])
+    expect(state).toEqual({})
+    expect(first.url.value).toBe('previous')
+    expect(first.metadata.value).toEqual({ name: 'previous' })
 
-    app.runWithContext(() => scopeB.run(() => useStorageFileMetadata(source))!)
-    void bindingA.refresh()
-    const updatePromise = bindingA.update({})
-    const waiting = usePendingPromises(firebaseApp, app)
-
-    deferredUpdate.reject(denied)
-    deniedRefreshB.reject(denied)
-    await expect(updatePromise).rejects.toBe(denied)
-    await expect(waiting).resolves.toEqual([[key, null]])
-    expect(state).not.toHaveProperty([key])
-    expect(bindingA.metadata.value).toEqual({ name: 'secret' })
+    await first.refresh()
+    await usePendingPromises(firebaseApp, app)
+    expect(state).toEqual({ [key]: 'new', ['m ' + key]: { name: 'new' } })
   } finally {
-    scopeA.stop()
-    scopeB.stop()
+    scope.stop()
   }
 })
 
@@ -976,6 +1317,111 @@ it('registers a replacement refresh in a fresh collector after the earlier one w
   } finally {
     scope1.stop()
     scope2.stop()
+  }
+})
+
+const missingObject = Object.assign(new Error('File not found'), {
+  code: 'storage/object-not-found',
+})
+
+it.each(['missing', 'offline'])(
+  'checks the cached file after switching sources when the read fails (%s)',
+  async (failure) => {
+    const next = storageRef(storage, 'ssr/next.png')
+    const selected = shallowRef(source)
+    const missing = failure === 'missing'
+    const error = missing
+      ? missingObject
+      : Object.assign(new Error('offline'), {
+          code: 'storage/retry-limit-exceeded',
+        })
+    const key = next.toString()
+    const cached = { name: 'cached' }
+    url
+      .mockReset()
+      .mockResolvedValueOnce('cached')
+      .mockResolvedValueOnce('first')
+      .mockRejectedValueOnce(error)
+    metadata
+      .mockReset()
+      .mockResolvedValueOnce(cached)
+      .mockResolvedValueOnce({ name: 'first' })
+      .mockRejectedValueOnce(error)
+
+    const { binding, state, pending, scope } = setup(() => {
+      useStorageFileUrl(next)
+      useStorageFileMetadata(next)
+      return {
+        fileUrl: useStorageFileUrl(selected),
+        fileMeta: useStorageFileMetadata(selected),
+      }
+    })
+    try {
+      await pending()
+      expect(state[key]).toBe('cached')
+      expect(state['m ' + key]).toEqual(cached)
+      selected.value = next
+      await nextTick()
+      await expect(pending()).resolves.toEqual([
+        [key, missing ? null : 'cached'],
+        ['m ' + key, missing ? null : cached],
+      ])
+      if (missing) {
+        expect(binding.fileUrl.url.value).toBeNull()
+        expect(binding.fileMeta.metadata.value).toBeNull()
+        expect(state).not.toHaveProperty([key])
+        expect(state).not.toHaveProperty(['m ' + key])
+      } else {
+        expect(state[key]).toBe('cached')
+        expect(state['m ' + key]).toEqual(cached)
+      }
+      expect(state[source.toString()]).toBe('first')
+      expect(state['m ' + source.toString()]).toEqual({ name: 'first' })
+    } finally {
+      scope.stop()
+    }
+  }
+)
+
+it('keeps an initially missing URL and metadata undefined', async () => {
+  url.mockReset().mockRejectedValueOnce(missingObject)
+  metadata.mockReset().mockRejectedValueOnce(missingObject)
+  const { app, scope, bind } = setupFileReads()
+  try {
+    const { fileUrl, fileMeta } = bind()
+    await expect(
+      Promise.all([fileUrl.promise.value, fileMeta.promise.value])
+    ).resolves.toEqual([null, null])
+    expect(fileUrl.url.value).toBeUndefined()
+    expect(fileMeta.metadata.value).toBeUndefined()
+    expect(useSSRInitialState(undefined, firebaseApp, app).s).toEqual({})
+  } finally {
+    scope.stop()
+  }
+})
+
+it.each([
+  missingObject,
+  Object.assign(new Error('Signed out'), { code: 'storage/unauthenticated' }),
+])('clears hydrated URL and metadata on $code', async (error) => {
+  url.mockReset().mockResolvedValueOnce('cached').mockRejectedValueOnce(error)
+  metadata
+    .mockReset()
+    .mockResolvedValueOnce({ name: 'cached' })
+    .mockRejectedValueOnce(error)
+  const { app, scope, bind } = setupFileReads()
+  try {
+    bind()
+    await usePendingPromises(firebaseApp, app)
+    const { fileUrl, fileMeta } = bind()
+    expect(fileUrl.url.value).toBe('cached')
+    expect(fileMeta.metadata.value).toEqual({ name: 'cached' })
+    await Promise.all([fileUrl.promise.value, fileMeta.promise.value])
+    expect(fileUrl.url.value).toBeNull()
+    expect(fileMeta.metadata.value).toBeNull()
+    expect(useSSRInitialState(undefined, firebaseApp, app).s).toEqual({})
+  } finally {
+    scope.stop()
   }
 })
 

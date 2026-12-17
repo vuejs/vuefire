@@ -3,7 +3,7 @@ import {
   onValue,
   type DataSnapshot,
 } from 'firebase/database'
-import { createApp, effectScope, watch } from 'vue'
+import { createApp, effectScope, nextTick, shallowRef, watch } from 'vue'
 import { expect, it, vi } from 'vitest'
 import {
   VueFire,
@@ -52,6 +52,59 @@ it('clears a live read and unsubscribes when access is lost after loading', asyn
     scope.stop()
   }
   expect(unsubscribe).toHaveBeenCalledOnce()
+})
+
+it('does not invalidate an independent read of the previous live path', async () => {
+  const listeners: Array<{
+    next: (snapshot: DataSnapshot) => void
+    cancel: (error: Error) => void
+  }> = []
+  vi.mocked(onValue).mockImplementation((_source, next, cancel) => {
+    if (typeof cancel !== 'function')
+      throw new Error('Missing cancellation handler')
+    listeners.push({ next, cancel })
+    return vi.fn()
+  })
+  const snapshot = (label: string) =>
+    ({
+      key: 'profile',
+      exists: () => true,
+      val: () => ({ label }),
+    }) as DataSnapshot
+  const app = createApp({}).use(VueFire, { firebaseApp })
+  const scope = effectScope()
+  const source = databaseRef(database, 'profile')
+  const selected = shallowRef(source)
+  const state = useSSRInitialState(undefined, firebaseApp, app)
+  try {
+    const first = app.runWithContext(
+      () => scope.run(() => useDatabaseObject(source))!
+    )
+    const waiting = usePendingPromises(firebaseApp, app)
+    const second = app.runWithContext(
+      () => scope.run(() => useDatabaseObject(selected))!
+    )
+    listeners[1].next(snapshot('initial'))
+    await second.promise.value
+
+    selected.value = databaseRef(database, 'private')
+    state.r[selected.value.toString()] = { label: 'cached' }
+    await nextTick()
+    const denied = Object.assign(new Error('Denied'), {
+      code: 'PERMISSION_DENIED',
+    })
+    listeners[2].cancel(denied)
+    await expect(second.promise.value).rejects.toBe(denied)
+    expect(state.r).not.toHaveProperty([selected.value.toString()])
+
+    listeners[0].next(snapshot('allowed'))
+    await first.promise.value
+    await expect(waiting).resolves.toEqual([
+      [source.toString(), { label: 'allowed' }],
+    ])
+  } finally {
+    scope.stop()
+  }
 })
 
 it.each(['data', 'error'] as const)(

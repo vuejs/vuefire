@@ -5,7 +5,7 @@ import {
   type CollectionReference,
   type DocumentReference,
 } from 'firebase/firestore'
-import { createApp, effectScope, watch } from 'vue'
+import { createApp, effectScope, nextTick, shallowRef, watch } from 'vue'
 import { beforeEach, describe, expect, it, vi } from 'vitest'
 import {
   VueFire,
@@ -72,6 +72,44 @@ describe('Firestore access loss', () => {
     expect(state.f).not.toHaveProperty(source.path)
     expect(listeners.has(nested.path)).toBe(false)
     scope.stop()
+  })
+
+  it('does not invalidate an independent read of the previous live document', async () => {
+    const selected = shallowRef(source)
+    const { app, scope, state, binding } = bind(() => useDocument(selected))
+    try {
+      const first = app.runWithContext(
+        () => scope.run(() => useDocument(source))!
+      )
+      const original = listeners.get(source.path)!
+      const other = app.runWithContext(
+        () => scope.run(() => useDocument(nested))!
+      )
+      const delayed = listeners.get(nested.path)!
+      const waiting = usePendingPromises(firebaseApp, app)
+      const second = binding()
+      listeners.get(source.path)!.next(snapshot({ label: 'initial' }))
+      await second.promise.value
+
+      state.f[nested.path] = { label: 'cached' }
+      selected.value = nested
+      await nextTick()
+      listeners.get(nested.path)!.deny()
+      await expect(second.promise.value).rejects.toBe(denied)
+      expect(state.f).not.toHaveProperty(nested.path)
+
+      original.next(snapshot({ label: 'allowed' }))
+      delayed.next(snapshot({ label: 'stale' }))
+      await other.promise.value
+      await first.promise.value
+      await expect(waiting).resolves.toEqual([
+        [source.path, { label: 'allowed' }],
+        [nested.path, null],
+      ])
+      expect(state.f).not.toHaveProperty(nested.path)
+    } finally {
+      scope.stop()
+    }
   })
 
   it('clears a live collection', async () => {
