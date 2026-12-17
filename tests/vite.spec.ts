@@ -86,7 +86,36 @@ describe('Firestore SSR tree shaking', () => {
     expect(await bundle(['vector'])).toContain('marker-unusedAPI')
   })
 
-  it.each(['external', 'different', 'internal'] as const)(
+  it.each([
+    ['missing entry', null, [sdk], ['Bytes'], 0],
+    ['external entry', { id: facade, external: true }, [sdk], ['Bytes'], 0],
+    ['ambiguous facade', { id: facade }, [sdk, '/other'], ['Bytes'], 1],
+    ['missing Bytes', { id: facade }, [sdk], vectors, 2],
+    ['unknown re-exports', { id: facade }, [sdk], ['Bytes', '*'], 2],
+    ['incomplete vector pair', { id: facade }, [sdk], ['Bytes', 'vector'], 2],
+  ] as const)(
+    'keeps dynamic lookup for %s',
+    async (_, entry, importedIds, exports, loads) => {
+      const transform = VueFireVite().transform
+      if (typeof transform !== 'function') throw new Error('Missing transform')
+      const context = {
+        resolve: vi
+          .fn()
+          .mockResolvedValueOnce(entry)
+          .mockResolvedValueOnce({ id: sdk }),
+        load: vi
+          .fn()
+          .mockResolvedValueOnce({ exports: ['*'], importedIds })
+          .mockResolvedValueOnce({ exports }),
+      }
+      expect(
+        await Reflect.apply(transform, context, ['', sourceLookup, {}])
+      ).toBeUndefined()
+      expect(context.load).toHaveBeenCalledTimes(loads)
+    }
+  )
+
+  it.each(['external', 'different', 'internal', 'legacy'] as const)(
     'respects %s SDK resolutions and preserves plugin metadata',
     async (mode) => {
       const transform = VueFireVite().transform
@@ -105,7 +134,9 @@ describe('Firestore SSR tree shaking', () => {
         load: vi
           .fn()
           .mockResolvedValueOnce({ exports: ['*'], importedIds: [sdk] })
-          .mockResolvedValueOnce({ exports: ['Bytes', ...vectors] }),
+          .mockResolvedValueOnce({
+            exports: mode === 'legacy' ? ['Bytes'] : ['Bytes', ...vectors],
+          }),
       }
       const result = await Reflect.apply(transform, context, [
         '',
@@ -124,7 +155,10 @@ describe('Firestore SSR tree shaking', () => {
         ...entry,
         resolveDependencies: true,
       })
-      if (mode === 'internal') {
+      if (mode === 'legacy') {
+        expect(result?.code).toContain('export function optionalExport')
+        expect(result?.code).not.toContain('import')
+      } else if (mode === 'internal') {
         expect(context.load).toHaveBeenCalledWith(dependency)
         expect(result?.code).toContain('VectorValue')
       } else {
