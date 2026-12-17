@@ -142,6 +142,23 @@ describe('SSR pending promises', () => {
     expect(getInitialValue(document, key, null, app)).toBeNull()
   })
 
+  it('checks for access loss while waiting for another key in the same collection', async () => {
+    const slow = Promise.withResolvers<string>()
+    const key = 'revoked-before-render'
+    addPendingPromise(Promise.resolve('previous'), avatar, key, app)
+    addPendingPromise(slow.promise, avatar, 'slow', app)
+    const waiting = usePendingPromises(app)
+    await new Promise((resolve) => setTimeout(resolve))
+
+    const deny = addPendingPromise(new Promise(() => {}), avatar, key, app)
+    deny('denied')
+    slow.resolve('allowed')
+    await expect(waiting).resolves.toEqual([
+      [key, null],
+      ['slow', 'allowed'],
+    ])
+  })
+
   it('keeps newer registrations when an earlier read is denied', async () => {
     const key = 'allowed'
     const deny = addPendingPromise(Promise.resolve(null), document, key, app)
