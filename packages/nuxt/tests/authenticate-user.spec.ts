@@ -160,6 +160,56 @@ describe('plugin-authenticate-user.server', () => {
     })
   })
 
+  it('keeps anonymous status local to the verified session for a cached UID (#1613)', async () => {
+    const refresh = vi.fn()
+    class CachedUser {
+      uid = 'shared'
+      isAnonymous = false
+      getIdTokenResult = vi.fn()
+      reload = vi.fn()
+      delete = vi.fn()
+      getIdToken() {
+        refresh(this)
+        return Promise.resolve(this.uid)
+      }
+      toJSON() {
+        return { isAnonymous: this.isAnonymous }
+      }
+    }
+    const cached = Object.freeze(new CachedUser())
+    const auth = { currentUser: cached }
+    async function render(provider: string) {
+      const app: Record<string, any> = {
+        $firebaseApp: {},
+        $firebaseAuth: auth,
+        vueApp: {},
+        payload: {},
+        [DECODED_ID_TOKEN_SYMBOL]: {
+          uid: cached.uid,
+          firebase: { sign_in_provider: provider },
+        },
+      }
+      await (authenticateUserPlugin as (app: unknown) => Promise<void>)(app)
+      const user = app[UserSymbol as unknown as string]
+      expect(requestEvent.context.user).toBe(user)
+      expect(vueFireAuthServer.mock.lastCall?.[2]).toBe(user)
+      expect(app.payload.vuefireUser.isAnonymous).toBe(user.isAnonymous)
+      return user
+    }
+
+    const anonymous = await render('anonymous')
+    const linked = await render('password')
+    expect(anonymous.isAnonymous).toBe(true)
+    expect(anonymous).toBeInstanceOf(CachedUser)
+    expect(anonymous.toJSON().isAnonymous).toBe(true)
+    expect(await anonymous.getIdToken()).toBe(cached.uid)
+    expect(refresh.mock.calls[0][0]).toBe(cached)
+    expect(linked).toBe(cached)
+    expect(linked.isAnonymous).toBe(false)
+    expect(auth.currentUser).toBe(cached)
+    expect(signInWithCustomToken).not.toHaveBeenCalled()
+  })
+
   it.each(['create', 'sign-in'])(
     'fails closed without logging SDK details on %s errors',
     async (step) => {

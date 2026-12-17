@@ -1,6 +1,11 @@
 <script setup>
 import { Bytes, Timestamp } from 'firebase/firestore'
-import { getRedirectResult, signInAnonymously, signOut } from 'firebase/auth'
+import {
+  getRedirectResult,
+  reload,
+  signInAnonymously,
+  signOut,
+} from 'firebase/auth'
 import { useSSRInitialState } from 'vuefire'
 
 const firebaseApp = useFirebaseApp()
@@ -17,6 +22,15 @@ onMounted(async () => {
 })
 const route = useRoute()
 
+if (import.meta.server && route.query.reload) {
+  const { $firebaseAuth } = useNuxtApp()
+  const current = await getCurrentUser()
+  await reload(current)
+  if ($firebaseAuth.currentUser.isAnonymous) {
+    throw new Error('Reload changed the shared custom-token user')
+  }
+}
+
 if (import.meta.server && typeof route.query.leak === 'string') {
   useSSRInitialState(undefined, firebaseApp).f.secret = route.query.leak
 }
@@ -29,6 +43,7 @@ const timestamp = useState('timestamp', () => Timestamp.fromMillis(1234))
   <div>{{ projectId }}</div>
   <LayerAuth />
   <div data-uid>{{ user?.uid ?? 'anon' }}</div>
+  <div data-anonymous>{{ user?.isAnonymous ?? 'signed out' }}</div>
   <div v-if="ready" data-timestamp>{{ timestamp.toMillis() }}</div>
   <div v-if="redirectChecked" data-no-redirect />
   <button v-if="ready" @click="signInAnonymously(auth)">Sign in</button>

@@ -6,6 +6,7 @@ import {
 import type { FirebaseApp } from 'firebase/app'
 import type { App as AdminApp } from 'firebase-admin/app'
 import { setResponseHeader, type H3Event } from 'h3'
+import { markRaw } from 'vue'
 import { VueFireAuthServer } from 'vuefire/server'
 import { DECODED_ID_TOKEN_SYMBOL, UserSymbol } from '../constants'
 import { logger } from '../logging'
@@ -25,6 +26,7 @@ export default defineNuxtPlugin(async (nuxtApp) => {
   ] as DecodedIdToken | null | undefined
 
   const uid = decodedToken?.uid
+  let user: User | null = null
 
   // this is also undefined if the user hasn't enabled the session cookie option
   if (uid) {
@@ -43,8 +45,13 @@ export default defineNuxtPlugin(async (nuxtApp) => {
       }
     }
 
-    // inject the current user into the app
-    const user = auth.currentUser
+    user = auth.currentUser
+    // Custom-token sign-in loses the anonymous flag. Restore it from the
+    // verified session without changing the SDK user cached for this UID.
+    if (user && decodedToken.firebase?.sign_in_provider === 'anonymous') {
+      user = anonymousSessionUser(user)
+    }
+
     nuxtApp[
       // we cannot use a symbol to index
       UserSymbol as unknown as string
@@ -64,8 +71,35 @@ export default defineNuxtPlugin(async (nuxtApp) => {
   // logger.debug('setting up user for app', firebaseApp.name, user?.uid)
 
   // provide the user data to the app during ssr
-  VueFireAuthServer(firebaseApp, nuxtApp.vueApp, uid ? auth.currentUser : null)
+  VueFireAuthServer(firebaseApp, nuxtApp.vueApp, user)
 })
+
+function anonymousSessionUser(user: User): User {
+  // Modular helpers such as reload(user) unwrap _delegate. Keep Vue from
+  // wrapping it again, since Firebase compares it to auth.currentUser by identity.
+  const view = Object.create(Object.getPrototypeOf(user), {
+    _delegate: { value: user },
+    isAnonymous: { value: true, enumerable: true },
+  })
+  // Keep SDK operations on the original user. Let toJSON read the session flag.
+  for (const method of [
+    'getIdToken',
+    'getIdTokenResult',
+    'reload',
+    'delete',
+  ] as const) {
+    Object.defineProperty(view, method, { value: user[method].bind(user) })
+  }
+  // Expose the current profile, including fields updated by reload().
+  for (const key of Object.keys(user)) {
+    if (Object.hasOwn(view, key)) continue
+    Object.defineProperty(view, key, {
+      enumerable: true,
+      get: () => Reflect.get(user, key),
+    })
+  }
+  return markRaw(view)
+}
 
 function serializeUserForSSR(user: User | null) {
   if (!user) return undefined
