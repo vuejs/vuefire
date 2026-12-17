@@ -678,6 +678,53 @@ it.each(['failed update()', 'dispose'])(
   }
 )
 
+it('follows a refresh started by a sibling response while the first collector still waits', async () => {
+  const sibling = Promise.withResolvers<string>()
+  const replacement = Promise.withResolvers<string>()
+  url
+    .mockReset()
+    .mockReturnValueOnce(new Promise(() => {}))
+    .mockReturnValueOnce(sibling.promise)
+    .mockReturnValueOnce(replacement.promise)
+  const { binding, pending, scope } = setup(() => ({
+    first: useStorageFileUrl(source),
+    second: useStorageFileUrl(source),
+  }))
+  try {
+    const waiting = pending()
+    sibling.resolve('sibling')
+    await binding.second.promise.value
+    void binding.first.refresh()
+    const next = pending()
+    await nextTick()
+    replacement.resolve('replacement')
+    await expect(waiting).resolves.toEqual([[source.toString(), 'replacement']])
+    await expect(next).resolves.toEqual([])
+  } finally {
+    scope.stop()
+  }
+})
+
+it('registers a refresh in a new collector after a sibling fallback finished the first', async () => {
+  url
+    .mockReset()
+    .mockReturnValueOnce(new Promise(() => {}))
+    .mockRejectedValueOnce(new Error('offline'))
+    .mockResolvedValueOnce('fresh')
+  const { binding, pending, scope } = setup(() => {
+    const first = useStorageFileUrl(source)
+    useStorageFileUrl(source)
+    return first
+  })
+  try {
+    await expect(pending()).resolves.toEqual([[source.toString(), null]])
+    void binding.refresh()
+    await expect(pending()).resolves.toEqual([[source.toString(), 'fresh']])
+  } finally {
+    scope.stop()
+  }
+})
+
 it('keeps the latest refresh when a slower sibling belongs to a second collector', async () => {
   const sibling = Promise.withResolvers<string>()
   url

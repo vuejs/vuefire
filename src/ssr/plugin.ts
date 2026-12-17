@@ -219,28 +219,22 @@ function registerPendingRead(
   const remove: RemovePendingRead = (reason) => {
     const index = reads.indexOf(read)
     if (reason === 'latest') {
-      if (index >= 0) {
-        const moved = index < reads.length - 1
-        if (moved) {
-          reads.splice(index, 1)
-          reads.push(read)
-        }
-        read.order = ++state.seq
-        if (moved) notifyTailMoved(reads)
-        return true
-      }
-      // Re-attach if an earlier publish trimmed this read from the still-active list.
-      const stillCurrent =
-        pendingPromises.get(id) === reads &&
-        (appPendingPromises.get(scopeKey) === pendingPromises ||
-          (reads.length > 0 && !('value' in reads[reads.length - 1]!)))
-      if (stillCurrent) {
+      // A resolved sibling may have trimmed this read while the collector
+      // still waits. Conversely a fallback can leave a finished list intact.
+      if (
+        pendingPromises.get(id) !== reads ||
+        (appPendingPromises.get(scopeKey) !== pendingPromises &&
+          !listWaiters.get(reads)?.size)
+      )
+        return false
+
+      read.order = ++state.seq
+      if (index !== reads.length - 1) {
+        if (index >= 0) reads.splice(index, 1)
         reads.push(read)
-        read.order = ++state.seq
         notifyTailMoved(reads)
-        return true
       }
-      return false
+      return true
     }
     // A newer read may have replaced this one, and a list emptied earlier may
     // since have been replaced for the same id.
