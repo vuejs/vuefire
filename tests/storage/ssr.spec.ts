@@ -754,8 +754,88 @@ it('keeps the latest refresh when a slower sibling belongs to a second collector
   }
 })
 
+function setupFileReads() {
+  const app = createApp({}).use(VueFire, { firebaseApp })
+  const scope = effectScope()
+  const bind = () =>
+    app.runWithContext(
+      () =>
+        scope.run(() => ({
+          fileUrl: useStorageFileUrl(source),
+          fileMeta: useStorageFileMetadata(source),
+        }))!
+    )
+  return { app, scope, bind }
+}
+
 it.each([false, true])(
-  'ignores a late denial after a fresh Storage read (separate collector: %s)',
+  'evicts published Storage data on the first late denial (separate collector: %s)',
+  async (separate) => {
+    const late = Promise.withResolvers<never>()
+    const slow = Promise.withResolvers<string>()
+    const other = storageRef(storage, 'ssr/other.png')
+    const key = source.toString()
+    const fresh = { name: 'fresh' }
+    url
+      .mockReset()
+      .mockReturnValueOnce(late.promise)
+      .mockResolvedValueOnce('fresh')
+      .mockReturnValueOnce(slow.promise)
+    metadata
+      .mockReset()
+      .mockReturnValueOnce(late.promise)
+      .mockResolvedValueOnce(fresh)
+    const { app, scope, bind } = setupFileReads()
+    const state = useSSRInitialState(undefined, firebaseApp, app).s
+    try {
+      const first = bind()
+      const earlier = separate
+        ? usePendingPromises(firebaseApp, app)
+        : undefined
+      const second = bind()
+      // Keep the collection open after both results for the shared file arrive.
+      app.runWithContext(() => scope.run(() => useStorageFileUrl(other)))
+      const waiting = usePendingPromises(firebaseApp, app)
+      await Promise.all([
+        second.fileUrl.promise.value,
+        second.fileMeta.promise.value,
+      ])
+      expect(state).toEqual({ [key]: 'fresh', ['m ' + key]: fresh })
+
+      // Starting the successful request later does not establish that access
+      // is still allowed when the first denial arrives.
+      late.reject(
+        Object.assign(new Error('Denied'), { code: 'storage/unauthorized' })
+      )
+      await Promise.all([
+        first.fileUrl.promise.value,
+        first.fileMeta.promise.value,
+      ])
+      expect(state).toEqual({})
+      expect(first.fileUrl.url.value).toBeNull()
+      expect(first.fileMeta.metadata.value).toBeNull()
+      expect(second.fileUrl.url.value).toBe('fresh')
+      expect(second.fileMeta.metadata.value).toEqual(fresh)
+
+      const cleared = [
+        [key, null],
+        ['m ' + key, null],
+      ]
+      if (earlier) await expect(earlier).resolves.toEqual(cleared)
+      slow.resolve('other')
+      await expect(waiting).resolves.toEqual([
+        ...cleared,
+        [other.toString(), 'other'],
+      ])
+      expect(state).toEqual({ [other.toString()]: 'other' })
+    } finally {
+      scope.stop()
+    }
+  }
+)
+
+it.each([false, true])(
+  'ignores a late denial from an already discarded Storage read (separate collector: %s)',
   async (separate) => {
     const late = Promise.withResolvers<never>()
     const denied = Object.assign(new Error('Denied'), {
@@ -772,16 +852,7 @@ it.each([false, true])(
       .mockReturnValueOnce(late.promise)
       .mockRejectedValueOnce(denied)
       .mockResolvedValueOnce(fresh)
-    const app = createApp({}).use(VueFire, { firebaseApp })
-    const scope = effectScope()
-    const bind = () =>
-      app.runWithContext(
-        () =>
-          scope.run(() => ({
-            fileUrl: useStorageFileUrl(source),
-            fileMeta: useStorageFileMetadata(source),
-          }))!
-      )
+    const { app, scope, bind } = setupFileReads()
     const key = source.toString()
     try {
       const first = bind()
