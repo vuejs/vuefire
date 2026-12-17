@@ -88,6 +88,15 @@ watch(user, (current, previous) => {
 })
 ```
 
+### Redirección al recargar la página %{#Redirects-on-reload}%
+
+Si puedes abrir `/account` con `<NuxtLink>` pero acabas en `/login` al recargar la página o acceder directamente a la URL, revisa las `routeRules` de `nuxt.config.ts`. Al prerenderizar una página, Nuxt ejecuta el middleware durante la compilación, sin una sesión de usuario. El HTML generado puede incluir la redirección aunque hayas activado las cookies de sesión.
+
+Si usas `'**': { prerender: true }`, añade una excepción para cada ruta protegida.
+
+- Para **SSR**, usa `'/account': { prerender: false }`. [Configura el Admin SDK y activa las cookies de sesión](#Session-Cookie) para que el servidor pueda identificar al usuario en cada solicitud.
+- Si usas **Auth solo en el navegador**, configura `'/account': { prerender: false, ssr: false }`. Con [alojamiento estático](./deployment.md#Client-only-app), configura el servidor para que devuelva `index.html` al acceder directamente a las rutas renderizadas en el cliente.
+
 ## Personalizar tus dependencias de Auth %{#Customizing-your-Auth-dependencies}%
 
 ```ts

@@ -88,6 +88,15 @@ watch(user, (current, previous) => {
 })
 ```
 
+### Weiterleitung beim Neuladen %{#Redirects-on-reload}%
+
+Wenn du `/account` über `<NuxtLink>` öffnen kannst, aber beim Neuladen oder beim direkten Aufruf auf `/login` landest, prüfe die `routeRules` in `nuxt.config.ts`. Beim Prerendering führt Nuxt die Middleware schon während des Builds aus. Zu diesem Zeitpunkt gibt es keine Benutzersitzung. Die Weiterleitung kann daher auch bei aktivierten Session-Cookies im generierten HTML stehen.
+
+Wenn du `'**': { prerender: true }` verwendest, füge für jede geschützte Route eine Ausnahme hinzu.
+
+- Für **SSR** verwendest du `'/account': { prerender: false }`. [Konfiguriere das Admin SDK und aktiviere Session-Cookies](#Session-Cookie), damit der Server den Benutzer bei jeder Anfrage erkennen kann.
+- Wenn du **Auth nur im Browser** nutzt, verwende `'/account': { prerender: false, ssr: false }`. Konfiguriere bei [statischem Hosting](./deployment.md#Client-only-app) den Host so, dass er beim direkten Aufruf clientseitig gerenderter Routen `index.html` ausliefert.
+
 ## Auth-Abhängigkeiten anpassen %{#Customizing-your-Auth-dependencies}%
 
 ```ts
