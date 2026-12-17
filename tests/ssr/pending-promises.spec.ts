@@ -69,6 +69,79 @@ describe('SSR pending promises', () => {
     await expect(usePendingPromises(app)).resolves.toEqual([])
   })
 
+  it('drops finished fallbacks when an already replaced read is denied', async () => {
+    const key = 'replaced'
+    const deny = addPendingPromise(new Promise(() => {}), document, key, app)
+    addPendingPromise(Promise.resolve('secret'), document, key, app)
+    await new Promise((resolve) => setTimeout(resolve))
+    expect(getInitialValue(document, key, null, app)).toBe('secret')
+    deny('denied')
+    const stopNewer = addPendingPromise(
+      new Promise(() => {}),
+      document,
+      key,
+      app
+    )
+    stopNewer()
+    await expect(usePendingPromises(app)).resolves.toEqual([])
+  })
+
+  it('keeps a newer read list when a read of an emptied list is denied', async () => {
+    const key = 'orphaned'
+    const denyFirst = addPendingPromise(
+      new Promise(() => {}),
+      document,
+      key,
+      app
+    )
+    const denySecond = addPendingPromise(
+      new Promise(() => {}),
+      document,
+      key,
+      app
+    )
+    denySecond('denied')
+    addPendingPromise(Promise.resolve('current'), document, key, app)
+    denyFirst('denied')
+    await expect(usePendingPromises(app)).resolves.toEqual([[key, 'current']])
+  })
+
+  it('drops results finished after a read that is later denied', async () => {
+    const key = 'finished'
+    const deny = addPendingPromise(new Promise(() => {}), document, key, app)
+    addPendingPromise(Promise.resolve('stale'), document, key, app)
+    const stopNewest = addPendingPromise(
+      new Promise(() => {}),
+      document,
+      key,
+      app
+    )
+    await new Promise((resolve) => setTimeout(resolve))
+    deny('denied')
+    stopNewest()
+    await expect(usePendingPromises(app)).resolves.toEqual([])
+    expect(getInitialValue(document, key, null, app)).toBeNull()
+  })
+
+  it('does not publish an older in-flight read from a consumed collector after a later denial', async () => {
+    const key = 'consumed-denial'
+    const first = Promise.withResolvers<string>()
+    addPendingPromise(first.promise, document, key, app)
+    const waiting = usePendingPromises(app)
+
+    const denyLater = addPendingPromise(
+      new Promise(() => {}),
+      document,
+      key,
+      app
+    )
+    denyLater('denied')
+
+    first.resolve('stale-secret')
+    await expect(waiting).resolves.toEqual([[key, null]])
+    expect(getInitialValue(document, key, null, app)).toBeNull()
+  })
+
   it('keeps newer registrations when an earlier read is denied', async () => {
     const key = 'allowed'
     const deny = addPendingPromise(Promise.resolve(null), document, key, app)

@@ -81,21 +81,58 @@ function bindFileUrl(
   let disposed = false
   // TODO: pending and error states?
   let removePendingPromise: ReturnType<typeof addPendingPromise> = noop
+  let activePending:
+    | {
+        sourceKey: string
+        resolve: (value: string | null) => void
+      }
+    | undefined
 
-  // A superseded request resolves to null, so SSR must follow the latest one.
-  function registerRequest(source: StorageReference) {
-    if (disposed) return
-    removePendingPromise()
+  function releasePending(reason?: 'denied') {
+    const pending = activePending
+    activePending = undefined
+    removePendingPromise(reason)
+    removePendingPromise = noop
+    pending?.resolve(null)
+  }
+
+  // Keep an active SSR wait connected when a newer request supersedes the first.
+  function registerRequest(
+    source: StorageReference,
+    request: Promise<string | null>
+  ) {
+    if (disposed || promise.value !== request) return
     const sourceKey = source.toString()
-    removePendingPromise = addPendingPromise(
-      promise.value.then(() =>
-        valueSource === sourceKey ? (url.value ?? null) : null
-      ),
-      source,
-      undefined,
-      firebaseApp,
-      vueApp
-    )
+    if (
+      activePending &&
+      (activePending.sourceKey !== sourceKey || !removePendingPromise('latest'))
+    ) {
+      releasePending()
+    }
+    if (!activePending) {
+      removePendingPromise()
+      let resolve!: (value: string | null) => void
+      const tracked = new Promise<string | null>((r) => {
+        resolve = r
+      })
+      activePending = { sourceKey, resolve }
+      removePendingPromise = addPendingPromise(
+        tracked,
+        source,
+        undefined,
+        firebaseApp,
+        vueApp
+      )
+    }
+    const pending = activePending
+    const finish = () => {
+      if (disposed || promise.value !== request || activePending !== pending) {
+        return
+      }
+      activePending = undefined
+      pending.resolve(valueSource === sourceKey ? (url.value ?? null) : null)
+    }
+    request.then(finish, finish)
   }
 
   function clear(source: StorageReference, clearBinding = true) {
@@ -103,7 +140,7 @@ function bindFileUrl(
     if (target) delete target.initialState[target.key]
     if (!clearBinding) return
     // Discard earlier SSR reads before a synchronous watcher can stop the binding.
-    removePendingPromise('denied')
+    releasePending('denied')
     valueSource = undefined
     url.value = null
   }
@@ -124,10 +161,9 @@ function bindFileUrl(
           return null
         })
       promise.value = request
-      registerRequest(storageSource)
+      registerRequest(storageSource, request)
     } else {
-      removePendingPromise()
-      removePendingPromise = noop
+      releasePending()
       valueSource = undefined
       promise.value = Promise.resolve((url.value = null))
     }
@@ -142,7 +178,7 @@ function bindFileUrl(
   if (getCurrentScope()) {
     onScopeDispose(() => {
       disposed = true
-      removePendingPromise()
+      releasePending()
     })
   }
   if (getCurrentInstance()) {
@@ -192,22 +228,140 @@ function bindFileMetadata(
     metadata.value !== undefined ? initialSourceValue?.toString() : undefined
   let disposed = false
   let removePendingPromise: ReturnType<typeof addPendingPromise> = noop
+  let activePending:
+    | {
+        sourceKey: string
+        resolve: (
+          value: FullMetadata | null | PromiseLike<FullMetadata | null>
+        ) => void
+        remove: ReturnType<typeof addPendingPromise>
+        createdByUpdate: boolean
+      }
+    | undefined
 
-  // A superseded request resolves to null, so SSR must follow the latest one.
-  function registerRequest(source: StorageReference) {
-    if (disposed) return
-    removePendingPromise()
+  function releasePending(reason?: 'denied') {
+    const pending = activePending
+    activePending = undefined
+    // Drop the previous read before the active update so removing the update
+    // cannot republish an invalidated fallback from a consumed collector.
+    removePendingPromise(reason)
+    removePendingPromise = noop
+    pending?.remove(reason)
+    pending?.resolve(null)
+  }
+
+  // Keep an active SSR wait connected when a newer request supersedes the first.
+  function registerRequest(
+    source: StorageReference,
+    request: Promise<FullMetadata | null>,
+    fromUpdate = false
+  ) {
+    if (disposed || promise.value !== request) return
     const sourceKey = source.toString()
-    const currentValue = () =>
-      valueSource === sourceKey ? (metadata.value ?? null) : null
-    removePendingPromise = addPendingPromise(
-      // a failed update must not fail the render
-      promise.value.then(currentValue, currentValue),
-      source,
-      'm ' + sourceKey,
-      firebaseApp,
-      vueApp
-    )
+    if (
+      activePending &&
+      (activePending.sourceKey !== sourceKey || !activePending.remove('latest'))
+    ) {
+      releasePending()
+    }
+    if (!activePending) {
+      if (!fromUpdate) {
+        removePendingPromise()
+        removePendingPromise = noop
+      }
+      let resolve!: (
+        value: FullMetadata | null | PromiseLike<FullMetadata | null>
+      ) => void
+      const tracked = new Promise<FullMetadata | null>((r) => {
+        resolve = r
+      })
+      const remove = addPendingPromise(
+        tracked,
+        source,
+        'm ' + sourceKey,
+        firebaseApp,
+        vueApp
+      )
+      activePending = {
+        sourceKey,
+        resolve,
+        remove,
+        createdByUpdate: fromUpdate,
+      }
+    } else if (!fromUpdate && activePending.createdByUpdate) {
+      removePendingPromise()
+      removePendingPromise = noop
+      activePending.createdByUpdate = false
+    }
+    const pending = activePending
+    const commit = () => {
+      if (disposed || promise.value !== request || activePending !== pending) {
+        return
+      }
+      activePending = undefined
+      removePendingPromise()
+      removePendingPromise = pending.remove
+      pending.resolve(
+        valueSource === sourceKey ? (metadata.value ?? null) : null
+      )
+    }
+    const failUpdate = () => {
+      if (disposed || promise.value !== request || activePending !== pending) {
+        return
+      }
+      activePending = undefined
+      const target = getInitialValueTarget(
+        source,
+        'm ' + sourceKey,
+        firebaseApp,
+        vueApp
+      )
+      const hasCached = Boolean(
+        target &&
+          Object.prototype.hasOwnProperty.call(target.initialState, target.key)
+      )
+      // Re-check the SSR cache on the next microtask so a sibling read denied
+      // in the same turn invalidates the fallback value seen by SSR waiters.
+      const cached = hasCached
+        ? Promise.resolve().then(() => {
+            if (
+              target &&
+              Object.prototype.hasOwnProperty.call(
+                target.initialState,
+                target.key
+              )
+            ) {
+              return target.initialState[target.key] as FullMetadata | null
+            }
+            if (removePendingPromise === pending.remove) {
+              removePendingPromise = noop
+            }
+            pending.remove()
+            return null
+          })
+        : null
+      if (valueSource !== sourceKey) {
+        if (pending.createdByUpdate || hasCached) {
+          pending.remove()
+        } else {
+          removePendingPromise()
+          removePendingPromise = pending.remove
+        }
+        pending.resolve(cached)
+        return
+      }
+      // A denied write does not prove lost read access, so keep local metadata,
+      // but never recreate an SSR entry deleted by a denied read.
+      if (pending.createdByUpdate || !hasCached) {
+        pending.remove()
+      } else {
+        removePendingPromise()
+        removePendingPromise = pending.remove
+      }
+      pending.resolve(cached)
+    }
+    // a failed update must not fail the render
+    request.then(commit, fromUpdate ? failUpdate : commit)
   }
 
   function clear(source: StorageReference, clearBinding = true) {
@@ -219,7 +373,7 @@ function bindFileMetadata(
     )
     if (target) delete target.initialState[target.key]
     if (!clearBinding) return
-    removePendingPromise('denied')
+    releasePending('denied')
     valueSource = undefined
     metadata.value = null
   }
@@ -242,10 +396,9 @@ function bindFileMetadata(
           return null
         })
       promise.value = request
-      registerRequest(storageSource)
+      registerRequest(storageSource, request)
     } else {
-      removePendingPromise()
-      removePendingPromise = noop
+      releasePending()
       valueSource = undefined
       promise.value = Promise.resolve((metadata.value = null))
     }
@@ -263,7 +416,7 @@ function bindFileMetadata(
         }
       )
       promise.value = request
-      registerRequest(storageSource)
+      registerRequest(storageSource, request, true)
     } else if (process.env.NODE_ENV !== 'production') {
       console.warn('[VueFire]: "update()" called with no storage source.')
     }
@@ -278,7 +431,7 @@ function bindFileMetadata(
   if (getCurrentScope()) {
     onScopeDispose(() => {
       disposed = true
-      removePendingPromise()
+      releasePending()
     })
   }
   if (getCurrentInstance()) {

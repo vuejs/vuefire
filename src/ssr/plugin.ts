@@ -12,16 +12,43 @@ import { getSSRScope } from './scope'
 import { noop } from '../shared'
 import { getInitialValueTarget } from './initialState'
 
+interface KeyReadState {
+  seq: number
+  deniedThrough: number
+  denials: number
+}
+
 interface PendingRead {
   key: string
   promise: Promise<unknown>
+  order: number
+  state: KeyReadState
   value?: unknown
+  version?: number
 }
 
 export const appPendingPromises = new WeakMap<
   App | FirebaseApp,
   Map<string, PendingRead[]>
 >()
+
+const appKeyStates = new WeakMap<App | FirebaseApp, Map<string, KeyReadState>>()
+const TAIL_MOVED = Symbol()
+const listWaiters = new WeakMap<PendingRead[], Set<() => void>>()
+
+function notifyTailMoved(reads: PendingRead[]) {
+  const waiters = listWaiters.get(reads)
+  if (waiters) {
+    for (const notify of waiters) notify()
+  }
+}
+
+function isInvalidated(read: PendingRead) {
+  return (
+    read.order <= read.state.deniedThrough ||
+    ('value' in read && read.version !== read.state.denials)
+  )
+}
 
 export function clearPendingPromises(app: App | FirebaseApp) {
   appPendingPromises.delete(app)
@@ -39,7 +66,7 @@ export function addPendingPromise(
   app = useFirebaseApp(),
   vueApp?: App,
   isSSR = false
-): (reason?: 'denied') => void {
+): (reason?: 'denied' | 'latest') => boolean | void {
   // Client callers can also consume registered reads with usePendingPromises().
   const registration = getInitialValueTarget(dataSource, ssrKey, app, vueApp)
   if (!registration) {
@@ -56,38 +83,95 @@ export function addPendingPromise(
     appPendingPromises.set(scopeKey, new Map())
   }
   const pendingPromises = appPendingPromises.get(scopeKey)!
+  let keyStates = appKeyStates.get(scopeKey)
+  if (!keyStates) {
+    keyStates = new Map()
+    appKeyStates.set(scopeKey, keyStates)
+  }
 
   const { id, key, initialState } = registration
+  let state = keyStates.get(id)
+  if (!state) {
+    state = { seq: 0, deniedThrough: 0, denials: 0 }
+    keyStates.set(id, state)
+  }
   const reads = pendingPromises.get(id) || []
-  const read: PendingRead = { key, promise }
+  const read: PendingRead = { key, promise, order: ++state.seq, state }
   reads.push(read)
   pendingPromises.set(id, reads)
 
   // Keep earlier reads as fallbacks until the newest active read succeeds.
   function publishLatest() {
     const latest = reads[reads.length - 1]
-    if (latest && 'value' in latest) {
+    if (latest && 'value' in latest && !isInvalidated(latest)) {
       initialState[key] = latest.value
       reads.splice(0, reads.length - 1)
+    }
+  }
+
+  function dropStaleResults() {
+    for (let i = reads.length - 1; i >= 0; i--) {
+      if (isInvalidated(reads[i]!)) {
+        reads.splice(i, 1)
+      }
     }
   }
 
   promise
     .then((value) => {
       read.value = value
+      read.version = state.denials
       if (reads[reads.length - 1] === read) publishLatest()
     })
     .catch(noop)
 
   return (reason) => {
     const index = reads.indexOf(read)
-    if (index < 0) return
+    if (reason === 'latest') {
+      if (index >= 0) {
+        const moved = index < reads.length - 1
+        if (moved) {
+          reads.splice(index, 1)
+          reads.push(read)
+        }
+        read.order = ++state.seq
+        if (moved) notifyTailMoved(reads)
+        return true
+      }
+      // Re-attach if an earlier publish trimmed this read from the still-active list.
+      const stillCurrent =
+        pendingPromises.get(id) === reads &&
+        (appPendingPromises.get(scopeKey) === pendingPromises ||
+          (reads.length > 0 && !('value' in reads[reads.length - 1]!)))
+      if (stillCurrent) {
+        reads.push(read)
+        read.order = ++state.seq
+        notifyTailMoved(reads)
+        return true
+      }
+      return false
+    }
+    // A newer read may have replaced this one, and a list emptied earlier may
+    // since have been replaced for the same id.
+    if (index < 0 && (reason !== 'denied' || pendingPromises.get(id) !== reads))
+      return false
     // Stopping a binding may restore the previous result. An access denial
-    // invalidates that fallback, including older reads still in flight.
-    if (reason === 'denied') reads.splice(0, index + 1)
-    else reads.splice(index, 1)
+    // invalidates that fallback: older reads still in flight and every result
+    // read before the denial, including in already-consumed collectors.
+    if (reason === 'denied') {
+      state.denials++
+      state.deniedThrough = Math.max(state.deniedThrough, read.order)
+      reads.splice(0, index + 1)
+      dropStaleResults()
+    } else {
+      reads.splice(index, 1)
+      if (index === reads.length) {
+        dropStaleResults()
+        publishLatest()
+      }
+    }
     if (!reads.length) pendingPromises.delete(id)
-    else if (!reason && index === reads.length) publishLatest()
+    return true
   }
 }
 
@@ -95,11 +179,29 @@ async function resolvePendingRead(reads: PendingRead[]) {
   // A once binding can stop while SSR is already waiting on its promise.
   let read: PendingRead
   let value: unknown
-  do {
-    read = reads[reads.length - 1]
-    value = await read.promise
-  } while (reads.length && reads[reads.length - 1] !== read)
-  return [read.key, value] as const
+  while (true) {
+    read = reads[reads.length - 1]!
+    let notify!: () => void
+    const moved = new Promise<typeof TAIL_MOVED>((resolve) => {
+      notify = () => resolve(TAIL_MOVED)
+    })
+    let waiters = listWaiters.get(reads)
+    if (!waiters) {
+      waiters = new Set()
+      listWaiters.set(reads, waiters)
+    }
+    waiters.add(notify)
+    let result: unknown
+    try {
+      result = await Promise.race([read.promise, moved])
+    } finally {
+      waiters.delete(notify)
+    }
+    if (result === TAIL_MOVED && reads.length) continue
+    value = result === TAIL_MOVED ? null : result
+    if (!reads.length || reads[reads.length - 1] === read) break
+  }
+  return [read.key, isInvalidated(read) ? null : value] as const
 }
 
 /**
