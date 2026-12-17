@@ -160,6 +160,8 @@ it('waits for a replacement URL refresh started during usePendingPromises', asyn
   try {
     const waiting = pending()
     binding.refresh()
+    // The first collector owns this replacement until it settles.
+    await expect(pending()).resolves.toEqual([])
     first.resolve('first')
     await Promise.resolve()
     let settled = false
@@ -672,6 +674,99 @@ it.each(['failed update()', 'dispose'])(
     } finally {
       scopeA.stop()
       scopeB.stop()
+    }
+  }
+)
+
+it('keeps the latest refresh when a slower sibling belongs to a second collector', async () => {
+  const sibling = Promise.withResolvers<string>()
+  url
+    .mockReset()
+    .mockReturnValueOnce(new Promise(() => {}))
+    .mockReturnValueOnce(sibling.promise)
+    .mockResolvedValueOnce('latest')
+  const app = createApp({}).use(VueFire, { firebaseApp })
+  const scope = effectScope()
+  const bind = () =>
+    app.runWithContext(() => scope.run(() => useStorageFileUrl(source))!)
+  const key = source.toString()
+  try {
+    const first = bind()
+    const waiting = usePendingPromises(firebaseApp, app)
+    bind()
+    void first.refresh()
+    const second = usePendingPromises(firebaseApp, app)
+    await expect(waiting).resolves.toEqual([[key, 'latest']])
+    sibling.resolve('older')
+    await expect(second).resolves.toEqual([[key, 'latest']])
+    expect(useSSRInitialState(undefined, firebaseApp, app).s[key]).toBe(
+      'latest'
+    )
+  } finally {
+    scope.stop()
+  }
+})
+
+it.each([false, true])(
+  'ignores a late denial after a fresh Storage read (separate collector: %s)',
+  async (separate) => {
+    const late = Promise.withResolvers<never>()
+    const denied = Object.assign(new Error('Denied'), {
+      code: 'storage/unauthorized',
+    })
+    const fresh = { name: 'fresh' }
+    url
+      .mockReset()
+      .mockReturnValueOnce(late.promise)
+      .mockRejectedValueOnce(denied)
+      .mockResolvedValueOnce('fresh')
+    metadata
+      .mockReset()
+      .mockReturnValueOnce(late.promise)
+      .mockRejectedValueOnce(denied)
+      .mockResolvedValueOnce(fresh)
+    const app = createApp({}).use(VueFire, { firebaseApp })
+    const scope = effectScope()
+    const bind = () =>
+      app.runWithContext(
+        () =>
+          scope.run(() => ({
+            fileUrl: useStorageFileUrl(source),
+            fileMeta: useStorageFileMetadata(source),
+          }))!
+      )
+    const key = source.toString()
+    try {
+      const first = bind()
+      const waiting = separate
+        ? usePendingPromises(firebaseApp, app)
+        : undefined
+      const second = bind()
+      await Promise.all([
+        second.fileUrl.promise.value,
+        second.fileMeta.promise.value,
+      ])
+      const third = bind()
+      await Promise.all([
+        third.fileUrl.promise.value,
+        third.fileMeta.promise.value,
+      ])
+      await nextTick()
+      const state = useSSRInitialState(undefined, firebaseApp, app).s
+      expect(state).toEqual({ [key]: 'fresh', ['m ' + key]: fresh })
+      late.reject(denied)
+      await Promise.all([
+        first.fileUrl.promise.value,
+        first.fileMeta.promise.value,
+        waiting,
+      ])
+      await expect(usePendingPromises(firebaseApp, app)).resolves.toEqual([
+        [key, 'fresh'],
+        ['m ' + key, fresh],
+      ])
+      expect(state).toEqual({ [key]: 'fresh', ['m ' + key]: fresh })
+    } finally {
+      scope.stop()
     }
   }
 )

@@ -91,9 +91,10 @@ function bindFileUrl(
   function releasePending(reason?: 'denied') {
     const pending = activePending
     activePending = undefined
-    removePendingPromise(reason)
+    const removed = removePendingPromise(reason)
     removePendingPromise = noop
     pending?.resolve(null)
+    return removed
   }
 
   // Keep an active SSR wait connected when a newer request supersedes the first.
@@ -135,12 +136,16 @@ function bindFileUrl(
     request.then(finish, finish)
   }
 
-  function clear(source: StorageReference, clearBinding = true) {
+  function clear(
+    source: StorageReference,
+    action: 'denied' | 'evict' | 'delete' = 'delete'
+  ) {
+    // A discarded read can still reject after another binding has reloaded.
+    const removed = action !== 'evict' && releasePending('denied')
     const target = getInitialValueTarget(source, undefined, firebaseApp, vueApp)
-    if (target) delete target.initialState[target.key]
-    if (!clearBinding) return
-    // Discard earlier SSR reads before a synchronous watcher can stop the binding.
-    releasePending('denied')
+    if (target && (action !== 'denied' || removed !== false))
+      delete target.initialState[target.key]
+    if (action === 'evict') return
     valueSource = undefined
     url.value = null
   }
@@ -156,7 +161,7 @@ function bindFileUrl(
         })
         .catch((error) => {
           if (!disposed && promise.value === request && isAccessDenied(error)) {
-            clear(storageSource)
+            clear(storageSource, 'denied')
           }
           return null
         })
@@ -244,10 +249,11 @@ function bindFileMetadata(
     activePending = undefined
     // Drop the previous read before the active update so removing the update
     // cannot republish an invalidated fallback from a consumed collector.
-    removePendingPromise(reason)
+    const previous = removePendingPromise(reason)
     removePendingPromise = noop
-    pending?.remove(reason)
+    const removed = pending ? pending.remove(reason) : previous
     pending?.resolve(null)
+    return removed
   }
 
   // Keep an active SSR wait connected when a newer request supersedes the first.
@@ -364,16 +370,20 @@ function bindFileMetadata(
     request.then(commit, fromUpdate ? failUpdate : commit)
   }
 
-  function clear(source: StorageReference, clearBinding = true) {
+  function clear(
+    source: StorageReference,
+    action: 'denied' | 'evict' | 'delete' = 'delete'
+  ) {
+    const removed = action !== 'evict' && releasePending('denied')
     const target = getInitialValueTarget(
       source,
       'm ' + source.toString(),
       firebaseApp,
       vueApp
     )
-    if (target) delete target.initialState[target.key]
-    if (!clearBinding) return
-    releasePending('denied')
+    if (target && (action !== 'denied' || removed !== false))
+      delete target.initialState[target.key]
+    if (action === 'evict') return
     valueSource = undefined
     metadata.value = null
   }
@@ -391,7 +401,7 @@ function bindFileMetadata(
           if (!disposed && promise.value === request && isAccessDenied(error)) {
             // Clearing the value can synchronously stop this binding, which
             // would restore an earlier read. Discard those first.
-            clear(storageSource)
+            clear(storageSource, 'denied')
           }
           return null
         })
@@ -572,8 +582,8 @@ export function useStorageFile(
     const current = !disposed && toValue(storageRef)?.toString() === key
     if (!current) {
       // Only evict the deleted file from SSR. The live reads belong to another file.
-      clearUrl(storageSource, false)
-      clearMetadata(storageSource, false)
+      clearUrl(storageSource, 'evict')
+      clearMetadata(storageSource, 'evict')
       return
     }
 

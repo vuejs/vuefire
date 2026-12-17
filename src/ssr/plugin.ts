@@ -9,17 +9,19 @@ import { StorageReference } from 'firebase/storage'
 import type { App } from 'vue-demi'
 import { useFirebaseApp } from '../app'
 import { getSSRScope } from './scope'
-import { noop } from '../shared'
+import { isStorageReference, noop } from '../shared'
 import { getInitialValueTarget } from './initialState'
 
 interface KeyReadState {
   seq: number
+  published: number
   deniedThrough: number
   denials: number
 }
 
 interface PendingRead {
   key: string
+  storage?: Record<string, unknown>
   promise: Promise<unknown>
   order: number
   state: KeyReadState
@@ -106,11 +108,12 @@ export function addPendingPromise(
   const { id, key, initialState } = registration
   let state = keyStates.get(id)
   if (!state) {
-    state = { seq: 0, deniedThrough: 0, denials: 0 }
+    state = { seq: 0, published: 0, deniedThrough: 0, denials: 0 }
     keyStates.set(id, state)
   }
   const reads = pendingPromises.get(id) || []
   const read: PendingRead = { key, promise, order: ++state.seq, state }
+  if (isStorageReference(dataSource)) read.storage = initialState
   reads.push(read)
   pendingPromises.set(id, reads)
 
@@ -118,6 +121,12 @@ export function addPendingPromise(
   function publishLatest() {
     const latest = reads[reads.length - 1]
     if (latest && 'value' in latest && !isInvalidated(latest)) {
+      // A replacement in a consumed list can finish before a slower sibling
+      // in another list. Both collectors share the same hydration entry.
+      if (latest.storage) {
+        if (latest.order < state.published) return
+        state.published = latest.order
+      }
       initialState[key] = latest.value
       reads.splice(0, reads.length - 1)
     }
@@ -173,6 +182,9 @@ export function addPendingPromise(
     // invalidates that fallback: older reads still in flight and every result
     // read before the denial, including in already-consumed collectors.
     if (reason === 'denied') {
+      // A previous denial already discarded this request, even if it was
+      // being awaited by a different collector.
+      if (read.storage && read.order <= state.deniedThrough) return false
       state.denials++
       state.deniedThrough = Math.max(state.deniedThrough, read.order)
       reads.splice(0, index + 1)
@@ -215,11 +227,15 @@ async function resolvePendingRead(reads: PendingRead[]) {
     value = result === TAIL_MOVED ? null : result
     if (!reads.length || reads[reads.length - 1] === read) break
   }
+  if (read.storage && read.order < read.state.published) {
+    value = read.storage[read.key] ?? null
+  }
   return [read.key, isInvalidated(read) ? null : value] as const
 }
 
 /**
- * Allows awaiting for all pending data sources. Useful to wait for SSR
+ * Consumes the current list of pending reads. A replacement Storage request
+ * for the same binding and file stays with the call already waiting for it.
  *
  * @param app - the firebase app
  * @param vueApp - optional Vue app instance to isolate pending reads per request
