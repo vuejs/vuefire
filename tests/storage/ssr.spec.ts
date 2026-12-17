@@ -835,6 +835,75 @@ it.each([false, true])(
 )
 
 it.each([false, true])(
+  'honors a first denial after a sibling replaces the pending list (refresh settled: %s)',
+  async (settled) => {
+    const late = Promise.withResolvers<never>()
+    const refresh = Promise.withResolvers<string>()
+    url
+      .mockReset()
+      .mockReturnValueOnce(late.promise)
+      .mockResolvedValueOnce('first')
+      .mockReturnValueOnce(refresh.promise)
+    metadata
+      .mockReset()
+      .mockReturnValueOnce(late.promise)
+      .mockResolvedValueOnce({ name: 'first' })
+      .mockReturnValueOnce(refresh.promise.then((name) => ({ name })))
+    const { app, scope, bind } = setupFileReads()
+    const key = source.toString()
+    const state = useSSRInitialState(undefined, firebaseApp, app).s
+    try {
+      const first = bind()
+      const sibling = bind()
+      await Promise.all([
+        sibling.fileUrl.promise.value,
+        sibling.fileMeta.promise.value,
+      ])
+      expect(state).toEqual({ [key]: 'first', ['m ' + key]: { name: 'first' } })
+
+      // The sibling trimmed the first read. Refreshing now replaces the list.
+      const refreshed = Promise.all([
+        sibling.fileUrl.refresh(),
+        sibling.fileMeta.refresh(),
+      ])
+      if (settled) {
+        refresh.resolve('fresh')
+        await refreshed
+        expect(state).toEqual({
+          [key]: 'fresh',
+          ['m ' + key]: { name: 'fresh' },
+        })
+      }
+      late.reject(
+        Object.assign(new Error('Denied'), { code: 'storage/unauthorized' })
+      )
+      await Promise.all([
+        first.fileUrl.promise.value,
+        first.fileMeta.promise.value,
+      ])
+      expect(state).toEqual({})
+
+      if (settled) {
+        await expect(usePendingPromises(firebaseApp, app)).resolves.toEqual([
+          [key, null],
+          ['m ' + key, null],
+        ])
+      } else {
+        // The old list must not unregister the still-running refresh.
+        refresh.resolve('fresh')
+        await refreshed
+        await expect(usePendingPromises(firebaseApp, app)).resolves.toEqual([
+          [key, 'fresh'],
+          ['m ' + key, { name: 'fresh' }],
+        ])
+      }
+    } finally {
+      scope.stop()
+    }
+  }
+)
+
+it.each([false, true])(
   'ignores a late denial from an already discarded Storage read (separate collector: %s)',
   async (separate) => {
     const late = Promise.withResolvers<never>()

@@ -236,29 +236,31 @@ function registerPendingRead(
       }
       return true
     }
-    // A newer read may have replaced this one, and a list emptied earlier may
-    // since have been replaced for the same id.
-    if (index < 0 && (reason !== 'denied' || pendingPromises.get(id) !== reads))
-      return false
     // Stopping a binding may restore the previous result. An access denial
     // invalidates that fallback: older reads still in flight and every result
     // read before the denial, including in already-consumed collectors.
     if (reason === 'denied') {
-      // A previous denial already discarded this request, even if it was
-      // being awaited by a different collector.
-      if (read.storage && read.order <= state.deniedThrough) return false
+      // A Storage refresh can replace the entire list. Only a previous
+      // denial for this key can discard a still-running Storage request.
+      if (read.storage) {
+        if (read.order <= state.deniedThrough) return false
+      } else if (index < 0 && pendingPromises.get(id) !== reads) {
+        return false
+      }
       state.denials++
       state.deniedThrough = Math.max(state.deniedThrough, read.order)
       reads.splice(0, index + 1)
       dropStaleResults()
     } else {
+      if (index < 0) return false
       reads.splice(index, 1)
       if (index === reads.length) {
         dropStaleResults()
         publishLatest()
       }
     }
-    if (!reads.length) pendingPromises.delete(id)
+    if (!reads.length && pendingPromises.get(id) === reads)
+      pendingPromises.delete(id)
     return true
   }
   return { remove, record }
