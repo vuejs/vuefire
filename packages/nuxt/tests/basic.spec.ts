@@ -263,7 +263,7 @@ describe('ssr', async () => {
     }
   }, 30000)
 
-  it('hydrates a signed-in user and clears the browser and SSR session on logout', async () => {
+  it('hydrates an anonymous user and clears the browser and SSR session on logout', async () => {
     const browser = await chromium.launch({ channel: 'chrome' })
     try {
       const page = await newLocalPage(browser)
@@ -289,6 +289,7 @@ describe('ssr', async () => {
       const signIn = page.getByRole('button', { name: 'Sign in' })
       const signOut = page.getByRole('button', { name: 'Sign out' })
       const identity = page.locator('[data-uid]')
+      const anonymous = page.locator('[data-anonymous]')
       await Promise.all([session(204), page.goto(url('/'))])
       // Verify that hydration restored the Timestamp prototype. Without it, toMillis() throws and the element never
       // renders, so fail quickly with the page's errors instead of waiting for the test timeout.
@@ -322,9 +323,11 @@ describe('ssr', async () => {
       const [response] = await Promise.all([page.reload(), session(201)])
       const html = await response!.text()
       expect(html).toContain('>' + uid + '</div>')
+      expect(html).toMatch(/data-anonymous[^>]*>true</)
       expect(html).not.toMatch(/stsTokenManager|refreshToken/)
       await signOut.waitFor()
       expect(await identity.textContent()).toBe(uid)
+      expect(await anonymous.textContent()).toBe('true')
       await Promise.all([session(204), signOut.click()])
       await expect.poll(() => identity.textContent()).toBe('anon')
       expect(await sessionCookie()).toBeUndefined()
@@ -332,6 +335,7 @@ describe('ssr', async () => {
       expect(await guest!.text()).not.toContain(uid!)
       await signIn.waitFor()
       expect(await identity.textContent()).toBe('anon')
+      expect(await anonymous.textContent()).toBe('signed out')
       expect(errors).toEqual([])
     } finally {
       await browser.close()

@@ -25,6 +25,7 @@ export default defineNuxtPlugin(async (nuxtApp) => {
   ] as DecodedIdToken | null | undefined
 
   const uid = decodedToken?.uid
+  let user: User | null = null
 
   // this is also undefined if the user hasn't enabled the session cookie option
   if (uid) {
@@ -43,8 +44,15 @@ export default defineNuxtPlugin(async (nuxtApp) => {
       }
     }
 
-    // inject the current user into the app
-    const user = auth.currentUser
+    user = auth.currentUser
+    // Custom-token sign-in loses the anonymous flag. Restore it from the
+    // verified session without changing the SDK user cached for this UID.
+    if (user && decodedToken.firebase?.sign_in_provider === 'anonymous') {
+      user = Object.assign(Object.create(Object.getPrototypeOf(user)), user, {
+        isAnonymous: true,
+      })
+    }
+
     nuxtApp[
       // we cannot use a symbol to index
       UserSymbol as unknown as string
@@ -64,7 +72,7 @@ export default defineNuxtPlugin(async (nuxtApp) => {
   // logger.debug('setting up user for app', firebaseApp.name, user?.uid)
 
   // provide the user data to the app during ssr
-  VueFireAuthServer(firebaseApp, nuxtApp.vueApp, uid ? auth.currentUser : null)
+  VueFireAuthServer(firebaseApp, nuxtApp.vueApp, user)
 })
 
 function serializeUserForSSR(user: User | null) {

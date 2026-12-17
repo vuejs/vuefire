@@ -29,6 +29,7 @@ const timestamp = useState('timestamp', () => Timestamp.fromMillis(1234))
   <div>{{ projectId }}</div>
   <LayerAuth />
   <div data-uid>{{ user?.uid ?? 'anon' }}</div>
+  <div data-anonymous>{{ user?.isAnonymous ?? 'signed out' }}</div>
   <div v-if="ready" data-timestamp>{{ timestamp.toMillis() }}</div>
   <div v-if="redirectChecked" data-no-redirect />
   <button v-if="ready" @click="signInAnonymously(auth)">Sign in</button>
