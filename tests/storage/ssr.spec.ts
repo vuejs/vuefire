@@ -1320,6 +1320,90 @@ it('registers a replacement refresh in a fresh collector after the earlier one w
   }
 })
 
+const missingObject = Object.assign(new Error('File not found'), {
+  code: 'storage/object-not-found',
+})
+
+it.each(['missing', 'offline'])(
+  'checks the cached file after switching sources when the read fails (%s)',
+  async (failure) => {
+    const next = storageRef(storage, 'ssr/next.png')
+    const selected = shallowRef(source)
+    const missing = failure === 'missing'
+    const error = missing ? missingObject : new Error('offline')
+    const key = next.toString()
+    const cached = { name: 'cached' }
+    url
+      .mockReset()
+      .mockResolvedValueOnce('cached')
+      .mockResolvedValueOnce('first')
+      .mockRejectedValueOnce(error)
+    metadata
+      .mockReset()
+      .mockResolvedValueOnce(cached)
+      .mockResolvedValueOnce({ name: 'first' })
+      .mockRejectedValueOnce(error)
+
+    const { binding, state, pending, scope } = setup(() => {
+      useStorageFileUrl(next)
+      useStorageFileMetadata(next)
+      return {
+        fileUrl: useStorageFileUrl(selected),
+        fileMeta: useStorageFileMetadata(selected),
+      }
+    })
+    try {
+      await pending()
+      expect(state[key]).toBe('cached')
+      expect(state['m ' + key]).toEqual(cached)
+      selected.value = next
+      await nextTick()
+      await expect(pending()).resolves.toEqual([
+        [key, missing ? null : 'cached'],
+        ['m ' + key, missing ? null : cached],
+      ])
+      if (missing) {
+        expect(binding.fileUrl.url.value).toBeNull()
+        expect(binding.fileMeta.metadata.value).toBeNull()
+        expect(state).not.toHaveProperty([key])
+        expect(state).not.toHaveProperty(['m ' + key])
+      } else {
+        expect(state[key]).toBe('cached')
+        expect(state['m ' + key]).toEqual(cached)
+      }
+      expect(state[source.toString()]).toBe('first')
+      expect(state['m ' + source.toString()]).toEqual({ name: 'first' })
+    } finally {
+      scope.stop()
+    }
+  }
+)
+
+it('clears hydrated URL and metadata when Firebase confirms the file is missing', async () => {
+  url
+    .mockReset()
+    .mockResolvedValueOnce('cached')
+    .mockRejectedValueOnce(missingObject)
+  metadata
+    .mockReset()
+    .mockResolvedValueOnce({ name: 'cached' })
+    .mockRejectedValueOnce(missingObject)
+  const { app, scope, bind } = setupFileReads()
+  try {
+    bind()
+    await usePendingPromises(firebaseApp, app)
+    const { fileUrl, fileMeta } = bind()
+    expect(fileUrl.url.value).toBe('cached')
+    expect(fileMeta.metadata.value).toEqual({ name: 'cached' })
+    await Promise.all([fileUrl.promise.value, fileMeta.promise.value])
+    expect(fileUrl.url.value).toBeNull()
+    expect(fileMeta.metadata.value).toBeNull()
+    expect(useSSRInitialState(undefined, firebaseApp, app).s).toEqual({})
+  } finally {
+    scope.stop()
+  }
+})
+
 it('does not cache the previous file URL or metadata under a new file that fails to load', async () => {
   const next = storageRef(storage, 'ssr/missing.png')
   const selected = shallowRef<typeof source | null>(source)

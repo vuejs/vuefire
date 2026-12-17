@@ -39,15 +39,17 @@ export function useFirebaseStorage(name?: string) {
   return getStorage(useFirebaseApp(name))
 }
 
-function isAccessDenied(error: unknown) {
-  return (
-    error != null &&
-    typeof error === 'object' &&
-    'code' in error &&
-    (error.code === 'storage/unauthorized' ||
-      error.code === 'storage/unauthenticated')
+function getReadInvalidation(error: unknown) {
+  if (!error || typeof error !== 'object' || !('code' in error)) return
+  if (error.code === 'storage/object-not-found') return 'missing'
+  if (
+    error.code === 'storage/unauthorized' ||
+    error.code === 'storage/unauthenticated'
   )
+    return 'denied'
 }
+
+type ClearAction = 'denied' | 'missing' | 'evict' | 'delete'
 
 /**
  * Retrieves a reactive download URL of a `StorageReference`. Updates automatically if the `StorageReference` changes.
@@ -124,17 +126,15 @@ function bindFileUrl(
     request.then(finish)
   }
 
-  function clear(
-    source: StorageReference,
-    action: 'denied' | 'evict' | 'delete' = 'delete'
-  ) {
+  function clear(source: StorageReference, action: ClearAction = 'delete') {
     // A discarded read can still reject after another binding has reloaded.
-    const removed = action !== 'evict' && releasePending('denied')
+    const removed = action === 'evict' || releasePending('denied')
     const target = getInitialValueTarget(source, undefined, firebaseApp, vueApp)
-    if (target && (action !== 'denied' || removed !== false))
+    if (target && (action === 'delete' || removed !== false))
       delete target.initialState[target.key]
     if (action === 'evict') return
-    url.value = null
+    // Keep the initial undefined value when the file never loaded.
+    if (action !== 'missing' || url.value !== undefined) url.value = null
   }
 
   function refresh() {
@@ -146,9 +146,9 @@ function bindFileUrl(
           return (url.value = downloadUrl)
         })
         .catch((error) => {
-          if (!disposed && promise.value === request && isAccessDenied(error)) {
-            clear(storageSource, 'denied')
-          }
+          if (disposed || promise.value !== request) return null
+          const reason = getReadInvalidation(error)
+          if (reason) clear(storageSource, reason)
           return null
         })
       promise.value = request
@@ -280,21 +280,19 @@ function bindFileMetadata(
     request.then(finish, () => finish(null))
   }
 
-  function clear(
-    source: StorageReference,
-    action: 'denied' | 'evict' | 'delete' = 'delete'
-  ) {
-    const removed = action !== 'evict' && releasePending('denied')
+  function clear(source: StorageReference, action: ClearAction = 'delete') {
+    const removed = action === 'evict' || releasePending('denied')
     const target = getInitialValueTarget(
       source,
       'm ' + source.toString(),
       firebaseApp,
       vueApp
     )
-    if (target && (action !== 'denied' || removed !== false))
+    if (target && (action === 'delete' || removed !== false))
       delete target.initialState[target.key]
     if (action === 'evict') return
-    metadata.value = null
+    if (action !== 'missing' || metadata.value !== undefined)
+      metadata.value = null
   }
 
   function refresh() {
@@ -306,10 +304,12 @@ function bindFileMetadata(
           return (metadata.value = data)
         })
         .catch((error) => {
-          if (!disposed && promise.value === request && isAccessDenied(error)) {
+          if (disposed || promise.value !== request) return null
+          const reason = getReadInvalidation(error)
+          if (reason) {
             // Clearing the value can synchronously stop this binding, which
             // would restore an earlier read. Discard those first.
-            clear(storageSource, 'denied')
+            clear(storageSource, reason)
           }
           return null
         })
