@@ -368,8 +368,12 @@ export default defineNuxtModule<VueFireNuxtModuleOptions>({
       viteInlineConfig.resolve.dedupe.push('vuefire', ...clientDeps)
 
       viteInlineConfig.optimizeDeps ??= {}
-      viteInlineConfig.optimizeDeps.exclude ??= []
-      viteInlineConfig.optimizeDeps.exclude.push(...clientDeps, ...adminDeps)
+      const exclude = (viteInlineConfig.optimizeDeps.exclude ??= [])
+      // Older Nuxt versions don't exclude build.transpile entries. On a cold
+      // start Vite can otherwise give the auth plugin and middleware separate
+      // copies of VueFire's initial user state (#1625).
+      if (!exclude.includes('vuefire')) exclude.push('vuefire')
+      exclude.push(...clientDeps, ...adminDeps)
 
       viteInlineConfig.plugins ??= []
       viteInlineConfig.plugins.push(
