@@ -71,6 +71,17 @@ function renderTemplate(filename: string) {
 }
 
 describe('module setup', () => {
+  it.each([undefined, true, false])(
+    'registers the Firestore payload plugin unless explicitly disabled (firestorePayload=%s)',
+    async (firestorePayload) => {
+      const { plugins } = await run({ firestorePayload })
+      expect(plugins.some((p) => p.endsWith('/payload-plugin'))).toBe(true)
+      expect(plugins.some((p) => p.endsWith('/firestore-payload-plugin'))).toBe(
+        firestorePayload !== false
+      )
+    }
+  )
+
   it('deduplicates VueFire across layers without excluding it from optimization', async () => {
     await run({ auth: true })
     const config = {
