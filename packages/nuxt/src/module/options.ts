@@ -24,6 +24,13 @@ export interface VueFireNuxtAuthDependencies {
 
 export interface VueFireNuxtModuleOptions {
   /**
+   * Preserve Firestore types such as Timestamp and GeoPoint in Nuxt payloads.
+   * Set to false only if your app never sends Firestore values to the client.
+   * @defaultValue `true`
+   */
+  firestorePayload?: boolean
+
+  /**
    * Should we add the `VueFireFirestoreOptionsAPI` and `VueFireRealtimeDatabaseOptionsAPI` modules?. Pass `true` to add
    * both, or `'firestore'` or `'realtime-database'` to add only one. Pass false to disable.
    * @defaultValue `false`

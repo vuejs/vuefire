@@ -110,8 +110,11 @@ export default defineNuxtModule<VueFireNuxtModuleOptions>({
     // we need this to avoid some warnings about missing credentials and ssr
     const emulatorsConfig = await autodetectEmulators(options, logger)
 
-    // to handle TimeStamp and GeoPoints objects
     addPlugin(resolve(runtimeDir, 'payload-plugin'))
+    // Register separately so the document ID handler never imports Firestore.
+    if (options.firestorePayload !== false) {
+      addPlugin(resolve(runtimeDir, 'firestore-payload-plugin'))
+    }
 
     // Bundle VueFire with the app. If Nitro bundles Vue but keeps VueFire external, VueFire loads another copy of Vue and
     // cannot find the current app in plugins and middleware. This happens with pnpm if `vue` is not a direct dependency.

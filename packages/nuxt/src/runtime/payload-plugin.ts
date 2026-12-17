@@ -1,52 +1,11 @@
-import { Timestamp, GeoPoint } from 'firebase/firestore'
-import { markRaw } from 'vue'
-import { devalueCustomParsers, devalueCustomStringifiers } from 'vuefire'
 import {
   definePayloadPlugin,
   definePayloadReducer,
   definePayloadReviver,
 } from '#imports'
 
-/**
- * Handles Firestore Timestamps, GeoPoint, and other types that needs special handling for serialization.
- */
+// Document IDs also need to survive hydration in apps without Firestore.
 export default definePayloadPlugin(() => {
-  // Earlier VueFire versions only provide Timestamp and GeoPoint handlers.
-  if (devalueCustomStringifiers.FirestoreValue) {
-    definePayloadReducer(
-      'FirestoreValue',
-      devalueCustomStringifiers.FirestoreValue
-    )
-    definePayloadReviver(
-      'FirestoreValue',
-      (data: Parameters<typeof devalueCustomParsers.FirestoreValue>[0]) =>
-        markRaw(devalueCustomParsers.FirestoreValue(data))
-    )
-  }
-
-  definePayloadReducer(
-    'FirebaseTimestamp',
-    (data: unknown) => data instanceof Timestamp && data.toJSON()
-  )
-  definePayloadReviver(
-    'FirebaseTimestamp',
-    (data: ReturnType<Timestamp['toJSON']>) => {
-      return markRaw(new Timestamp(data.seconds, data.nanoseconds))
-    }
-  )
-
-  definePayloadReducer(
-    'FirebaseGeoPoint',
-    (data: unknown) => data instanceof GeoPoint && data.toJSON()
-  )
-  definePayloadReviver(
-    'FirebaseGeoPoint',
-    (data: ReturnType<GeoPoint['toJSON']>) => {
-      return markRaw(new GeoPoint(data.latitude, data.longitude))
-    }
-  )
-
-  // to handle the `id` non-enumerable property
   definePayloadReducer('DocumentData', (data: any) => {
     if (data && typeof data === 'object') {
       const idProp = Object.getOwnPropertyDescriptor(data, 'id')
