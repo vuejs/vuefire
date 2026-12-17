@@ -17,6 +17,7 @@
     "noEmit": true,
     "paths": {
       "vuefire": ["../src"],
+      "vuefire/vite": ["../src/vite.ts"],
       "nuxt-vuefire": ["../packages/nuxt/src/module.ts"]
     },
 

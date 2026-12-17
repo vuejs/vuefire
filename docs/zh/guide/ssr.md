@@ -116,6 +116,23 @@ Web 安全是一个很宽泛的话题，我们无法在这里全面介绍。推�
 - [vite-ssg 中的状态序列化](https://github.com/antfu/vite-ssg#state-serialization)
 - [Vue.js 的 SSR 最佳实践](https://vuejs.org/guide/best-practices/security.html#server-side-rendering-ssr)
 
+## 缩小 Firestore 客户端包 %{#Smaller-Firestore-client-bundles}%
+
+使用 VueFire 3.3 时，请保留上面的序列化配置。
+
+**从 VueFire 3.4（尚未发布）开始**，如果使用 `devalue` 辅助函数，可以在 `vite.config.ts` 的插件列表中添加 `VueFireVite()`。Vite 会在构建生产环境的客户端包时移除未使用的 Firestore 导出。如果无法确定 SDK 的导出，VueFire 会沿用原来的查找方式。
+
+```ts
+import { defineConfig } from 'vite'
+import { VueFireVite } from 'vuefire/vite'
+
+export default defineConfig({
+  plugins: [VueFireVite()],
+})
+```
+
+同时使用 `nuxt-vuefire` 1.3（尚未发布）和 VueFire 3.4 时，只要启用了 Firestore 载荷，Nuxt 就会自动添加该插件。
+
 ## 手动指定 SSR 键 %{#Manual-SSR-keys}%
 
 只要条件允许，VueFire 会根据文档或集合的路径自动推断出 SSR 键。这意味着在某些场景下，**你必须手动提供 `ssrKey`**：

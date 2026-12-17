@@ -8,12 +8,17 @@ export default defineBuildConfig({
       name: 'index',
     },
     {
+      input: './src/vite',
+      name: 'vite',
+    },
+    {
       input: './src/server/index',
       name: 'server/index',
     },
   ],
   declaration: true,
   externals: [
+    'vite',
     'firebase',
     'firebase/app',
     'firebase/app-check',

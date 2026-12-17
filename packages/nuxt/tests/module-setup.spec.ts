@@ -1,13 +1,16 @@
 import { mkdtempSync, rmSync, writeFileSync } from 'node:fs'
+import { createRequire } from 'node:module'
 import { join } from 'node:path'
 import { addPlugin, addPluginTemplate, extendViteConfig } from '@nuxt/kit'
 import type { Nuxt } from '@nuxt/schema'
 import { deleteApp, initializeApp } from 'firebase/app'
 import { createApp } from 'vue'
+import type { UserConfig } from 'vite'
 import { afterEach, describe, expect, it, vi } from 'vitest'
 import setup from '../src/module'
 
 const warn = vi.hoisted(() => vi.fn())
+vi.mock('node:module', { spy: true })
 vi.mock('#imports', () => ({ defineNuxtPlugin: (plugin: unknown) => plugin }))
 vi.mock('consola', () => ({
   consola: {
@@ -79,6 +82,44 @@ describe('module setup', () => {
       expect(plugins.some((p) => p.endsWith('/firestore-payload-plugin'))).toBe(
         firestorePayload !== false
       )
+      const [[extend]] = vi.mocked(extendViteConfig).mock.calls
+      const config: UserConfig = {}
+      await extend(config)
+      const plugin = expect.objectContaining({
+        name: 'vuefire:firestore-ssr',
+        apply: 'build',
+      })
+      if (firestorePayload !== false)
+        expect(config.plugins).toContainEqual(plugin)
+      else expect(config.plugins).not.toContainEqual(plugin)
+    }
+  )
+
+  it.each(['ERR_PACKAGE_PATH_NOT_EXPORTED', 'MODULE_NOT_FOUND', 'EACCES'])(
+    'handles %s when resolving the optional VueFire Vite entry',
+    async (code) => {
+      const { plugins } = await run({})
+      const [[extend]] = vi.mocked(extendViteConfig).mock.calls
+      const config: UserConfig = {}
+      const require = createRequire(import.meta.url)
+      const error = Object.assign(new Error(code), { code })
+      const resolve = vi.spyOn(require, 'resolve').mockImplementation(() => {
+        throw error
+      })
+      vi.mocked(createRequire).mockReturnValueOnce(require)
+
+      if (code === 'EACCES') {
+        await expect(async () => extend(config)).rejects.toBe(error)
+      } else {
+        await extend(config)
+        expect(config.plugins).not.toContainEqual(
+          expect.objectContaining({ name: 'vuefire:firestore-ssr' })
+        )
+        expect(plugins).toContainEqual(
+          expect.stringMatching(/\/firestore-payload-plugin$/)
+        )
+      }
+      expect(resolve).toHaveBeenCalledWith('vuefire/vite')
     }
   )
 

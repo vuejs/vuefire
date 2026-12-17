@@ -1,6 +1,7 @@
 /**
  * @module nuxt-vuefire
  */
+import { createRequire } from 'node:module'
 import { fileURLToPath } from 'node:url'
 import {
   addImports,
@@ -376,9 +377,28 @@ export default defineNuxtModule<VueFireNuxtModuleOptions>({
         firebaseAdminExternalsPlugin()
       )
       if (databasePlugin) viteInlineConfig.plugins.push(databasePlugin)
+      if (options.firestorePayload !== false) {
+        const plugin = firestorePayloadPlugin()
+        if (plugin) viteInlineConfig.plugins.push(plugin)
+      }
     })
   },
 })
+
+// VueFire 3.3 has no Vite entry point. Keep its existing payload handlers.
+function firestorePayloadPlugin() {
+  const require = createRequire(import.meta.url)
+  let entry: string
+  try {
+    entry = require.resolve('vuefire/vite')
+  } catch (error) {
+    const code = (error as NodeJS.ErrnoException).code
+    if (code === 'ERR_PACKAGE_PATH_NOT_EXPORTED' || code === 'MODULE_NOT_FOUND')
+      return
+    throw error
+  }
+  return (require(entry) as typeof import('vuefire/vite')).VueFireVite()
+}
 
 // just to have autocomplete and errors
 type VueFireModuleExportKeys = keyof Awaited<typeof import('vuefire')>

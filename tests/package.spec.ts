@@ -58,14 +58,16 @@ function loadPackage(name: string, source: string, probe: string) {
   }
 }
 
-it('loads vuefire/server via import and require without an app dependency on consola', () => {
+it('loads vuefire/server and vuefire/vite without app dependencies on consola or Vite', () => {
   const result = loadPackage(
     'vuefire',
     resolve('.'),
     `
     import { createRequire } from 'node:module'
     import { ensureAdminApp } from 'vuefire/server'
+    import { VueFireVite } from 'vuefire/vite'
     const require = createRequire(import.meta.url)
+    if (VueFireVite().name !== require('vuefire/vite').VueFireVite().name) throw new Error('Vite entry mismatch')
     console.log(typeof ensureAdminApp, typeof require('vuefire/server').ensureAdminApp)
   `
   )

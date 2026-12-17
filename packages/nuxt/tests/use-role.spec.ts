@@ -155,6 +155,7 @@ describe('App Hosting credentials', () => {
           expect.objectContaining({
             name: 'nuxt-vuefire:firebase-admin-externals',
           }),
+          expect.objectContaining({ name: 'vuefire:firestore-ssr' }),
         ],
       })
       expect(nitro).toMatchObject({
