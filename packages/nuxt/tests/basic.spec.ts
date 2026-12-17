@@ -287,6 +287,74 @@ describe('ssr', async () => {
     }
   }, 30000)
 
+  it.each([
+    'sign-in',
+    'sign-in with a failed cookie refresh',
+    'logout',
+    'logout while signed out',
+  ])(
+    'blocks a delayed sign-in after a newer %s (#1670)',
+    async (action) => {
+      const browser = await chromium.launch({ channel: 'chrome' })
+      const resume = Promise.withResolvers<undefined>()
+      try {
+        const page = await newLocalPage(browser)
+        const session = url('/api/__session')
+        await Promise.all([page.waitForResponse(session), page.goto(url('/'))])
+        // Hold only the first forced refresh, before the session POST.
+        const refresh = 'http://127.0.0.1:9099/securetoken.googleapis.com/**'
+        await page.route(
+          refresh,
+          async (route) => {
+            await resume.promise
+            await route.continue()
+          },
+          { times: 1 }
+        )
+        await Promise.all([
+          page.waitForRequest(refresh),
+          page.getByRole('button', { name: 'Start attempt' }).click(),
+        ])
+        const identity = page.locator('[data-uid]')
+        if (action !== 'logout while signed out') {
+          const signIn = page.getByRole('button', { name: 'Sign in' })
+          if (action === 'sign-in with a failed cookie refresh') {
+            // The blocking POST succeeds. All subsequent refreshes fail.
+            await page.route(session, (route) => route.fulfill({ status: 500 }))
+            await page.route(session, (route) => route.continue(), { times: 1 })
+            await Promise.all([
+              page.waitForResponse(
+                (res) => res.url() === session && res.status() === 500
+              ),
+              signIn.click(),
+            ])
+          } else {
+            await signIn.click()
+          }
+          await expect.poll(() => identity.textContent()).not.toBe('anon')
+        }
+        if (action.startsWith('logout')) {
+          await page.getByRole('button', { name: 'Sign out' }).click()
+          await page.locator('[data-logged-out]').waitFor({ state: 'attached' })
+          expect(await identity.textContent()).toBe('anon')
+        }
+        const expected = await identity.textContent()
+        resume.resolve(undefined)
+        const attempt = page.locator('[data-attempt]')
+        await expect.poll(() => attempt.textContent()).not.toBe('')
+        expect(await attempt.textContent()).toBe('auth/login-blocked')
+        expect(await identity.textContent()).toBe(expected)
+        // The request context shares the browser's HTTP-only cookie.
+        const response = await page.request.get(url('/'))
+        expect(await response.text()).toContain('>' + expected + '</div>')
+      } finally {
+        resume.resolve(undefined)
+        await browser.close()
+      }
+    },
+    30000
+  )
+
   it('hydrates an anonymous user and clears the browser and SSR session on logout', async () => {
     const browser = await chromium.launch({ channel: 'chrome' })
     try {

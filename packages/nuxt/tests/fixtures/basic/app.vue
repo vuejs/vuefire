@@ -14,6 +14,20 @@ const user = useCurrentUser()
 const auth = useFirebaseAuth()
 const ready = ref(false)
 const redirectChecked = ref(false)
+const attempt = ref('')
+const loggedOut = ref(false)
+async function logout() {
+  await signOut(auth)
+  loggedOut.value = true
+}
+async function trySignIn() {
+  try {
+    await signInAnonymously(auth)
+    attempt.value = 'signed in'
+  } catch (error) {
+    attempt.value = error.code
+  }
+}
 onMounted(async () => {
   ready.value = auth?.emulatorConfig?.host === '127.0.0.1'
   if (ready.value) {
@@ -47,5 +61,8 @@ const timestamp = useState('timestamp', () => Timestamp.fromMillis(1234))
   <div v-if="ready" data-timestamp>{{ timestamp.toMillis() }}</div>
   <div v-if="redirectChecked" data-no-redirect />
   <button v-if="ready" @click="signInAnonymously(auth)">Sign in</button>
-  <button v-if="ready" @click="signOut(auth)">Sign out</button>
+  <button v-if="ready" @click="logout">Sign out</button>
+  <div v-if="loggedOut" data-logged-out />
+  <button v-if="ready" @click="trySignIn">Start attempt</button>
+  <div data-attempt>{{ attempt }}</div>
 </template>

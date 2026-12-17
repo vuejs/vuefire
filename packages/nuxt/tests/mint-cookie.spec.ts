@@ -1,7 +1,13 @@
 import { afterEach, beforeEach, expect, it, vi } from 'vitest'
-import { beforeAuthStateChanged, type User } from 'firebase/auth'
+import {
+  beforeAuthStateChanged,
+  onIdTokenChanged,
+  type User,
+} from 'firebase/auth'
+import { logger } from '../src/runtime/logging'
 
 vi.mock('#imports', () => ({ defineNuxtPlugin: (plugin: unknown) => plugin }))
+vi.mock('../src/runtime/logging', () => ({ logger: { warn: vi.fn() } }))
 vi.mock('firebase/auth', () => ({
   onIdTokenChanged: vi.fn(),
   beforeAuthStateChanged: vi.fn(),
@@ -14,17 +20,21 @@ const user = (uid: string, getIdToken = async () => uid + '-token') =>
   ({ uid, getIdToken }) as unknown as User
 
 let mintCookie: (user: User | null) => Promise<void>
+let refresh: (user: User | null) => void | Promise<void>
+const auth = { currentUser: null as User | null }
 
 beforeEach(async () => {
   vi.resetModules()
+  auth.currentUser = null
   post.mockReset().mockResolvedValue('')
   vi.stubGlobal('$fetch', post)
   const { default: plugin } = await import(
     '../src/runtime/auth/plugin-mint-cookie.client'
   )
-  ;(plugin as unknown as (app: unknown) => void)({ $firebaseAuth: {} })
+  ;(plugin as unknown as (app: unknown) => void)({ $firebaseAuth: auth })
   mintCookie = vi.mocked(beforeAuthStateChanged).mock
     .lastCall![1] as typeof mintCookie
+  refresh = vi.mocked(onIdTokenChanged).mock.lastCall![1] as typeof refresh
 })
 afterEach(() => vi.unstubAllGlobals())
 
@@ -35,13 +45,17 @@ it('clears the cookie only after a mint in flight has finished', async () => {
       finishMint = resolve
     })
   )
-  const mint = mintCookie(user('a'))
+  const first = user('a')
+  const mint = mintCookie(first)
   await flush()
   const logout = mintCookie(null)
   await flush()
   expect(tokens()).toEqual(['a-token'])
   finishMint()
-  await Promise.all([mint, logout])
+  await mint
+  auth.currentUser = first
+  await refresh(first)
+  await logout
   expect(tokens()).toEqual(['a-token', undefined])
 })
 
@@ -49,7 +63,7 @@ it.each([
   ['logout', null, undefined],
   ['a user switch', user('b'), 'b-token'],
 ] as const)(
-  'skips a mint whose token arrives after %s',
+  'blocks a sign-in whose token arrives after %s',
   async (_label, next, token) => {
     let resolveToken!: (token: string) => void
     const mint = mintCookie(
@@ -63,10 +77,37 @@ it.each([
     )
     await mintCookie(next)
     resolveToken('a-token')
-    await mint
+    await expect(mint).rejects.toThrow('Superseded')
     expect(tokens()).toEqual([token])
   }
 )
+
+it('does not mistake the initial signed-out notification for a logout', async () => {
+  const token = Promise.withResolvers<string>()
+  const attempt = mintCookie(user('a', () => token.promise))
+  await refresh(null)
+  token.resolve('a-token')
+  await attempt
+  expect(tokens()).toEqual(['a-token'])
+})
+
+it('blocks a sign-in if logout finishes during its POST while still signed out', async () => {
+  await refresh(null)
+  const response = Promise.withResolvers<undefined>()
+  post.mockReturnValueOnce(response.promise)
+  const attempt = mintCookie(user('a'))
+  await flush()
+  const logout = refresh(null)
+  expect(tokens()).toEqual([undefined, 'a-token'])
+  const failed = user('b', async () => {
+    throw new Error('No token')
+  })
+  await expect(mintCookie(failed)).rejects.toThrow('No token')
+  response.resolve(undefined)
+  await expect(attempt).rejects.toThrow('Superseded')
+  await logout
+  expect(tokens()).toEqual([undefined, 'a-token', undefined])
+})
 
 it('discards a delayed token from an earlier sign-in with the same uid', async () => {
   let finish!: (token: string) => void
@@ -80,28 +121,170 @@ it('discards a delayed token from an earlier sign-in with the same uid', async (
     )
   )
   await mintCookie(null)
+  await refresh(null)
   await mintCookie(user('a', async () => 'fresh'))
   finish('stale')
-  await old
-  expect(tokens()).toEqual([undefined, 'fresh'])
+  await expect(old).rejects.toThrow('Superseded')
+  expect(tokens()).toEqual([undefined, undefined, 'fresh'])
 })
 
-it('sends a token whose refresh starts another mint', async () => {
-  const pending = user('a', () => new Promise(() => {}))
-  await mintCookie(
-    user('a', async () => {
-      void mintCookie(pending)
-      return 'a-token'
-    })
-  )
+it('ignores an old user refresh until Firebase installs the new user', async () => {
+  const previous = user('a')
+  auth.currentUser = previous
+  const next = user('b', async () => {
+    await refresh(previous)
+    return 'b-token'
+  })
+  await mintCookie(next)
+  await refresh(previous)
+  auth.currentUser = next
+  await refresh(next)
+  expect(tokens()).toEqual(['b-token', 'b-token'])
+})
+
+it.each([
+  ['logout', null, undefined],
+  ['sign-in', user('c'), 'c-token'],
+] as const)(
+  'honours a %s from another tab during sign-in',
+  async (_action, next, token) => {
+    auth.currentUser = user('a')
+    await refresh(auth.currentUser)
+    const delayed = Promise.withResolvers<string>()
+    const attempt = mintCookie(user('b', () => delayed.promise))
+    await refresh(auth.currentUser)
+    auth.currentUser = next
+    await refresh(next)
+    delayed.resolve('b-token')
+    await expect(attempt).rejects.toThrow('Superseded')
+    expect(tokens()).toEqual(['a-token', token])
+  }
+)
+
+it('silently drops an earlier background refresh after a logout', async () => {
+  const delayed = Promise.withResolvers<string>()
+  auth.currentUser = user('a', () => delayed.promise)
+  const background = refresh(auth.currentUser)
+  await mintCookie(null)
+  auth.currentUser = null
+  await refresh(null)
+  delayed.resolve('stale')
+  await background
+  expect(tokens()).toEqual([undefined, undefined])
+})
+
+it('checks queued sign-ins again before sending a POST', async () => {
+  const first = Promise.withResolvers<undefined>()
+  post.mockReturnValueOnce(first.promise)
+  const background = refresh(null)
+  await flush()
+  const old = mintCookie(user('a'))
+  await flush()
+  const latest = mintCookie(user('b'))
+  first.resolve(undefined)
+  await expect(old).rejects.toThrow('Superseded')
+  await Promise.all([background, latest])
+  expect(tokens()).toEqual([undefined, 'b-token'])
+})
+
+it('restores the current session if a later middleware rejects the sign-in', async () => {
+  auth.currentUser = user('a')
+  await mintCookie(user('b'))
+  vi.mocked(beforeAuthStateChanged).mock.lastCall![2]!()
+  await flush()
+  expect(tokens()).toEqual(['b-token', 'a-token'])
+})
+
+it('keeps a pending rollback when the next sign-in fails to get a token', async () => {
+  const delayed = Promise.withResolvers<string>()
+  auth.currentUser = user('a', () => delayed.promise)
+  await mintCookie(user('b'))
+  vi.mocked(beforeAuthStateChanged).mock.lastCall![2]!()
+  const failed = user('c', async () => {
+    throw new Error('No token')
+  })
+  await expect(mintCookie(failed)).rejects.toThrow('No token')
+  delayed.resolve('a-token')
+  await flush()
+  expect(tokens()).toEqual(['b-token', 'a-token'])
+})
+
+it('does not roll back an older sign-in over a newer one', async () => {
+  await mintCookie(user('a'))
+  const next = user('b')
+  const login = mintCookie(next)
+  await flush()
   expect(tokens()).toEqual(['a-token'])
+  vi.mocked(beforeAuthStateChanged).mock.lastCall![2]!()
+  await login
+  expect(tokens()).toEqual(['a-token', 'b-token'])
+  auth.currentUser = next
+  post.mockRejectedValueOnce(new Error('failed refresh'))
+  await refresh(next)
+  expect(tokens()).toEqual(['a-token', 'b-token', 'b-token'])
+})
+
+it('resyncs if Firebase fails to persist the user without calling onAbort', async () => {
+  vi.useFakeTimers()
+  try {
+    auth.currentUser = user('a')
+    await mintCookie(user('b'))
+    await vi.advanceTimersByTimeAsync(30_000)
+    expect(tokens()).toEqual(['b-token', 'a-token'])
+    await mintCookie(null)
+    expect(tokens()).toEqual(['b-token', 'a-token', undefined])
+  } finally {
+    vi.useRealTimers()
+  }
+})
+
+it.each(['timeout', 'another tab'])(
+  'ignores a late abort after an installation was interrupted by %s',
+  async (reason) => {
+    vi.useFakeTimers()
+    try {
+      await refresh(null)
+      await mintCookie(user('a'))
+      if (reason === 'timeout') {
+        await vi.advanceTimersByTimeAsync(30_000)
+      } else {
+        auth.currentUser = user('c')
+        await refresh(auth.currentUser)
+      }
+      const restored = reason === 'timeout' ? undefined : 'c-token'
+      expect(tokens()).toEqual([undefined, 'a-token', restored])
+      const next = user('b')
+      await mintCookie(next)
+      vi.mocked(beforeAuthStateChanged).mock.lastCall![2]!()
+      await vi.advanceTimersByTimeAsync(0)
+      expect(tokens()).toEqual([undefined, 'a-token', restored, 'b-token'])
+      auth.currentUser = next
+      await refresh(next)
+      expect(tokens().at(-1)).toBe('b-token')
+    } finally {
+      vi.useRealTimers()
+    }
+  }
+)
+
+it('handles a failed background POST without rejecting the listener', async () => {
+  auth.currentUser = user('a')
+  post.mockRejectedValueOnce(new Error('failed'))
+  await refresh(auth.currentUser)
+  expect(logger.warn).toHaveBeenCalledWith(
+    'Failed to refresh the session cookie'
+  )
+  await mintCookie(null)
+  expect(tokens()).toEqual(['a-token', undefined])
 })
 
 it('rejects when the server fails and still sends later requests', async () => {
+  auth.currentUser = user('b')
   post.mockRejectedValueOnce(new Error('failed'))
   await expect(mintCookie(user('a'))).rejects.toThrow('failed')
+  await refresh(auth.currentUser)
   await mintCookie(null)
-  expect(tokens()).toEqual(['a-token', undefined])
+  expect(tokens()).toEqual(['a-token', 'b-token', undefined])
 })
 
 it('logs out after a request that never settles times out', async () => {
