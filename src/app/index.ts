@@ -15,18 +15,32 @@ export const _FirebaseAppInjectionKey: InjectionKey<FirebaseApp> =
 // @internal
 export const _VueAppInjectionKey: InjectionKey<App> = Symbol('vuefireVueApp')
 
+// Keep only the framework lookup here. The apps belong to the active request
+// and must be resolved again on every call, including after an await.
+export type _AppContextResolver = () =>
+  | { vueApp: App; firebaseApp: FirebaseApp }
+  | undefined
+let getAppContext: _AppContextResolver | undefined
+
+export function _setAppContextResolver(
+  resolve: _AppContextResolver | undefined
+) {
+  getAppContext = resolve
+}
+
 // @internal
-export function _getCurrentVueApp(app?: App): App | undefined {
-  return (
-    app ||
-    (canInject() &&
-      inject(
-        _VueAppInjectionKey,
-        // avoid the inject not found warning
-        null
-      )) ||
-    undefined
-  )
+export function _getCurrentVueApp(
+  app?: App,
+  firebaseApp?: FirebaseApp
+): App | undefined {
+  if (app) return app
+  const injected = canInject() && inject(_VueAppInjectionKey, null)
+  if (injected) return injected
+
+  // A different Firebase app must resolve its own SSR owner.
+  const context = getAppContext?.()
+  if (!firebaseApp || context?.firebaseApp === firebaseApp)
+    return context?.vueApp
 }
 
 /**
@@ -44,6 +58,7 @@ export function useFirebaseApp(name?: string): FirebaseApp {
         // avoid the inject not found warning
         null
       )) ||
+    getAppContext?.()?.firebaseApp ||
     getApp()
   )
 }

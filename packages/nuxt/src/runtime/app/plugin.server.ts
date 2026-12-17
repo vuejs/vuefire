@@ -5,6 +5,7 @@ import { _stopGlobalScope } from 'vuefire/server'
 import { logger } from '../logging'
 import { DECODED_ID_TOKEN_SYMBOL } from '../constants'
 import { appCache } from './lru-cache'
+import { installAppContext } from './context.server'
 import { defineNuxtPlugin, useRuntimeConfig } from '#imports'
 
 /**
@@ -53,6 +54,7 @@ export default defineNuxtPlugin((nuxtApp) => {
     logger.debug('🥸 anonymous session')
   }
 
+  nuxtApp._vuefireGetAppContext = installAppContext(nuxtApp, firebaseApp)
   nuxtApp.hook('app:rendered', () => {
     _stopGlobalScope(nuxtApp.vueApp)
   })

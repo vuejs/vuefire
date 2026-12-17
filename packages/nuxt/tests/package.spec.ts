@@ -43,7 +43,9 @@ it('ships the legacy plugin template with app-scoped SSR state', () => {
   const path = require.resolve('nuxt-vuefire/templates/plugin.ejs')
   expect(manifest.files).toContain('templates')
   const template = readFileSync(path, 'utf8')
-  expect(template).toContain('nuxtApp.vueApp.use(VueFire, { firebaseApp })')
+  expect(template).toContain(
+    'nuxtApp.vueApp.use(VueFire, { firebaseApp, _getAppContext: nuxtApp._vuefireGetAppContext })'
+  )
   expect(template).toContain('<% if (options.ssr) { %>')
   expect(template).toContain(
     'useSSRInitialState(undefined, firebaseApp, nuxtApp.vueApp)'

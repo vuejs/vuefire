@@ -3,7 +3,12 @@
  */
 import type { FirebaseApp } from 'firebase/app'
 import type { App } from 'vue-demi'
-import { _FirebaseAppInjectionKey, _VueAppInjectionKey } from './app'
+import {
+  type _AppContextResolver,
+  _FirebaseAppInjectionKey,
+  _setAppContextResolver,
+  _VueAppInjectionKey,
+} from './app'
 import { registerSSRApp } from './ssr/scope'
 
 /**
@@ -149,6 +154,9 @@ export interface VueFireOptions {
    * to import them from `vuefire`.
    */
   modules?: VueFireModule[]
+
+  /** @internal Framework lookup shared by all installations. Never capture a request. */
+  _getAppContext?: _AppContextResolver
 }
 
 /**
@@ -171,6 +179,7 @@ export function VueFire(app: App, options: VueFireOptions): void
 export function VueFire(app: App, options?: VueFireOptions) {
   if (!options) throw new TypeError('[VueFire] Missing plugin options.')
   const { firebaseApp, modules = [] } = options
+  if (options._getAppContext) _setAppContextResolver(options._getAppContext)
   app.provide(_FirebaseAppInjectionKey, firebaseApp)
   app.provide(_VueAppInjectionKey, app)
   registerSSRApp(firebaseApp, app)

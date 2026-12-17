@@ -436,7 +436,7 @@ import { defineNuxtPlugin } from '#imports'
 export default defineNuxtPlugin((nuxtApp) => {
   const firebaseApp = nuxtApp.$firebaseApp
 
-  nuxtApp.vueApp.use(VueFire, { firebaseApp })
+  nuxtApp.vueApp.use(VueFire, { firebaseApp, _getAppContext: nuxtApp._vuefireGetAppContext })
 ${ssrBlock}
 })
 `
