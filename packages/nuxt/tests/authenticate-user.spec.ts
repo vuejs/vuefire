@@ -165,6 +165,9 @@ describe('plugin-authenticate-user.server', () => {
     class CachedUser {
       uid = 'shared'
       isAnonymous = false
+      getIdTokenResult = vi.fn()
+      reload = vi.fn()
+      delete = vi.fn()
       getIdToken() {
         refresh(this)
         return Promise.resolve(this.uid)
@@ -173,7 +176,7 @@ describe('plugin-authenticate-user.server', () => {
         return { isAnonymous: this.isAnonymous }
       }
     }
-    const cached = new CachedUser()
+    const cached = Object.freeze(new CachedUser())
     const auth = { currentUser: cached }
     async function render(provider: string) {
       const app: Record<string, any> = {

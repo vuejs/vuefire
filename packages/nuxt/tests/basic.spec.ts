@@ -187,6 +187,12 @@ describe('ssr', async () => {
     return { html, cache: response.headers.get('cache-control') }
   }
 
+  it('keeps the anonymous session local when reloading the user during SSR', async () => {
+    const { cookie } = await createSession()
+    const html = await $fetch<string>('/?reload=1', { headers: { cookie } })
+    expect(html).toMatch(/data-anonymous[^>]*>true</)
+  })
+
   it('isolates concurrent authenticated and anonymous SSR requests', async () => {
     const [a, b] = await Promise.all([createSession(), createSession()])
     const [first, second, guest] = await Promise.all([
