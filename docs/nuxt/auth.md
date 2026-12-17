@@ -88,6 +88,15 @@ watch(user, (current, previous) => {
 })
 ```
 
+### Redirects on reload
+
+If `<NuxtLink>` opens `/account` but reloading the page or visiting it directly redirects you to `/login`, check your `routeRules` in `nuxt.config.ts`. When Nuxt prerenders a page, the middleware runs at build time without a user session. The generated HTML can contain the redirect even if you enable session cookies.
+
+Exclude each protected route from prerendering. By default, `nuxt generate` can follow a link to `/account` and prerender the page even without a `'**': { prerender: true }` rule.
+
+- For **SSR**, use `'/account': { prerender: false }`. This requires a running Nuxt server with [the Admin SDK and session cookies](#Session-Cookie) configured.
+- For **browser-only Auth**, use `'/account': { prerender: false, ssr: false }`. On a static host, rewrite requests for `/account` to Nuxt's generated SPA fallback (`200.html`). Use `index.html` only for a [fully client-rendered app](./deployment.md#Client-only-app).
+
 ## Customizing your Auth dependencies
 
 ```ts

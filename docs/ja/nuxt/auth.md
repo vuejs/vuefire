@@ -88,6 +88,15 @@ watch(user, (current, previous) => {
 })
 ```
 
+### 再読み込み時のリダイレクト %{#Redirects-on-reload}%
+
+`<NuxtLink>` で `/account` を開けるのに、ページを再読み込みしたり URL に直接アクセスしたりすると `/login` にリダイレクトされる場合は、`nuxt.config.ts` の `routeRules` を確認してください。プリレンダリングでは、Nuxt はビルド時にユーザーのセッションがない状態でミドルウェアを実行します。そのため、セッション Cookie を有効にしていても、生成された HTML にリダイレクトが含まれることがあります。
+
+保護するルートはすべてプリレンダリングの対象から除外してください。デフォルト設定では、`'**': { prerender: true }` というルールがなくても、`nuxt generate` が `/account` へのリンクをたどってページをプリレンダリングすることがあります。
+
+- **SSR** では `'/account': { prerender: false }` を指定します。[Admin SDK を設定し、セッション Cookie を有効にした](#Session-Cookie) Nuxt サーバーを稼働させる必要があります。
+- **ブラウザーのみで認証する場合**は `'/account': { prerender: false, ssr: false }` を指定します。静的ホスティングでは、`/account` へのリクエストに対して Nuxt が生成した SPA 用のフォールバックファイル `200.html` を返すようにリライトルールを設定します。`index.html` は[アプリ全体をクライアント側でレンダリングする場合](./deployment.md#Client-only-app)にのみ使ってください。
+
 ## Auth の依存関係をカスタマイズする %{#Customizing-your-Auth-dependencies}%
 
 ```ts

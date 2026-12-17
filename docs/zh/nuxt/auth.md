@@ -88,6 +88,15 @@ watch(user, (current, previous) => {
 })
 ```
 
+### 刷新页面时重定向 %{#Redirects-on-reload}%
+
+如果通过 `<NuxtLink>` 可以打开 `/account`，但刷新页面或直接访问该地址时却被重定向到 `/login`，请检查 `nuxt.config.ts` 中的 `routeRules`。预渲染页面时，Nuxt 会在构建期间执行中间件，此时没有用户会话。因此，即使启用了会话 cookie，生成的 HTML 也可能包含重定向指令。
+
+请将所有受保护的路由排除在预渲染范围之外。默认情况下，即使没有设置 `'**': { prerender: true }` 规则，`nuxt generate` 也可能通过指向 `/account` 的链接发现并预渲染该页面。
+
+- 使用 **SSR** 时，请设置 `'/account': { prerender: false }`。你需要运行一个[已配置 Admin SDK 并启用会话 cookie](#Session-Cookie) 的 Nuxt 服务器。
+- 如果**仅在浏览器中进行身份验证**，请设置 `'/account': { prerender: false, ssr: false }`。使用静态托管时，请设置重写规则，对 `/account` 的请求返回 Nuxt 为 SPA 生成的回退文件 `200.html`。仅当[整个应用都在客户端渲染](./deployment.md#Client-only-app)时才使用 `index.html`。
+
 ## 自定义 Auth 依赖 %{#Customizing-your-Auth-dependencies}%
 
 ```ts
