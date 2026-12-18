@@ -367,6 +367,89 @@ it.each([false, true])(
   }
 )
 
+it.each(['document', 'child', 'collection'])(
+  'does not subscribe to nested refs after stopping a %s during publication',
+  async (kind) => {
+    const child = doc(firestore, 'stopped/child')
+    const parent = doc(firestore, 'stopped/parent')
+    const data = bind(() =>
+      kind === 'collection'
+        ? useCollection(collection(firestore, 'stopped'), { wait: false })
+        : useDocument(parent)
+    )
+    if (kind === 'child') listeners[0].next(snapshot(false, { child }))
+    const stop = watch(
+      () => data.value,
+      () => data.stop(true),
+      { deep: true, flush: 'sync' }
+    )
+    const row = snapshot(false, { ref: doc(firestore, 'stopped/nested') })
+    if (kind === 'collection') {
+      listeners[0].next({
+        docChanges: () => [{ type: 'added', newIndex: 0, doc: row }],
+      })
+    } else listeners.at(-1)!.next(row)
+    stop()
+    expect(listeners).toHaveLength(kind === 'child' ? 2 : 1)
+    expect(data.value).toEqual(kind === 'collection' ? [] : null)
+    await data.promise.value
+  }
+)
+
+it.each(['document', 'collection'])(
+  'keeps the first %s result separate from a synchronously hydrated replacement',
+  async (kind) => {
+    const list = kind === 'collection'
+    const wrapper = mount(
+      defineComponent({
+        template: '<div />',
+        data: () => ({ item: null as unknown }),
+      }),
+      {
+        global: {
+          plugins: [
+            [VueFire, { firebaseApp, modules: [VueFireFirestoreOptionsAPI()] }],
+          ],
+        },
+      }
+    )
+    const { vm } = wrapper
+    const bindItem = (path: string) =>
+      list
+        ? vm.$firestoreBind('item', collection(firestore, path))
+        : vm.$firestoreBind('item', doc(firestore, path + '/item'))
+    const other = { text: 'replacement' }
+    const replacement = list ? [other] : other
+    useSSRInitialState(undefined, firebaseApp, vm.$.appContext.app).f[
+      list ? 'replacement' : 'replacement/item'
+    ] = replacement
+    const original = bindItem('original')
+    const stop = watch(
+      () => vm.item,
+      (value) => {
+        if (
+          Array.isArray(value)
+            ? value[0]?.text === note.text
+            : (value as typeof note)?.text === note.text
+        )
+          void bindItem('replacement')
+      },
+      { flush: 'sync' }
+    )
+    if (list)
+      listeners[0].next({
+        docChanges: () => [
+          { type: 'added', newIndex: 0, doc: snapshot(false) },
+        ],
+      })
+    else listeners[0].next(snapshot(false))
+    stop()
+    expect(vm.item).toEqual(replacement)
+    await expect(original).resolves.toEqual(list ? [note] : note)
+    wrapper.unmount()
+  }
+)
+
 it('settles stopped or replaced live reads awaiting server confirmation', async () => {
   const source = doc(firestore, 'cancel/one')
   const list = collection(firestore, 'cancel')

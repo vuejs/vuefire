@@ -114,6 +114,8 @@ interface FirestoreSubscription {
 interface DocumentSubscriptions {
   byKey: Record<string, FirestoreSubscription>
   pending: number
+  stopped?: boolean
+  publishing?: unknown
 }
 
 function createSubscriptions(): DocumentSubscriptions {
@@ -184,7 +186,13 @@ function updateDataFromDocumentSnapshot<T>(
     subs.byKey,
     options
   )
+  // A synchronous watcher can replace the target in the middle of this write.
+  const refKeys = Object.keys(refs)
+  if (!depth && (!refKeys.length || !options.maxRefDepth))
+    subs.publishing = data
   ops.set(target, currentPath, data)
+  subs.publishing = undefined
+  if (subs.stopped) return
   subscribeToRefs(
     options,
     target,
@@ -194,7 +202,8 @@ function updateDataFromDocumentSnapshot<T>(
     ops,
     depth,
     resolve,
-    reject
+    reject,
+    refKeys
   )
 }
 
@@ -268,9 +277,8 @@ function subscribeToDocument(
   options: _FirestoreRefOptionsWithDefaults
 ) {
   const subs = createSubscriptions()
-  let active = true
   function onData(snapshot: DocumentSnapshot) {
-    if (!active) return
+    if (subs.stopped) return
     try {
       if (snapshot.exists()) {
         updateDataFromDocumentSnapshot(
@@ -295,7 +303,7 @@ function subscribeToDocument(
   }
 
   function onError(error: unknown) {
-    if (!active) return
+    if (subs.stopped) return
     if (isAccessDenied(error)) {
       unsubscribeAll(subs)
       reject(error)
@@ -303,7 +311,7 @@ function subscribeToDocument(
       ops.set(target, resolvePath(path), ref.path)
       // Keep the rejected promise, but release this slot so a waiting
       // collection can publish the readable rows with the path fallback.
-      if (active) resolve()
+      if (!subs.stopped) resolve()
       return
     }
     reject(error)
@@ -319,7 +327,7 @@ function subscribeToDocument(
   )
 
   return () => {
-    active = false
+    subs.stopped = true
     unbind()
     unsubscribeAll(subs)
   }
@@ -353,9 +361,9 @@ function subscribeToRefs(
   ops: OperationsType,
   depth: number,
   resolve: _ResolveRejectFn,
-  reject: _ResolveRejectFn
+  reject: _ResolveRejectFn,
+  refKeys = Object.keys(refs)
 ) {
-  const refKeys = Object.keys(refs)
   for (const key in subs.byKey) {
     if (!Object.prototype.hasOwnProperty.call(refs, key)) unsubscribe(subs, key)
   }
@@ -456,13 +464,18 @@ export function bindCollection<T = unknown>(
   let pendingRows: Set<_CollectionRow> | undefined = new Set()
   let processingChanges = false
   let stopOnSnapshot = noop
+  let stopped = false
+  let publishing: unknown[] | undefined
 
   function publishInitialSnapshotIfReady() {
     if (processingChanges || !pendingRows || pendingRows.size) return
 
     pendingRows = undefined
     if (wait) {
-      ops.set(target, key, toValue(arrayRef))
+      publishing = toValue(arrayRef)
+      ops.set(target, key, publishing)
+      publishing = undefined
+      if (stopped) return
       arrayRef = target
     }
     resolve(toValue(arrayRef))
@@ -512,6 +525,7 @@ export function bindCollection<T = unknown>(
         options
       )
       ops.add(toValue(arrayRef), newIndex, data)
+      if (stopped) return
       subscribeToRefs(
         options,
         arrayRef,
@@ -540,7 +554,9 @@ export function bindCollection<T = unknown>(
         reindexFrom(Math.min(oldIndex, newIndex))
       }
       ops.remove(array, oldIndex)
+      if (stopped) return
       ops.add(array, newIndex, data)
+      if (stopped) return
       subscribeToRefs(
         options,
         arrayRef,
@@ -574,12 +590,12 @@ export function bindCollection<T = unknown>(
         confirm()
         confirm = undefined
         // Changes are relative to the ignored cached snapshot, possibly empty.
-        snapshot.docs.forEach((doc, newIndex) =>
-          change.added({ doc, newIndex })
-        )
+        snapshot.docs.forEach((doc, newIndex) => {
+          if (!stopped) change.added({ doc, newIndex })
+        })
       } else {
         snapshot.docChanges(snapshotListenOptions).forEach((c) => {
-          change[c.type](c)
+          if (!stopped) change[c.type](c)
         })
       }
     } finally {
@@ -619,6 +635,8 @@ export function bindCollection<T = unknown>(
   }
 
   return (reset?: FirestoreRefOptions['reset']) => {
+    stopped = true
+    if (publishing && !once && !reset) resolve(publishing)
     stopOnSnapshot()
     pendingRows = undefined
     if (reset) {
@@ -648,7 +666,10 @@ export function bindDocument<T>(
   const subs = createSubscriptions()
   // bind here the function so it can be resolved anywhere
   // this is specially useful for refs
-  resolve = callOnceWithArg(resolve, () => walkGet(target, key))
+  resolve = callOnceWithArg(
+    resolve,
+    () => subs.publishing ?? walkGet(target, key)
+  )
   let stopOnSnapshot = noop
 
   function onSnapshotCallback(snapshot: DocumentSnapshot<T>) {
@@ -694,6 +715,10 @@ export function bindDocument<T>(
   )
 
   return (reset?: FirestoreRefOptions['reset']) => {
+    subs.stopped = true
+    if (subs.publishing !== undefined && !options.once && !reset) {
+      resolve(subs.publishing)
+    }
     stopOnSnapshot()
     if (reset) {
       const value = typeof reset === 'function' ? reset() : null
