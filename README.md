@@ -118,7 +118,7 @@ Run `npm run dev` and open the app. Change `Buy milk` to `Buy oat milk` in the F
 - [Authentication](https://vuefire.vuejs.org/guide/auth.html) and [Cloud Storage](https://vuefire.vuejs.org/guide/storage.html) provide reactive user and file state.
 - [Options API](https://vuefire.vuejs.org/guide/options-api-realtime-data.html) bindings are available alongside the Composition API. You can also use Vue refs with Pinia or Vuex.
 
-VueFire supports Vue 2.7 and Vue 3.2+ with the modular Firebase JS SDK (9–13). Both VueFire and Nuxt VueFire are stable. See the [roadmap](https://github.com/vuejs/vuefire/issues/1241) for future plans.
+VueFire supports Vue 2.7 and Vue 3.2+ with the modular Firebase JS SDK (9–13). Both VueFire and Nuxt VueFire are stable. See the [VueFire Roadmap 2027](https://github.com/vuejs/vuefire/issues/1701) for future plans.
 
 ## Examples
 
