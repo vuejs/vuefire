@@ -64,6 +64,30 @@ describe.each([
   }
   const settle = () => new Promise((resolve) => setTimeout(resolve))
 
+  it.each(['before', 'after'])(
+    'handles a denial %s another binding loads the same file',
+    async (order) => {
+      const { state, bind } = setup()
+      const earlier = bind()
+      const later = bind()
+      if (order === 'before') {
+        earlier.request.reject(denied)
+        await settle()
+      }
+      later.request.resolve('current')
+      await settle()
+      expect(state[key]).toBe('current')
+      if (order === 'after') {
+        earlier.request.reject(denied)
+        await settle()
+        expect(state).not.toHaveProperty([key])
+      }
+      expect(later.value.value).toBe('current')
+      earlier.scope.stop()
+      later.scope.stop()
+    }
+  )
+
   it('discards an earlier read when a refresh is denied before the first load', async () => {
     const { app, state, bind } = setup()
     const earlier = bind()
