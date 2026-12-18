@@ -21,7 +21,6 @@ import {
   type Strings,
 } from './i18n'
 import {
-  twitter,
   headTitle,
   headDescription,
   ogUrl,
@@ -172,10 +171,7 @@ export default defineConfig({
   themeConfig: {
     logo: '/logo.svg',
 
-    socialLinks: [
-      { icon: 'twitter', link: twitter },
-      { icon: 'github', link: github },
-    ],
+    socialLinks: [{ icon: 'github', link: github }],
 
     carbonAds: {
       code: 'CK7DL23N',
