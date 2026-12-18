@@ -67,6 +67,30 @@ describe('Firestore: Options API unbind', () => {
     vm.$firestoreUnbind('items')
   })
 
+  it('removes the provisional unbind handle when setup throws', () => {
+    const wrapper = mount(
+      defineComponent({ template: 'no', data: () => ({ items: [] }) }),
+      { global: { plugins: [firestorePlugin] } }
+    )
+    const { vm } = wrapper
+    const failure = new Error('setup failed')
+    const run = vi.spyOn(vm.$.appContext.app, 'runWithContext')
+    try {
+      run.mockImplementationOnce(() => {
+        throw failure
+      })
+      const source = collection(firestore, '__tests_setup_failure')
+      expect(() => vm.$firestoreBind('items', source)).toThrow(failure)
+      expect(firestoreUnbinds.get(vm)).toEqual({})
+      expect(vm.$firestoreRefs).not.toHaveProperty('items')
+      vm.$firestoreBind('items', source)
+      expect(vm.$firestoreRefs.items).toBe(source)
+    } finally {
+      run.mockRestore()
+      wrapper.unmount()
+    }
+  })
+
   it('installs through the VueFire modules option', () => {
     const { vm } = mount(defineComponent({ template: 'no' }), {
       global: {

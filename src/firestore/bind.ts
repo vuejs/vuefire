@@ -1,5 +1,5 @@
 import { extractRefs, firestoreDefaultConverter, sameDocument } from './utils'
-import { denySource, pendingConfirmation } from './denied'
+import { denySource, hasDeniedReference, pendingConfirmation } from './denied'
 import {
   walkGet,
   callOnceWithArg,
@@ -213,11 +213,11 @@ function listenToDocument<T>(
   options: _FirestoreRefOptionsWithDefaults,
   next: (snapshot: DocumentSnapshot<T>) => void,
   reject: _ResolveRejectFn,
-  clear?: () => void,
+  prepare?: (denied: boolean) => void,
   usePathFallback?: () => void
 ) {
   let confirm = !options.isSSR && pendingConfirmation(source)
-  if (confirm) clear?.()
+  prepare?.(!!confirm)
   function onError(error: unknown) {
     if (!options.isSSR && isAccessDenied(error)) denySource(source)
     reject(error)
@@ -445,7 +445,14 @@ export function bindCollection<T = unknown>(
   // with wait we delay changes to the target until all values are resolved
   let arrayRef = wait ? ref<unknown[]>([]) : target
   let confirm = !options.isSSR && pendingConfirmation(collection)
-  if (!wait || confirm) ops.set(target, key, [])
+  // Clear once: a synchronous watcher can install a new binding on this write.
+  if (
+    !wait ||
+    confirm ||
+    (!options.isSSR && hasDeniedReference(target.value))
+  ) {
+    ops.set(target, key, [])
+  }
   let pendingRows: Set<_CollectionRow> | undefined = new Set()
   let processingChanges = false
   let stopOnSnapshot = noop
@@ -679,7 +686,11 @@ export function bindDocument<T>(
     options,
     onSnapshotCallback,
     onError,
-    () => ops.set(target, key, null)
+    (denied) => {
+      if (denied || (!options.isSSR && hasDeniedReference(target.value))) {
+        ops.set(target, key, null)
+      }
+    }
   )
 
   return (reset?: FirestoreRefOptions['reset']) => {

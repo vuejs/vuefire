@@ -86,8 +86,8 @@ export const firestorePlugin = function firestorePlugin(
     key: string,
     reset?: FirestoreRefOptions['reset']
   ) {
-    internalUnbind(key, firestoreUnbinds.get(this), reset)
     delete this.$firestoreRefs[key]
+    internalUnbind(key, firestoreUnbinds.get(this), reset)
   }
 
   GlobalTarget[bindName] = function firestoreBind(
@@ -117,21 +117,30 @@ export const firestorePlugin = function firestorePlugin(
           docOrCollectionRef,
           { target, ...options },
           firebaseApp,
-          vueApp
+          vueApp,
+          () => !unbinds[key] || unbinds[key] === unbind
         )
       )!
     // Clearing a denied target can synchronously unbind or replace this key.
     // Expose the scope before the first write, and never overwrite a successor.
     let stop: UnbindWithReset | undefined
+    let earlyUnbind: { reset?: ResetOption } | undefined
     const unbind: UnbindWithReset = (reset) => {
-      stop?.(reset)
+      if (!stop) {
+        earlyUnbind = { reset }
+        return
+      }
+      stop(reset)
       scope.stop()
     }
     unbinds[key] = unbind
     try {
       const binding = app.runWithContext ? app.runWithContext(bind) : bind()
       stop = binding.stop
-      if (unbinds[key] === unbind) {
+      if (earlyUnbind) {
+        // Never reset a property that a replacement binding now owns.
+        unbind(unbinds[key] ? false : earlyUnbind.reset)
+      } else if (unbinds[key] === unbind) {
         // @ts-expect-error: we are allowed to write it
         this.$firestoreRefs[key] = docOrCollectionRef
       }

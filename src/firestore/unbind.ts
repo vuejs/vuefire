@@ -13,8 +13,9 @@ export function internalUnbind(
   reset?: FirestoreRefOptions['reset']
 ) {
   if (unbinds && unbinds[key]) {
-    unbinds[key](reset)
+    const stop = unbinds[key]
     delete unbinds[key]
+    stop(reset)
   }
 }
 

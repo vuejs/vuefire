@@ -72,10 +72,12 @@ export function _useFirestoreRef(
   >,
   localOptions?: _UseFirestoreRefOptions,
   firebaseApp: FirebaseApp = useFirebaseApp(),
-  vueApp = _getCurrentVueApp()
+  vueApp = _getCurrentVueApp(),
+  ownsTarget?: () => boolean
 ): _RefFirestore<unknown> {
   let unbind: UnbindWithReset = noop
   let stopped = false
+  let stopReset: ResetOption | undefined
   const options = Object.assign({}, firestoreOptionsDefaults, localOptions)
   const initialSourceValue = toValue(docOrCollectionRef)
   const data = options.target || ref<unknown | null>()
@@ -112,9 +114,6 @@ export function _useFirestoreRef(
       !initialSourceValue ||
       (!pendingConfirmation(initialSourceValue) &&
         !hasDeniedReference(initialValue)))
-  if (hasInitialValue) {
-    data.value = initialValue
-  }
 
   // if no initial value is found (ssr), we should set pending to true
   let shouldStartAsPending = !hasInitialValue
@@ -137,11 +136,12 @@ export function _useFirestoreRef(
 
     const newPromise = new Promise<unknown | null>((resolve, reject) => {
       // stop the previous subscription
-      unbind(options.reset)
+      const previous = unbind
+      unbind = noop
+      previous(options.reset)
       // skip if the ref is null or undefined
       // we still want to create the new promise
       if (!docRefValue) {
-        unbind = noop
         pending.value = false
         return resolve(null)
       }
@@ -197,7 +197,7 @@ export function _useFirestoreRef(
       }
       // Clearing a previously denied source can synchronously stop the
       // binding before the new unsubscribe function is available.
-      if (stopped) unbind()
+      if (stopped) unbind(stopReset)
     })
       .catch((reason) => {
         if (promise.value === newPromise) {
@@ -243,7 +243,17 @@ export function _useFirestoreRef(
     onScopeDispose(stop)
   }
 
-  bindFirestoreRef()
+  if (hasInitialValue) data.value = initialValue
+  // An Options API watcher can already have hydrated a replacement. In
+  // particular, starting a wait:false collection would clear its rows.
+  if (ownsTarget && !ownsTarget()) {
+    stop(false)
+    promise.value = Promise.resolve(
+      isDocumentRef(initialSourceValue) ? null : []
+    )
+  } else {
+    bindFirestoreRef()
+  }
 
   if (getCurrentInstance()) {
     // wait for the promise during SSR
@@ -254,6 +264,7 @@ export function _useFirestoreRef(
   function stop(reset: ResetOption = options.reset) {
     if (stopped) return
     stopped = true
+    stopReset = reset
     stopWatcher()
     removePendingPromise()
     unbind(reset)
