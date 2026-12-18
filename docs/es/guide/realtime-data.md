@@ -99,6 +99,10 @@ const { data: todos, pending, error, promise } = useCollection(
 
 Usa `pending` y `error` en la plantilla antes de mostrar una lista vacía. En JavaScript, espera a `promise.value` con `await` para obtener el resultado actual. Estas propiedades adicionales no son enumerables, así que desestructúralas por su nombre. Un spread como `{ ...todos }` las omitirá.
 
+**A partir de VueFire 3.4 (aún sin publicar)**, si Firestore devuelve `permission-denied` o `unauthenticated` y vuelves a vincular el mismo documento o la misma consulta en la misma instancia de Firestore, VueFire espera la confirmación del servidor antes de mostrar los datos. Sin conexión, esa suscripción queda pendiente y una lectura con `once: true` falla. Las demás fuentes pueden seguir usando la caché. VueFire recuerda la denegación solo en memoria y conserva la caché de Firestore.
+
+Si esa lectura corresponde a una referencia anidada, las filas accesibles pueden mostrarse con la ruta de la referencia. Como la lectura está incompleta, `promise.value` se rechaza.
+
 ### Obtener los datos una sola vez %{#Fetching-data-once}%
 
 Para obtener los datos _una sola vez_, pasa la opción [`once`](/api/vuefire/interfaces/UseDocumentOptions.html#once), que destruirá automáticamente la suscripción en cuanto el documento o la colección se hayan obtenido por completo:

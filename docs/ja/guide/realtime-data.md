@@ -99,6 +99,10 @@ const { data: todos, pending, error, promise } = useCollection(
 
 空のリストを表示する前に、テンプレートで `pending` と `error` を使ってください。JavaScript では、`promise.value` を await すると現在の結果を取得できます。これらの追加プロパティは列挙不可なので、名前を指定して分割代入してください。`{ ...todos }` のようなスプレッドでは含まれません。
 
+**VueFire 3.4（未リリース）以降**、Firestore が `permission-denied` または `unauthenticated` を返した後、同じ Firestore インスタンスで同じドキュメントやクエリを再びバインドすると、VueFire はサーバーの確認を待ってからデータを表示します。オフラインではこの購読は保留のままになり、`once: true` による読み取りは失敗します。他のデータソースは引き続きキャッシュを利用できます。VueFire はアクセス拒否をメモリ内にのみ記録し、Firestore のキャッシュは変更しません。
+
+ネストされた参照の読み取りに失敗した場合、読み取り可能な親の行には参照パスが表示されますが、読み取りが完了していないため `promise.value` は拒否されます。
+
 ### データを一度だけ取得する %{#Fetching-data-once}%
 
 データを _一度だけ_ 取得するには、[`once`](/api/vuefire/interfaces/UseDocumentOptions.html#once) オプションを渡します。ドキュメントやコレクションの取得が完了すると、購読は自動的に破棄されます。

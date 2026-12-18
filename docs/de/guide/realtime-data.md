@@ -99,6 +99,10 @@ const { data: todos, pending, error, promise } = useCollection(
 
 Verwende `pending` und `error` im Template, bevor du eine leere Liste anzeigst. In JavaScript wartest du mit `await` auf `promise.value`, um das aktuelle Ergebnis zu erhalten. Diese zusätzlichen Eigenschaften sind nicht aufzählbar, destrukturiere sie also über ihren Namen. Ein Spread wie `{ ...todos }` lässt sie weg.
 
+**Ab VueFire 3.4 (noch nicht veröffentlicht)** wartet VueFire nach `permission-denied` oder `unauthenticated` auf die Bestätigung des Servers, bevor es beim erneuten Binden desselben Dokuments oder derselben Abfrage in derselben Firestore-Instanz Daten anzeigt. Offline bleibt dieses Abonnement ausstehend und ein Abruf mit `once: true` schlägt fehl. Andere Quellen können den Cache weiterhin nutzen. VueFire merkt sich die Ablehnung nur im Arbeitsspeicher und lässt den Firestore-Cache unverändert.
+
+Bei einem solchen Abruf eines verschachtelten Verweises können lesbare Zeilen mit dem Verweispfad erscheinen. Da der Abruf unvollständig ist, wird `promise.value` abgelehnt.
+
 ### Daten einmalig abrufen %{#Fetching-data-once}%
 
 Um Daten nur _einmal_ abzurufen, übergib die Option [`once`](/api/vuefire/interfaces/UseDocumentOptions.html#once). Sie beendet das Abonnement automatisch, sobald das Dokument oder die Collection vollständig abgerufen ist:

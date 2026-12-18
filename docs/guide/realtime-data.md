@@ -99,6 +99,10 @@ const { data: todos, pending, error, promise } = useCollection(
 
 Use `pending` and `error` in the template before showing an empty list. In JavaScript, await `promise.value` for the current result. These extra properties are non-enumerable, so destructure them by name. A spread such as `{ ...todos }` will omit them.
 
+**Starting with VueFire 3.4 (unreleased)**, after Firestore reports `permission-denied` or `unauthenticated`, VueFire waits for server confirmation before showing data when you bind the same document or query again in the same Firestore instance. Offline, that subscription stays pending and a `once: true` read fails. Other sources can still use the cache. This check lives in memory and leaves the Firestore cache intact.
+
+If that read is for a nested reference, readable parent rows can still appear with the reference path, but `promise.value` rejects because the read is incomplete.
+
 ### Fetching data once
 
 To fetch data only _once_, pass the [`once`](../api/vuefire/interfaces/UseDocumentOptions.html#once) option, which will automatically destroy the subscription as soon as the document or collection is completely fetched:
