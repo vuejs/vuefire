@@ -33,7 +33,9 @@ const section = computed(
 const closeScreen = inject<() => void>('close-screen')
 
 function onEscape(event: KeyboardEvent) {
-  if (event.key !== 'Escape') return
+  if (event.key !== 'Escape' || event.defaultPrevented || event.isComposing)
+    return
+  if (document.querySelector('.VPLocalSearchBox')) return
   closeScreen?.()
   document.querySelector<HTMLButtonElement>('.VPNavBarHamburger')?.focus()
 }
