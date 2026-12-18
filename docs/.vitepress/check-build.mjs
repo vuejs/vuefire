@@ -212,6 +212,25 @@ for (const file of readdirSync(dist, { recursive: true })) {
       home ? [] : [['guide', 'nuxt', 'cookbook', 'api'].indexOf(section)],
       path
     )
+    if (!home) {
+      const sidebar = body.match(
+        /<nav\b[^>]*id="VPSidebarNav"[^>]*>[\s\S]*?<\/nav>/
+      )
+      assert.ok(sidebar, path)
+      document.body.innerHTML = sidebar[0]
+      assert.equal(document.querySelectorAll('.group').length, 1, path)
+      const chapters = [...document.querySelectorAll('a')]
+      assert.ok(chapters.length, path)
+      for (const chapter of chapters) {
+        const href = chapter.getAttribute('href')
+        // A missing translation can still point to the same section in English.
+        assert.ok(
+          href.startsWith(base + section + '/') ||
+            href.startsWith('/' + section + '/'),
+          `${path} has a chapter from another section: ${href}`
+        )
+      }
+    }
   }
   assert.ok(
     head.includes(`<html lang="${locale ? languages[locale] : 'en'}"`),

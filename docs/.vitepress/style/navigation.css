@@ -53,6 +53,108 @@
   line-height: 1.4;
 }
 
+/* The header menu takes over the chapter list below VitePress's 768px breakpoint. */
+@media (max-width: 767px) {
+  .Layout:has(.VPDoc) .VPNav {
+    position: sticky;
+    top: 0;
+  }
+
+  .Layout .VPLocalNav {
+    top: var(--vp-nav-height);
+  }
+
+  .Layout .VPLocalNav .menu,
+  .Layout .VPLocalNav.empty,
+  .Layout .VPSidebar:not(.open) {
+    display: none;
+  }
+
+  .VPLocalNav .VPLocalNavOutlineDropdown {
+    width: 100%;
+    padding: 0;
+  }
+
+  .VPLocalNav .VPLocalNavOutlineDropdown button {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    width: 100%;
+    padding: 12px 24px;
+    font-size: 14px;
+  }
+
+  .VPLocalNav .VPLocalNavOutlineDropdown .icon {
+    transform: rotate(90deg);
+  }
+
+  .VPLocalNav .VPLocalNavOutlineDropdown .open .icon {
+    transform: rotate(-90deg);
+  }
+
+  .VPLocalNav .VPLocalNavOutlineDropdown .items {
+    top: 100%;
+    max-height: calc(100dvh - var(--vp-nav-height) - 72px);
+  }
+
+  .VPNav .VPNavScreen {
+    padding-inline: clamp(12px, 5vw, 24px);
+  }
+
+  .VPNavScreen:has(.mobile-chapters) > .container {
+    max-width: 36rem;
+    padding-top: 8px;
+  }
+
+  .VPNavScreenMenu:has(.mobile-chapters) {
+    display: flex;
+    flex-wrap: wrap;
+    justify-content: space-between;
+    column-gap: 8px;
+  }
+
+  .VPNavScreenMenu:has(.mobile-chapters) .VPNavScreenMenuLink {
+    border: none;
+    padding-inline: 2px;
+  }
+
+  .VPNavScreenMenu .VPNavScreenMenuGroup,
+  .mobile-chapters {
+    width: 100%;
+  }
+
+  .mobile-chapters {
+    padding: 20px 0;
+    border-block: 1px solid var(--vp-c-divider);
+    font-size: 14px;
+  }
+
+  .mobile-chapters h2 {
+    margin-bottom: 8px;
+    font-weight: 650;
+  }
+
+  .mobile-chapters a {
+    display: block;
+    margin-left: 6px;
+    padding: 9px 14px;
+    border-left: 1px solid var(--vp-c-divider);
+    color: var(--vp-c-text-2);
+    line-height: 22px;
+  }
+
+  .mobile-chapters a:hover,
+  .mobile-chapters [aria-current] {
+    color: var(--vp-c-brand-1);
+  }
+
+  .mobile-chapters [aria-current] {
+    border-color: currentColor;
+    box-shadow: -1px 0 currentColor;
+    font-weight: 650;
+  }
+}
+
 @media (min-width: 768px) {
   .VPNavBar .VPNavBarMenu {
     order: -1;

@@ -10,6 +10,7 @@ import FirebaseExample from '../components/FirebaseExample.vue'
 import RtdbLogo from '../components/RtdbLogo.vue'
 import FirestoreLogo from '../components/FirestoreLogo.vue'
 import MarkdownActions from './components/MarkdownActions.vue'
+import MobileChapters from './components/MobileChapters.vue'
 
 export default {
   extends: DefaultTheme,
@@ -48,6 +49,7 @@ export default {
     })
   },
   enhanceApp({ app }) {
+    app.component('MobileChapters', MobileChapters)
     app.component('FirebaseExample', FirebaseExample)
     app.component('RtdbLogo', RtdbLogo)
     app.component('FirestoreLogo', FirestoreLogo)
