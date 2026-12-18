@@ -184,6 +184,29 @@ for (const file of readdirSync(dist, { recursive: true })) {
       )
   }
   const home = english === 'index.html'
+  if (home || /^(guide|nuxt|cookbook|api)\//.test(english)) {
+    document.body.innerHTML = body
+    const base = locale ? `/${locale}/` : '/'
+    const links = [...document.querySelectorAll('.VPNavBarMenuLink')]
+    assert.deepEqual(
+      links.map((link) => link.getAttribute('href')),
+      [
+        base + 'guide/',
+        base + 'nuxt/getting-started.html',
+        base + 'cookbook/',
+        '/api/',
+      ],
+      path
+    )
+    const section = english.split('/')[0]
+    assert.deepEqual(
+      links.flatMap((link, i) =>
+        link.classList.contains('active') ? [i] : []
+      ),
+      home ? [] : [['guide', 'nuxt', 'cookbook', 'api'].indexOf(section)],
+      path
+    )
+  }
   assert.ok(
     head.includes(`<html lang="${locale ? languages[locale] : 'en'}"`),
     'Wrong language on ' + path

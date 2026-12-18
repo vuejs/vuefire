@@ -256,11 +256,20 @@ function localeThemeConfig(locale: LocaleKey) {
 
   return {
     nav: [
-      { text: s.nav.guide, link: localize(locale, '/guide/') },
+      {
+        text: s.nav.guide,
+        link: localize(locale, '/guide/'),
+        activeMatch: `^${base}guide/`,
+      },
       {
         text: 'Nuxt',
         link: localize(locale, '/nuxt/getting-started'),
         activeMatch: `^${base}nuxt/`,
+      },
+      {
+        text: s.groups.cookbook,
+        link: localize(locale, '/cookbook/'),
+        activeMatch: `^${base}cookbook/`,
       },
       { text: s.nav.api, link: '/api/', activeMatch: '^/api/' },
       {
@@ -275,6 +284,8 @@ function localeThemeConfig(locale: LocaleKey) {
 
     sidebar: {
       [`${base}nuxt/`]: [nuxt(), guide(), cookbook(), api()],
+      [`${base}cookbook/`]: [cookbook(), guide(), nuxt(), api()],
+      '/api/': [api(), guide(), nuxt(), cookbook()],
       [base]: [guide(), nuxt(), cookbook(), api()],
     },
 
