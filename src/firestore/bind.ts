@@ -1,4 +1,5 @@
 import { extractRefs, firestoreDefaultConverter } from './utils'
+import { denySource, pendingConfirmation } from './denied'
 import {
   walkGet,
   callOnceWithArg,
@@ -16,13 +17,19 @@ import type {
   DocumentReference,
   DocumentSnapshot,
   FirestoreDataConverter,
+  FirestoreError,
   Query,
   QuerySnapshot,
   SnapshotListenOptions,
   SnapshotOptions,
 } from 'firebase/firestore'
-import { getDoc, getDocs } from 'firebase/firestore'
-import { onSnapshot } from 'firebase/firestore'
+import {
+  getDoc,
+  getDocs,
+  getDocFromServer,
+  getDocsFromServer,
+  onSnapshot,
+} from 'firebase/firestore'
 
 /**
  * Options when binding a Firestore document or collection.
@@ -56,6 +63,8 @@ export interface FirestoreRefOptions<TData = unknown>
  * @internal
  */
 export interface _FirestoreRefOptionsWithDefaults extends FirestoreRefOptions {
+  isSSR?: boolean
+
   /**
    * @defaultValue `false`
    */
@@ -200,6 +209,53 @@ interface SubscribeToDocumentParameter {
   ref: DocumentReference
 }
 
+function listenToDocument<T>(
+  source: DocumentReference<T>,
+  options: _FirestoreRefOptionsWithDefaults,
+  next: (snapshot: DocumentSnapshot<T>) => void,
+  reject: _ResolveRejectFn,
+  clear?: () => void,
+  usePathFallback?: () => void
+) {
+  let confirm = !options.isSSR && pendingConfirmation(source)
+  if (confirm) clear?.()
+  function onError(error: unknown) {
+    if (!options.isSSR && isAccessDenied(error)) denySource(source)
+    reject(error)
+    // A server-only read cannot deliver a cached snapshot while offline.
+    if (
+      confirm &&
+      options.once &&
+      (error as FirestoreError)?.code === 'unavailable'
+    ) {
+      usePathFallback?.()
+    }
+  }
+  function onData(snapshot: DocumentSnapshot<T>) {
+    if (confirm) {
+      if (snapshot.metadata.fromCache) {
+        // A readable parent can publish its path fallback while offline.
+        usePathFallback?.()
+        return
+      }
+      confirm()
+      confirm = undefined
+    }
+    next(snapshot)
+  }
+  if (options.once) {
+    return subscribeOnce(
+      confirm ? getDocFromServer(source) : getDoc(source),
+      onData,
+      onError
+    )
+  }
+  // If the contents are unchanged, only metadata signals server confirmation.
+  return confirm
+    ? onSnapshot(source, { includeMetadataChanges: true }, onData, onError)
+    : onSnapshot(source, next, onError)
+}
+
 function subscribeToDocument(
   {
     ref,
@@ -254,9 +310,14 @@ function subscribeToDocument(
     reject(error)
   }
 
-  const unbind = options.once
-    ? subscribeOnce(getDoc(ref), onData, onError)
-    : onSnapshot(ref, onData, onError)
+  const unbind = listenToDocument(
+    ref,
+    options,
+    onData,
+    onError,
+    undefined,
+    resolve
+  )
 
   return () => {
     active = false
@@ -384,7 +445,8 @@ export function bindCollection<T = unknown>(
   const key = 'value'
   // with wait we delay changes to the target until all values are resolved
   let arrayRef = wait ? ref<unknown[]>([]) : target
-  if (!wait) ops.set(target, key, [])
+  let confirm = !options.isSSR && pendingConfirmation(collection)
+  if (!wait || confirm) ops.set(target, key, [])
   let pendingRows: Set<_CollectionRow> | undefined = new Set()
   let processingChanges = false
   let stopOnSnapshot = noop
@@ -429,7 +491,7 @@ export function bindCollection<T = unknown>(
   }
 
   const change = {
-    added: ({ newIndex, doc }: DocumentChange<T>) => {
+    added: ({ newIndex, doc }: Pick<DocumentChange<T>, 'newIndex' | 'doc'>) => {
       const row: _CollectionRow = {
         subs: createSubscriptions(),
         index: newIndex,
@@ -497,14 +559,23 @@ export function bindCollection<T = unknown>(
 
   // callback to get all the data at once and know when it's ready
   function onSnapshotCallback(snapshot: QuerySnapshot<T>) {
-    const docChanges = snapshot.docChanges(snapshotListenOptions)
+    if (confirm && snapshot.metadata.fromCache) return
 
     // A snapshot can remove a pending row and add its replacement in the same batch.
     processingChanges = true
     try {
-      docChanges.forEach((c) => {
-        change[c.type](c)
-      })
+      if (confirm) {
+        confirm()
+        confirm = undefined
+        // Changes are relative to the ignored cached snapshot, possibly empty.
+        snapshot.docs.forEach((doc, newIndex) =>
+          change.added({ doc, newIndex })
+        )
+      } else {
+        snapshot.docChanges(snapshotListenOptions).forEach((c) => {
+          change[c.type](c)
+        })
+      }
     } finally {
       processingChanges = false
     }
@@ -513,6 +584,7 @@ export function bindCollection<T = unknown>(
 
   function onError(error: unknown) {
     if (isAccessDenied(error)) {
+      if (!options.isSSR) denySource(collection)
       arraySubs.forEach((row) => unsubscribeAll(row.subs))
       pendingRows = undefined
       reject(error)
@@ -524,13 +596,20 @@ export function bindCollection<T = unknown>(
 
   if (once) {
     stopOnSnapshot = subscribeOnce(
-      getDocs(collection),
+      confirm ? getDocsFromServer(collection) : getDocs(collection),
       onSnapshotCallback,
       onError
     )
   } else {
     // we need a way to detect when the data is fully loaded
-    stopOnSnapshot = onSnapshot(collection, onSnapshotCallback, onError)
+    stopOnSnapshot = confirm
+      ? onSnapshot(
+          collection,
+          { includeMetadataChanges: true },
+          onSnapshotCallback,
+          onError
+        )
+      : onSnapshot(collection, onSnapshotCallback, onError)
   }
 
   return (reset?: FirestoreRefOptions['reset']) => {
@@ -596,15 +675,13 @@ export function bindDocument<T>(
     reject(error)
   }
 
-  if (options.once) {
-    stopOnSnapshot = subscribeOnce(
-      getDoc(document),
-      onSnapshotCallback,
-      onError
-    )
-  } else {
-    stopOnSnapshot = onSnapshot(document, onSnapshotCallback, onError)
-  }
+  stopOnSnapshot = listenToDocument(
+    document,
+    options,
+    onSnapshotCallback,
+    onError,
+    () => ops.set(target, key, null)
+  )
 
   return (reset?: FirestoreRefOptions['reset']) => {
     stopOnSnapshot()

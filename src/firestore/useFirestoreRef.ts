@@ -40,6 +40,7 @@ import {
 } from '../shared'
 import { getInitialValue, getInitialValueTarget } from '../ssr/initialState'
 import { addPendingPromise, denyLiveRead } from '../ssr/plugin'
+import { pendingConfirmation } from './denied'
 import {
   bindCollection,
   bindDocument,
@@ -74,6 +75,7 @@ export function _useFirestoreRef(
   vueApp = _getCurrentVueApp()
 ): _RefFirestore<unknown> {
   let unbind: UnbindWithReset = noop
+  let stopped = false
   const options = Object.assign({}, firestoreOptionsDefaults, localOptions)
   const initialSourceValue = toValue(docOrCollectionRef)
   const data = options.target || ref<unknown | null>()
@@ -90,6 +92,7 @@ export function _useFirestoreRef(
   }
 
   const isSSR = useIsSSR(vueApp)
+  options.isSSR = isSSR
   if (isSSR) {
     options.once = true
   }
@@ -103,7 +106,9 @@ export function _useFirestoreRef(
     vueApp
   )
 
-  const hasInitialValue = initialValue !== NO_INITIAL_VALUE
+  const hasInitialValue =
+    initialValue !== NO_INITIAL_VALUE &&
+    (isSSR || !initialSourceValue || !pendingConfirmation(initialSourceValue))
   if (hasInitialValue) {
     data.value = initialValue
   }
@@ -119,11 +124,8 @@ export function _useFirestoreRef(
   let removePendingPromise: ReturnType<typeof addPendingPromise> = noop
 
   function bindFirestoreRef() {
-    let docRefValue = toValue(docOrCollectionRef)
     // Applying a converter to a proxy would retain the proxied Firestore instance.
-    if (process.env.NODE_ENV !== 'production' && isSSR) {
-      docRefValue = toRaw(docRefValue)
-    }
+    let docRefValue = toRaw(toValue(docOrCollectionRef))
     const register = options.once || !promise.value
     if (options.once) removePendingPromise()
     error.value = undefined
@@ -188,6 +190,12 @@ export function _useFirestoreRef(
         // callers awaiting the old promise without publishing stale data.
         if (options.once) resolve(isDocument ? null : [])
       }
+      // Clearing a previously denied source can synchronously stop the
+      // binding before the new unsubscribe function is available.
+      if (stopped) {
+        unbind()
+        resolve(isDocument ? null : [])
+      }
     })
       .catch((reason) => {
         if (promise.value === newPromise) {
@@ -203,7 +211,7 @@ export function _useFirestoreRef(
       })
 
     const source = docRefValue
-    if (register && source) {
+    if (!stopped && register && source) {
       removePendingPromise = addPendingPromise(
         newPromise,
         source,
@@ -229,6 +237,10 @@ export function _useFirestoreRef(
     stopWatcher = watch(docOrCollectionRef, bindFirestoreRef)
   }
 
+  if (hasCurrentScope) {
+    onScopeDispose(stop)
+  }
+
   bindFirestoreRef()
 
   if (getCurrentInstance()) {
@@ -237,11 +249,8 @@ export function _useFirestoreRef(
     onServerPrefetch(() => promise.value)
   }
 
-  if (hasCurrentScope) {
-    onScopeDispose(stop)
-  }
-
   function stop(reset: ResetOption = options.reset) {
+    stopped = true
     stopWatcher()
     removePendingPromise()
     unbind(reset)

@@ -30,11 +30,15 @@ const listeners = new Map<string, Listener>()
 const snapshot = (data: unknown) => ({ exists: () => true, data: () => data })
 
 describe('Firestore access loss', () => {
-  const source = doc(firestore, 'profiles/one')
-  const nested = doc(firestore, 'salaries/one')
-  const list = collection(firestore, 'profiles')
+  let source: DocumentReference
+  let nested: DocumentReference
+  let list: CollectionReference
 
-  beforeEach(() => {
+  beforeEach(({ task }) => {
+    // Denied paths outlive a binding in the same Firestore instance.
+    list = collection(firestore, 'profiles-' + task.id)
+    source = doc(list, 'one')
+    nested = doc(firestore, 'salaries/' + task.id)
     listeners.clear()
     vi.mocked(onSnapshot).mockImplementation(((
       ref: DocumentReference | CollectionReference,
