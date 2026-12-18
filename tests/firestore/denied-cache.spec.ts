@@ -352,7 +352,7 @@ it('settles stopped or replaced live reads awaiting server confirmation', async 
   expect(again.pending.value).toBe(false)
 })
 
-it.each(['unbind', 'replace', 'hydrate', 'destroy', 'retain'])(
+it.each(['unbind', 'replace', 'hydrate', 'destroy', 'retain', 'reset-bind'])(
   'honours a synchronous Options API %s on clear',
   async (action) => {
     const blocked = doc(firestore, 'options/' + action)
@@ -387,8 +387,14 @@ it.each(['unbind', 'replace', 'hydrate', 'destroy', 'retain'])(
     )
     const { vm } = wrapper
     const fallback = { text: 'fallback' }
-    const reset = vi.fn(() => fallback)
-    if (action === 'hydrate' || action === 'replace' || action === 'retain') {
+    const reset = vi.fn(() => {
+      if (action === 'reset-bind') {
+        void vm.$firestoreBind('item', other)
+        vm.$firestoreUnbind('item', false)
+      }
+      return fallback
+    })
+    if (['hydrate', 'replace', 'retain', 'reset-bind'].includes(action)) {
       useSSRInitialState(undefined, firebaseApp, vm.$.appContext.app).f[
         other.path
       ] = { text: 'initial' }
@@ -430,8 +436,8 @@ it.each(['unbind', 'replace', 'hydrate', 'destroy', 'retain'])(
       expect(vm.item).toEqual(note)
       vm.$firestoreUnbind('item')
       expect(listeners[1].stop).toHaveBeenCalledOnce()
-    } else if (action === 'retain') {
-      expect(reset).not.toHaveBeenCalled()
+    } else if (action === 'retain' || action === 'reset-bind') {
+      expect(reset).toHaveBeenCalledTimes(action === 'retain' ? 0 : 1)
       expect(vm.item).toEqual({ text: 'initial' })
       expect(listeners[1].stop).toHaveBeenCalledOnce()
     } else {

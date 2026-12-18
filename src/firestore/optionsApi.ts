@@ -141,9 +141,16 @@ export const firestorePlugin = function firestorePlugin(
       const binding = app.runWithContext ? app.runWithContext(bind) : bind()
       stop = binding.stop
       if (earlyUnbind) {
-        const ownsKey = unbinds[key] === unbind
-        if (ownsKey) delete unbinds[key]
-        unbind(ownsKey ? earlyUnbind.reset : false)
+        const reset = earlyUnbind.reset ?? options.reset
+        if (unbinds[key] === unbind && typeof reset === 'function') {
+          unbind(false)
+          // User code can bind another source and even stop it again.
+          const value = reset()
+          if (unbinds[key] === unbind) binding.value = value
+        } else {
+          unbind(unbinds[key] === unbind ? reset : false)
+        }
+        if (unbinds[key] === unbind) delete unbinds[key]
       } else if (unbinds[key] === unbind) {
         // @ts-expect-error: we are allowed to write it
         this.$firestoreRefs[key] = docOrCollectionRef
