@@ -23,19 +23,6 @@
   box-shadow: inset 0 -2px var(--vp-c-brand-1);
 }
 
-/* VitePress only marks the active section in its desktop menu. */
-.VPNav:has(.VPNavBarMenuLink.active[href$='/guide/'])
-  .VPNavScreenMenuLink[href$='/guide/'],
-.VPNav:has(.VPNavBarMenuLink.active[href*='/nuxt/'])
-  .VPNavScreenMenuLink[href*='/nuxt/'],
-.VPNav:has(.VPNavBarMenuLink.active[href$='/cookbook/'])
-  .VPNavScreenMenuLink[href$='/cookbook/'],
-.VPNav:has(.VPNavBarMenuLink.active[href='/api/'])
-  .VPNavScreenMenuLink[href='/api/'] {
-  color: var(--vp-c-brand-1);
-  font-weight: 700;
-}
-
 .VPNavBar .VPNavBarMenuGroup .button {
   height: 28px;
   padding: 0 8px;
@@ -106,21 +93,33 @@
     padding-top: 8px;
   }
 
-  .VPNavScreenMenu:has(.mobile-chapters) {
+  /* Replace the mobile links that close the screen with section selectors. */
+  .VPNavScreenMenu:has(.mobile-sections) > .VPNavScreenMenuLink {
+    display: none;
+  }
+
+  .mobile-sections {
     display: flex;
     flex-wrap: wrap;
     justify-content: space-between;
     column-gap: 8px;
   }
 
-  .VPNavScreenMenu:has(.mobile-chapters) .VPNavScreenMenuLink {
-    border: none;
-    padding-inline: 2px;
+  .mobile-sections button {
+    min-height: 48px;
+    padding: 0 2px;
+    font-size: 14px;
+    font-weight: 500;
+    color: var(--vp-c-text-1);
   }
 
-  .VPNavScreenMenu .VPNavScreenMenuGroup,
-  .mobile-chapters {
-    width: 100%;
+  .mobile-sections button:hover,
+  .mobile-sections [aria-pressed='true'] {
+    color: var(--vp-c-brand-1);
+  }
+
+  .mobile-sections [aria-pressed='true'] {
+    font-weight: 700;
   }
 
   .mobile-chapters {

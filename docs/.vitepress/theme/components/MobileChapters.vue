@@ -1,16 +1,34 @@
 <script setup lang="ts">
-import { computed, inject, onMounted, onUnmounted } from 'vue'
-import { useData } from 'vitepress'
-import { useSidebar, VPLink } from 'vitepress/theme'
+import { computed, inject, onMounted, onUnmounted, ref } from 'vue'
+import { type DefaultTheme, useData } from 'vitepress'
+import { VPLink } from 'vitepress/theme'
 
 const props = defineProps<{ screenMenu?: boolean }>()
 
-const { page } = useData()
-const { sidebarGroups } = useSidebar()
-const section = computed(() => sidebarGroups.value[0])
+const { page, theme } = useData<DefaultTheme.Config>()
 const current = computed(
   () =>
     '/' + page.value.relativePath.replace(/\.md$/, '').replace(/\/index$/, '/')
+)
+const sections = computed(() => {
+  const { nav, sidebar } = theme.value
+  if (!nav || !sidebar || Array.isArray(sidebar)) return []
+  return Object.entries(sidebar).flatMap(([path, groups]) => {
+    const entry = nav.find(
+      (item) => 'link' in item && item.link.startsWith(path)
+    )
+    if (!entry || !('text' in entry) || !Array.isArray(groups) || !groups[0])
+      return []
+    return [{ path, label: entry.text, group: groups[0] }]
+  })
+})
+// VitePress mounts a fresh screen on each open. Only chapter links navigate.
+const selected = ref<string>()
+const section = computed(
+  () =>
+    sections.value.find(({ path }) =>
+      (selected.value ?? current.value).startsWith(path)
+    ) ?? sections.value[0]
 )
 const closeScreen = inject<() => void>('close-screen')
 
@@ -27,16 +45,30 @@ onUnmounted(() => window.removeEventListener('keydown', onEscape))
 </script>
 
 <template>
-  <section v-if="screenMenu && section" class="mobile-chapters">
-    <h2>{{ section.text }}</h2>
-    <VPLink
-      v-for="chapter in section.items"
-      :key="chapter.link"
-      :href="chapter.link"
-      :aria-current="chapter.link === current ? 'page' : undefined"
-      @click="closeScreen"
-    >
-      {{ chapter.text }}
-    </VPLink>
-  </section>
+  <template v-if="screenMenu && section">
+    <div class="mobile-sections">
+      <button
+        v-for="item in sections"
+        :key="item.path"
+        type="button"
+        :aria-pressed="section.path === item.path"
+        aria-controls="mobile-chapters"
+        @click="selected = item.path"
+      >
+        {{ item.label }}
+      </button>
+    </div>
+    <section id="mobile-chapters" class="mobile-chapters">
+      <h2 aria-live="polite">{{ section.group.text }}</h2>
+      <VPLink
+        v-for="chapter in section.group.items"
+        :key="chapter.link"
+        :href="chapter.link"
+        :aria-current="chapter.link === current ? 'page' : undefined"
+        @click="closeScreen"
+      >
+        {{ chapter.text }}
+      </VPLink>
+    </section>
+  </template>
 </template>
