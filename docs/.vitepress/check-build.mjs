@@ -185,7 +185,13 @@ for (const file of readdirSync(dist, { recursive: true })) {
   }
   const home = english === 'index.html'
   if (home || /^(guide|nuxt|cookbook|api)\//.test(english)) {
-    document.body.innerHTML = body
+    const nav = body.match(/<nav\b[^>]*\bVPNavBarMenu\b[^>]*>[\s\S]*?<\/nav>/)
+    assert.ok(nav, path)
+    document.body.innerHTML = nav[0]
+    if (home) {
+      assert.ok(body.includes('id="home-examples"'), path)
+      assert.ok(body.includes('useCollection'), path)
+    }
     const base = locale ? `/${locale}/` : '/'
     const links = [...document.querySelectorAll('.VPNavBarMenuLink')]
     assert.deepEqual(

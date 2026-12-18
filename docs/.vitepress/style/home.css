@@ -1,0 +1,285 @@
+.VPContent .VPHome {
+  margin: 0;
+}
+
+.VPHome .VPHero {
+  --vp-home-hero-name-color: var(--vp-c-brand-1);
+  position: relative;
+  isolation: isolate;
+  padding: calc(var(--vp-nav-height) + clamp(48px, 7vw, 108px)) 5vw
+    clamp(48px, 7vw, 108px);
+  border-bottom: 1px solid var(--vp-c-divider);
+  background: radial-gradient(
+    ellipse at 75% 100%,
+    var(--vp-c-brand-soft),
+    transparent 64%
+  );
+}
+
+.VPHome .VPHero::before {
+  content: '';
+  position: absolute;
+  inset: 0;
+  z-index: -1;
+  background: radial-gradient(var(--vp-c-text-3) 0.75px, transparent 1px)
+    center / 22px 22px;
+  mask-image: linear-gradient(to right, transparent 15%, black 85%);
+  opacity: 0.2;
+}
+
+.VPHome .VPHero.has-image .container {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  gap: 44px;
+  align-items: center;
+  max-width: 1232px;
+}
+
+.VPHome .VPHero.has-image .main {
+  width: 100%;
+  max-width: none;
+  order: 0;
+}
+
+.VPHome .VPHero .image {
+  margin: 0;
+  min-width: 0;
+}
+
+.VPHome .VPHero .image-container {
+  display: block;
+  width: 100%;
+  max-width: 620px;
+  height: auto;
+  transform: none;
+}
+
+.VPHome .VPHero .image-bg {
+  display: none;
+}
+
+.VPHome .VPHero.has-image .name,
+.VPHome .VPHero.has-image .text {
+  font-size: clamp(2.125rem, 4vw, 3.625rem);
+  line-height: 1.08;
+  letter-spacing: -0.04em;
+  text-wrap: balance;
+  overflow-wrap: anywhere;
+}
+
+.VPHome .VPHero.has-image .name {
+  font-size: clamp(3rem, 5.8vw, 5rem);
+  margin-bottom: 10px;
+}
+
+.VPHome .VPHero .tagline {
+  padding-top: 22px;
+  max-width: 46ch;
+  line-height: 1.55;
+  font-weight: 400;
+  font-size: clamp(1.0625rem, 1.5vw, 1.25rem);
+}
+
+.VPHome .VPHero .VPButton.medium {
+  border-radius: 8px;
+  line-height: 42px;
+  padding: 0 16px;
+}
+
+.VPHome .VPHero .VPButton.alt {
+  border-color: var(--vp-c-divider);
+  background: var(--vp-c-bg-soft);
+}
+
+.VPHome .VPHero .action:last-child a {
+  background: none;
+  border-color: transparent;
+  color: var(--vp-c-text-2);
+}
+
+.VPHome .VPHero .VPButton.alt:hover {
+  color: var(--vp-c-brand-1);
+  border-color: currentColor;
+}
+
+.VPHome .VPHero .action:first-child a::after {
+  content: '';
+  display: inline-block;
+  margin-left: 10px;
+  vertical-align: -0.15em;
+  width: 1.1em;
+  height: 1.1em;
+  background: currentColor;
+  mask: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' fill='none' stroke='black' stroke-linecap='round' stroke-linejoin='round' stroke-width='2' viewBox='0 0 24 24'%3E%3Cpath d='M4 12h16m-7-7 7 7-7 7'/%3E%3C/svg%3E")
+    center / contain no-repeat;
+  transition: transform 180ms ease-out;
+}
+
+.VPHome .VPHero .action:first-child a:hover::after {
+  transform: translateX(3px);
+}
+
+@media (min-width: 960px) {
+  .VPHome .VPHero.has-image .container {
+    grid-template-columns: 1fr 1.08fr;
+    gap: 4vw;
+  }
+}
+
+.home-examples {
+  text-align: left;
+  border-radius: 14px;
+  background: var(--vp-c-bg-soft);
+  border: 1px solid var(--vp-c-divider);
+  overflow: clip;
+}
+
+.home-examples .tab-container > nav {
+  justify-content: flex-start;
+  margin: 0;
+  padding: 0 12px;
+  border-bottom: 1px solid var(--vp-c-divider);
+}
+
+.home-examples .tab-container > nav > button {
+  min-height: 52px;
+  border-radius: 0;
+}
+
+.home-examples .tab-container > nav > button.is-selected {
+  color: var(--vp-c-text-1);
+  background: none;
+  box-shadow: inset 0 -2px var(--vp-c-brand-1);
+}
+
+.home-examples .is-selected svg {
+  color: var(--vp-c-accent);
+}
+
+.VPHome .home-examples .tab-content div.language-vue {
+  margin: 0;
+  border-radius: 0;
+  background: var(--vp-c-bg);
+}
+
+.home-examples.vp-doc
+  div.language-vue.vp-adaptive-theme
+  > button.copy
+  + span.lang {
+  font: 13px var(--vp-font-family-mono);
+  padding-top: 12px;
+}
+
+.home-examples .lang::before {
+  content: 'App.';
+}
+
+.home-examples.vp-doc div.language-vue pre {
+  padding: 6px 0 22px;
+  line-height: 1.75;
+}
+
+.home-examples.vp-doc div.language-vue code {
+  font-size: clamp(0.75rem, 1.08vw, 0.9375rem);
+  white-space: pre-wrap;
+  overflow-wrap: anywhere;
+}
+
+.VPHome .VPFeatures {
+  padding: 0 5vw;
+  border-bottom: 1px solid var(--vp-c-divider);
+}
+
+.VPHome .VPFeatures .container {
+  max-width: 1232px;
+}
+
+.VPHome .VPFeatures .items {
+  gap: 0;
+  margin: 0;
+}
+
+.VPHome .VPFeatures .item {
+  padding: 0;
+}
+
+.VPHome .VPFeatures .VPFeature {
+  border: none;
+  border-radius: 0;
+  background: transparent;
+}
+
+.VPHome .VPFeature .box {
+  padding: 42px 32px;
+}
+
+.VPHome .VPFeature .title {
+  font-size: 1.25rem;
+  line-height: 1.3;
+  letter-spacing: -0.02em;
+}
+
+.VPHome .VPFeature .details {
+  margin-top: 12px;
+  font-size: 1rem;
+  color: var(--vp-c-text-2);
+  line-height: 1.65;
+}
+
+.VPHome .VPFeature .link-text {
+  padding-top: 20px;
+}
+
+.VPHome .VPFeature:hover .link-text-value {
+  text-decoration: underline;
+  text-underline-offset: 4px;
+}
+
+@media (min-width: 768px) {
+  .VPHome .VPFeatures .item + .item {
+    border-left: 1px solid var(--vp-c-divider);
+  }
+
+  .VPHome .VPFeatures .item:first-child .box {
+    padding-left: 0;
+  }
+
+  .VPHome .VPFeatures .item:last-child .box {
+    padding-right: 0;
+  }
+}
+
+@media (max-width: 767px) {
+  .VPHome .VPFeature .box {
+    padding: 28px 0;
+  }
+
+  .VPHome .VPFeatures .item + .item {
+    border-top: 1px solid var(--vp-c-divider);
+  }
+
+  .home-examples .tab-container > nav {
+    padding: 0 4px;
+  }
+
+  .home-examples .tab-container > nav > button {
+    padding: 0 8px;
+    font-size: 0.8125rem;
+  }
+
+  .home-examples.vp-doc div.language-vue code {
+    padding-inline: 14px;
+    font-size: 0.8125rem;
+  }
+
+  .home-examples.vp-doc
+    div.language-vue.vp-adaptive-theme
+    > button.copy
+    + span.lang {
+    padding-left: 14px;
+  }
+
+  .VPHome .VPHero .VPButton.medium {
+    padding: 0 12px;
+  }
+}

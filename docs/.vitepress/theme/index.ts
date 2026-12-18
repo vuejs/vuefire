@@ -4,9 +4,8 @@ import DefaultTheme from 'vitepress/theme'
 import '../style/vars.css'
 import '../style/code.css'
 import '../style/navigation.css'
-// import Layout from './Layout.vue'
-// import HomeSponsors from '../components/HomeSponsors.vue'
-import AsideSponsors from './components/AsideSponsors.vue'
+import '../style/home.css'
+import HomeExamples from './components/HomeExamples.md'
 import FirebaseExample from '../components/FirebaseExample.vue'
 import RtdbLogo from '../components/RtdbLogo.vue'
 import FirestoreLogo from '../components/FirestoreLogo.vue'
@@ -45,12 +44,10 @@ export default {
         const path = frontmatter.value.markdownPath
         return path && h(MarkdownActions, { key: path, path: withBase(path) })
       },
-      // 'home-features-after': () => h(HomeSponsors),
-      // 'aside-ads-before': () => h(AsideSponsors),
+      'home-hero-image': () => h(HomeExamples),
     })
   },
   enhanceApp({ app }) {
-    // app.component('HomeSponsors', HomeSponsors)
     app.component('FirebaseExample', FirebaseExample)
     app.component('RtdbLogo', RtdbLogo)
     app.component('FirestoreLogo', FirestoreLogo)
