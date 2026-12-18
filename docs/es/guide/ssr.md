@@ -154,6 +154,10 @@ useCollection(queryRef, { ssrKey: 'my-quiz' })
 
 </FirebaseExample>
 
+En una misma petición SSR, asigna un `ssrKey` distinto a cada fuente de datos de un mismo servicio de Firebase. Por ejemplo, usa `open-quizzes` y `closed-quizzes` para dos consultas filtradas. Usa las mismas claves en el cliente. Si las dos consultas comparten una clave, ambos enlaces pueden recibir el mismo resultado durante la hidratación. Un error de permisos también puede borrar el valor compartido.
+
+**A partir de VueFire 3.4 (aún sin publicar)**, VueFire avisa en desarrollo si detecta que distintas fuentes de Firestore o de Realtime Database comparten una clave entre las lecturas de SSR pendientes.
+
 ## Uso fuera de los componentes %{#Usage-outside-of-components}%
 
 Si un store de [Pinia](https://pinia.vuejs.org) gestiona la vinculación, expón una función que devuelva su promesa actual. Cada componente que muestra el cuestionario podrá esperar la misma lectura. `usePendingPromises()` vacía la lista de lecturas pendientes de la solicitud, por lo que el segundo componente podría renderizarse demasiado pronto.

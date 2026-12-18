@@ -154,6 +154,10 @@ useCollection(queryRef, { ssrKey: 'my-quiz' })
 
 </FirebaseExample>
 
+Pour un même service Firebase et une même requête SSR, donnez un `ssrKey` distinct à chaque source de données. Par exemple, utilisez `open-quizzes` et `closed-quizzes` pour deux requêtes filtrées. Reprenez les mêmes clés côté client. Si les deux requêtes partagent une clé, les deux liaisons peuvent recevoir le même résultat à l’hydratation. Une erreur de permission peut aussi effacer la valeur partagée.
+
+**À partir de VueFire 3.4 (pas encore publiée)**, VueFire vous avertit en développement si, parmi les lectures SSR en attente, il détecte que des sources différentes utilisent la même clé dans Firestore ou dans Realtime Database.
+
 ## Utilisation en dehors des composants %{#Usage-outside-of-components}%
 
 Si un store [Pinia](https://pinia.vuejs.org) gère la liaison, exposez une fonction qui renvoie sa promesse actuelle. Chaque composant qui affiche le quiz peut alors attendre la même lecture. `usePendingPromises()` vide la liste des lectures en attente pour la requête, ce qui risque de déclencher trop tôt le rendu du second composant.

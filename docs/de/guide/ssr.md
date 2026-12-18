@@ -154,6 +154,10 @@ useCollection(queryRef, { ssrKey: 'my-quiz' })
 
 </FirebaseExample>
 
+Verwende innerhalb desselben Firebase-Dienstes und derselben SSR-Anfrage für jede Datenquelle einen eigenen `ssrKey`. Gib zum Beispiel zwei gefilterten Abfragen die Schlüssel `open-quizzes` und `closed-quizzes`. Verwende auf dem Client jeweils denselben Schlüssel wie auf dem Server. Teilen sich beide Abfragen einen Schlüssel, können bei der Hydration beide Bindungen dasselbe Ergebnis erhalten. Ein Berechtigungsfehler kann den gemeinsamen Wert löschen.
+
+**Ab VueFire 3.4 (noch nicht veröffentlicht)** warnt VueFire im Entwicklungsmodus, wenn es bei ausstehenden SSR-Lesevorgängen unterschiedliche Quellen mit demselben Schlüssel in Firestore oder in der Realtime Database erkennt.
+
 ## Verwendung außerhalb von Komponenten %{#Usage-outside-of-components}%
 
 Wenn ein [Pinia](https://pinia.vuejs.org)-Store die Bindung verwaltet, gib die aktuelle Promise über eine Funktion zurück. So kann jede Komponente, die das Quiz anzeigt, auf denselben Lesevorgang warten. `usePendingPromises()` leert die Liste ausstehender Lesevorgänge des Requests. Eine zweite Komponente könnte dadurch zu früh rendern.

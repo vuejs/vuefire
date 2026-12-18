@@ -154,6 +154,10 @@ useCollection(queryRef, { ssrKey: 'my-quiz' })
 
 </FirebaseExample>
 
+同じ SSR リクエスト内で同じ Firebase サービスを使う場合は、データソースごとに異なる `ssrKey` を指定してください。例えば、絞り込み条件が異なる 2 つのクエリには `open-quizzes` と `closed-quizzes` を使います。クライアント側でもそれぞれサーバー側と同じキーを使ってください。キーを共有すると、ハイドレーション時に両方のバインディングが同じ結果を受け取ったり、権限エラーで共有の値が削除されたりすることがあります。
+
+**VueFire 3.4（未リリース）から**、開発時に SSR の保留中の読み取りで、Firestore 内または Realtime Database 内の異なるデータソースが同じキーを使っていることを検出すると、VueFire が警告を表示します。
+
 ## コンポーネント外での使用 %{#Usage-outside-of-components}%
 
 [Pinia](https://pinia.vuejs.org) ストアでバインディングを管理する場合は、現在の Promise を返す関数を公開します。クイズを表示する各コンポーネントで同じ読み取りを待てます。`usePendingPromises()` はリクエストの保留リストを空にするので、2 つ目のコンポーネントが早くレンダリングされる可能性があります。

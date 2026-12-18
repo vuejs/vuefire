@@ -154,6 +154,10 @@ useCollection(queryRef, { ssrKey: 'my-quiz' })
 
 </FirebaseExample>
 
+Use a distinct `ssrKey` for each different source within the same Firebase service and SSR request. For example, give two filtered queries the keys `open-quizzes` and `closed-quizzes`. Reuse each key on the client. If both queries share a key, both bindings can hydrate with the same result, or a permission error can clear the shared value.
+
+**Starting with VueFire 3.4 (unreleased)**, VueFire warns in development when it detects different Firestore or Realtime Database sources sharing a key among pending SSR reads.
+
 ## Usage outside of components
 
 When a [Pinia](https://pinia.vuejs.org) store owns the binding, expose a function that returns its current promise. Each component that displays the quiz can wait for the same read. `usePendingPromises()` consumes the request’s pending list, so a second component could otherwise render too early.
