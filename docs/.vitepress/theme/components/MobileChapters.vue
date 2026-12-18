@@ -14,8 +14,9 @@ const sections = computed(() => {
   const { nav, sidebar } = theme.value
   if (!nav || !sidebar || Array.isArray(sidebar)) return []
   return Object.entries(sidebar).flatMap(([path, groups]) => {
+    // A section's landing page can link to English while its chapters are translated.
     const entry = nav.find(
-      (item) => 'link' in item && item.link.startsWith(path)
+      (item) => 'link' in item && item.activeMatch === `^${path}`
     )
     if (!entry || !('text' in entry) || !Array.isArray(groups) || !groups[0])
       return []

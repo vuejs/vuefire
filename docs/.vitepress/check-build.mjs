@@ -193,13 +193,17 @@ for (const file of readdirSync(dist, { recursive: true })) {
       assert.ok(body.includes('useCollection'), path)
     }
     const base = locale ? `/${locale}/` : '/'
+    const landing = (href) => {
+      const file = href.replace(/\/$/, '/index.html')
+      return existsSync(join(dist, base, file)) ? base + href : '/' + href
+    }
     const links = [...document.querySelectorAll('.VPNavBarMenuLink')]
     assert.deepEqual(
       links.map((link) => link.getAttribute('href')),
       [
-        base + 'guide/',
-        base + 'nuxt/getting-started.html',
-        base + 'cookbook/',
+        landing('guide/'),
+        landing('nuxt/getting-started.html'),
+        landing('cookbook/'),
         '/api/',
       ],
       path
