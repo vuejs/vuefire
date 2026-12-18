@@ -1,4 +1,5 @@
 import type { FirebaseApp } from 'firebase/app'
+import { queryEqual, refEqual } from 'firebase/firestore'
 import type {
   Query,
   DocumentReference,
@@ -9,6 +10,7 @@ import type {
 } from 'firebase/firestore'
 import {
   ref,
+  toRaw,
   shallowRef,
   ShallowRef,
   getCurrentScope,
@@ -28,6 +30,8 @@ import {
   checkWrittenTarget,
   useIsSSR,
   isDocumentRef,
+  isCollectionRef,
+  isFirestoreQuery,
   ResetOption,
   OperationsType,
   walkSet,
@@ -115,7 +119,11 @@ export function _useFirestoreRef(
   let removePendingPromise: ReturnType<typeof addPendingPromise> = noop
 
   function bindFirestoreRef() {
-    const source = toValue(docOrCollectionRef)
+    let docRefValue = toValue(docOrCollectionRef)
+    // Applying a converter to a proxy would retain the proxied Firestore instance.
+    if (process.env.NODE_ENV !== 'production' && isSSR) {
+      docRefValue = toRaw(docRefValue)
+    }
     const register = options.once || !promise.value
     if (options.once) removePendingPromise()
     error.value = undefined
@@ -123,7 +131,6 @@ export function _useFirestoreRef(
     const newPromise = new Promise<unknown | null>((resolve, reject) => {
       // stop the previous subscription
       unbind(options.reset)
-      let docRefValue = source
       // skip if the ref is null or undefined
       // we still want to create the new promise
       if (!docRefValue) {
@@ -151,7 +158,7 @@ export function _useFirestoreRef(
           // Clearing reactive state can synchronously stop this binding, which
           // would restore an earlier read. Discard those first.
           const target = getInitialValueTarget(
-            source,
+            docRefValue,
             options.ssrKey,
             firebaseApp,
             vueApp
@@ -195,6 +202,7 @@ export function _useFirestoreRef(
         }
       })
 
+    const source = docRefValue
     if (register && source) {
       removePendingPromise = addPendingPromise(
         newPromise,
@@ -202,7 +210,13 @@ export function _useFirestoreRef(
         options.ssrKey,
         firebaseApp,
         vueApp,
-        isSSR
+        process.env.NODE_ENV !== 'production' && isSSR
+          ? (other) =>
+              source.type === 'document'
+                ? isDocumentRef(other) && refEqual(source, other)
+                : (isCollectionRef(other) || isFirestoreQuery(other)) &&
+                  queryEqual(source, other)
+          : undefined
       )
     }
 

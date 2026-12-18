@@ -21,6 +21,7 @@ interface KeyReadState {
 
 interface PendingRead {
   key: string
+  source?: DataSource
   storage?: Record<string, unknown>
   promise: Promise<unknown>
   order: number
@@ -80,6 +81,7 @@ type DataSource =
   | DatabaseQuery
   | StorageReference
 type RemovePendingRead = (reason?: 'denied' | 'latest') => boolean | void
+type MatchesSSRSource = (other: DataSource) => boolean
 
 export function addPendingPromise(
   promise: Promise<unknown>,
@@ -87,7 +89,7 @@ export function addPendingPromise(
   ssrKey?: string | null,
   app = useFirebaseApp(),
   vueApp?: App,
-  isSSR = false
+  matchesSSRSource?: MatchesSSRSource
 ): RemovePendingRead {
   const { remove, record } = registerPendingRead(
     promise,
@@ -95,7 +97,7 @@ export function addPendingPromise(
     ssrKey,
     app,
     vueApp,
-    isSSR
+    matchesSSRSource
   )
   promise.then(record).catch(noop)
   return remove
@@ -139,12 +141,12 @@ function registerPendingRead(
   ssrKey: string | null | undefined,
   app: FirebaseApp,
   vueApp?: App,
-  isSSR = false
+  matchesSSRSource?: MatchesSSRSource
 ) {
   // Client callers can also consume registered reads with usePendingPromises().
   const registration = getInitialValueTarget(dataSource, ssrKey, app, vueApp)
   if (!registration) {
-    if (process.env.NODE_ENV !== 'production' && isSSR) {
+    if (process.env.NODE_ENV !== 'production' && matchesSSRSource) {
       console.warn(
         '[VueFire SSR]: Could not get the path of the data source. Pass a unique ssrKey for queries.'
       )
@@ -171,6 +173,15 @@ function registerPendingRead(
   }
   const reads = pendingPromises.get(id) || []
   const read: PendingRead = { key, promise, order: ++state.seq, state }
+  if (process.env.NODE_ENV !== 'production' && matchesSSRSource) {
+    const previous = reads[reads.length - 1]?.source
+    if (previous && !matchesSSRSource(previous)) {
+      console.warn(
+        '[VueFire SSR]: Bindings for different data sources share an SSR key and may hydrate with the same data. Pass a unique ssrKey to each source.'
+      )
+    }
+    read.source = dataSource
+  }
   if (isStorageReference(dataSource)) read.storage = initialState
   reads.push(read)
   pendingPromises.set(id, reads)

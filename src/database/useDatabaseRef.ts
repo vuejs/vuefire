@@ -2,6 +2,7 @@ import type { FirebaseApp } from 'firebase/app'
 import type { DatabaseReference, Query } from 'firebase/database'
 import {
   ref,
+  toRaw,
   shallowRef,
   ShallowRef,
   getCurrentScope,
@@ -19,6 +20,7 @@ import {
   toValue,
   UnbindWithReset,
   checkWrittenTarget,
+  isDatabaseReference,
   useIsSSR,
   noop,
   ResetOption,
@@ -185,7 +187,11 @@ export function _useDatabaseRef(
         options.ssrKey,
         firebaseApp,
         vueApp,
-        isSSR
+        process.env.NODE_ENV !== 'production' && isSSR
+          ? (other) =>
+              isDatabaseReference(other) &&
+              toRaw(referenceValue).isEqual(toRaw(other))
+          : undefined
       )
     }
 

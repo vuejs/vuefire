@@ -154,6 +154,10 @@ useCollection(queryRef, { ssrKey: 'my-quiz' })
 
 </FirebaseExample>
 
+在同一次 SSR 请求中，请为同一 Firebase 服务中的不同数据源分别指定唯一的 `ssrKey`。例如，为两个筛选条件不同的查询分别使用 `open-quizzes` 和 `closed-quizzes`。客户端应使用与服务端一一对应的键。如果两个查询共用一个键，两个绑定在水合时可能会收到相同的结果，权限错误也可能清除这个共享值。
+
+**从 VueFire 3.4（尚未发布）开始**，在开发模式下，如果 VueFire 在待处理的 SSR 读取中检测到 Firestore 内或 Realtime Database 内的不同数据源共用同一个键，就会发出警告。
+
 ## 在组件之外使用 %{#Usage-outside-of-components}%
 
 当绑定由 [Pinia](https://pinia.vuejs.org) store 管理时，暴露一个函数来返回绑定当前的 Promise。这样，每个展示测验的组件就都可以等待同一次读取。`usePendingPromises()` 会清空本次请求的待读取列表，导致第二个组件可能过早渲染。
