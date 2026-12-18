@@ -191,9 +191,11 @@ export function _useFirestoreRef(
       )
       unbind = (reset) => {
         unsubscribe(reset)
-        // A stopped listener may never receive its first server snapshot.
-        // Release callers without publishing stale data.
-        resolve(isDocument ? null : [])
+        // A synchronous watcher can stop a live listener while it publishes
+        // the first snapshot. Let that snapshot win only if we kept its data.
+        const cancel = () => resolve(isDocument ? null : [])
+        if (options.once || reset) cancel()
+        else queueMicrotask(cancel)
       }
       // Clearing a previously denied source can synchronously stop the
       // binding before the new unsubscribe function is available.

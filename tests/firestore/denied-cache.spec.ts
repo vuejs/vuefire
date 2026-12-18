@@ -323,6 +323,50 @@ it('preserves hydration when switching sources before the first live snapshot', 
   expect(state.f[source.path]).toEqual(note)
 })
 
+it('resolves with the first rows when publication synchronously stops a live collection', async () => {
+  const rows = bind(() => useCollection(collection(firestore, 'published')))
+  const stop = watch(rows, () => rows.stop(false), { flush: 'sync' })
+  listeners[0].next({
+    docChanges: () => [{ type: 'added', newIndex: 0, doc: snapshot(false) }],
+  })
+  stop()
+  expect(listeners[0].stop).toHaveBeenCalledOnce()
+  expect(rows.value).toEqual([note])
+  await expect(rows.promise.value).resolves.toEqual([note])
+})
+
+it('resolves with the first document when publication synchronously stops a live read', async () => {
+  const data = bind(() => useDocument(doc(firestore, 'published/one')))
+  const stop = watch(data, () => data.stop(false), { flush: 'sync' })
+  listeners[0].next(snapshot(false))
+  stop()
+  expect(listeners[0].stop).toHaveBeenCalledOnce()
+  expect(data.value).toEqual(note)
+  await expect(data.promise.value).resolves.toEqual(note)
+})
+
+it.each([false, true])(
+  'does not resolve a stopped read with a reset value (once: %s)',
+  async (once) => {
+    const batch = {
+      docChanges: () => [{ type: 'added', newIndex: 0, doc: snapshot(false) }],
+    }
+    if (once)
+      vi.mocked(getDocs).mockResolvedValueOnce(
+        batch as unknown as QuerySnapshot
+      )
+    const rows = bind(() =>
+      useCollection(collection(firestore, 'reset'), { once })
+    )
+    const fallback = [{ text: 'reset' }]
+    const stop = watch(rows, () => rows.stop(() => fallback), { flush: 'sync' })
+    if (!once) listeners[0].next(batch)
+    await expect(rows.promise.value).resolves.toEqual([])
+    stop()
+    expect(rows.value).toEqual(fallback)
+  }
+)
+
 it('settles stopped or replaced live reads awaiting server confirmation', async () => {
   const source = doc(firestore, 'cancel/one')
   const list = collection(firestore, 'cancel')
