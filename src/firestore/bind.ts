@@ -1,4 +1,5 @@
 import { extractRefs, firestoreDefaultConverter } from './utils'
+import { denySource, pendingConfirmation } from './denied'
 import {
   walkGet,
   callOnceWithArg,
@@ -21,8 +22,13 @@ import type {
   SnapshotListenOptions,
   SnapshotOptions,
 } from 'firebase/firestore'
-import { getDoc, getDocs } from 'firebase/firestore'
-import { onSnapshot } from 'firebase/firestore'
+import {
+  getDoc,
+  getDocs,
+  getDocFromServer,
+  getDocsFromServer,
+  onSnapshot,
+} from 'firebase/firestore'
 
 /**
  * Options when binding a Firestore document or collection.
@@ -56,6 +62,8 @@ export interface FirestoreRefOptions<TData = unknown>
  * @internal
  */
 export interface _FirestoreRefOptionsWithDefaults extends FirestoreRefOptions {
+  isSSR?: boolean
+
   /**
    * @defaultValue `false`
    */
@@ -380,6 +388,7 @@ export function bindCollection<T = unknown>(
   const options = Object.assign({}, DEFAULT_OPTIONS, extraOptions) // fill default values
 
   const { snapshotListenOptions, snapshotOptions, wait, once } = options
+  let confirm = !options.isSSR && pendingConfirmation(collection)
 
   const key = 'value'
   // with wait we delay changes to the target until all values are resolved
@@ -429,7 +438,7 @@ export function bindCollection<T = unknown>(
   }
 
   const change = {
-    added: ({ newIndex, doc }: DocumentChange<T>) => {
+    added: ({ newIndex, doc }: Pick<DocumentChange<T>, 'newIndex' | 'doc'>) => {
       const row: _CollectionRow = {
         subs: createSubscriptions(),
         index: newIndex,
@@ -497,14 +506,23 @@ export function bindCollection<T = unknown>(
 
   // callback to get all the data at once and know when it's ready
   function onSnapshotCallback(snapshot: QuerySnapshot<T>) {
-    const docChanges = snapshot.docChanges(snapshotListenOptions)
+    if (confirm && snapshot.metadata.fromCache) return
 
     // A snapshot can remove a pending row and add its replacement in the same batch.
     processingChanges = true
     try {
-      docChanges.forEach((c) => {
-        change[c.type](c)
-      })
+      if (confirm) {
+        confirm()
+        confirm = undefined
+        // Changes are relative to the ignored cache, even if only metadata changed.
+        snapshot.docs.forEach((doc, newIndex) =>
+          change.added({ doc, newIndex })
+        )
+      } else {
+        snapshot.docChanges(snapshotListenOptions).forEach((c) => {
+          change[c.type](c)
+        })
+      }
     } finally {
       processingChanges = false
     }
@@ -513,6 +531,7 @@ export function bindCollection<T = unknown>(
 
   function onError(error: unknown) {
     if (isAccessDenied(error)) {
+      if (!options.isSSR) denySource(collection)
       arraySubs.forEach((row) => unsubscribeAll(row.subs))
       pendingRows = undefined
       reject(error)
@@ -524,13 +543,20 @@ export function bindCollection<T = unknown>(
 
   if (once) {
     stopOnSnapshot = subscribeOnce(
-      getDocs(collection),
+      confirm ? getDocsFromServer(collection) : getDocs(collection),
       onSnapshotCallback,
       onError
     )
   } else {
     // we need a way to detect when the data is fully loaded
-    stopOnSnapshot = onSnapshot(collection, onSnapshotCallback, onError)
+    stopOnSnapshot = confirm
+      ? onSnapshot(
+          collection,
+          { includeMetadataChanges: true },
+          onSnapshotCallback,
+          onError
+        )
+      : onSnapshot(collection, onSnapshotCallback, onError)
   }
 
   return (reset?: FirestoreRefOptions['reset']) => {
@@ -565,8 +591,14 @@ export function bindDocument<T>(
   // this is specially useful for refs
   resolve = callOnceWithArg(resolve, () => walkGet(target, key))
   let stopOnSnapshot = noop
+  let confirm = !options.isSSR && pendingConfirmation(document)
 
   function onSnapshotCallback(snapshot: DocumentSnapshot<T>) {
+    if (confirm) {
+      if (snapshot.metadata.fromCache) return
+      confirm()
+      confirm = undefined
+    }
     if (snapshot.exists()) {
       updateDataFromDocumentSnapshot(
         options,
@@ -588,6 +620,7 @@ export function bindDocument<T>(
 
   function onError(error: unknown) {
     if (isAccessDenied(error)) {
+      if (!options.isSSR) denySource(document)
       unsubscribeAll(subs)
       reject(error)
       ops.set(target, key, null)
@@ -598,12 +631,20 @@ export function bindDocument<T>(
 
   if (options.once) {
     stopOnSnapshot = subscribeOnce(
-      getDoc(document),
+      confirm ? getDocFromServer(document) : getDoc(document),
       onSnapshotCallback,
       onError
     )
   } else {
-    stopOnSnapshot = onSnapshot(document, onSnapshotCallback, onError)
+    // With unchanged data, only metadata signals server confirmation.
+    stopOnSnapshot = confirm
+      ? onSnapshot(
+          document,
+          { includeMetadataChanges: true },
+          onSnapshotCallback,
+          onError
+        )
+      : onSnapshot(document, onSnapshotCallback, onError)
   }
 
   return (reset?: FirestoreRefOptions['reset']) => {
