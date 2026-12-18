@@ -40,6 +40,7 @@ import {
 } from '../shared'
 import { getInitialValue, getInitialValueTarget } from '../ssr/initialState'
 import { addPendingPromise, denyLiveRead } from '../ssr/plugin'
+import { pendingConfirmation } from './denied'
 import {
   bindCollection,
   bindDocument,
@@ -90,6 +91,7 @@ export function _useFirestoreRef(
   }
 
   const isSSR = useIsSSR(vueApp)
+  options.isSSR = isSSR
   if (isSSR) {
     options.once = true
   }
@@ -103,7 +105,9 @@ export function _useFirestoreRef(
     vueApp
   )
 
-  const hasInitialValue = initialValue !== NO_INITIAL_VALUE
+  const hasInitialValue =
+    initialValue !== NO_INITIAL_VALUE &&
+    (isSSR || !initialSourceValue || !pendingConfirmation(initialSourceValue))
   if (hasInitialValue) {
     data.value = initialValue
   }
@@ -119,11 +123,8 @@ export function _useFirestoreRef(
   let removePendingPromise: ReturnType<typeof addPendingPromise> = noop
 
   function bindFirestoreRef() {
-    let docRefValue = toValue(docOrCollectionRef)
     // Applying a converter to a proxy would retain the proxied Firestore instance.
-    if (process.env.NODE_ENV !== 'production' && isSSR) {
-      docRefValue = toRaw(docRefValue)
-    }
+    let docRefValue = toRaw(toValue(docOrCollectionRef))
     const register = options.once || !promise.value
     if (options.once) removePendingPromise()
     error.value = undefined
