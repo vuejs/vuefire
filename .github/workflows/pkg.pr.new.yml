@@ -23,6 +23,10 @@ on:
 permissions:
   contents: read
 
+# Push and pull_request can publish the same immutable commit preview.
+concurrency:
+  group: pkg-pr-new-${{ github.event.pull_request.head.sha || github.sha }}
+
 jobs:
   build:
     if: github.repository == 'vuejs/vuefire'
@@ -32,6 +36,8 @@ jobs:
       - name: Checkout code
         uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
+          # The preview URL identifies the head commit, even on pull requests.
+          ref: ${{ github.event.pull_request.head.sha || github.sha }}
           persist-credentials: false
           fetch-depth: 0
       - uses: pnpm/action-setup@73e46992e05b19abd31f2f3c20e0e7370d762115 # v6.1.1
@@ -46,5 +52,15 @@ jobs:
       - name: Build
         run: pnpm run build
 
-      - name: Release
-        run: pnpm dlx pkg-pr-new publish --compact --pnpm .
+      - name: Publish commit preview
+        env:
+          HEAD_SHA: ${{ github.event.pull_request.head.sha || github.sha }}
+        run: |
+          url="https://pkg.pr.new/vuejs/vuefire/vuefire@$HEAD_SHA"
+          status=$(curl --silent --show-error --head --location --max-time 20 --retry 2 \
+            --output /dev/null --write-out '%{http_code}' "$url")
+          case "$status" in
+            200) echo "Preview already available at $url" ;;
+            404) pnpm dlx pkg-pr-new publish --compact --pnpm . ;;
+            *) echo "::error::Unexpected HTTP $status checking $url" >&2; exit 1 ;;
+          esac
