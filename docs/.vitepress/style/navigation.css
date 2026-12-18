@@ -123,14 +123,9 @@
   }
 
   .mobile-chapters {
-    padding: 20px 0;
+    padding: 12px 0;
     border-block: 1px solid var(--vp-c-divider);
     font-size: 14px;
-  }
-
-  .mobile-chapters h2 {
-    margin-bottom: 8px;
-    font-weight: 650;
   }
 
   .mobile-chapters a {

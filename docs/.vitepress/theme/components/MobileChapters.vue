@@ -58,8 +58,11 @@ onUnmounted(() => window.removeEventListener('keydown', onEscape))
         {{ item.label }}
       </button>
     </div>
-    <section id="mobile-chapters" class="mobile-chapters">
-      <h2 aria-live="polite">{{ section.group.text }}</h2>
+    <section
+      id="mobile-chapters"
+      class="mobile-chapters"
+      :aria-label="section.group.text"
+    >
       <VPLink
         v-for="chapter in section.group.items"
         :key="chapter.link"
