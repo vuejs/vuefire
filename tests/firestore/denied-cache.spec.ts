@@ -32,6 +32,7 @@ import {
   useSSRInitialState,
 } from '../../src'
 import { firebaseApp, firestore } from '../utils'
+import { firestoreUnbinds } from '../../src/firestore/unbind'
 
 vi.mock('firebase/firestore', async (load) => ({
   ...(await load<typeof import('firebase/firestore')>()),
@@ -351,7 +352,7 @@ it('settles stopped or replaced live reads awaiting server confirmation', async 
   expect(again.pending.value).toBe(false)
 })
 
-it.each(['unbind', 'replace', 'hydrate'])(
+it.each(['unbind', 'replace', 'hydrate', 'destroy', 'retain'])(
   'honours a synchronous Options API %s on clear',
   async (action) => {
     const blocked = doc(firestore, 'options/' + action)
@@ -387,7 +388,7 @@ it.each(['unbind', 'replace', 'hydrate'])(
     const { vm } = wrapper
     const fallback = { text: 'fallback' }
     const reset = vi.fn(() => fallback)
-    if (action === 'hydrate' || action === 'replace') {
+    if (action === 'hydrate' || action === 'replace' || action === 'retain') {
       useSSRInitialState(undefined, firebaseApp, vm.$.appContext.app).f[
         other.path
       ] = { text: 'initial' }
@@ -397,13 +398,28 @@ it.each(['unbind', 'replace', 'hydrate'])(
       (value) => {
         if (action === 'hydrate' ? value?.text !== 'initial' : value !== null)
           return
-        if (action === 'replace') void vm.$firestoreBind('item', other)
-        else vm.$firestoreUnbind('item', reset)
+        if (action === 'destroy') {
+          // Component teardown invokes the handler directly. The app and
+          // its global scope can outlive this component.
+          firestoreUnbinds.get(vm)!.item()
+        } else if (action === 'retain') {
+          vm.$firestoreUnbind('item', reset)
+          void vm.$firestoreBind('item', other)
+          vm.$firestoreUnbind('item', false)
+        } else if (action === 'replace') {
+          void vm.$firestoreBind('item', other)
+        } else {
+          vm.$firestoreUnbind('item', reset)
+        }
       },
       { flush: 'sync' }
     )
     await expect(
-      vm.$firestoreBind('item', action === 'hydrate' ? other : blocked)
+      vm.$firestoreBind(
+        'item',
+        action === 'hydrate' ? other : blocked,
+        action === 'destroy' ? { reset } : {}
+      )
     ).resolves.toBeNull()
     stop()
     expect(listeners.at(-1)!.stop).toHaveBeenCalledOnce()
@@ -413,6 +429,10 @@ it.each(['unbind', 'replace', 'hydrate'])(
       listeners[1].next(snapshot(false))
       expect(vm.item).toEqual(note)
       vm.$firestoreUnbind('item')
+      expect(listeners[1].stop).toHaveBeenCalledOnce()
+    } else if (action === 'retain') {
+      expect(reset).not.toHaveBeenCalled()
+      expect(vm.item).toEqual({ text: 'initial' })
       expect(listeners[1].stop).toHaveBeenCalledOnce()
     } else {
       expect(reset).toHaveBeenCalledOnce()

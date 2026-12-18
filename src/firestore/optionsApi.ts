@@ -118,7 +118,7 @@ export const firestorePlugin = function firestorePlugin(
           { target, ...options },
           firebaseApp,
           vueApp,
-          () => !unbinds[key] || unbinds[key] === unbind
+          () => unbinds[key] === unbind
         )
       )!
     // Clearing a denied target can synchronously unbind or replace this key.
@@ -127,7 +127,10 @@ export const firestorePlugin = function firestorePlugin(
     let earlyUnbind: { reset?: ResetOption } | undefined
     const unbind: UnbindWithReset = (reset) => {
       if (!stop) {
-        earlyUnbind = { reset }
+        // Keep this marker until setup finishes. If a successor binds and
+        // stops in the meantime, the now empty slot belongs to neither.
+        earlyUnbind ??= { reset }
+        unbinds[key] = unbind
         return
       }
       stop(reset)
@@ -138,8 +141,9 @@ export const firestorePlugin = function firestorePlugin(
       const binding = app.runWithContext ? app.runWithContext(bind) : bind()
       stop = binding.stop
       if (earlyUnbind) {
-        // Never reset a property that a replacement binding now owns.
-        unbind(unbinds[key] ? false : earlyUnbind.reset)
+        const ownsKey = unbinds[key] === unbind
+        if (ownsKey) delete unbinds[key]
+        unbind(ownsKey ? earlyUnbind.reset : false)
       } else if (unbinds[key] === unbind) {
         // @ts-expect-error: we are allowed to write it
         this.$firestoreRefs[key] = docOrCollectionRef
