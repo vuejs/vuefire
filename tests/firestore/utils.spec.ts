@@ -249,9 +249,9 @@ describe('Firestore and Database utils', () => {
     const [data, refs] = extractRefs(
       { items: [{ owner: next }, { owner: docRef }, { owner: next }] },
       {
-        'items.0.owner': { path: docRef.path, data: () => previous },
-        'items.1.owner': { path: docRef.path, data: () => previous },
-        'items.2.owner': { path: next.path, data: () => null },
+        'items.0.owner': { ref: docRef, data: () => previous },
+        'items.1.owner': { ref: docRef, data: () => previous },
+        'items.2.owner': { ref: next, data: () => null },
       },
       globalFirestoreOptions
     )

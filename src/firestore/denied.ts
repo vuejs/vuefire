@@ -5,7 +5,7 @@ import {
   type Query,
 } from 'firebase/firestore'
 import { toRaw } from 'vue-demi'
-import { isClient } from '../shared'
+import { isClient, walkGet } from '../shared'
 
 type Source = DocumentReference<unknown> | Query<unknown>
 interface Denials {
@@ -15,6 +15,45 @@ interface Denials {
 
 // The SDK cache belongs to the Firestore instance, not a component or converter.
 const denied = new WeakMap<Firestore, Denials>()
+
+// Expanded values lose the reference that identifies their source. Keep its
+// path alongside the client value, without changing the serialized payload.
+const dependencies = new WeakMap<
+  object,
+  Map<string, { db: Firestore; path: string }>
+>()
+let hasSeenDocumentDenial = false
+
+export function trackReference(
+  parent: object,
+  key: string,
+  ref: DocumentReference
+) {
+  if (!isClient) return
+  let paths = dependencies.get(parent)
+  if (!paths) dependencies.set(parent, (paths = new Map()))
+  paths.set(key, { db: toRaw(ref.firestore), path: ref.path })
+}
+
+export function hasDeniedReference(initialValue: unknown) {
+  if (!hasSeenDocumentDenial) return false
+  const visited = new WeakSet<object>()
+  function visit(value: unknown): boolean {
+    const raw = toRaw(value)
+    if (!raw || typeof raw !== 'object' || visited.has(raw)) return false
+    visited.add(raw)
+    if (Array.isArray(raw)) return raw.some(visit)
+    const paths = dependencies.get(raw)
+    if (paths) {
+      for (const [key, { db, path }] of paths) {
+        if (denied.get(db)?.documents.has(path) || visit(walkGet(raw, key)))
+          return true
+      }
+    }
+    return false
+  }
+  return visit(initialValue)
+}
 
 function findQuery(state: Denials, source: Query<unknown>) {
   const query = toRaw(source).withConverter(null)
@@ -32,6 +71,7 @@ export function denySource(source: Source) {
     denied.set(db, state)
   }
   if (source.type === 'document') {
+    hasSeenDocumentDenial = true
     state.documents.set(source.path, Symbol())
   } else {
     const previous = findQuery(state, source)

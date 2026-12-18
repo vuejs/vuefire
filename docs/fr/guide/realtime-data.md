@@ -101,7 +101,7 @@ Utilisez `pending` et `error` dans le template avant d’afficher une liste vide
 
 **À partir de VueFire 3.4 (pas encore publiée)**, si Firestore renvoie `permission-denied` ou `unauthenticated` et que vous liez à nouveau le même document ou la même requête dans la même instance Firestore, VueFire attend la confirmation du serveur avant d’afficher les données. Hors ligne, cet abonnement reste en attente et une lecture avec `once: true` échoue. Les autres sources peuvent toujours utiliser le cache. VueFire garde le refus en mémoire uniquement et conserve le cache de Firestore.
 
-Si cette lecture porte sur une référence imbriquée, les lignes accessibles peuvent s’afficher avec le chemin de la référence. La lecture étant incomplète, la promesse `promise.value` est rejetée.
+Pour un abonnement en temps réel, la promesse `promise.value` du document parent ou de la liste peut se résoudre avec le chemin de la référence en attendant la confirmation du serveur pour le document imbriqué. Un refus avant la fin de la première lecture entraîne le rejet de la promesse. Les erreurs ultérieures mettent à jour `error` sans modifier la promesse déjà résolue. Avec `once: true`, la lecture hors ligne d’un document imbriqué dont l’accès a déjà été refusé entraîne le rejet de `promise.value`, même si les lignes accessibles affichent le chemin.
 
 ### Récupérer les données une seule fois %{#Fetching-data-once}%
 

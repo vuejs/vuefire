@@ -101,7 +101,7 @@ const { data: todos, pending, error, promise } = useCollection(
 
 **从 VueFire 3.4（尚未发布）开始**，如果 Firestore 返回 `permission-denied` 或 `unauthenticated`，在同一个 Firestore 实例中重新绑定同一文档或查询时，VueFire 会等到服务器确认后再显示数据。离线时，该订阅会一直处于等待状态，使用 `once: true` 的读取会失败。其他数据源仍可使用缓存。VueFire 仅在内存中记录拒绝访问的状态，并保留 Firestore 缓存。
 
-如果读取的是嵌套引用，仍可显示有权读取的父级数据行，其中保留引用路径。由于读取不完整，`promise.value` 会被拒绝。
+实时订阅时，子文档还在等待服务器确认，父文档或列表的 `promise.value` 就可能已兑现，结果中保留引用路径。如果在首次读取完成前访问被拒绝，Promise 会被拒绝。后续错误会更新 `error`，不会改变已兑现的 Promise。使用 `once: true` 时，如果离线读取先前被拒绝访问的子文档，即使可读取的行中显示了引用路径，`promise.value` 会被拒绝。
 
 ### 只获取一次数据 %{#Fetching-data-once}%
 

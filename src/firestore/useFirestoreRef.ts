@@ -40,7 +40,7 @@ import {
 } from '../shared'
 import { getInitialValue, getInitialValueTarget } from '../ssr/initialState'
 import { addPendingPromise, denyLiveRead } from '../ssr/plugin'
-import { pendingConfirmation } from './denied'
+import { hasDeniedReference, pendingConfirmation } from './denied'
 import {
   bindCollection,
   bindDocument,
@@ -108,7 +108,10 @@ export function _useFirestoreRef(
 
   const hasInitialValue =
     initialValue !== NO_INITIAL_VALUE &&
-    (isSSR || !initialSourceValue || !pendingConfirmation(initialSourceValue))
+    (isSSR ||
+      !initialSourceValue ||
+      (!pendingConfirmation(initialSourceValue) &&
+        !hasDeniedReference(initialValue)))
   if (hasInitialValue) {
     data.value = initialValue
   }
@@ -127,7 +130,9 @@ export function _useFirestoreRef(
     // Applying a converter to a proxy would retain the proxied Firestore instance.
     let docRefValue = toRaw(toValue(docOrCollectionRef))
     const register = options.once || !promise.value
-    if (options.once) removePendingPromise()
+    // A hydrated binding can still be awaiting its first snapshot even
+    // when pending is false. Unregister before settling the old read.
+    removePendingPromise()
     error.value = undefined
 
     const newPromise = new Promise<unknown | null>((resolve, reject) => {
@@ -186,16 +191,13 @@ export function _useFirestoreRef(
       )
       unbind = (reset) => {
         unsubscribe(reset)
-        // The SDK read continues, but its callbacks are now ignored. Release
-        // callers awaiting the old promise without publishing stale data.
-        if (options.once) resolve(isDocument ? null : [])
+        // A stopped listener may never receive its first server snapshot.
+        // Release callers without publishing stale data.
+        resolve(isDocument ? null : [])
       }
       // Clearing a previously denied source can synchronously stop the
       // binding before the new unsubscribe function is available.
-      if (stopped) {
-        unbind()
-        resolve(isDocument ? null : [])
-      }
+      if (stopped) unbind()
     })
       .catch((reason) => {
         if (promise.value === newPromise) {
@@ -250,6 +252,7 @@ export function _useFirestoreRef(
   }
 
   function stop(reset: ResetOption = options.reset) {
+    if (stopped) return
     stopped = true
     stopWatcher()
     removePendingPromise()

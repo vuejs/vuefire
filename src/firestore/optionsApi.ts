@@ -120,22 +120,27 @@ export const firestorePlugin = function firestorePlugin(
           vueApp
         )
       )!
-    const { promise, stop: _unbind } = app.runWithContext
-      ? app.runWithContext(bind)
-      : bind()
-
-    // override the unbind to also free th variables created
+    // Clearing a denied target can synchronously unbind or replace this key.
+    // Expose the scope before the first write, and never overwrite a successor.
+    let stop: UnbindWithReset | undefined
     const unbind: UnbindWithReset = (reset) => {
-      _unbind(reset)
+      stop?.(reset)
       scope.stop()
     }
     unbinds[key] = unbind
-    // @ts-expect-error: we are allowed to write it
-    this.$firestoreRefs[key] =
-      // ts
-      docOrCollectionRef
-
-    return promise.value
+    try {
+      const binding = app.runWithContext ? app.runWithContext(bind) : bind()
+      stop = binding.stop
+      if (unbinds[key] === unbind) {
+        // @ts-expect-error: we are allowed to write it
+        this.$firestoreRefs[key] = docOrCollectionRef
+      }
+      return binding.promise.value
+    } catch (error) {
+      if (unbinds[key] === unbind) delete unbinds[key]
+      scope.stop()
+      throw error
+    }
   }
 
   install(app, GlobalTarget, {

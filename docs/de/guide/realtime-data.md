@@ -101,7 +101,7 @@ Verwende `pending` und `error` im Template, bevor du eine leere Liste anzeigst. 
 
 **Ab VueFire 3.4 (noch nicht veröffentlicht)** wartet VueFire nach `permission-denied` oder `unauthenticated` auf die Bestätigung des Servers, bevor es beim erneuten Binden desselben Dokuments oder derselben Abfrage in derselben Firestore-Instanz Daten anzeigt. Offline bleibt dieses Abonnement ausstehend und ein Abruf mit `once: true` schlägt fehl. Andere Quellen können den Cache weiterhin nutzen. VueFire merkt sich die Ablehnung nur im Arbeitsspeicher und lässt den Firestore-Cache unverändert.
 
-Bei einem solchen Abruf eines verschachtelten Verweises können lesbare Zeilen mit dem Verweispfad erscheinen. Da der Abruf unvollständig ist, wird `promise.value` abgelehnt.
+Bei einem Live-Abonnement kann `promise.value` bereits ein Ergebnis mit dem Verweispfad liefern, während die Bestätigung für das Unterdokument noch aussteht. Eine Ablehnung vor Abschluss des ersten Abrufs lässt die Promise fehlschlagen. Spätere Fehler aktualisieren `error` und lassen die abgeschlossene Promise unverändert. Bei `once: true` schlägt der Serverabruf eines zuvor abgelehnten Unterdokuments offline fehl. Dann wird `promise.value` abgelehnt, auch wenn lesbare Zeilen mit dem Verweispfad erscheinen.
 
 ### Daten einmalig abrufen %{#Fetching-data-once}%
 

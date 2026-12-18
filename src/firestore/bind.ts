@@ -1,4 +1,4 @@
-import { extractRefs, firestoreDefaultConverter } from './utils'
+import { extractRefs, firestoreDefaultConverter, sameDocument } from './utils'
 import { denySource, pendingConfirmation } from './denied'
 import {
   walkGet,
@@ -105,8 +105,7 @@ export { DEFAULT_OPTIONS as firestoreOptionsDefaults }
 
 interface FirestoreSubscription {
   unsub: () => void
-  // Firestore unique key eg: items/12
-  path: string
+  ref: DocumentReference
   data: () => unknown
   resolved: boolean
 }
@@ -377,7 +376,7 @@ function subscribeToRefs(
 
     // unsubscribe if bound to a different ref
     if (sub) {
-      if (sub.path === ref.path) return
+      if (sameDocument(sub.ref, ref)) return
       unsubscribe(subs, refKey)
     }
 
@@ -385,7 +384,7 @@ function subscribeToRefs(
     subs.pending++
     const entry: FirestoreSubscription = (subs.byKey[refKey] = {
       data: () => cachedData ?? walkGet(target, docPath()),
-      path: ref.path,
+      ref,
       resolved: false,
       unsub: noop,
     })

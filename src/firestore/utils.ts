@@ -8,7 +8,9 @@ import {
   Timestamp,
 } from 'firebase/firestore'
 import { isDocumentRef, isPOJO, isUnsafeKey } from '../shared'
+import { toRaw } from 'vue-demi'
 import { serializeFirestoreValue, parseFirestoreValue } from './ssr'
+import { trackReference } from './denied'
 import { VueFirestoreDocumentData } from '.'
 import { _FirestoreRefOptionsWithDefaults } from './bind'
 
@@ -32,7 +34,18 @@ export const firestoreDefaultConverter: FirestoreDataConverter<VueFirestoreDocum
     },
   }
 
-type Subscriptions = Record<string, { path: string; data: () => unknown }>
+type Subscriptions = Record<
+  string,
+  { ref: DocumentReference<unknown>; data: () => unknown }
+>
+
+export function sameDocument(
+  a: DocumentReference<unknown>,
+  b: DocumentReference<unknown>
+) {
+  return a.path === b.path && toRaw(a.firestore) === toRaw(b.firestore)
+}
+
 type ExtractedRefs = Record<string, DocumentReference>
 
 export function extractRefs(
@@ -81,12 +94,13 @@ export function extractRefs(
       } else if (isDocumentRef(ref)) {
         // key for the subscription
         const refSubKey = path + key
+        if (!options.isSSR) trackReference(dataAndRefs[0], refSubKey, ref)
         // A nested array can change documents at the same index. Preserve
         // resolved values (including null) only for the same document.
         const sub = Object.prototype.hasOwnProperty.call(subs, refSubKey)
           ? subs[refSubKey]
           : undefined
-        data[key] = sub?.path === ref.path ? sub.data() : ref.path
+        data[key] = sub && sameDocument(sub.ref, ref) ? sub.data() : ref.path
         refs[refSubKey] = ref.converter
           ? ref
           : ref.withConverter(

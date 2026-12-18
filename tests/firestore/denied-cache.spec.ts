@@ -4,6 +4,7 @@ import {
   getDocFromServer,
   getDocs,
   getDocsFromServer,
+  getFirestore,
   onSnapshot,
   query,
   where,
@@ -13,12 +14,21 @@ import {
   type QuerySnapshot,
   type SnapshotListenOptions,
 } from 'firebase/firestore'
-import { createApp, effectScope, nextTick, shallowRef, watch } from 'vue'
+import {
+  createApp,
+  defineComponent,
+  effectScope,
+  nextTick,
+  shallowRef,
+  watch,
+} from 'vue'
+import { mount } from '@vue/test-utils'
 import { afterEach, beforeEach, expect, it, vi } from 'vitest'
 import {
   useCollection,
   useDocument,
   VueFire,
+  VueFireFirestoreOptionsAPI,
   useSSRInitialState,
 } from '../../src'
 import { firebaseApp, firestore } from '../utils'
@@ -238,6 +248,149 @@ it('honours scope disposal while clearing an external target on mount', async ()
   expect(target.value).toBeNull()
   expect(listeners[1].stop).toHaveBeenCalledOnce()
 })
+
+it.each([firestore, getFirestore(firebaseApp, 'other')])(
+  'withholds retained parent hydration after a separate child denial',
+  async (db) => {
+    const parents = collection(
+      firestore,
+      db === firestore ? 'retained' : 'cross-db'
+    )
+    const child = doc(
+      db,
+      db === firestore ? 'children/private' : 'children/foreign'
+    )
+    const first = bind(() => useCollection(parents))
+    const row = snapshot(false, { items: [child] })
+    const batch = {
+      docChanges: () => [{ type: 'added', newIndex: 0, doc: row }],
+    }
+    listeners[0].next(batch)
+    listeners[1].next(snapshot(false))
+    await first.promise.value
+    first.stop()
+    const state = useSSRInitialState(undefined, firebaseApp, app)
+    expect(state.f[parents.path]).toEqual([{ items: [note] }])
+    const separate = bind(() => useDocument(child))
+    listeners[2].error(denied)
+    await expect(separate.promise.value).rejects.toBe(denied)
+    const reopened = bind(() => useCollection(parents))
+    expect(reopened.value).toEqual([])
+    expect(reopened.pending.value).toBe(true)
+    listeners[3].next(batch)
+    listeners[4].next(snapshot(true))
+    await expect(reopened.promise.value).resolves.toEqual([
+      { items: [child.path] },
+    ])
+    listeners[4].error(denied)
+    expect(reopened.error.value).toBe(denied)
+    expect(reopened.value).toEqual([{ items: [child.path] }])
+  }
+)
+
+it('switches nested listeners when only the Firestore instance changes', async () => {
+  const a = doc(firestore, 'children/shared')
+  const b = doc(getFirestore(firebaseApp, 'other'), a.path)
+  const parent = bind(() => useDocument(doc(firestore, 'parents/switch')))
+  listeners[0].next(snapshot(false, { child: a }))
+  listeners[1].next(snapshot(false))
+  await parent.promise.value
+  expect(parent.value).toEqual({ child: note })
+  listeners[0].next(snapshot(false, { child: b }))
+  expect(listeners[1].stop).toHaveBeenCalledOnce()
+  expect(parent.value).toEqual({ child: b.path })
+  listeners[2].next(snapshot(false, { text: 'other' }))
+  expect(parent.value).toEqual({ child: { text: 'other' } })
+})
+
+it('preserves hydration when switching sources before the first live snapshot', async () => {
+  const source = doc(firestore, 'switch/hydrated')
+  const selected = shallowRef(source)
+  const state = useSSRInitialState(undefined, firebaseApp, app)
+  state.f[source.path] = note
+  const data = bind(() => useDocument(selected))
+  expect(data.pending.value).toBe(false)
+  const previous = data.promise.value
+  selected.value = doc(firestore, 'switch/next')
+  await nextTick()
+  await expect(previous).resolves.toBeNull()
+  expect(state.f[source.path]).toEqual(note)
+})
+
+it('settles stopped or replaced live reads awaiting server confirmation', async () => {
+  const source = doc(firestore, 'cancel/one')
+  const list = collection(firestore, 'cancel')
+  const first = bind(() => useDocument(source))
+  const rows = bind(() => useCollection(list))
+  listeners[0].error(denied)
+  listeners[1].error(denied)
+  await expect(first.promise.value).rejects.toBe(denied)
+  await expect(rows.promise.value).rejects.toBe(denied)
+  const selected = shallowRef<DocumentReference | null>(source)
+  const retry = bind(() => useDocument(selected))
+  const retryRows = bind(() => useCollection(list))
+  listeners[2].next(snapshot(true))
+  listeners[3].next({ metadata: { fromCache: true } })
+  const pending = retry.promise.value
+  selected.value = null
+  retryRows.stop()
+  await nextTick()
+  await expect(pending).resolves.toBeNull()
+  await expect(retryRows.promise.value).resolves.toEqual([])
+  expect(listeners[2].stop).toHaveBeenCalledOnce()
+  expect(listeners[3].stop).toHaveBeenCalledOnce()
+  const again = bind(() => useDocument(source))
+  listeners[4].next(snapshot(true))
+  again.stop()
+  await expect(again.promise.value).resolves.toBeNull()
+  expect(again.pending.value).toBe(false)
+})
+
+it.each(['unbind', 'replace'])(
+  'honours a synchronous Options API %s on clear',
+  async (action) => {
+    const blocked = doc(firestore, 'options/' + action)
+    const other = doc(firestore, 'options/other')
+    const first = bind(() => useDocument(blocked))
+    listeners[0].error(denied)
+    await expect(first.promise.value).rejects.toBe(denied)
+    const wrapper = mount(
+      defineComponent({
+        template: '<div />',
+        data: () => ({ item: note as typeof note | null }),
+      }),
+      {
+        global: {
+          plugins: [
+            [VueFire, { firebaseApp, modules: [VueFireFirestoreOptionsAPI()] }],
+          ],
+        },
+      }
+    )
+    const { vm } = wrapper
+    const stop = watch(
+      () => vm.item,
+      (value) => {
+        if (value !== null) return
+        if (action === 'unbind') vm.$firestoreUnbind('item')
+        else void vm.$firestoreBind('item', other)
+      },
+      { flush: 'sync' }
+    )
+    await expect(vm.$firestoreBind('item', blocked)).resolves.toBeNull()
+    stop()
+    expect(listeners.at(-1)!.stop).toHaveBeenCalledOnce()
+    if (action === 'replace') {
+      expect(vm.$firestoreRefs.item).toBe(other)
+      listeners[1].next(snapshot(false))
+      expect(vm.item).toEqual(note)
+      vm.$firestoreUnbind('item')
+      expect(listeners[1].stop).toHaveBeenCalledOnce()
+    }
+    expect(vm.$firestoreRefs.item).toBeUndefined()
+    wrapper.unmount()
+  }
+)
 
 it('uses server-only one-time reads after denial', async () => {
   const ref = doc(firestore, 'single/one')

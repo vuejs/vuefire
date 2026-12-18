@@ -101,7 +101,7 @@ Use `pending` and `error` in the template before showing an empty list. In JavaS
 
 **Starting with VueFire 3.4 (unreleased)**, after Firestore reports `permission-denied` or `unauthenticated`, VueFire waits for server confirmation before showing data when you bind the same document or query again in the same Firestore instance. Offline, that subscription stays pending and a `once: true` read fails. Other sources can still use the cache. This check lives in memory and leaves the Firestore cache intact.
 
-If that read is for a nested reference, readable parent rows can still appear with the reference path, but `promise.value` rejects because the read is incomplete.
+For live bindings, the parent’s `promise.value` can resolve with a reference path while the child waits for confirmation. A denial before the initial read settles rejects the promise. Later failures update `error` without changing the settled promise. With `once: true`, an offline server read of a previously denied child rejects `promise.value` even if readable rows appear with the child’s path.
 
 ### Fetching data once
 

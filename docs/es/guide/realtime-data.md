@@ -101,7 +101,7 @@ Usa `pending` y `error` en la plantilla antes de mostrar una lista vacía. En Ja
 
 **A partir de VueFire 3.4 (aún sin publicar)**, si Firestore devuelve `permission-denied` o `unauthenticated` y vuelves a vincular el mismo documento o la misma consulta en la misma instancia de Firestore, VueFire espera la confirmación del servidor antes de mostrar los datos. Sin conexión, esa suscripción queda pendiente y una lectura con `once: true` falla. Las demás fuentes pueden seguir usando la caché. VueFire recuerda la denegación solo en memoria y conserva la caché de Firestore.
 
-Si esa lectura corresponde a una referencia anidada, las filas accesibles pueden mostrarse con la ruta de la referencia. Como la lectura está incompleta, `promise.value` se rechaza.
+En una suscripción en tiempo real, la promesa `promise.value` del documento o de la lista puede resolverse con la ruta de la referencia mientras el documento anidado espera la confirmación del servidor. Si se deniega el acceso antes de que finalice la primera lectura, la promesa se rechaza. Los errores posteriores actualizan `error` sin cambiar la promesa ya resuelta. Con `once: true`, si se intenta leer sin conexión un documento anidado cuyo acceso se denegó antes, `promise.value` se rechaza aunque las filas accesibles muestren la ruta.
 
 ### Obtener los datos una sola vez %{#Fetching-data-once}%
 
