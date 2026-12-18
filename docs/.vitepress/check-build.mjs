@@ -184,6 +184,58 @@ for (const file of readdirSync(dist, { recursive: true })) {
       )
   }
   const home = english === 'index.html'
+  if (home || /^(guide|nuxt|cookbook|api)\//.test(english)) {
+    const nav = body.match(/<nav\b[^>]*\bVPNavBarMenu\b[^>]*>[\s\S]*?<\/nav>/)
+    assert.ok(nav, path)
+    document.body.innerHTML = nav[0]
+    if (home) {
+      assert.ok(body.includes('id="home-examples"'), path)
+      assert.ok(body.includes('useCollection'), path)
+    }
+    const base = locale ? `/${locale}/` : '/'
+    const landing = (href) => {
+      const file = href.replace(/\/$/, '/index.html')
+      return existsSync(join(dist, base, file)) ? base + href : '/' + href
+    }
+    const links = [...document.querySelectorAll('.VPNavBarMenuLink')]
+    assert.deepEqual(
+      links.map((link) => link.getAttribute('href')),
+      [
+        landing('guide/'),
+        landing('nuxt/getting-started.html'),
+        landing('cookbook/'),
+        '/api/',
+      ],
+      path
+    )
+    const section = english.split('/')[0]
+    assert.deepEqual(
+      links.flatMap((link, i) =>
+        link.classList.contains('active') ? [i] : []
+      ),
+      home ? [] : [['guide', 'nuxt', 'cookbook', 'api'].indexOf(section)],
+      path
+    )
+    if (!home) {
+      const sidebar = body.match(
+        /<nav\b[^>]*id="VPSidebarNav"[^>]*>[\s\S]*?<\/nav>/
+      )
+      assert.ok(sidebar, path)
+      document.body.innerHTML = sidebar[0]
+      assert.equal(document.querySelectorAll('.group').length, 1, path)
+      const chapters = [...document.querySelectorAll('a')]
+      assert.ok(chapters.length, path)
+      for (const chapter of chapters) {
+        const href = chapter.getAttribute('href')
+        // A missing translation can still point to the same section in English.
+        assert.ok(
+          href.startsWith(base + section + '/') ||
+            href.startsWith('/' + section + '/'),
+          `${path} has a chapter from another section: ${href}`
+        )
+      }
+    }
+  }
   assert.ok(
     head.includes(`<html lang="${locale ? languages[locale] : 'en'}"`),
     'Wrong language on ' + path

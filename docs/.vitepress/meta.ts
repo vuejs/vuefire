@@ -21,7 +21,6 @@ export const releases = 'https://github.com/vuejs/vuefire/releases'
 export const contributing =
   'https://github.com/vuejs/vuefire/blob/main/.github/CONTRIBUTING.md'
 export const discord = ''
-export const twitter = 'https://twitter.com/posva'
 
 /* Avatar/Image/Sponsors servers */
 export const preconnectLinks = [googleapis, gstatic]

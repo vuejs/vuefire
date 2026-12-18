@@ -56,6 +56,7 @@ export default {
     return { theme }
   },
   props: {
+    standalone: Boolean,
     id: {
       type: String,
       default: () => `code-example-${id++}`,
@@ -65,11 +66,12 @@ export default {
     },
   },
   data() {
-    return sharedState
+    return this.standalone ? { selectedTab: 1 } : sharedState
   },
 
   methods: {
     selectOnFocus(i, event) {
+      if (this.standalone) return
       if (!event.relatedTarget || event.relatedTarget.tagName !== 'A') return
       this.selectedTab = i
       // NOTE: only works on Chrome. using $nextTick doesn't change anything
@@ -79,6 +81,8 @@ export default {
     // select a tab and keep the scroll position
     async select(i) {
       this.selectedTab = i
+      // Only linked examples can change the height of earlier code blocks.
+      if (this.standalone) return
       const offset = this.$refs.nav.offsetTop - window.scrollY
       await this.$nextTick()
       window.scrollTo(0, this.$refs.nav.offsetTop - offset)

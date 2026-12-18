@@ -137,7 +137,7 @@ svg {
     min-height: 44px;
   }
 }
-@media (max-width: 359px) {
+@media (max-width: 439px) {
   button,
   a {
     padding: 0 4px;

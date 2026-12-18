@@ -21,7 +21,6 @@ import {
   type Strings,
 } from './i18n'
 import {
-  twitter,
   headTitle,
   headDescription,
   ogUrl,
@@ -172,10 +171,7 @@ export default defineConfig({
   themeConfig: {
     logo: '/logo.svg',
 
-    socialLinks: [
-      { icon: 'twitter', link: twitter },
-      { icon: 'github', link: github },
-    ],
+    socialLinks: [{ icon: 'github', link: github }],
 
     carbonAds: {
       code: 'CK7DL23N',
@@ -210,8 +206,6 @@ export default defineConfig({
   ),
 })
 
-type SidebarGroup = DefaultTheme.SidebarItem
-
 /**
  * Link to the translated page when it exists and to the English page
  * otherwise, so a language can be translated one page at a time.
@@ -229,40 +223,26 @@ function localeThemeConfig(locale: LocaleKey) {
     text: s.pages[link],
     link: localize(locale, link),
   })
-  const guide = (): SidebarGroup => ({
-    text: s.groups.guide,
-    collapsed: false,
-    items: guidePages.map(item),
-  })
-  const nuxt = (): SidebarGroup => ({
-    text: 'Nuxt',
-    collapsed: false,
-    items: nuxtPages.map(item),
-  })
-  const cookbook = (): SidebarGroup => ({
-    text: s.groups.cookbook,
-    collapsed: false,
-    items: cookbookPages.map(item),
-  })
-  // The API reference is generated from the source code, in English.
-  const api = (): SidebarGroup => ({
-    text: s.groups.api,
-    items: [
-      { text: s.pages['/api/'], link: '/api/' },
-      { text: 'nuxt-vuefire', link: '/api/nuxt-vuefire/' },
-      { text: 'vuefire', link: '/api/vuefire/' },
-    ],
-  })
 
   return {
     nav: [
-      { text: s.nav.guide, link: localize(locale, '/guide/') },
+      {
+        text: s.nav.guide,
+        link: localize(locale, '/guide/'),
+        activeMatch: `^${base}guide/`,
+      },
       {
         text: 'Nuxt',
         link: localize(locale, '/nuxt/getting-started'),
         activeMatch: `^${base}nuxt/`,
       },
+      {
+        text: s.groups.cookbook,
+        link: localize(locale, '/cookbook/'),
+        activeMatch: `^${base}cookbook/`,
+      },
       { text: s.nav.api, link: '/api/', activeMatch: '^/api/' },
+      { component: 'MobileChapters' },
       {
         text: `v${version}`,
         items: [
@@ -274,8 +254,31 @@ function localeThemeConfig(locale: LocaleKey) {
     ],
 
     sidebar: {
-      [`${base}nuxt/`]: [nuxt(), guide(), cookbook(), api()],
-      [base]: [guide(), nuxt(), cookbook(), api()],
+      [`${base}guide/`]: [
+        { text: s.groups.guide, collapsed: false, items: guidePages.map(item) },
+      ],
+      [`${base}nuxt/`]: [
+        { text: 'Nuxt', collapsed: false, items: nuxtPages.map(item) },
+      ],
+      [`${base}cookbook/`]: [
+        {
+          text: s.groups.cookbook,
+          collapsed: false,
+          items: cookbookPages.map(item),
+        },
+      ],
+      // TypeDoc generates the API reference in English only.
+      '/api/': [
+        {
+          text: s.groups.api,
+          collapsed: false,
+          items: [
+            item('/api/'),
+            { text: 'nuxt-vuefire', link: '/api/nuxt-vuefire/' },
+            { text: 'vuefire', link: '/api/vuefire/' },
+          ],
+        },
+      ],
     },
 
     editLink: {
