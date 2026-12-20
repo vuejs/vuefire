@@ -4,7 +4,15 @@ description: Upgrade to nuxt-vuefire 1.2 with VueFire 3.3 and check Node.js requ
 
 # Upgrade to Nuxt VueFire 1.2
 
-Check your Nuxt version directly. `nuxt-vuefire@1.2.0` declared Nuxt 3.1.0 as its minimum. The **Nuxt 3.6.2** check applies to the module on `main` and releases that include that change.
+<!-- next -->
+To test [Nuxt VueFire 1.3 (unreleased)](./getting-started.md#Installation), follow the installation steps instead of the stable command below.
+<!-- end -->
+
+Check your Nuxt version directly. `nuxt-vuefire@1.2.0` declared Nuxt 3.1.0 as its minimum.
+
+<!-- next -->
+**Nuxt VueFire 1.3 (unreleased)** checks for Nuxt 3.6.2 or newer.
+<!-- end -->
 
 If Nuxt is below the minimum declared by the installed module, it disables VueFire and logs "Module `vuefire` is disabled". An explicit import such as `import { useCurrentUser } from '#imports'` can then fail the build.
 

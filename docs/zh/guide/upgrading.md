@@ -4,6 +4,10 @@ description: 从 VueFire 3.2 升级到 3.3，并检查现有绑定中的请求�
 
 # 升级到 VueFire 3.3 %{#Upgrade-to-VueFire-3-3}%
 
+<!-- next -->
+如需试用 [VueFire 3.4（尚未发布）](./getting-started.md#Installation)，请按照安装步骤操作，跳过下方的稳定版安装命令。
+<!-- end -->
+
 如果你的 Vue 应用正在使用 VueFire 3.2，请安装稳定版本，并检查下面列出的行为。现在已经支持 Firebase JS SDK 13。如果你已经在使用受支持的 Firebase 版本，可以单独升级 VueFire。
 
 ```sh
@@ -32,10 +36,14 @@ await usePendingPromises(firebaseApp, app)
 
 ## 检查组件中的变化 %{#Check-changes-in-your-components}%
 
-- **读取权限**：当读取被拒绝时，Firestore 集合和 `useDatabaseList()` 会重置为 `[]`。在 VueFire 3.3.0 中，通过选项式 API 绑定的实时数据库列表可能会变为 `null`。在 `main` 分支上，这些列表也会重置为 `[]`。文档、对象、Storage URL 和元数据会变为 `null`。在显示空状态之前，请先[处理读取失败](/zh/cookbook/loading-state.md)。
+- **读取权限**：当读取被拒绝时，Firestore 集合和 `useDatabaseList()` 会重置为 `[]`。在 VueFire 3.3.0 中，通过选项式 API 绑定的实时数据库列表可能会变为 `null`。文档、对象、Storage URL 和元数据会变为 `null`。在显示空状态之前，请先[处理读取失败](/zh/cookbook/loading-state.md)。
 - **具名 Firebase 应用**：向 `useFirebaseApp`、`useFirestore`、`useDatabase` 或 `useFirebaseStorage` 传入名称时，会精确选中该应用，在组件中也是如此。名称不存在时会抛出错误。省略该参数即可使用已安装的应用。
 - **Firestore 转换器**：VueFire 会保留嵌套的类实例，并且不会遍历其中的引用。如果字段中包含你希望 VueFire 跟随的引用，请返回普通对象。
 - **App Check**：生产构建会忽略 debug 选项。在强制启用 App Check 之前，请先验证已部署的提供方。
+
+<!-- next -->
+**VueFire 3.4（尚未发布）** 会在访问被拒绝时将通过选项式 API 绑定的实时数据库列表也重置为 `[]`。
+<!-- end -->
 
 ## 检查服务器凭据 %{#Check-server-credentials}%
 

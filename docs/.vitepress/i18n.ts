@@ -12,6 +12,10 @@ export interface Strings {
   ogLocale: string
   description: string
   nav: {
+    versions: string
+    stable: string
+    unreleased: string
+    archive: string
     guide: string
     api: string
     releaseNotes: string
@@ -108,6 +112,10 @@ const en: Strings = {
   ogLocale: 'en_US',
   description: headDescription,
   nav: {
+    versions: 'Documentation versions',
+    stable: 'Stable',
+    unreleased: 'Unreleased',
+    archive: 'Archive',
     guide: 'Guide',
     api: 'API',
     releaseNotes: 'Release Notes',
@@ -193,6 +201,10 @@ const de: Strings = {
   description:
     'Mit VueFire, den offiziellen Firebase-Bindings für Vue.js, synchronisierst du Daten aus Firestore und der Realtime Database, verwaltest Anmeldungen und lädst Dateien in Vue und Nuxt hoch.',
   nav: {
+    versions: 'Dokumentationsversionen',
+    stable: 'Stabil',
+    unreleased: 'Unveröffentlicht',
+    archive: 'Archiv',
     guide: 'Leitfaden',
     api: 'API',
     releaseNotes: 'Versionshinweise',
@@ -297,6 +309,10 @@ const fr: Strings = {
   description:
     'Utilisez VueFire, les liaisons Firebase officielles pour Vue.js, pour synchroniser les données Firestore et Realtime Database, gérer la connexion et téléverser des fichiers dans Vue et Nuxt.',
   nav: {
+    versions: 'Versions de la documentation',
+    stable: 'Stable',
+    unreleased: 'À paraître',
+    archive: 'Archives',
     guide: 'Guide',
     api: 'API',
     releaseNotes: 'Notes de version',
@@ -401,6 +417,10 @@ const zh: Strings = {
   description:
     '使用 VueFire（Vue.js 官方 Firebase 绑定库）在 Vue 和 Nuxt 中同步 Firestore 与 Realtime Database 数据、管理用户登录并上传文件。',
   nav: {
+    versions: '文档版本',
+    stable: '稳定版',
+    unreleased: '未发布',
+    archive: '归档',
     guide: '指南',
     api: 'API',
     releaseNotes: '更新日志',
@@ -501,6 +521,10 @@ const ja: Strings = {
   description:
     'Vue.js 公式の Firebase バインディングである VueFire を使って、Vue と Nuxt で Firestore と Realtime Database のデータを同期し、サインインを管理し、ファイルをアップロードできます。',
   nav: {
+    versions: 'ドキュメントのバージョン',
+    stable: '安定版',
+    unreleased: '未リリース',
+    archive: 'アーカイブ',
     guide: 'ガイド',
     api: 'API',
     releaseNotes: 'リリースノート',
@@ -606,6 +630,10 @@ const es: Strings = {
   description:
     'Usa VueFire, los bindings oficiales de Firebase para Vue.js, para sincronizar datos de Firestore y Realtime Database, gestionar el inicio de sesión y subir archivos en Vue y Nuxt.',
   nav: {
+    versions: 'Versiones de la documentación',
+    stable: 'Estable',
+    unreleased: 'Sin publicar',
+    archive: 'Archivo',
     guide: 'Guía',
     api: 'API',
     releaseNotes: 'Notas de la versión',

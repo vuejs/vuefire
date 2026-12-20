@@ -6,8 +6,10 @@ import { version as nuxtVersion } from '../../packages/nuxt/package.json'
 import { englishPath, localeOf } from './i18n'
 import { headDescription, ogUrl } from './meta'
 import { isCurrentPage, pageUrl } from './seo'
+import { previewPath } from './preview-path'
 
 const sources = new Map<string, string>()
+let renderer: MarkdownRenderer
 const summaries = new Map<string, string>()
 const sections = {
   guide: 'Vue',
@@ -26,6 +28,11 @@ const isLocaleHome = (path: string) =>
 
 // VitePress has expanded @include regions and removed frontmatter at this point.
 export function captureMarkdown(md: MarkdownRenderer) {
+  renderer = md
+  // The regular build still displays the stable setup followed by unreleased changes.
+  md.core.ruler.before('block', 'vuefire-versions', (state) => {
+    state.src = state.src.replace(/^<!-- (?:next|stable|end) -->\r?$/gm, '')
+  })
   md.core.ruler.before('block', 'vuefire-markdown', ({ src, env }) => {
     if (env.relativePath && !env.isExcerpt) sources.set(env.relativePath, src)
   })
@@ -38,11 +45,46 @@ export function captureMarkdown(md: MarkdownRenderer) {
   })
 }
 
+// TypeDoc repeats headings like "Returns" under different members. Match the
+// full heading path, using VitePress's actual IDs for formatted and repeated names.
+function apiSections(markdown: string) {
+  const tokens = renderer.parse(markdown, {})
+  const parents: string[] = []
+  const sections = new Map<string, string>()
+  tokens.forEach((token, i) => {
+    if (token.type !== 'heading_open') return
+    const level = Number(token.tag.slice(1))
+    parents.length = level - 1
+    parents.push(tokens[i + 1].content)
+    const id = token.attrGet('id')
+    if (id) sections.set(JSON.stringify(parents), '#' + id)
+  })
+  return sections
+}
+
+export function apiSectionLinks(source: string, target: string) {
+  const destination = apiSections(target)
+  const links: Record<string, string> = {}
+  for (const [path, hash] of apiSections(source)) {
+    const other = destination.get(path) ?? ''
+    if (hash !== other) links[hash] = other
+  }
+  return Object.keys(links).length ? links : undefined
+}
+
+// Versioned exports travel with the preview, which can use any host or port.
+// Keep canonical metadata and the regular site's absolute links unchanged.
+const preview = Boolean(process.env.VUEFIRE_DOCS_CHANNEL)
+const site = new URL(ogUrl)
+function exportLink(href: string) {
+  return preview ? href.slice(site.origin.length) : href
+}
+
 export function linkMarkdown(page: PageData) {
   const path = page.relativePath
   if (!isCurrentPage(path) || isLocaleHome(path)) return
   page.frontmatter.markdownPath = '/' + path
-  const href = new URL(path, ogUrl).href
+  const href = exportLink(new URL(path, ogUrl).href)
   page.frontmatter.head.push(
     ['link', { rel: 'alternate', type: 'text/markdown', href }],
     [
@@ -50,7 +92,7 @@ export function linkMarkdown(page: PageData) {
       {
         rel: 'describedby',
         type: 'text/plain',
-        href: new URL('llms.txt', ogUrl).href,
+        href: exportLink(new URL('llms.txt', ogUrl).href),
       },
     ]
   )
@@ -80,11 +122,17 @@ export const markdownPreview: Plugin = {
 // Fragments use VitePress's case-sensitive heading IDs, so link to the HTML
 // for a specific section and to the Markdown for a whole page.
 function resolveLink(path: string, href: string) {
-  const url = new URL(href, new URL(path, ogUrl))
+  if (preview) href = previewPath(href, site)
+  const url = /^\/(?!\/)/.test(href)
+    ? new URL(href.slice(1), ogUrl)
+    : new URL(href, new URL(path, ogUrl))
   if (!url.href.startsWith(ogUrl)) return href
-  if (url.hash) return pageUrl(url.pathname) + url.hash
+  if (url.hash)
+    return exportLink(
+      pageUrl(url.pathname.slice(site.pathname.length)) + url.search + url.hash
+    )
   if (url.pathname.endsWith('/')) url.pathname += 'index.md'
-  return url.href
+  return exportLink(url.href)
 }
 
 function toMarkdown(path: string, source: string) {
@@ -126,8 +174,17 @@ function toMarkdown(path: string, source: string) {
     } else if (!line && lines.at(-1) === '') {
       continue
     } else {
+      // TypeDoc also emits bare site URLs in inherited API descriptions.
+      const text = preview
+        ? line.replace(/(^|\s)(https:\/\/\S+)/g, (match, space, href) => {
+            const path = previewPath(href, site)
+            return path === href
+              ? match
+              : space + '[' + path + '](' + path + ')'
+          })
+        : line
       lines.push(
-        line
+        text
           .replace(headingId, '')
           .replace(/<(?:Firestore|Rtdb)Logo\b[^>]*\/> /g, '')
           .replace(
@@ -164,7 +221,7 @@ function createIndex(paths: string[]) {
   lines.push(
     '## Optional',
     '',
-    `- [Complete documentation](${ogUrl}llms-full.txt): All guides, recipes and API pages.`,
+    `- [Complete documentation](${exportLink(ogUrl + 'llms-full.txt')}): All guides, recipes and API pages.`,
     ''
   )
   return lines.join('\n')
@@ -198,7 +255,10 @@ export async function writeMarkdown({ pages, outDir }: SiteConfig) {
   })
   const full = documents
     .filter(({ path }) => localeOf(path) === 'root')
-    .map(({ path, content }) => `${content}\nSource: ${pageUrl(path)}\n`)
+    .map(
+      ({ path, content }) =>
+        `${content}\nSource: ${exportLink(pageUrl(path))}\n`
+    )
   await Promise.all([
     ...documents.map(({ path, content }) =>
       writeFile(join(outDir, path), content)

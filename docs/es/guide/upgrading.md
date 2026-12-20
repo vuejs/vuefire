@@ -4,6 +4,10 @@ description: Actualiza de VueFire 3.2 a 3.3 y revisa el estado de las solicitude
 
 # Actualizar a VueFire 3.3 %{#Upgrade-to-VueFire-3-3}%
 
+<!-- next -->
+Para probar [VueFire 3.4 (sin publicar)](./getting-started.md#Installation), sigue los pasos de instalación en lugar de usar el comando de la versión estable que aparece más abajo.
+<!-- end -->
+
 Si tienes una app de Vue con VueFire 3.2, instala la versión estable y revisa el comportamiento que se describe a continuación. Ahora se admite el SDK de Firebase para JS 13. Si ya usas una versión compatible de Firebase, puedes actualizar VueFire por separado.
 
 ```sh
@@ -32,10 +36,14 @@ En Vue 2.7 con SSR o con apps de Firebase con nombre, llama a `VueFire(app, { fi
 
 ## Revisar los cambios en tus componentes %{#Check-changes-in-your-components}%
 
-- **Acceso de lectura**: cuando se deniega el acceso, las colecciones de Firestore y `useDatabaseList()` pasan a `[]`. En VueFire 3.3.0 las listas de Realtime Database vinculadas mediante la Options API pueden pasar a `null`. En `main` también se restablecen a `[]`. Los documentos, los objetos, las URL de Storage y los metadatos pasan a ser `null`. [Gestiona los fallos de lectura](/es/cookbook/loading-state.md) antes de mostrar un estado vacío.
+- **Acceso de lectura**: cuando se deniega el acceso, las colecciones de Firestore y `useDatabaseList()` pasan a `[]`. En VueFire 3.3.0 las listas de Realtime Database vinculadas mediante la Options API pueden pasar a `null`. Los documentos, los objetos, las URL de Storage y los metadatos pasan a ser `null`. [Gestiona los fallos de lectura](/es/cookbook/loading-state.md) antes de mostrar un estado vacío.
 - **Apps de Firebase con nombre**: pasar un nombre a `useFirebaseApp`, `useFirestore`, `useDatabase` o `useFirebaseStorage` selecciona exactamente esa app, también en los componentes. Si el nombre no existe, se lanza un error. Omite el argumento para usar la app instalada.
 - **Converters de Firestore**: VueFire conserva las instancias de clase anidadas y no recorre las referencias que contienen. Devuelve objetos simples en los campos que contengan referencias que quieras que VueFire siga.
 - **App Check**: las builds de producción ignoran la opción de depuración. Verifica el proveedor desplegado antes de aplicar App Check.
+
+<!-- next -->
+**En VueFire 3.4 (aún sin publicar)**, las listas de Realtime Database vinculadas mediante la Options API también se restablecen a `[]` cuando se deniega el acceso.
+<!-- end -->
 
 ## Revisar las credenciales del servidor %{#Check-server-credentials}%
 

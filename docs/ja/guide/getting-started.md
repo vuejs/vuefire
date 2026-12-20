@@ -12,6 +12,7 @@ description: Vue アプリに VueFire をインストールして Firebase を�
 
 Vue プロジェクトに VueFire とモジュール形式の Firebase JS SDK をインストールします。VueFire は Vue 2.7 と Vue 3.2 以降、Firebase 9〜13 に対応しています。
 
+<!-- stable -->
 ::: code-group
 
 ```sh [pnpm]
@@ -27,6 +28,23 @@ npm i vuefire firebase
 ```
 
 :::
+<!-- end -->
+
+<!-- next -->
+**VueFire 3.4（未リリース）** を試すには、[VueFire リポジトリ](https://github.com/vuejs/vuefire)をローカルにクローンし、Node.js 24 と pnpm で以下のコマンドを実行してください。
+
+```sh
+pnpm install --frozen-lockfile
+pnpm run build
+pnpm pack
+```
+
+Vue プロジェクトで、以下のパスを生成したアーカイブのパスに置き換えてください。
+
+```sh
+npm install firebase ./vuefire.tgz
+```
+<!-- end -->
 
 ## 使い方 %{#Usage}%
 
@@ -176,7 +194,15 @@ const settings = useDocument(doc(useFirestore(), 'settings', 'some_id'))
 
 ### Options API %{#Options-API}%
 
+<!-- stable -->
 VueFire 3.3.0 で以下の Options API の例を使うには Vue 3.3 以降が必要です。Vue 2.7 または Vue 3.2 では、データのバインドに [Composition API](#Composition-API) を使ってください。
+<!-- end -->
+
+<!-- next -->
+**VueFire 3.4（未リリース）**
+
+以下の Options API の設定例では Vue 3 を使います。[Vue 2.7](./getting-started.md#Vue-2) では `vue-demi` から `createApp` をインポートし、データベースモジュールを `VueFire(app, options)` に渡してください。
+<!-- end -->
 
 [Options API](./options-api-realtime-data.md) を使いたい場合は、VueFire を登録するときに使うデータベース用のモジュールを追加します。
 

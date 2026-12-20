@@ -4,7 +4,15 @@ description: 升级到搭配 VueFire 3.3 的 nuxt-vuefire 1.2，并检查 Node.j
 
 # 升级到 Nuxt VueFire 1.2 %{#Upgrade-to-Nuxt-VueFire-1-2}%
 
-请直接检查你的 Nuxt 版本。`nuxt-vuefire@1.2.0` 声明的最低版本为 Nuxt 3.1.0。**Nuxt 3.6.2** 的最低版本检查适用于 `main` 分支上的模块以及包含此更改的发行版。
+<!-- next -->
+如需试用 [Nuxt VueFire 1.3（尚未发布）](./getting-started.md#Installation)，请按照安装步骤操作，跳过下方的稳定版安装命令。
+<!-- end -->
+
+请直接检查你的 Nuxt 版本。`nuxt-vuefire@1.2.0` 声明的最低版本为 Nuxt 3.1.0。
+
+<!-- next -->
+**Nuxt VueFire 1.3（尚未发布）** 会检查 Nuxt 版本是否为 3.6.2 或更高版本。
+<!-- end -->
 
 如果 Nuxt 版本低于已安装模块声明的最低版本，Nuxt 会禁用 VueFire 并显示 “Module `vuefire` is disabled”。此时，`import { useCurrentUser } from '#imports'` 等显式导入可能导致构建失败。
 

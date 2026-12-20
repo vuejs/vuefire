@@ -4,7 +4,15 @@ description: Nuxt で Firebase Authentication を有効にし、セッション 
 
 # Nuxt での認証 %{#Authentication-in-Nuxt}%
 
-サインインを追跡するには `auth: true` を使います。 SSR でユーザーを識別するには、[Admin SDK の認証情報](./getting-started.md#Configuring-the-Admin-SDK)を設定するか、[エミュレーター](./emulators.md)を起動します。`main` ブランチでは、どちらもない場合は匿名でレンダリングし、ブラウザーでサインインできます。`nuxt-vuefire@1.2.0` で SSR と `auth` の両方を有効にする場合は、必ず認証情報かエミュレーターを用意してください。
+サインインを追跡するには `auth: true` を使います。 SSR でユーザーを識別するには、[Admin SDK の認証情報](./getting-started.md#Configuring-the-Admin-SDK)を設定するか、[エミュレーター](./emulators.md)を起動します。
+
+<!-- stable -->
+`nuxt-vuefire@1.2.0` で SSR と `auth` の両方を有効にする場合は、必ず認証情報かエミュレーターを用意してください。
+<!-- end -->
+
+<!-- next -->
+`nuxt-vuefire` 1.3（未リリース）では、どちらもない場合は匿名でレンダリングし、ブラウザーでサインインできます。
+<!-- end -->
 
 非公開のページへの直接のリクエストでもユーザーを識別する必要がある場合は、[セッション Cookie を有効に](#Session-Cookie)してください。Firebase のウェブ設定は[はじめに](./getting-started.md#Configuration)のものをそのまま使います。
 
@@ -132,7 +140,11 @@ export default defineNuxtConfig({
 
 モジュールは新しい ID トークンを `/api/__session` に POST し、得られたセッションを `__session` Cookie に保存します。次のページリクエストでは、サーバーがレンダリングの前に Cookie を検証します。Cookie をクリアするにはサインアウトします。
 
-ログインやログアウトが完了してから、次の操作を開始してください。**`nuxt-vuefire` 1.3.0（未リリース）以降**、モジュールが Cookie のリクエストを準備している間に別のログインまたはログアウトが優先されると、Firebase は先のログインを `auth/login-blocked` エラーで拒否します。Firebase が認証情報を確認している間は、モジュールからログインをキャンセルできません。リダイレクトする前にこのエラーを処理してください。
+ログインやログアウトが完了してから、次の操作を開始してください。
+
+<!-- next -->
+**`nuxt-vuefire` 1.3.0（未リリース）以降**、モジュールが Cookie のリクエストを準備している間に別のログインまたはログアウトが優先されると、Firebase は先のログインを `auth/login-blocked` エラーで拒否します。Firebase が認証情報を確認している間は、モジュールからログインをキャンセルできません。リダイレクトする前にこのエラーを処理してください。
+<!-- end -->
 
 デフォルトでは、Cookie は `secure: true`、`httpOnly: true`、`sameSite: 'lax'`、`path: '/'` を使います。Firebase のセッションの有効期間は 5 日間です。`maxAge`（秒単位）を含むオプションオブジェクトを渡すと、ブラウザーの Cookie の有効期間だけが変わります。Cookie の有効期間を長くしても、Firebase のセッションは延長できません。
 

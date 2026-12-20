@@ -118,8 +118,11 @@ Nuxt プロジェクトでは、[`nuxt-vuefire` プラグイン](../nuxt/ssr.md)
 
 ## Firestore のクライアントバンドルを小さくする %{#Smaller-Firestore-client-bundles}%
 
+<!-- stable -->
 VueFire 3.3 では上記のシリアライズ設定をそのまま使用してください。
+<!-- end -->
 
+<!-- next -->
 **VueFire 3.4（未リリース）以降**で `devalue` のヘルパーを使用する場合は、`vite.config.ts` のプラグインに `VueFireVite()` を追加できます。Vite は本番用クライアントビルドから未使用の Firestore エクスポートを除外します。SDK のエクスポートを特定できない場合は従来の方法で参照します。
 
 ```ts
@@ -132,6 +135,7 @@ export default defineConfig({
 ```
 
 `nuxt-vuefire` 1.3（未リリース）と VueFire 3.4 を併用すると、Firestore ペイロードが有効な場合に Nuxt がプラグインを自動で追加します。
+<!-- end -->
 
 ## 手動の SSR キー %{#Manual-SSR-keys}%
 
@@ -156,7 +160,9 @@ useCollection(queryRef, { ssrKey: 'my-quiz' })
 
 同じ SSR リクエスト内で同じ Firebase サービスを使う場合は、データソースごとに異なる `ssrKey` を指定してください。例えば、絞り込み条件が異なる 2 つのクエリには `open-quizzes` と `closed-quizzes` を使います。クライアント側でもそれぞれサーバー側と同じキーを使ってください。キーを共有すると、ハイドレーション時に両方のバインディングが同じ結果を受け取ったり、権限エラーで共有の値が削除されたりすることがあります。
 
+<!-- next -->
 **VueFire 3.4（未リリース）から**、開発時に SSR の保留中の読み取りで、Firestore 内または Realtime Database 内の異なるデータソースが同じキーを使っていることを検出すると、VueFire が警告を表示します。
+<!-- end -->
 
 ## コンポーネント外での使用 %{#Usage-outside-of-components}%
 

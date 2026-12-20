@@ -12,7 +12,11 @@ export const gstatic = 'https://fonts.gstatic.com'
 export const font = `${googleapis}/css2?family=Readex+Pro:wght@200;400;600&display=swap`
 
 /* vitepress head */
-export const ogUrl = 'https://vuefire.vuejs.org/'
+export const ogUrl =
+  'https://vuefire.vuejs.org/' +
+  (typeof process !== 'undefined' && process.env.VUEFIRE_DOCS_CHANNEL === 'next'
+    ? 'next/'
+    : '')
 export const ogImage = `${ogUrl}logo.png`
 
 /* GitHub and social links */

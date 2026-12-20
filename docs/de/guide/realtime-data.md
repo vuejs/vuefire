@@ -99,9 +99,11 @@ const { data: todos, pending, error, promise } = useCollection(
 
 Verwende `pending` und `error` im Template, bevor du eine leere Liste anzeigst. In JavaScript wartest du mit `await` auf `promise.value`, um das aktuelle Ergebnis zu erhalten. Diese zusätzlichen Eigenschaften sind nicht aufzählbar, destrukturiere sie also über ihren Namen. Ein Spread wie `{ ...todos }` lässt sie weg.
 
+<!-- next -->
 **Ab VueFire 3.4 (noch nicht veröffentlicht)** wartet VueFire nach `permission-denied` oder `unauthenticated` auf die Bestätigung des Servers, bevor es beim erneuten Binden desselben Dokuments oder derselben Abfrage in derselben Firestore-Instanz Daten anzeigt. Offline bleibt dieses Abonnement ausstehend und ein Abruf mit `once: true` schlägt fehl. Andere Quellen können den Cache weiterhin nutzen. VueFire merkt sich die Ablehnung nur im Arbeitsspeicher und lässt den Firestore-Cache unverändert. VueFire vergleicht Dokumentpfade und nutzt für Abfragen `queryEqual()`. Datenkonverter spielen dabei keine Rolle.
 
 Das gilt für direkte Bindungen, sobald VueFire den Fehler erhält. In anderen Dokumenten aufgelöste Verweise und Werte, die deine App selbst behält, sind davon ausgenommen. Mit `reset: true` löschst du den vorherigen Wert beim Quellenwechsel.
+<!-- end -->
 
 ### Daten einmalig abrufen %{#Fetching-data-once}%
 

@@ -118,8 +118,11 @@ Websicherheit ist ein weites Feld, das wir hier nicht abdecken können. Wir empf
 
 ## Kleinere Firestore-Client-Bundles %{#Smaller-Firestore-client-bundles}%
 
+<!-- stable -->
 Mit VueFire 3.3 behältst du die obige Serialisierung bei.
+<!-- end -->
 
+<!-- next -->
 **Ab VueFire 3.4 (noch nicht veröffentlicht)** kannst du für die `devalue`-Hilfsfunktionen `VueFireVite()` in die Plugin-Liste deiner `vite.config.ts` aufnehmen. Vite entfernt dann ungenutzte Firestore-Exporte aus dem Client-Build für die Produktion. Sind die SDK-Exporte nicht eindeutig, bleibt der bisherige Zugriff erhalten.
 
 ```ts
@@ -132,6 +135,7 @@ export default defineConfig({
 ```
 
 Mit `nuxt-vuefire` 1.3 (noch nicht veröffentlicht) und VueFire 3.4 bindet Nuxt das Plugin bei aktivierten Firestore-Payloads automatisch ein.
+<!-- end -->
 
 ## Manuelle SSR-Schlüssel %{#Manual-SSR-keys}%
 
@@ -156,7 +160,9 @@ useCollection(queryRef, { ssrKey: 'my-quiz' })
 
 Verwende innerhalb desselben Firebase-Dienstes und derselben SSR-Anfrage für jede Datenquelle einen eigenen `ssrKey`. Gib zum Beispiel zwei gefilterten Abfragen die Schlüssel `open-quizzes` und `closed-quizzes`. Verwende auf dem Client jeweils denselben Schlüssel wie auf dem Server. Teilen sich beide Abfragen einen Schlüssel, können bei der Hydration beide Bindungen dasselbe Ergebnis erhalten. Ein Berechtigungsfehler kann den gemeinsamen Wert löschen.
 
+<!-- next -->
 **Ab VueFire 3.4 (noch nicht veröffentlicht)** warnt VueFire im Entwicklungsmodus, wenn es bei ausstehenden SSR-Lesevorgängen unterschiedliche Quellen mit demselben Schlüssel in Firestore oder in der Realtime Database erkennt.
+<!-- end -->
 
 ## Verwendung außerhalb von Komponenten %{#Usage-outside-of-components}%
 

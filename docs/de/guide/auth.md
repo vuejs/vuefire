@@ -80,7 +80,13 @@ Verwende den [aktuellen Benutzer als reaktive Quelle](./realtime-data.md#Switch-
 
 Im Browser verfolgt `VueFireAuth()` die Anmeldung. Die Übergabe von `app` an den Guard überträgt die Browsersitzung nicht auf den Server. Erstelle für SSR pro Request eine Vue-App und einen Router. Installiere VueFire im Server-Einstiegspunkt **ohne** `VueFireAuth()`, damit dessen Listener den verifizierten Benutzer nicht überschreibt. Installiere `firebase-admin`, konfiguriere Admin-Zugangsdaten und verwende ein [Firebase-Session-Cookie](https://firebase.google.com/docs/auth/admin/manage-cookies) namens `__session`.
 
-Wenn du `vuefire/server` mit **VueFire 3.1.9 bis 3.3.0** verwendest, installiere `consola` separat. Ab **VueFire 3.4** (noch nicht veröffentlicht) wird `consola` automatisch installiert.
+<!-- stable -->
+Wenn du `vuefire/server` mit **VueFire 3.1.9 bis 3.3.0** verwendest, installiere `consola` separat.
+<!-- end -->
+
+<!-- next -->
+Ab **VueFire 3.4** (noch nicht veröffentlicht) wird `consola` automatisch installiert.
+<!-- end -->
 
 Stelle für dieses eigene Beispiel die App, die SSR-Routen und `/api/session` direkt über denselben HTTPS-Server bereit. So erhält er sowohl `__session` als auch das Cookie mit der Browser-ID. [Firebase Hosting](https://firebase.google.com/docs/hosting/manage-cache#using_cookies) leitet bei Rewrites zu Cloud Functions oder Cloud Run nur `__session` weiter. Daher funktioniert dieses Verfahren mit zwei Cookies dort nicht.
 
