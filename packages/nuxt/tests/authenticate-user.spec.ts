@@ -203,7 +203,7 @@ describe('plugin-authenticate-user.server', () => {
     expect(anonymous).toBeInstanceOf(CachedUser)
     expect(anonymous.toJSON().isAnonymous).toBe(true)
     expect(await anonymous.getIdToken()).toBe(cached.uid)
-    expect(refresh.mock.calls[0][0]).toBe(cached)
+    expect(refresh.mock.calls[0]?.[0]).toBe(cached)
     expect(linked).toBe(cached)
     expect(linked.isAnonymous).toBe(false)
     expect(auth.currentUser).toBe(cached)

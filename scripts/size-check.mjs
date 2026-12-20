@@ -41,7 +41,7 @@ const PRODUCTS = {
   'vuefire-auth.js': ['@firebase/auth'],
   'vuefire-firestore.js': ['@firebase/firestore'],
   'vuefire-full.js': KNOWN_PRODUCTS,
-  'vuefire-plugin.js': [],
+  'vuefire-plugin.js': /** @type {string[]} */ ([]),
   'vuefire-rtdb.js': ['@firebase/database'],
   'vuefire-storage.js': ['@firebase/storage'],
 }
@@ -113,7 +113,7 @@ async function measure(entry) {
       .filter(([, { bytesInOutput }]) => bytesInOutput > 0)
       .map(([input]) => input)
       .map((input) => input.match(/.*node_modules\/(@firebase\/[^/]+)\//)?.[1])
-      .filter(Boolean)
+      .filter((pkg) => pkg !== undefined)
   )
   return {
     entry,

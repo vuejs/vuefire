@@ -33,22 +33,15 @@ export async function createTypeDocApp(config = {}) {
   // If you want TypeDoc to load tsconfig.json / typedoc.json files
   app.options.addReader(new TSConfigReader())
 
-  app.renderer.on(
-    MarkdownPageEvent.END,
-    /**
-     *
-     * @param {import('typedoc-plugin-markdown').MarkdownPageEvent} page
-     */
-    (page) => {
-      if (!page.contents) {
-        return
-      }
-      page.contents = prependYAML(page.contents, {
-        // The generated Markdown is read-only. Declarations link to source.
-        editLink: false,
-      })
+  app.renderer.on(MarkdownPageEvent.END, (page) => {
+    if (!page.contents) {
+      return
     }
-  )
+    page.contents = prependYAML(page.contents, {
+      // The generated Markdown is read-only. Declarations link to source.
+      editLink: false,
+    })
+  })
 
   async function serve() {
     app.convertAndWatch(handleProject)
@@ -84,7 +77,7 @@ export async function createTypeDocApp(config = {}) {
         await app.generateOutputs(project)
         app.logger.info(`generated at ${options.out}.`)
       } catch (error) {
-        app.logger.error(error)
+        app.logger.error(String(error))
       }
     } else {
       app.logger.error('No project')
@@ -97,6 +90,7 @@ export async function createTypeDocApp(config = {}) {
   }
 }
 
+/** @param {string} path */
 async function exists(path) {
   try {
     await fs.access(path)

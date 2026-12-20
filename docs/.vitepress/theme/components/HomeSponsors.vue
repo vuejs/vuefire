@@ -3,15 +3,15 @@
     <div>
       <HomeSponsorsGroup
         v-if="sponsors.platinum.length"
-        name="Platinum"
+        name="platinum"
         size="96"
       />
 
-      <HomeSponsorsGroup v-if="sponsors.gold.length" name="Gold" size="38" />
+      <HomeSponsorsGroup v-if="sponsors.gold.length" name="gold" size="38" />
 
       <HomeSponsorsGroup
         v-if="sponsors.silver.length"
-        name="Silver"
+        name="silver"
         size="24"
       />
 
@@ -30,7 +30,7 @@ import sponsors from './sponsors.json'
 import { useData } from 'vitepress'
 
 const { site } = useData()
-const translations = {
+const translations: Record<string, string> = {
   en: 'Become a Sponsor!',
   'zh-Hans': '成为赞助者！',
   de: 'Sponsor werden!',

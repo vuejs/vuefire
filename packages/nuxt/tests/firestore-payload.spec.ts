@@ -12,7 +12,7 @@ describe('firestorePayload disabled', async () => {
       hooks: {
         'vite:extendConfig'(config, { isClient }) {
           if (!isClient) return
-          config.plugins ??= []
+          if (!config.plugins) throw new Error('Expected Vite client plugins')
           config.plugins.push({
             name: 'test-client-modules',
             generateBundle(_, bundle) {

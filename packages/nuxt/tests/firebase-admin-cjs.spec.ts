@@ -127,9 +127,12 @@ export * as user from 'user-external'`
       },
     },
   })
-  const { output } = (Array.isArray(result) ? result[0] : result) as {
-    output: [{ imports: string[] }]
-  }
+  const bundle = Array.isArray(result) ? result[0] : result
+  if (!bundle || !('output' in bundle)) throw new Error('Expected a Vite build')
+  const entryChunk = bundle.output.find(
+    (chunk) => chunk.type === 'chunk' && chunk.isEntry
+  )
+  if (entryChunk?.type !== 'chunk') throw new Error('Expected an entry chunk')
   // Rolldown can import createRequire for its own SSR runtime.
-  return output[0].imports.filter((id) => id !== 'node:module')
+  return entryChunk.imports.filter((id) => id !== 'node:module')
 }
