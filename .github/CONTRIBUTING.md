@@ -86,8 +86,10 @@ pnpm exec vite preview --host 127.0.0.1 --outDir temp/versioned-site
 ```
 
 The local preview serves Stable at `/`, Next at `/next/` and the English
-VueFire 2.x archive at `/v2/`. The regular build and Firebase Hosting keep
-using `docs/.vitepress/dist`.
+VueFire 2.x archive at `/v2/`. To preview the same sites on Firebase Hosting,
+use a branch starting with `docs/versioned-` in this repository. The PR
+workflow checks the combined site first, then deploys the versioned build
+to the preview channel. Other PRs and the live site keep the combined build.
 
 On every platform, stop the Vite preview server before rebuilding. Run
 `pnpm run docs:build:versions` and restart the server only after it succeeds.
@@ -95,6 +97,16 @@ The builder checks all three sites before replacing the output, but the path
 can briefly disappear during the swap. On Windows, open files can also block
 the swap with `EPERM`. If a build is interrupted, rerun the build command
 to recover the previous output and finish the replacement.
+
+If the OS has reused the interrupted build's process ID, automatic recovery
+can report that a build is still running. Stop Vite and all preview builds
+for this checkout and confirm no publisher is active before proceeding.
+If you cannot confirm this, leave the lock in place. Otherwise, rename
+`temp/versioned-site.publishing` to an unused backup name. If
+`temp/versioned-site` is missing and the saved directory contains
+`<pid>/previous`, move that `previous` directory back to `temp/versioned-site`.
+Keep any existing output and the remaining backup files. Run the build again
+before restarting Vite.
 
 Keep shared instructions in the guide once. Wrap each differing block in
 standalone `<!-- stable -->` or `<!-- next -->` and `<!-- end -->` lines

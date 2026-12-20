@@ -7,6 +7,10 @@ on:
     paths:
       - 'firebase.json' # Hosting redirects
       - 'docs/**'
+      - 'scripts/docs-*.mjs'
+      - 'scripts/docs-v2/**'
+      - 'scripts/check-docs-versions.mjs'
+      - 'scripts/select-guide.mjs'
       - 'README.md' # shared example
       - 'src/**' # for api changes
       - 'packages/nuxt/src/**'
@@ -28,7 +32,7 @@ jobs:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           persist-credentials: false
-          # Full history, so each page gets its own last updated date.
+          # Include release tags and the pinned VueFire 2.x history for previews.
           fetch-depth: 0
       - uses: pnpm/action-setup@73e46992e05b19abd31f2f3c20e0e7370d762115 # v6.1.1
       - name: Install Node.js
@@ -42,6 +46,13 @@ jobs:
 
       - name: Build docs
         run: pnpm run docs:build
+
+      - name: Preview versioned guides
+        if: startsWith(github.head_ref, 'docs/versioned-')
+        run: |
+          pnpm run docs:build:versions
+          mv docs/.vitepress/dist temp/combined-site
+          mv temp/versioned-site docs/.vitepress/dist
 
       - uses: FirebaseExtended/action-hosting-deploy@29553fc0f0df023a63adbadd02d89f8e4011932a # v0.12.0
         with:
