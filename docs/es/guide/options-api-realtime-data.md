@@ -8,7 +8,9 @@ Con la Options API, declara una fuente fija en `firebase` o `firestore`, o vinc�
 
 ## Configuración %{#Setup}%
 
+<!-- stable -->
 Con VueFire 3.3.0, los ejemplos de la Options API requieren Vue 3.3 o posterior. En Vue 2.7 o Vue 3.2, usa la [Composition API](./getting-started.md#Composition-API) para vincular datos.
+<!-- end -->
 
 Añade al [plugin de Vue](./getting-started.md#Setup) el módulo de cada base de datos que uses. Este ejemplo de Vue 3 activa ambos.
 

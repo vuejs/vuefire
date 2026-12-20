@@ -8,7 +8,9 @@ Options API では、`firebase` または `firestore` に固定のソースを�
 
 ## セットアップ %{#Setup}%
 
+<!-- stable -->
 VueFire 3.3.0 で以下の Options API の例を使うには Vue 3.3 以降が必要です。Vue 2.7 または Vue 3.2 では、データのバインドに [Composition API](./getting-started.md#Composition-API) を使ってください。
+<!-- end -->
 
 使用するデータベースごとに、そのモジュールを [Vue プラグイン](./getting-started.md#Setup)に追加します。この Vue 3 の例では両方を有効にしています。
 

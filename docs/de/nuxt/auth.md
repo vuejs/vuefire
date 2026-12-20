@@ -4,7 +4,15 @@ description: Aktiviere Firebase Authentication in Nuxt und erkenne angemeldete B
 
 # Authentifizierung in Nuxt %{#Authentication-in-Nuxt}%
 
-Mit `auth: true` verfolgst du die Anmeldung. Damit der Server Benutzer beim SSR erkennt, konfiguriere [Zugangsdaten für das Admin SDK](./getting-started.md#Configuring-the-Admin-SDK) oder starte die [Emulatoren](./emulators.md). Auf `main` rendert der Server ohne beides anonym und die Anmeldung funktioniert im Browser. Bei `nuxt-vuefire@1.2.0` brauchst du Zugangsdaten oder Emulatoren, sobald SSR und `auth` zugleich aktiv sind.
+Mit `auth: true` verfolgst du die Anmeldung. Damit der Server Benutzer beim SSR erkennt, konfiguriere [Zugangsdaten für das Admin SDK](./getting-started.md#Configuring-the-Admin-SDK) oder starte die [Emulatoren](./emulators.md).
+
+<!-- stable -->
+Bei `nuxt-vuefire@1.2.0` brauchst du Zugangsdaten oder Emulatoren, sobald SSR und `auth` zugleich aktiv sind.
+<!-- end -->
+
+<!-- next -->
+In `nuxt-vuefire` 1.3 (noch nicht veröffentlicht) rendert der Server ohne beides anonym und die Anmeldung funktioniert im Browser.
+<!-- end -->
 
 Wenn auch ein direkter Request auf eine private Seite den Benutzer erkennen muss, [aktiviere Session-Cookies](#Session-Cookie). Behalte die Firebase-Webkonfiguration aus [Erste Schritte](./getting-started.md#Configuration).
 
@@ -132,7 +140,11 @@ export default defineNuxtConfig({
 
 Das Modul sendet ein frisches ID-Token per POST an `/api/__session` und speichert die daraus entstehende Sitzung im Cookie `__session`. Beim nächsten Seiten-Request prüft der Server das Cookie vor dem Rendern. Durch Abmelden wird es gelöscht.
 
-Warte mit der nächsten An- oder Abmeldung, bis die vorherige abgeschlossen ist. **Ab `nuxt-vuefire` 1.3.0 (noch nicht veröffentlicht)** lehnt Firebase eine Anmeldung mit `auth/login-blocked` ab, wenn eine neuere An- oder Abmeldung sie überholt, während das Modul die Cookie-Anfrage vorbereitet. Solange Firebase noch die Anmeldedaten prüft, kann das Modul die Anmeldung nicht abbrechen. Behandle den Fehler vor der Weiterleitung.
+Warte mit der nächsten An- oder Abmeldung, bis die vorherige abgeschlossen ist.
+
+<!-- next -->
+**Ab `nuxt-vuefire` 1.3.0 (noch nicht veröffentlicht)** lehnt Firebase eine Anmeldung mit `auth/login-blocked` ab, wenn eine neuere An- oder Abmeldung sie überholt, während das Modul die Cookie-Anfrage vorbereitet. Solange Firebase noch die Anmeldedaten prüft, kann das Modul die Anmeldung nicht abbrechen. Behandle den Fehler vor der Weiterleitung.
+<!-- end -->
 
 Standardmäßig verwendet das Cookie `secure: true`, `httpOnly: true`, `sameSite: 'lax'` und `path: '/'`. Die Firebase-Sitzung dauert fünf Tage. Ein Optionsobjekt mit `maxAge` in Sekunden ändert nur die Lebensdauer des Cookies im Browser. Ein länger gültiges Cookie kann die Firebase-Sitzung nicht verlängern.
 

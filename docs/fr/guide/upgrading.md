@@ -32,10 +32,14 @@ Avec Vue 2.7, en SSR ou avec des applications Firebase nommées, appelez `VueFir
 
 ## Vérifier les changements dans vos composants %{#Check-changes-in-your-components}%
 
-- **Accès en lecture** — En cas de refus, les collections Firestore et `useDatabaseList()` sont réinitialisés à `[]`. Dans VueFire 3.3.0, les listes Realtime Database liées via l’Options API peuvent alors prendre la valeur `null`. Sur `main`, elles reviennent aussi à `[]`. Les documents, les objets, les URL et les métadonnées Storage deviennent `null`. [Gérez les échecs de lecture](/fr/cookbook/loading-state.md) avant d’afficher un état vide.
+- **Accès en lecture** — En cas de refus, les collections Firestore et `useDatabaseList()` sont réinitialisés à `[]`. Dans VueFire 3.3.0, les listes Realtime Database liées via l’Options API peuvent alors prendre la valeur `null`. Les documents, les objets, les URL et les métadonnées Storage deviennent `null`. [Gérez les échecs de lecture](/fr/cookbook/loading-state.md) avant d’afficher un état vide.
 - **Applications Firebase nommées** — Passer un nom à `useFirebaseApp`, `useFirestore`, `useDatabase` ou `useFirebaseStorage` sélectionne exactement cette application, y compris dans les composants. Un nom inexistant lève une erreur. Omettez l’argument pour utiliser l’application installée.
 - **Converters Firestore** — VueFire conserve les instances de classe imbriquées et ne parcourt pas les références qu’elles contiennent. Renvoyez des objets simples pour les champs contenant des références que VueFire doit suivre.
 - **App Check** — Les builds de production ignorent l’option de débogage. Vérifiez le fournisseur déployé avant d’imposer App Check.
+
+<!-- next -->
+**Avec VueFire 3.4 (version à venir)**, les listes Realtime Database liées via l’Options API reviennent également à `[]` en cas de refus d’accès.
+<!-- end -->
 
 ## Vérifier les identifiants du serveur %{#Check-server-credentials}%
 

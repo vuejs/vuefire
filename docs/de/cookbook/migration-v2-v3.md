@@ -17,7 +17,9 @@ VueFire(app, { firebaseApp })
 app.mount('#app')
 ```
 
+<!-- stable -->
 Mit VueFire 3.3.0 benötigen die folgenden Options-API-Beispiele Vue 3.3 oder neuer. Nutze unter Vue 2.7 oder Vue 3.2 die [Composition API](../guide/getting-started.md#Composition-API) für Datenbankbindungen.
+<!-- end -->
 
 Für ein Upgrade auf VueFire v3 gelten daher diese Voraussetzungen:
 

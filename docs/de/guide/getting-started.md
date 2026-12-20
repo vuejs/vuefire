@@ -12,6 +12,7 @@ Wenn du die Beispiele ohne echtes Firebase-Projekt ausprobieren möchtest, [star
 
 Installiere VueFire und das modulare Firebase JS SDK in deinem Vue-Projekt. VueFire unterstützt Vue 2.7 und Vue 3.2+ mit Firebase 9–13.
 
+<!-- stable -->
 ::: code-group Paketmanager
 
 ```sh [pnpm]
@@ -27,6 +28,23 @@ npm i vuefire firebase
 ```
 
 :::
+<!-- end -->
+
+<!-- next -->
+Um **VueFire 3.4 (noch nicht veröffentlicht)** auszuprobieren, führe diese Befehle mit Node.js 24 und pnpm in einer lokalen Kopie des [VueFire-Repositorys](https://github.com/vuejs/vuefire) aus.
+
+```sh
+pnpm install --frozen-lockfile
+pnpm run build
+pnpm pack
+```
+
+Ersetze in deinem Vue-Projekt den Beispielpfad durch den Pfad zum erstellten Archiv.
+
+```sh
+npm install firebase ./vuefire.tgz
+```
+<!-- end -->
 
 ## Verwendung %{#Usage}%
 
@@ -176,7 +194,9 @@ Wenn du die Daten ändern möchtest, verwende dafür die Firebase-API (z. B. `se
 
 ### Options API %{#Options-API}%
 
+<!-- stable -->
 Mit VueFire 3.3.0 benötigen die folgenden Options-API-Beispiele Vue 3.3 oder neuer. Nutze unter Vue 2.7 oder Vue 3.2 die [Composition API](#Composition-API) für Datenbankbindungen.
+<!-- end -->
 
 Wenn du die [Options API](./options-api-realtime-data.md) bevorzugst, füge beim Registrieren von VueFire das Modul für deine Datenbank hinzu.
 

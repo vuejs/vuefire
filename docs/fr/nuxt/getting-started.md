@@ -10,12 +10,17 @@ Vous découvrez Firebase ? [Essayez les émulateurs](./emulators.md) avec un p
 
 ## Installation %{#Installation}%
 
-Utilisez **Nuxt 3.6.2 ou une version ultérieure** (y compris Nuxt 4). Le module sur `main` et les versions intégrant le nouveau contrôle exigent la version 3.6.2. La version publiée `nuxt-vuefire@1.2.0` déclare Nuxt 3.1.0 comme minimum. Vérifiez donc directement votre version de Nuxt.
+Utilisez **Nuxt 3.6.2 ou une version ultérieure** (y compris Nuxt 4).
+
+<!-- stable -->
+La version publiée `nuxt-vuefire@1.2.0` déclare Nuxt 3.1.0 comme minimum. Vérifiez donc directement votre version de Nuxt.
+<!-- end -->
 
 Installez **Node.js 22 ou une version ultérieure** et vérifiez aussi les prérequis de votre version de Nuxt.
 
 Si la version de Nuxt est inférieure au minimum déclaré par le module installé, Nuxt désactive VueFire et affiche « Module `vuefire` is disabled ». Un import explicite comme `import { useCurrentUser } from '#imports'` peut alors faire échouer la compilation.
 
+<!-- stable -->
 Installez le module avec VueFire et le SDK JS de Firebase dans votre projet Nuxt.
 
 ::: code-group Gestionnaires de paquets
@@ -33,6 +38,22 @@ npm install firebase vuefire nuxt-vuefire
 ```
 
 :::
+<!-- end -->
+
+<!-- next -->
+Pour **Nuxt VueFire 1.3 (version à venir)**, [générez d’abord l’archive VueFire](../guide/getting-started.md#Installation). Compilez ensuite le module Nuxt dans le même dépôt.
+
+```sh
+pnpm -C packages/nuxt run build
+pnpm -C packages/nuxt pack
+```
+
+Dans votre projet Nuxt, remplacez les deux chemins de l’exemple par ceux des archives générées.
+
+```sh
+npm install firebase ./vuefire.tgz ./nuxt-vuefire.tgz
+```
+<!-- end -->
 
 Pour le [rendu côté serveur](./ssr.md) (activé par défaut), installez aussi l’Admin SDK et ses dépendances pairs. Ignorez cette étape si vous définissez `ssr: false`.
 
@@ -52,7 +73,7 @@ npm install firebase-admin firebase-functions @firebase/app-types
 
 :::
 
-Nuxt VueFire 1.2 nécessite VueFire 3.3 ou plus récent. Il prend en charge `firebase` `^9.0.0 || ^10.0.0 || ^11.1.0 || ^12.0.0 || ^13.0.0` et `firebase-admin` `^11.3.0 || ^12.2.0 || ^13.0.1 || ^14.0.0`.
+Nuxt VueFire nécessite VueFire 3.3 ou plus récent. Il prend en charge `firebase` `^9.0.0 || ^10.0.0 || ^11.1.0 || ^12.0.0 || ^13.0.0` et `firebase-admin` `^11.3.0 || ^12.2.0 || ^13.0.1 || ^14.0.0`.
 
 ## Configuration %{#Configuration}%
 
@@ -90,7 +111,15 @@ Ajoutez `databaseURL` à `vuefire.config` et suivez l’[exemple Realtime Databa
 
 ### Configurer l’Admin SDK %{#Configuring-the-Admin-SDK}%
 
-Pour identifier les utilisateurs lors du rendu côté serveur, configurez les identifiants du SDK Admin ou lancez les [émulateurs](./emulators.md). Sur `main`, sans ces éléments, le serveur effectue un rendu anonyme et la connexion fonctionne dans le navigateur. Avec `nuxt-vuefire@1.2.0`, les identifiants ou les émulateurs sont nécessaires dès que le SSR et `auth` sont tous deux activés.
+Pour identifier les utilisateurs lors du rendu côté serveur, configurez les identifiants du SDK Admin ou lancez les [émulateurs](./emulators.md).
+
+<!-- stable -->
+Avec `nuxt-vuefire@1.2.0`, les identifiants ou les émulateurs sont nécessaires dès que le SSR et `auth` sont tous deux activés.
+<!-- end -->
+
+<!-- next -->
+Avec `nuxt-vuefire` 1.3 (version à venir), sans ces éléments, le serveur effectue un rendu anonyme et la connexion fonctionne dans le navigateur.
+<!-- end -->
 
 Sur Firebase App Hosting, définissez `vuefire.useRole` à `true` pour activer les plugins serveur avec le compte de service d’exécution. Ne définissez pas `GOOGLE_APPLICATION_CREDENTIALS` pour utiliser les identifiants par défaut de l’application. Cette option n’accorde aucune autorisation au compte.
 

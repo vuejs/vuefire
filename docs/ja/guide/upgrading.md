@@ -32,10 +32,14 @@ Vue 2.7 で SSR や名前付きの Firebase アプリを使う場合は、各ル
 
 ## コンポーネントの変更点を確認する %{#Check-changes-in-your-components}%
 
-- **読み取りアクセス** — 読み取りが拒否されると、Firestore コレクションと `useDatabaseList()` は `[]` に戻ります。VueFire 3.3.0 では Options API でバインドした Realtime Database のリストが `null` になる場合があります。`main` ブランチではこれらのリストも `[]` に戻ります。ドキュメント、オブジェクト、Storage の URL とメタデータは `null` になります。空の状態を表示する前に、[読み取りの失敗を処理](/ja/cookbook/loading-state.md)してください。
+- **読み取りアクセス** — 読み取りが拒否されると、Firestore コレクションと `useDatabaseList()` は `[]` に戻ります。VueFire 3.3.0 では Options API でバインドした Realtime Database のリストが `null` になる場合があります。ドキュメント、オブジェクト、Storage の URL とメタデータは `null` になります。空の状態を表示する前に、[読み取りの失敗を処理](/ja/cookbook/loading-state.md)してください。
 - **名前付きの Firebase アプリ** — `useFirebaseApp`、`useFirestore`、`useDatabase`、`useFirebaseStorage` に名前を渡すと、コンポーネント内も含めて、その名前のアプリが厳密に選択されます。存在しない名前を渡すとエラーが投げられます。インストールされたアプリを使うには、引数を省略してください。
 - **Firestore のコンバーター** — VueFire はネストされたクラスインスタンスを保持し、その中の参照はたどりません。VueFire にたどらせたい参照を含むフィールドには、プレーンなオブジェクトを返してください。
 - **App Check** — 本番ビルドでは debug オプションは無視されます。App Check を強制する前に、デプロイ後のプロバイダーを確認してください。
+
+<!-- next -->
+**VueFire 3.4（未リリース）** では、アクセスが拒否されると Options API でバインドした Realtime Database のリストも `[]` に戻ります。
+<!-- end -->
 
 ## サーバーの認証情報を確認する %{#Check-server-credentials}%
 

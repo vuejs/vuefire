@@ -41,11 +41,15 @@ Die vollständigen Signaturen findest du in den [Typen der Moduloptionen](/api/n
 
 ### Firestore im Nuxt-Payload %{#Firestore-payloads}%
 
+<!-- stable -->
 Behalte mit `nuxt-vuefire` 1.2 die obige Konfiguration bei. Das Modul bindet die Firestore-Handler für den Payload immer ein.
+<!-- end -->
 
+<!-- next -->
 **Ab `nuxt-vuefire` 1.3 (noch nicht veröffentlicht)** kannst du in einer reinen Auth-App unter `vuefire` die Option `firestorePayload: false` setzen. So ziehen diese Handler Firestore nicht mehr ins Client-Bundle.
 
 Behalte den Standardwert (`true`) bei, wenn dein Nuxt-Payload Firestore-Werte wie `Timestamp`, `GeoPoint` oder `Bytes` enthalten kann, auch wenn sie nur auf dem Server entstehen. Nicht aufzählbare Dokument-IDs bleiben in beiden Fällen erhalten. Andere Importe können Firestore weiterhin ins Bundle aufnehmen.
+<!-- end -->
 
 ## Auto-Imports %{#Auto-imports}%
 

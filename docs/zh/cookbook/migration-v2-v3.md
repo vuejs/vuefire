@@ -17,7 +17,9 @@ VueFire(app, { firebaseApp })
 app.mount('#app')
 ```
 
+<!-- stable -->
 使用 VueFire 3.3.0 时，下方的选项式 API 示例需要 Vue 3.3 或更高版本。在 Vue 2.7 或 Vue 3.2 中，请使用[组合式 API](../guide/getting-started.md#Composition-API) 绑定数据。
+<!-- end -->
 
 因此，升级到 VueFire v3 需要满足以下要求：
 

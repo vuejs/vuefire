@@ -32,10 +32,14 @@ await usePendingPromises(firebaseApp, app)
 
 ## 检查组件中的变化 %{#Check-changes-in-your-components}%
 
-- **读取权限**：当读取被拒绝时，Firestore 集合和 `useDatabaseList()` 会重置为 `[]`。在 VueFire 3.3.0 中，通过选项式 API 绑定的实时数据库列表可能会变为 `null`。在 `main` 分支上，这些列表也会重置为 `[]`。文档、对象、Storage URL 和元数据会变为 `null`。在显示空状态之前，请先[处理读取失败](/zh/cookbook/loading-state.md)。
+- **读取权限**：当读取被拒绝时，Firestore 集合和 `useDatabaseList()` 会重置为 `[]`。在 VueFire 3.3.0 中，通过选项式 API 绑定的实时数据库列表可能会变为 `null`。文档、对象、Storage URL 和元数据会变为 `null`。在显示空状态之前，请先[处理读取失败](/zh/cookbook/loading-state.md)。
 - **具名 Firebase 应用**：向 `useFirebaseApp`、`useFirestore`、`useDatabase` 或 `useFirebaseStorage` 传入名称时，会精确选中该应用，在组件中也是如此。名称不存在时会抛出错误。省略该参数即可使用已安装的应用。
 - **Firestore 转换器**：VueFire 会保留嵌套的类实例，并且不会遍历其中的引用。如果字段中包含你希望 VueFire 跟随的引用，请返回普通对象。
 - **App Check**：生产构建会忽略 debug 选项。在强制启用 App Check 之前，请先验证已部署的提供方。
+
+<!-- next -->
+**VueFire 3.4（尚未发布）** 会在访问被拒绝时将通过选项式 API 绑定的实时数据库列表也重置为 `[]`。
+<!-- end -->
 
 ## 检查服务器凭据 %{#Check-server-credentials}%
 

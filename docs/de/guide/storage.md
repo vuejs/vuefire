@@ -115,9 +115,12 @@ onMounted(() => checkBanner(promise.value))
 
 ## Eine Datei löschen %{#Deleting-a-file}%
 
+<!-- stable -->
 **VueFire 3.3.0** stellt `deleteObject` nicht über die Bindung bereit. Importiere `deleteObject` aus `firebase/storage` und rufe `await deleteObject(banner)` mit der Storage-Referenz auf. Verhindere gleichzeitige Uploads und entferne die Datei nach erfolgreichem Löschen aus der Anzeige.
+<!-- end -->
 
-**Auf `main`** bietet die Bindung eine Löschfunktion. Rufe `deleteObject()` auf derselben Bindung auf, die du zum Hochladen und Anzeigen der Datei verwendest. Warte zuerst, bis ein laufender Upload abgeschlossen ist. Während des Löschens lehnt die Bindung weitere Uploads und Löschanfragen für dieselbe Datei ab. Warte auf `deleteObject()`, bevor du eine Ersatzdatei hochlädst.
+<!-- next -->
+**In VueFire 3.4 (noch nicht veröffentlicht)** bietet die Bindung eine Löschfunktion. Rufe `deleteObject()` auf derselben Bindung auf, die du zum Hochladen und Anzeigen der Datei verwendest. Warte zuerst, bis ein laufender Upload abgeschlossen ist. Während des Löschens lehnt die Bindung weitere Uploads und Löschanfragen für dieselbe Datei ab. Warte auf `deleteObject()`, bevor du eine Ersatzdatei hochlädst.
 
 ```ts
 import { useFirebaseStorage, useStorageFile } from 'vuefire'
@@ -133,6 +136,7 @@ async function removeBanner() {
 ```
 
 Sobald Firebase das Löschen bestätigt, setzt VueFire die URL, die Metadaten und den Upload-Status der Datei zurück. Schlägt das Löschen fehl, wird das Promise abgelehnt und die bisherigen Werte bleiben erhalten. Ist keine Datei ausgewählt, hat `deleteObject()` keine Wirkung.
+<!-- end -->
 
 ## Dateimetadaten %{#File-metadata}%
 

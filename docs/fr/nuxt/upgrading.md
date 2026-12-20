@@ -4,7 +4,11 @@ description: Passez à nuxt-vuefire 1.2 avec VueFire 3.3 et vérifiez la version
 
 # Passer à Nuxt VueFire 1.2 %{#Upgrade-to-Nuxt-VueFire-1-2}%
 
-Vérifiez directement votre version de Nuxt. `nuxt-vuefire@1.2.0` déclarait Nuxt 3.1.0 comme minimum. Le contrôle de la version minimale **Nuxt 3.6.2** s’applique au module sur `main` et aux versions qui incluent ce changement.
+Vérifiez directement votre version de Nuxt. `nuxt-vuefire@1.2.0` déclarait Nuxt 3.1.0 comme minimum.
+
+<!-- next -->
+**Nuxt VueFire 1.3 (version à venir)** vérifie que vous utilisez Nuxt 3.6.2 ou une version ultérieure.
+<!-- end -->
 
 Si la version de Nuxt est inférieure au minimum déclaré par le module installé, Nuxt désactive VueFire et affiche « Module `vuefire` is disabled ». Un import explicite comme `import { useCurrentUser } from '#imports'` peut alors faire échouer la compilation.
 

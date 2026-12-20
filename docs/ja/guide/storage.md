@@ -115,9 +115,12 @@ onMounted(() => checkBanner(promise.value))
 
 ## ファイルを削除する %{#Deleting-a-file}%
 
+<!-- stable -->
 **VueFire 3.3.0** のバインディングでは `deleteObject` を利用できません。`firebase/storage` から `deleteObject` をインポートし、Storage 参照を渡して `await deleteObject(banner)` を実行します。同時アップロードを防ぎ、削除が成功したら画面からファイルを取り除きます。
+<!-- end -->
 
-**`main` ブランチ**ではバインディングに削除用のメソッドがあります。 ファイルのアップロードと表示に使っているバインディングで `deleteObject()` を呼び出します。アップロード中の場合は、先に完了を待ってください。削除中は、同じファイルのアップロードや重複する削除リクエストが拒否されます。差し替え用のファイルは `deleteObject()` の完了後にアップロードしてください。
+<!-- next -->
+**VueFire 3.4（未リリース）**ではバインディングに削除用のメソッドがあります。 ファイルのアップロードと表示に使っているバインディングで `deleteObject()` を呼び出します。アップロード中の場合は、先に完了を待ってください。削除中は、同じファイルのアップロードや重複する削除リクエストが拒否されます。差し替え用のファイルは `deleteObject()` の完了後にアップロードしてください。
 
 ```ts
 import { useFirebaseStorage, useStorageFile } from 'vuefire'
@@ -133,6 +136,7 @@ async function removeBanner() {
 ```
 
 Firebase が削除を確認すると、VueFire はファイルの URL、メタデータ、アップロード状態をクリアします。削除に失敗すると Promise は拒否され、現在の値は保持されます。ファイルが選択されていない場合、`deleteObject()` は何もしません。
+<!-- end -->
 
 ## ファイルのメタデータ %{#File-metadata}%
 
