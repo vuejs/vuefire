@@ -2,11 +2,25 @@ import assert from 'node:assert/strict'
 import { readFileSync, readdirSync, existsSync } from 'node:fs'
 import { join } from 'node:path'
 import { selectGuide } from './select-guide.mjs'
+import { previewPath } from '../docs/.vitepress/preview-path.ts'
 import versions from '../docs/.vitepress/versions.json' with { type: 'json' }
 
 const out = process.argv[2] || 'temp/versioned-site'
 const read = (file) => readFileSync(join(out, file), 'utf8')
 const origin = 'https://vuefire.vuejs.org'
+const admin = '/nuxt/getting-started.html#Configuring-the-Admin-SDK'
+const nextSite = new URL('/next/', origin)
+assert.equal(previewPath(origin + admin, nextSite), admin)
+assert.equal(previewPath(origin + '/next' + admin, nextSite), admin)
+assert.equal(previewPath(origin + admin, new URL(origin)), admin)
+assert.equal(previewPath(origin, nextSite), '/')
+assert.equal(previewPath('//' + nextSite.host + admin, nextSite), admin)
+assert.equal(
+  previewPath(origin + '.example.org' + admin, nextSite),
+  origin + '.example.org' + admin
+)
+const external = 'https://firebase.google.com/docs'
+assert.equal(previewPath(external, nextSite), external)
 const pages = readdirSync(out, { recursive: true })
   .filter((f) => f.endsWith('.html'))
   .map((f) => f.replaceAll('\\', '/'))

@@ -54,7 +54,7 @@
   "scripts": {
     "docs": "vitepress dev docs --port 3000",
     "docs:build": "pnpm run docs:api:build && vitepress build docs && node docs/.vitepress/check-build.mjs",
-    "docs:build:versions": "node scripts/docs-versions.mjs",
+    "docs:build:versions": "node --test scripts/docs-preview-lock.test.mjs && node scripts/docs-versions.mjs",
     "docs:api:build": "node ./scripts/run-typedoc.mjs",
     "build": "unbuild",
     "size": "node scripts/size-check.mjs",

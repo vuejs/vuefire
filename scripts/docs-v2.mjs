@@ -1,15 +1,12 @@
 import { execFileSync } from 'node:child_process'
 import { mkdir, mkdtemp, rm, writeFile } from 'node:fs/promises'
-import { basename, dirname, join, resolve } from 'node:path'
+import { basename, dirname, join } from 'node:path'
 import { fileURLToPath } from 'node:url'
 import { build } from 'vitepress'
 
 const root = fileURLToPath(new URL('./docs-v2/', import.meta.url))
 const revision = '0ad6614a929690f9b47eb99f620dd647f69c0a3a'
 const tree = revision + ':packages/documentation/docs'
-const output = resolve(process.argv[2] || 'docs/.vitepress/dist/v2')
-if (basename(output) !== 'v2')
-  throw Error('Expected the archive output directory to end in /v2')
 
 function git(...args) {
   try {
@@ -22,35 +19,39 @@ function git(...args) {
   }
 }
 
-// Read the pinned pages without installing or executing the old VuePress project.
-const pages = git('ls-tree', '-r', '--full-tree', '--name-only', tree)
-  .trim()
-  .split('\n')
-  .filter((path) => path.endsWith('.md'))
+export async function buildArchive(output) {
+  if (basename(output) !== 'v2')
+    throw Error('Expected the archive output directory to end in /v2')
+  // Read the pinned pages without installing or executing the old VuePress project.
+  const pages = git('ls-tree', '-r', '--full-tree', '--name-only', tree)
+    .trim()
+    .split('\n')
+    .filter((path) => path.endsWith('.md'))
 
-if (!pages.includes('README.md'))
-  throw Error('VueFire v2 archive is missing its home page')
+  if (!pages.includes('README.md'))
+    throw Error('VueFire v2 archive is missing its home page')
 
-await mkdir(join(root, 'temp'), { recursive: true })
-const source = await mkdtemp(join(root, 'temp/site-'))
-try {
-  const logo = 'vuefire-logo.svg'
-  await mkdir(join(source, 'public'))
-  await writeFile(
-    join(source, 'public', logo),
-    git('show', tree + '/.vuepress/public/' + logo)
-  )
-  for (const path of pages) {
-    const target = join(source, path.replace(/README\.md$/, 'index.md'))
-    const text = git('show', tree + '/' + path)
-    await mkdir(dirname(target), { recursive: true })
-    await writeFile(target, adapt(text, path))
+  await mkdir(join(root, 'temp'), { recursive: true })
+  const source = await mkdtemp(join(root, 'temp/site-'))
+  try {
+    const logo = 'vuefire-logo.svg'
+    await mkdir(join(source, 'public'))
+    await writeFile(
+      join(source, 'public', logo),
+      git('show', tree + '/.vuepress/public/' + logo)
+    )
+    for (const path of pages) {
+      const target = join(source, path.replace(/README\.md$/, 'index.md'))
+      const text = git('show', tree + '/' + path)
+      await mkdir(dirname(target), { recursive: true })
+      await writeFile(target, adapt(text, path))
+    }
+    process.env.VUEFIRE_V2_SOURCE = source
+    process.env.VUEFIRE_V2_OUTPUT = output
+    await build(root)
+  } finally {
+    await rm(source, { recursive: true, force: true })
   }
-  process.env.VUEFIRE_V2_SOURCE = source
-  process.env.VUEFIRE_V2_OUTPUT = output
-  await build(root)
-} finally {
-  await rm(source, { recursive: true, force: true })
 }
 
 function adapt(text, path) {

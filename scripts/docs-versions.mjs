@@ -7,14 +7,14 @@ import {
   mkdtempSync,
   readFileSync,
   readdirSync,
-  renameSync,
   rmSync,
-  rmdirSync,
   writeFileSync,
 } from 'node:fs'
 import { join, resolve } from 'node:path'
 import { fileURLToPath } from 'node:url'
 import { selectGuide } from './select-guide.mjs'
+import { moveDirectory, withPreviewLock } from './docs-preview-lock.mjs'
+import { buildArchive } from './docs-v2.mjs'
 import versions from '../docs/.vitepress/versions.json' with { type: 'json' }
 
 const read = (file) => readFileSync(file, 'utf8')
@@ -42,26 +42,21 @@ function run(args, env = {}) {
   })
 }
 
-// The archive shares a VitePress SSR directory, so lock before building it.
-// Keep the backup outside staging in case the directory swap cannot roll back.
+// Render the archive in the lock owner's process. An interrupted build must
+// not leave a child writing the shared VitePress SSR directory.
 function finishPreview(candidate) {
-  const lock = out + '.publishing'
-  const backup = join(lock, 'previous')
-  mkdirSync(lock)
-  try {
-    run(['scripts/docs-v2.mjs', join(candidate, 'v2')])
+  return withPreviewLock(out, staging, async (backup) => {
+    await buildArchive(join(candidate, 'v2'))
     run(['scripts/check-docs-versions.mjs', candidate])
-    if (existsSync(out)) renameSync(out, backup)
+    if (existsSync(out)) await moveDirectory(out, backup)
     try {
-      renameSync(candidate, out)
+      await moveDirectory(candidate, out)
     } catch (error) {
-      if (existsSync(backup)) renameSync(backup, out)
+      if (existsSync(backup)) await moveDirectory(backup, out)
       throw error
     }
     rmSync(backup, { recursive: true, force: true })
-  } finally {
-    if (!existsSync(backup)) rmdirSync(lock)
-  }
+  })
 }
 
 // Generate both API trees before rendering either menu, so a symbol that only
@@ -137,7 +132,7 @@ try {
       { VUEFIRE_DOCS_CHANNEL: channel }
     )
   }
-  finishPreview(candidate)
+  await finishPreview(candidate)
 } finally {
   rmSync(staging, { recursive: true, force: true })
 }

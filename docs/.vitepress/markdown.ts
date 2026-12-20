@@ -6,6 +6,7 @@ import { version as nuxtVersion } from '../../packages/nuxt/package.json'
 import { englishPath, localeOf } from './i18n'
 import { headDescription, ogUrl } from './meta'
 import { isCurrentPage, pageUrl } from './seo'
+import { previewPath } from './preview-path'
 
 const sources = new Map<string, string>()
 let renderer: MarkdownRenderer
@@ -121,13 +122,14 @@ export const markdownPreview: Plugin = {
 // Fragments use VitePress's case-sensitive heading IDs, so link to the HTML
 // for a specific section and to the Markdown for a whole page.
 function resolveLink(path: string, href: string) {
+  if (preview) href = previewPath(href, site)
   const url = /^\/(?!\/)/.test(href)
     ? new URL(href.slice(1), ogUrl)
     : new URL(href, new URL(path, ogUrl))
   if (!url.href.startsWith(ogUrl)) return href
   if (url.hash)
     return exportLink(
-      pageUrl(url.pathname.slice(new URL(ogUrl).pathname.length)) + url.hash
+      pageUrl(url.pathname.slice(site.pathname.length)) + url.search + url.hash
     )
   if (url.pathname.endsWith('/')) url.pathname += 'index.md'
   return exportLink(url.href)
@@ -175,9 +177,10 @@ function toMarkdown(path: string, source: string) {
       // TypeDoc also emits bare site URLs in inherited API descriptions.
       const text = preview
         ? line.replace(/(^|\s)(https:\/\/\S+)/g, (match, space, href) => {
-            if (!href.startsWith(site.origin + '/')) return match
-            const path = href.slice(site.origin.length)
-            return space + '[' + path + '](' + path + ')'
+            const path = previewPath(href, site)
+            return path === href
+              ? match
+              : space + '[' + path + '](' + path + ')'
           })
         : line
       lines.push(
