@@ -4,7 +4,7 @@ import { join } from 'node:path'
 import { selectGuide } from './select-guide.mjs'
 import versions from '../docs/.vitepress/versions.json' with { type: 'json' }
 
-const out = 'temp/versioned-site'
+const out = process.argv[2] || 'temp/versioned-site'
 const read = (file) => readFileSync(join(out, file), 'utf8')
 const origin = 'https://vuefire.vuejs.org'
 const pages = readdirSync(out, { recursive: true })
@@ -21,20 +21,31 @@ for (const channel of ['stable', 'next']) {
   const pair = versions[channel]
   const index = read(prefix + 'llms.txt')
   assert(index.includes(pair.core) && index.includes(pair.nuxt), channel)
+  assert(index.includes('](/' + prefix + 'llms-full.txt)'))
+  const full = read(prefix + 'llms-full.txt')
+  assert(full.includes('Source: /' + prefix + 'guide/getting-started.html'))
+  assert(!index.includes(origin) && !full.includes(origin), channel)
   for (const locale of ['', 'de/', 'fr/', 'es/', 'ja/', 'zh/']) {
     const doc = (page) => read(prefix + locale + page + '.md')
     const next = channel === 'next'
+    for (const path of [
+      'guide/getting-started',
+      'guide/options-api-realtime-data',
+      'cookbook/migration-v2-v3',
+    ]) {
+      assert.equal(
+        doc(path).includes('`VueFire(app, options)`'),
+        next,
+        prefix + locale + path + ' Vue 2 instructions'
+      )
+    }
     for (const section of ['guide', 'nuxt']) {
       const intro = doc(section + '/upgrading').split('npm install')[0]
       const product = section === 'guide' ? 'VueFire ' : 'Nuxt VueFire '
       const version =
         section === 'guide' ? versions.next.core : versions.next.nuxt
       const link =
-        origin +
-        '/next/' +
-        locale +
-        section +
-        '/getting-started.html#Installation'
+        '/next/' + locale + section + '/getting-started.html#Installation'
       assert.equal(
         intro.includes(
           '[' + product + version.split('.').slice(0, 2).join('.')
@@ -68,7 +79,7 @@ for (const channel of ['stable', 'next']) {
       locale + 'nuxt install'
     )
   }
-  assert(!/<!-- (stable|next|end) -->/.test(read(prefix + 'llms-full.txt')))
+  assert(!/<!-- (stable|next|end) -->/.test(full))
   assert(
     read(prefix + 'api/vuefire/functions/useDocument.md').includes(
       'github.com/vuejs/vuefire/blob/'
@@ -110,6 +121,21 @@ for (const path of pages) {
         path + ' is indexable'
       )
     if (!legacy) {
+      if (html.includes('type="text/markdown"')) {
+        const base = next ? '/next/' : '/'
+        assert(
+          html.includes(
+            'type="text/markdown" href="/' +
+              path.replace(/\.html$/, '.md') +
+              '"'
+          ),
+          path
+        )
+        assert(
+          html.includes('type="text/plain" href="' + base + 'llms.txt"'),
+          path
+        )
+      }
       assert(
         html.includes('class="version-switch'),
         path + ' is missing the switcher'

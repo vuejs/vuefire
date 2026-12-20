@@ -12,6 +12,12 @@ With the Options API, declare a fixed source in `firebase` or `firestore`, or bi
 With VueFire 3.3.0, the Options API examples below require Vue 3.3 or later. On Vue 2.7 or Vue 3.2, use the [Composition API](./getting-started.md#Composition-API) for database bindings.
 <!-- end -->
 
+<!-- next -->
+**VueFire 3.4 (unreleased)**
+
+The Options API setup below uses Vue 3. For [Vue 2.7](./getting-started.md#Vue-2), import `createApp` from `vue-demi` and pass the database modules to `VueFire(app, options)`.
+<!-- end -->
+
 Add the module for each database you use to the [Vue plugin](./getting-started.md#Setup). This Vue 3 example enables both.
 
 ```js

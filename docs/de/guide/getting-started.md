@@ -198,6 +198,12 @@ Wenn du die Daten ändern möchtest, verwende dafür die Firebase-API (z. B. `se
 Mit VueFire 3.3.0 benötigen die folgenden Options-API-Beispiele Vue 3.3 oder neuer. Nutze unter Vue 2.7 oder Vue 3.2 die [Composition API](#Composition-API) für Datenbankbindungen.
 <!-- end -->
 
+<!-- next -->
+**VueFire 3.4 (unveröffentlicht)**
+
+Die folgende Einrichtung der Options API verwendet Vue 3. Importiere für [Vue 2.7](./getting-started.md#Vue-2) `createApp` aus `vue-demi` und übergib die Datenbankmodule an `VueFire(app, options)`.
+<!-- end -->
+
 Wenn du die [Options API](./options-api-realtime-data.md) bevorzugst, füge beim Registrieren von VueFire das Modul für deine Datenbank hinzu.
 
 <FirebaseExample>

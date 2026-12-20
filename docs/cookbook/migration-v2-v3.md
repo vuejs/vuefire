@@ -21,6 +21,12 @@ app.mount('#app')
 With VueFire 3.3.0, the Options API examples below require Vue 3.3 or later. On Vue 2.7 or Vue 3.2, use the [Composition API](../guide/getting-started.md#Composition-API) for database bindings.
 <!-- end -->
 
+<!-- next -->
+**VueFire 3.4 (unreleased)**
+
+The Options API setup below uses Vue 3. For [Vue 2.7](../guide/getting-started.md#Vue-2), import `createApp` from `vue-demi` and pass the database modules to `VueFire(app, options)`.
+<!-- end -->
+
 Therefore, these are the requirements to upgrade to VueFire v3:
 
 - Vue 2.7 or Vue 3.2+

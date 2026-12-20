@@ -2,11 +2,14 @@
 import { execFileSync } from 'node:child_process'
 import {
   cpSync,
+  existsSync,
   mkdirSync,
   mkdtempSync,
   readFileSync,
   readdirSync,
+  renameSync,
   rmSync,
+  rmdirSync,
   writeFileSync,
 } from 'node:fs'
 import { join, resolve } from 'node:path'
@@ -39,9 +42,32 @@ function run(args, env = {}) {
   })
 }
 
+// The archive shares a VitePress SSR directory, so lock before building it.
+// Keep the backup outside staging in case the directory swap cannot roll back.
+function finishPreview(candidate) {
+  const lock = out + '.publishing'
+  const backup = join(lock, 'previous')
+  mkdirSync(lock)
+  try {
+    run(['scripts/docs-v2.mjs', join(candidate, 'v2')])
+    run(['scripts/check-docs-versions.mjs', candidate])
+    if (existsSync(out)) renameSync(out, backup)
+    try {
+      renameSync(candidate, out)
+    } catch (error) {
+      if (existsSync(backup)) renameSync(backup, out)
+      throw error
+    }
+    rmSync(backup, { recursive: true, force: true })
+  } finally {
+    if (!existsSync(backup)) rmdirSync(lock)
+  }
+}
+
 // Generate both API trees before rendering either menu, so a symbol that only
 // exists on one side can link to the corresponding package index on the other.
 const staging = mkdtempSync(resolve('temp/docs-'))
+const candidate = join(staging, 'site')
 try {
   for (const [channel, pair] of Object.entries(versions)) {
     const root = join(staging, channel)
@@ -105,15 +131,14 @@ try {
     )
   }
   for (const channel of ['stable', 'next']) {
-    const folder = channel === 'stable' ? out : join(out, 'next')
+    const folder = channel === 'stable' ? candidate : join(candidate, 'next')
     run(
       [vitepress, 'build', join(staging, channel, 'docs'), '--outDir', folder],
       { VUEFIRE_DOCS_CHANNEL: channel }
     )
   }
+  finishPreview(candidate)
 } finally {
   rmSync(staging, { recursive: true, force: true })
 }
-run(['scripts/docs-v2.mjs', join(out, 'v2')])
-run(['scripts/check-docs-versions.mjs'])
 console.log('Versioned preview built at', out)

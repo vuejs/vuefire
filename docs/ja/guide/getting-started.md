@@ -198,6 +198,12 @@ const settings = useDocument(doc(useFirestore(), 'settings', 'some_id'))
 VueFire 3.3.0 で以下の Options API の例を使うには Vue 3.3 以降が必要です。Vue 2.7 または Vue 3.2 では、データのバインドに [Composition API](#Composition-API) を使ってください。
 <!-- end -->
 
+<!-- next -->
+**VueFire 3.4（未リリース）**
+
+以下の Options API の設定例では Vue 3 を使います。[Vue 2.7](./getting-started.md#Vue-2) では `vue-demi` から `createApp` をインポートし、データベースモジュールを `VueFire(app, options)` に渡してください。
+<!-- end -->
+
 [Options API](./options-api-realtime-data.md) を使いたい場合は、VueFire を登録するときに使うデータベース用のモジュールを追加します。
 
 <FirebaseExample>

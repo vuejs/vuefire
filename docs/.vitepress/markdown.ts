@@ -71,11 +71,19 @@ export function apiSectionLinks(source: string, target: string) {
   return Object.keys(links).length ? links : undefined
 }
 
+// Versioned exports travel with the preview, which can use any host or port.
+// Keep canonical metadata and the regular site's absolute links unchanged.
+const preview = Boolean(process.env.VUEFIRE_DOCS_CHANNEL)
+const site = new URL(ogUrl)
+function exportLink(href: string) {
+  return preview ? href.slice(site.origin.length) : href
+}
+
 export function linkMarkdown(page: PageData) {
   const path = page.relativePath
   if (!isCurrentPage(path) || isLocaleHome(path)) return
   page.frontmatter.markdownPath = '/' + path
-  const href = new URL(path, ogUrl).href
+  const href = exportLink(new URL(path, ogUrl).href)
   page.frontmatter.head.push(
     ['link', { rel: 'alternate', type: 'text/markdown', href }],
     [
@@ -83,7 +91,7 @@ export function linkMarkdown(page: PageData) {
       {
         rel: 'describedby',
         type: 'text/plain',
-        href: new URL('llms.txt', ogUrl).href,
+        href: exportLink(new URL('llms.txt', ogUrl).href),
       },
     ]
   )
@@ -118,11 +126,11 @@ function resolveLink(path: string, href: string) {
     : new URL(href, new URL(path, ogUrl))
   if (!url.href.startsWith(ogUrl)) return href
   if (url.hash)
-    return (
+    return exportLink(
       pageUrl(url.pathname.slice(new URL(ogUrl).pathname.length)) + url.hash
     )
   if (url.pathname.endsWith('/')) url.pathname += 'index.md'
-  return url.href
+  return exportLink(url.href)
 }
 
 function toMarkdown(path: string, source: string) {
@@ -164,8 +172,16 @@ function toMarkdown(path: string, source: string) {
     } else if (!line && lines.at(-1) === '') {
       continue
     } else {
+      // TypeDoc also emits bare site URLs in inherited API descriptions.
+      const text = preview
+        ? line.replace(/(^|\s)(https:\/\/\S+)/g, (match, space, href) => {
+            if (!href.startsWith(site.origin + '/')) return match
+            const path = href.slice(site.origin.length)
+            return space + '[' + path + '](' + path + ')'
+          })
+        : line
       lines.push(
-        line
+        text
           .replace(headingId, '')
           .replace(/<(?:Firestore|Rtdb)Logo\b[^>]*\/> /g, '')
           .replace(
@@ -202,7 +218,7 @@ function createIndex(paths: string[]) {
   lines.push(
     '## Optional',
     '',
-    `- [Complete documentation](${ogUrl}llms-full.txt): All guides, recipes and API pages.`,
+    `- [Complete documentation](${exportLink(ogUrl + 'llms-full.txt')}): All guides, recipes and API pages.`,
     ''
   )
   return lines.join('\n')
@@ -236,7 +252,10 @@ export async function writeMarkdown({ pages, outDir }: SiteConfig) {
   })
   const full = documents
     .filter(({ path }) => localeOf(path) === 'root')
-    .map(({ path, content }) => `${content}\nSource: ${pageUrl(path)}\n`)
+    .map(
+      ({ path, content }) =>
+        `${content}\nSource: ${exportLink(pageUrl(path))}\n`
+    )
   await Promise.all([
     ...documents.map(({ path, content }) =>
       writeFile(join(outDir, path), content)

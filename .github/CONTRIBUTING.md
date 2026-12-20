@@ -89,6 +89,10 @@ The local preview serves Stable at `/`, Next at `/next/` and the English
 VueFire 2.x archive at `/v2/`. The regular build and Firebase Hosting keep
 using `docs/.vitepress/dist`.
 
+The preview builder checks all three sites before replacing the local output.
+On Windows, stop the preview server before rebuilding if it holds files open.
+If replacing the directory fails with `EPERM`, close the server and retry.
+
 Keep shared instructions in the guide once. Wrap each differing block in
 standalone `<!-- stable -->` or `<!-- next -->` and `<!-- end -->` lines
 in all six languages. Keep headings and their IDs shared so version links
