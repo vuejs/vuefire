@@ -1,11 +1,11 @@
 <script setup lang="ts">
 import sponsors from './sponsors.json'
-import { computed } from 'vue'
+import { capitalize, computed } from 'vue'
 import { useData } from 'vitepress'
 
 const props = withDefaults(
   defineProps<{
-    name: 'Gold' | 'Platinum' | 'Silver' | 'Bronze'
+    name: keyof typeof sponsors
     size?: number | string
   }>(),
   {
@@ -16,7 +16,7 @@ const props = withDefaults(
 const { isDark } = useData()
 
 const list = computed(() =>
-  sponsors[props.name.toLowerCase()].map((sponsor) => ({
+  sponsors[props.name].map((sponsor) => ({
     ...sponsor,
     imgSrc: isDark.value ? sponsor.imgSrcDark : sponsor.imgSrcLight,
   }))
@@ -24,7 +24,7 @@ const list = computed(() =>
 </script>
 
 <template>
-  <h3>{{ name }} Sponsors</h3>
+  <h3>{{ capitalize(name) }} Sponsors</h3>
 
   <p>
     <a

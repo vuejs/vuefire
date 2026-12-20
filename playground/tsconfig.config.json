@@ -6,6 +6,9 @@
     "noEmit": false,
     "emitDeclarationOnly": true,
     "outDir": "./node_modules/.cache/vite-config",
-    "types": ["node"]
+    "types": ["node"],
+    "paths": {
+      "vite": ["./node_modules/vite"]
+    }
   }
 }

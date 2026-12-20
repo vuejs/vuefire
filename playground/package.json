@@ -9,7 +9,7 @@
     "build": "pnpm run type-check && pnpm run build-only",
     "preview": "vite preview --port 4173",
     "build-only": "vite build",
-    "type-check": "pnpm --dir .. run build && vue-tsc --noEmit"
+    "type-check": "pnpm --dir .. run build && vue-tsc -p tsconfig.package.json --noEmit"
   },
   "dependencies": {
     "pinia": "^2.2.4",

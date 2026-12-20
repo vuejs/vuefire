@@ -2,10 +2,9 @@ import { mkdtempSync, rmSync, writeFileSync } from 'node:fs'
 import { createRequire } from 'node:module'
 import { join } from 'node:path'
 import { addPlugin, addPluginTemplate, extendViteConfig } from '@nuxt/kit'
-import type { Nuxt } from '@nuxt/schema'
+import type { Nuxt, ViteConfig } from '@nuxt/schema'
 import { deleteApp, initializeApp } from 'firebase/app'
 import { createApp } from 'vue'
-import type { UserConfig } from 'vite'
 import { afterEach, describe, expect, it, vi } from 'vitest'
 import setup from '../src/module'
 
@@ -69,8 +68,15 @@ function renderTemplate(filename: string) {
   if (!call || typeof call !== 'object' || !call.getContents) {
     throw new Error(`Missing template ${filename}`)
   }
+  const { getContents } = call
   return (options: Record<string, unknown> = call.options!) =>
-    String(call.getContents({ options } as any))
+    String(getContents({ options } as any))
+}
+
+function viteHook() {
+  const extend = vi.mocked(extendViteConfig).mock.calls[0]?.[0]
+  if (!extend) throw new Error('Expected a Vite config hook')
+  return extend
 }
 
 describe('module setup', () => {
@@ -82,8 +88,8 @@ describe('module setup', () => {
       expect(plugins.some((p) => p.endsWith('/firestore-payload-plugin'))).toBe(
         firestorePayload !== false
       )
-      const [[extend]] = vi.mocked(extendViteConfig).mock.calls
-      const config: UserConfig = {}
+      const extend = viteHook()
+      const config: ViteConfig = {}
       await extend(config)
       const plugin = expect.objectContaining({
         name: 'vuefire:firestore-ssr',
@@ -99,8 +105,8 @@ describe('module setup', () => {
     'handles %s when resolving the optional VueFire Vite entry',
     async (code) => {
       const { plugins } = await run({})
-      const [[extend]] = vi.mocked(extendViteConfig).mock.calls
-      const config: UserConfig = {}
+      const extend = viteHook()
+      const config: ViteConfig = {}
       const require = createRequire(import.meta.url)
       const error = Object.assign(new Error(code), { code })
       const resolve = vi.spyOn(require, 'resolve').mockImplementation(() => {
@@ -125,8 +131,8 @@ describe('module setup', () => {
 
   it('keeps the auth plugin and middleware on one VueFire instance with a cold Vite cache', async () => {
     await run({ auth: true })
-    const config: UserConfig = {}
-    const [[extend]] = vi.mocked(extendViteConfig).mock.calls
+    const config: ViteConfig = {}
+    const extend = viteHook()
     await extend(config)
     expect(config.resolve?.dedupe).toContain('vuefire')
     expect(config.optimizeDeps?.exclude).toContain('vuefire')
@@ -138,7 +144,7 @@ describe('module setup', () => {
       resolve: { dedupe: ['custom'] },
       optimizeDeps: { exclude: ['other', 'vuefire'], include: ['custom'] },
     }
-    const [[extend]] = vi.mocked(extendViteConfig).mock.calls
+    const extend = viteHook()
     await extend(config)
     expect(config.resolve.dedupe).toEqual(
       expect.arrayContaining(['custom', 'vuefire', 'firebase/auth'])

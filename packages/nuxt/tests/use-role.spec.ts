@@ -142,7 +142,8 @@ describe('App Hosting credentials', () => {
         } as unknown as Nuxt
       )
 
-      const configure = vi.mocked(extendViteConfig).mock.calls[0][0]
+      const configure = vi.mocked(extendViteConfig).mock.calls[0]?.[0]
+      if (!configure) throw new Error('Expected a Vite config hook')
       const config = {}
       await configure(config)
       expect(config).toMatchObject({

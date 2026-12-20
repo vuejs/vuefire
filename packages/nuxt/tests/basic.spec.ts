@@ -38,7 +38,7 @@ describe('ssr', async () => {
       hooks: {
         'vite:extendConfig'(config, { isClient }) {
           if (!isClient) return
-          config.plugins ??= []
+          if (!config.plugins) throw new Error('Expected Vite client plugins')
           config.plugins.push({
             name: 'test-firestore-codecs',
             enforce: 'post',
@@ -173,7 +173,9 @@ describe('ssr', async () => {
     expect(cookie).toContain('Max-Age=432000')
     expect(cookie).toContain('HttpOnly')
     expect(cookie).toContain('Secure')
-    return { uid, idToken, cookie: cookie!.split(';')[0], post }
+    const sessionCookie = cookie?.split(';')[0]
+    if (!sessionCookie) throw new Error('Missing session cookie')
+    return { uid, idToken, cookie: sessionCookie, post }
   }
 
   async function render(cookie?: string) {
