@@ -58,7 +58,7 @@
 }
 
 .VPNavBar .VPNavBarMenuGroup .button {
-  height: 28px;
+  height: 40px;
   padding: 0 8px;
   margin-inline: 8px;
   border-radius: 6px;
@@ -74,10 +74,30 @@
   line-height: 1.4;
 }
 
-/* Keep the pointer inside the flyout between the compact button and its panel. */
+/* Open toward the space after the version button, away from the API link. */
 .VPNavBar .VPNavBarMenuGroup > .menu {
   top: 100%;
-  padding-top: 12px;
+  right: auto;
+  left: 0;
+}
+
+.VPNavBar .VPNavBarMenuGroup .VPMenu {
+  padding: 16px 8px;
+}
+
+/* Keep diagonal paths to the wider panel inside the flyout. */
+.VPNavBar .VPNavBarMenuGroup:hover::after {
+  content: '';
+  position: absolute;
+  inset: 0 auto 0 100%;
+  width: 100%;
+  clip-path: polygon(0 0, 100% 100%, 0 100%);
+}
+
+/* Search takes precedence over the triangle on narrow screens. */
+.VPNavBar .DocSearch-Button {
+  position: relative;
+  z-index: 1;
 }
 
 /* The header menu takes over the chapter list below VitePress's 768px breakpoint. */
