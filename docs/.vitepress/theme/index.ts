@@ -1,4 +1,5 @@
-import { computed, h, onBeforeMount, provide } from 'vue'
+import { computed, h, provide } from 'vue'
+import { useAppearanceSwitch } from '../appearance'
 import { dataSymbol, type Theme, useData, withBase } from 'vitepress'
 import DefaultTheme from 'vitepress/theme'
 import '../style/vars.css'
@@ -17,13 +18,7 @@ export default {
   extends: DefaultTheme,
   setup() {
     const data = useData()
-    // The static switches start unchecked. Vue leaves SSR attributes in place
-    // during hydration until the first toggle.
-    onBeforeMount(() => {
-      for (const toggle of document.querySelectorAll('.VPSwitchAppearance')) {
-        toggle.setAttribute('aria-checked', String(data.isDark.value))
-      }
-    })
+    useAppearanceSwitch(data.isDark)
     const useHome = computed(
       () => data.frontmatter.value.englishOnly || data.page.value.isNotFound
     )

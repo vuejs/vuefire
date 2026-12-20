@@ -4,6 +4,7 @@ import { fileURLToPath } from 'node:url'
 import { defineConfig, DefaultTheme } from 'vitepress'
 import { version } from '../../package.json'
 import releasesByChannel from './versions.json'
+import { transformHead } from './appearance'
 import { tokenize } from './search.mjs'
 import { addPageMetadata, isCurrentPage } from './seo'
 import {
@@ -65,25 +66,7 @@ export default defineConfig({
   description: headDescription,
   // Git dates for the sitemap's <lastmod> and the page footer.
   lastUpdated: !versions,
-  transformHead({ head }) {
-    // VitePress 1.6 reads localStorage before checking the system colour scheme.
-    const index = head.findIndex(
-      ([tag, attrs]) => tag === 'script' && attrs.id === 'check-dark-mode'
-    )
-    if (index === -1) return
-    const [, attrs, script] = head[index]
-    // Replace the page's entry without modifying the shared site head.
-    head[index] = [
-      'script',
-      attrs,
-      `try {
-        ${script}
-      } catch {
-        if (window.matchMedia?.('(prefers-color-scheme: dark)').matches)
-          document.documentElement.classList.add('dark')
-      }`,
-    ]
-  },
+  transformHead,
   transformPageData(page) {
     // The language menu should open a locale home for English-only pages.
     if (

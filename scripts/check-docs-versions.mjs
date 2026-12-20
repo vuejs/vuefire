@@ -103,6 +103,7 @@ for (const path of pages) {
   const next = path.startsWith('next/')
   const url = new URL('/' + path.replace(/(^|\/)index.html$/, '$1'), origin)
   if (!path.endsWith('404.html')) {
+    assert(html.includes('id="check-dark-mode"'), path + ' has no theme script')
     if (next || legacy)
       assert(
         html.includes('name="robots" content="noindex"'),

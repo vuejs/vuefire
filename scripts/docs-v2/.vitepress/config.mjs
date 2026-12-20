@@ -1,4 +1,5 @@
 import { defineConfig } from 'vitepress'
+import { transformHead } from '../../../docs/.vitepress/appearance'
 
 function guide(section, upgrade) {
   return {
@@ -24,12 +25,12 @@ export default defineConfig({
   outDir: process.env.VUEFIRE_V2_OUTPUT,
   cacheDir: 'temp/cache',
   base: '/v2/',
-  appearance: false,
+  transformHead,
   head: [
     ['meta', { name: 'robots', content: 'noindex' }],
     ['link', { rel: 'icon', href: '/v2/vuefire-logo.svg' }],
   ],
-  markdown: { theme: 'github-light' },
+  markdown: { theme: { light: 'github-light', dark: 'github-dark' } },
   themeConfig: {
     logo: '/vuefire-logo.svg',
     aside: false,

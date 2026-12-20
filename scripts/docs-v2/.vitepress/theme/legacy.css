@@ -13,7 +13,32 @@
   --vp-code-block-bg: #f7f8f9;
   --vp-code-color: #af5023;
   --vp-code-font-size: 14px;
-  --vp-home-hero-name-color: #30465b;
+  --vp-home-hero-name-color: var(--vp-c-text-1);
+}
+
+:root.dark {
+  --vp-c-bg: #1a1a1a;
+  --vp-c-bg-alt: #1a1a1a;
+  --vp-c-bg-soft: #242424;
+  --vp-c-bg-elv: #292929;
+  --vp-c-text-1: #e5e5e5;
+  --vp-c-text-2: #b8bec4;
+  --vp-c-text-3: #a0a8af;
+  --vp-c-brand-1: #55d69c;
+  --vp-c-brand-2: #81e3b5;
+  --vp-c-brand-3: #42b883;
+  --vp-c-brand-soft: #42b88324;
+  --vp-c-divider: #383838;
+  --vp-code-block-bg: #24292e;
+  --vp-code-color: #ffb483;
+  --vp-button-brand-text: #102a21;
+  --vp-button-brand-hover-text: var(--vp-button-brand-text);
+  --vp-button-brand-active-text: var(--vp-button-brand-text);
+}
+
+.dark .archive {
+  background: #3b311e;
+  color: #ffda8a;
 }
 
 .archive {
@@ -35,7 +60,7 @@
 }
 
 .Layout .VPNavBar {
-  background: white;
+  background: var(--vp-c-bg);
   border-bottom: 1px solid var(--vp-c-divider);
 }
 .Layout .VPNavBarTitle .title {
@@ -98,6 +123,7 @@
 }
 .vp-doc p svg {
   display: inline-block;
+  fill: currentColor;
   vertical-align: middle;
   width: 22px;
   height: 22px;
@@ -165,6 +191,12 @@
 }
 .feature p {
   color: var(--vp-c-text-2);
+}
+@media (min-width: 768px) and (max-width: 959px) {
+  .Layout .VPNavBarMenuLink {
+    padding-inline: 7px;
+    font-size: 14px;
+  }
 }
 @media (max-width: 639px) {
   .features {

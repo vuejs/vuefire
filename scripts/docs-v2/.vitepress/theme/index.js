@@ -1,6 +1,7 @@
 import DefaultTheme from 'vitepress/theme'
 import { useData } from 'vitepress'
 import { h } from 'vue'
+import { useAppearanceSwitch } from '../../../../docs/.vitepress/appearance'
 import FirebaseExample from '../../../../docs/.vitepress/components/FirebaseExample.vue'
 import RtdbLogo from '../../../../docs/.vitepress/components/RtdbLogo.vue'
 import FirestoreLogo from '../../../../docs/.vitepress/components/FirestoreLogo.vue'
@@ -25,6 +26,9 @@ function currentPage(path) {
 
 export default {
   extends: DefaultTheme,
+  setup() {
+    useAppearanceSwitch(useData().isDark)
+  },
   Layout() {
     const { page } = useData()
     return h(DefaultTheme.Layout, null, {
