@@ -8,15 +8,7 @@ Mit der Options API deklarierst du eine feste Quelle in `firebase` oder `firesto
 
 ## Einrichtung %{#Setup}%
 
-<!-- stable -->
-Mit VueFire 3.3.0 benötigen die folgenden Options-API-Beispiele Vue 3.3 oder neuer. Nutze unter Vue 2.7 oder Vue 3.2 die [Composition API](./getting-started.md#Composition-API) für Datenbankbindungen.
-<!-- end -->
-
-<!-- next -->
-**VueFire 3.4 (unveröffentlicht)**
-
 Die folgende Einrichtung der Options API verwendet Vue 3. Importiere für [Vue 2.7](./getting-started.md#Vue-2) `createApp` aus `vue-demi` und übergib die Datenbankmodule an `VueFire(app, options)`.
-<!-- end -->
 
 Füge dem [Vue-Plugin](./getting-started.md#Setup) das Modul für jede Datenbank hinzu, die du verwendest. Dieses Vue-3-Beispiel aktiviert beide.
 
@@ -148,7 +140,7 @@ this.$firestoreUnbind('documents')
 
 Jeder der folgenden Aufrufe ist eine Alternative. Binde die Eigenschaft vor jedem weiteren Versuch erneut, da der erste Aufruf die Bindung entfernt.
 
-Standardmäßig **setzt VueFire eine gebundene Eigenschaft nicht zurück**, aber du kannst dieses Verhalten anpassen, indem du `$databaseUnbind()` oder `$firestoreUnbind()` ein zweites Argument übergibst:
+Standardmässig **setzt VueFire eine gebundene Eigenschaft nicht zurück**, aber du kannst dieses Verhalten anpassen, indem du `$databaseUnbind()` oder `$firestoreUnbind()` ein zweites Argument übergibst:
 
 <FirebaseExample>
 
@@ -175,7 +167,7 @@ this.$databaseUnbind('user', () => ({ name: 'unregistered' }))
 ```
 
 ```js
-// Standardmäßig behält die Eigenschaft ihren aktuellen Wert.
+// Standardmässig behält die Eigenschaft ihren aktuellen Wert.
 this.$firestoreUnbind('user')
 this.$firestoreUnbind('user', false)
 // this.user === { name: 'Eduardo' }

@@ -12,6 +12,8 @@ description: 在 Nuxt 服务端渲染期间加载 Firebase 数据，为查询分
 2. Nuxt VueFire 会将初始状态存储在当前请求的 payload 中。即使多个请求共享同一个 Firebase 应用，状态和未完成的读取也只属于对应的 Vue 应用。
 3. 浏览器会根据 payload 激活组件，并监听更新。当你离开页面时，VueFire 会停止该组件的监听器。
 
+在原生支持 `AsyncLocalStorage` 的服务器上，使用 Nuxt VueFire 1.3 和 VueFire 3.4 时，Nuxt 中间件和插件中的 VueFire 组合式函数在 `await` 之后仍使用当前请求的 Firebase 应用。直接调用 Firebase SDK 时，请显式传入当前请求的应用，例如 `getFirestore(useFirebaseApp())`。默认应用可能属于访客会话。
+
 请保持 Nuxt 的富 JSON payload 处于启用状态。VueFire 依靠它们在浏览器中恢复 Firestore 类型。如果页面重新加载后，`Timestamp` 丢失了 `toDate()` 或 `toMillis()` 方法，请检查你的 [Nuxt 版本](./getting-started.md#Installation)，并移除所有 `experimental.renderJsonPayloads: false` 设置。
 
 对于这些组件中的绑定，你不需要调用 `useSSRInitialState()` 或 `usePendingPromises()`。请把与用户相关的 ref 放在 setup 中，或放在由 setup 调用的组合式函数中。模块级的 ref 的生命周期可能比请求更长。

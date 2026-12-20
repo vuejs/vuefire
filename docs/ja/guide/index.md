@@ -6,7 +6,7 @@ description: Vue と Nuxt のどちらで使うかを選び、VueFire が Fireba
 
 VueFire は Firebase を Vue のリアクティビティシステムにつなぎます。アプリで todo のリストを表示するには、[Vue ガイド](./getting-started.md)または [Nuxt ガイド](/ja/nuxt/getting-started.md)から始めてください。
 
-既存のアプリをアップグレードする場合は、[VueFire 3.3 の変更点](./upgrading.md)または [Nuxt 1.2 のチェックリスト](/ja/nuxt/upgrading.md)を確認してください。
+既存のアプリをアップグレードする場合は、[VueFire 3.4 の変更点](./upgrading.md)または [Nuxt VueFire 1.3 のチェックリスト](/ja/nuxt/upgrading.md)を確認してください。
 
 ## VueFire を選ぶ理由 %{#Why-VueFire}%
 

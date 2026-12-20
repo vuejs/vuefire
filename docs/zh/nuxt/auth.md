@@ -6,13 +6,7 @@ description: 在 Nuxt 中启用 Firebase Authentication，并使用会话 cookie
 
 使用 `auth: true` 来跟踪登录状态。 要在 SSR 期间识别用户，请配置 [Admin SDK 凭据](./getting-started.md#Configuring-the-Admin-SDK)或运行[模拟器](./emulators.md)。
 
-<!-- stable -->
-使用 `nuxt-vuefire@1.2.0` 时，只要同时开启 SSR 和 `auth`，就需要凭据或模拟器。
-<!-- end -->
-
-<!-- next -->
-在 `nuxt-vuefire` 1.3（尚未发布）中，如果两者都没有，服务端会以匿名方式渲染，用户仍可在浏览器中登录。
-<!-- end -->
+在 `nuxt-vuefire` 1.3 中，如果两者都没有，服务端会以匿名方式渲染，用户仍可在浏览器中登录。
 
 如果对私有页面的直接请求也必须识别出用户，请[启用会话 cookie](#Session-Cookie)。请保留[快速开始](./getting-started.md#Configuration)中的 Firebase Web 配置。
 
@@ -142,9 +136,7 @@ export default defineNuxtConfig({
 
 请等待每次登录或退出登录操作完成后再开始下一次操作。
 
-<!-- next -->
-**从 `nuxt-vuefire` 1.3.0（尚未发布）起**，如果在模块准备 cookie 请求期间，新的登录或退出登录操作取代了先前的登录操作，Firebase 会拒绝先前的登录并返回 `auth/login-blocked` 错误。Firebase 仍在验证凭据时，模块无法取消登录。请在重定向前处理该错误。
-<!-- end -->
+**从 `nuxt-vuefire` 1.3.0 起**，如果在模块准备 cookie 请求期间，新的登录或退出登录操作取代了先前的登录操作，Firebase 会拒绝先前的登录并返回 `auth/login-blocked` 错误。Firebase 仍在验证凭据时，模块无法取消登录。请在重定向前处理该错误。
 
 默认情况下，该 cookie 使用 `secure: true`、`httpOnly: true`、`sameSite: 'lax'` 和 `path: '/'`。Firebase 会话的有效期为五天。传入一个以秒为单位设置 `maxAge` 的选项对象，只会改变浏览器 cookie 的有效期。更长的 cookie 有效期并不能延长 Firebase 会话。
 

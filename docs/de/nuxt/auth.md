@@ -6,13 +6,7 @@ description: Aktiviere Firebase Authentication in Nuxt und erkenne angemeldete B
 
 Mit `auth: true` verfolgst du die Anmeldung. Damit der Server Benutzer beim SSR erkennt, konfiguriere [Zugangsdaten für das Admin SDK](./getting-started.md#Configuring-the-Admin-SDK) oder starte die [Emulatoren](./emulators.md).
 
-<!-- stable -->
-Bei `nuxt-vuefire@1.2.0` brauchst du Zugangsdaten oder Emulatoren, sobald SSR und `auth` zugleich aktiv sind.
-<!-- end -->
-
-<!-- next -->
-In `nuxt-vuefire` 1.3 (noch nicht veröffentlicht) rendert der Server ohne beides anonym und die Anmeldung funktioniert im Browser.
-<!-- end -->
+In `nuxt-vuefire` 1.3 rendert der Server ohne beides anonym und die Anmeldung funktioniert im Browser.
 
 Wenn auch ein direkter Request auf eine private Seite den Benutzer erkennen muss, [aktiviere Session-Cookies](#Session-Cookie). Behalte die Firebase-Webkonfiguration aus [Erste Schritte](./getting-started.md#Configuration).
 
@@ -64,7 +58,7 @@ async function toggleSession() {
 
 ## Eine Route schützen %{#Protect-a-route}%
 
-`getCurrentUser()` wartet auf den anfänglichen Auth-Zustand. Verwende den Nuxt-Auto-Import in einer Komponente, einem Plugin oder einer Route-Middleware, damit der Server den aktuellen Request liest. Außerhalb dieser Kontexte rufst du es innerhalb von `nuxtApp.runWithContext()` auf.
+`getCurrentUser()` wartet auf den anfänglichen Auth-Zustand. Verwende den Nuxt-Auto-Import in einer Komponente, einem Plugin oder einer Route-Middleware, damit der Server den aktuellen Request liest. Ausserhalb dieser Kontexte rufst du es innerhalb von `nuxtApp.runWithContext()` auf.
 
 Aktiviere in einer SSR-App [Session-Cookies](#Session-Cookie), bevor du diese Middleware verwendest. Bei reiner Browser-Authentifizierung setzt du sie auf clientseitig gerenderten Routen ein. Lege `app/middleware/auth.ts` an (`middleware/auth.ts` in Nuxt 3).
 
@@ -119,9 +113,9 @@ export default defineNuxtConfig({
 })
 ```
 
-- `persistence` ist standardmäßig `['indexedDBLocal', 'browserLocal']`. Verwende `browserSession` für eine Persistenz pro Tab oder `inMemory`, um keinen dauerhaften Browserspeicher zu nutzen.
-- `popupRedirectResolver` ist standardmäßig `'browser'`. Setze ihn nur auf `false`, wenn du keine Anmeldung per Popup oder Weiterleitung nutzt.
-- `errorMap` ist in der Entwicklung standardmäßig `'debug'` und in Produktion `'prod'`. Setze sie auf `false`, um die explizite Error-Map wegzulassen.
+- `persistence` ist standardmässig `['indexedDBLocal', 'browserLocal']`. Verwende `browserSession` für eine Persistenz pro Tab oder `inMemory`, um keinen dauerhaften Browserspeicher zu nutzen.
+- `popupRedirectResolver` ist standardmässig `'browser'`. Setze ihn nur auf `false`, wenn du keine Anmeldung per Popup oder Weiterleitung nutzt.
+- `errorMap` ist in der Entwicklung standardmässig `'debug'` und in Produktion `'prod'`. Setze sie auf `false`, um die explizite Error-Map wegzulassen.
 
 Die zugrunde liegenden SDK-Optionen findest du unter [Abhängigkeiten von Firebase Auth](https://firebase.google.com/docs/auth/web/custom-dependencies).
 
@@ -142,13 +136,11 @@ Das Modul sendet ein frisches ID-Token per POST an `/api/__session` und speicher
 
 Warte mit der nächsten An- oder Abmeldung, bis die vorherige abgeschlossen ist.
 
-<!-- next -->
-**Ab `nuxt-vuefire` 1.3.0 (noch nicht veröffentlicht)** lehnt Firebase eine Anmeldung mit `auth/login-blocked` ab, wenn eine neuere An- oder Abmeldung sie überholt, während das Modul die Cookie-Anfrage vorbereitet. Solange Firebase noch die Anmeldedaten prüft, kann das Modul die Anmeldung nicht abbrechen. Behandle den Fehler vor der Weiterleitung.
-<!-- end -->
+**Ab `nuxt-vuefire` 1.3.0** lehnt Firebase eine Anmeldung mit `auth/login-blocked` ab, wenn eine neuere An- oder Abmeldung sie überholt, während das Modul die Cookie-Anfrage vorbereitet. Solange Firebase noch die Anmeldedaten prüft, kann das Modul die Anmeldung nicht abbrechen. Behandle den Fehler vor der Weiterleitung.
 
-Standardmäßig verwendet das Cookie `secure: true`, `httpOnly: true`, `sameSite: 'lax'` und `path: '/'`. Die Firebase-Sitzung dauert fünf Tage. Ein Optionsobjekt mit `maxAge` in Sekunden ändert nur die Lebensdauer des Cookies im Browser. Ein länger gültiges Cookie kann die Firebase-Sitzung nicht verlängern.
+Standardmässig verwendet das Cookie `secure: true`, `httpOnly: true`, `sameSite: 'lax'` und `path: '/'`. Die Firebase-Sitzung dauert fünf Tage. Ein Optionsobjekt mit `maxAge` in Sekunden ändert nur die Lebensdauer des Cookies im Browser. Ein länger gültiges Cookie kann die Firebase-Sitzung nicht verlängern.
 
-**Die Prüfung auf Widerruf ist standardmäßig aktiv.** Die Verifizierung fügt für gültige Cookies eine Benutzerabfrage hinzu. Eine widerrufene Sitzung, ein deaktivierter oder gelöschter Benutzer oder eine fehlgeschlagene Verifizierung führen zu einem Rendering im abgemeldeten Zustand. Mit `sessionCookie: { checkRevoked: false }` überspringst du diese Abfrage; widerrufene Sitzungen bleiben dann unter Umständen bis zu ihrem Ablauf nutzbar. Neue Sitzungen werden immer auf Widerruf geprüft. `decodeSessionCookie()` aus `vuefire/server` verwendet denselben Standard. Sieh dir dazu die [Sitzungsverwaltung von Firebase](https://firebase.google.com/docs/auth/admin/manage-cookies) an.
+**Die Prüfung auf Widerruf ist standardmässig aktiv.** Die Verifizierung fügt für gültige Cookies eine Benutzerabfrage hinzu. Eine widerrufene Sitzung, ein deaktivierter oder gelöschter Benutzer oder eine fehlgeschlagene Verifizierung führen zu einem Rendering im abgemeldeten Zustand. Mit `sessionCookie: { checkRevoked: false }` überspringst du diese Abfrage; widerrufene Sitzungen bleiben dann unter Umständen bis zu ihrem Ablauf nutzbar. Neue Sitzungen werden immer auf Widerruf geprüft. `decodeSessionCookie()` aus `vuefire/server` verwendet denselben Standard. Sieh dir dazu die [Sitzungsverwaltung von Firebase](https://firebase.google.com/docs/auth/admin/manage-cookies) an.
 
 ## Den Session-Endpunkt prüfen %{#Check-the-session-endpoint}%
 

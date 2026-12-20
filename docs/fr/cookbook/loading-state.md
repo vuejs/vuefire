@@ -47,4 +47,4 @@ const { data: todos, pending, error } = useDatabaseList(
 2. [Ajoutez une tâche](/fr/guide/writing-data.md). La liste doit remplacer le message d’état vide.
 3. Dans un [émulateur local](./prototyping.md), refusez la lecture et rechargez. Le message d’accès doit apparaître. Rétablissez la règle et rechargez pour tester le retour à la normale.
 
-VueFire 3.3 vide les données lorsque l’autorisation est refusée. C’est pourquoi la vérification de l’erreur précède celle de la liste vide. Une écriture échouée est distincte d’un abonnement échoué. Interceptez-la dans le gestionnaire de soumission du formulaire.
+Depuis la version 3.3, VueFire vide les données lorsque l’autorisation est refusée. C’est pourquoi la vérification de l’erreur précède celle de la liste vide. Une écriture échouée est distincte d’un abonnement échoué. Interceptez-la dans le gestionnaire de soumission du formulaire.

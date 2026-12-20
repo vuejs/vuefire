@@ -6,7 +6,7 @@ description: Elige una configuración con Vue o Nuxt y descubre cómo VueFire ma
 
 VueFire conecta Firebase con el sistema de reactividad de Vue. Empieza con la [guía de Vue](./getting-started.md) o la [guía de Nuxt](/es/nuxt/getting-started.md) para mostrar una lista de tareas en tu app.
 
-¿Vas a actualizar una app existente? Consulta los [cambios de VueFire 3.3](./upgrading.md) o la [lista de comprobación de Nuxt 1.2](/es/nuxt/upgrading.md).
+¿Vas a actualizar una app existente? Consulta los [cambios de VueFire 3.4](./upgrading.md) o la [lista de comprobación de Nuxt VueFire 1.3](/es/nuxt/upgrading.md).
 
 ## Por qué VueFire %{#Why-VueFire}%
 

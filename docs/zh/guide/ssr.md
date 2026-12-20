@@ -8,7 +8,7 @@ description: 在 Vue 中于服务端渲染 Firebase 数据，等待未完成的�
 使用 Nuxt？[Nuxt SSR 指南](/zh/nuxt/ssr.md)介绍了自动激活、查询键和需要登录的页面。下面的手动集成方式适用于其他 Vue 配置。
 :::
 
-## VueFire 3.3 中的请求隔离 %{#Request-isolation-in-VueFire-3-3}%
+## 请求隔离 %{#Request-isolation-in-VueFire-3-3}%
 
 为每个请求创建一个 Vue 应用。Firebase 应用可以共享，但每个 Vue 应用都拥有各自的未完成读取、初始状态和当前用户。请在注册绑定之前安装 VueFire，并且不要把请求数据放在模块级的 ref 中。
 
@@ -118,12 +118,7 @@ Web 安全是一个很宽泛的话题，我们无法在这里全面介绍。推�
 
 ## 缩小 Firestore 客户端包 %{#Smaller-Firestore-client-bundles}%
 
-<!-- stable -->
-使用 VueFire 3.3 时，请保留上面的序列化配置。
-<!-- end -->
-
-<!-- next -->
-**从 VueFire 3.4（尚未发布）开始**，如果使用 `devalue` 辅助函数，可以在 `vite.config.ts` 的插件列表中添加 `VueFireVite()`。Vite 会在构建生产环境的客户端包时移除未使用的 Firestore 导出。如果无法确定 SDK 的导出，VueFire 会沿用原来的查找方式。
+**从 VueFire 3.4 开始**，如果使用 `devalue` 辅助函数，可以在 `vite.config.ts` 的插件列表中添加 `VueFireVite()`。Vite 会在构建生产环境的客户端包时移除未使用的 Firestore 导出。如果无法确定 SDK 的导出，VueFire 会沿用原来的查找方式。
 
 ```ts
 import { defineConfig } from 'vite'
@@ -134,8 +129,7 @@ export default defineConfig({
 })
 ```
 
-同时使用 `nuxt-vuefire` 1.3（尚未发布）和 VueFire 3.4 时，只要启用了 Firestore 载荷，Nuxt 就会自动添加该插件。
-<!-- end -->
+同时使用 `nuxt-vuefire` 1.3 和 VueFire 3.4 时，只要启用了 Firestore 载荷，Nuxt 就会自动添加该插件。
 
 ## 手动指定 SSR 键 %{#Manual-SSR-keys}%
 
@@ -160,9 +154,7 @@ useCollection(queryRef, { ssrKey: 'my-quiz' })
 
 在同一次 SSR 请求中，请为同一 Firebase 服务中的不同数据源分别指定唯一的 `ssrKey`。例如，为两个筛选条件不同的查询分别使用 `open-quizzes` 和 `closed-quizzes`。客户端应使用与服务端一一对应的键。如果两个查询共用一个键，两个绑定在水合时可能会收到相同的结果，权限错误也可能清除这个共享值。
 
-<!-- next -->
-**从 VueFire 3.4（尚未发布）开始**，在开发模式下，如果 VueFire 在待处理的 SSR 读取中检测到 Firestore 内或 Realtime Database 内的不同数据源共用同一个键，就会发出警告。
-<!-- end -->
+**从 VueFire 3.4 开始**，在开发模式下，如果 VueFire 在待处理的 SSR 读取中检测到 Firestore 内或 Realtime Database 内的不同数据源共用同一个键，就会发出警告。
 
 ## 在组件之外使用 %{#Usage-outside-of-components}%
 

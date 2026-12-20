@@ -6,15 +6,11 @@ description: 安装 nuxt-vuefire、配置 Firebase，并在 Nuxt 页面中使用
 
 Nuxt 模块会初始化 Firebase、注册 VueFire，并自动导入 VueFire 的组合式函数。如果你使用的是不带 Nuxt 的 Vue，请按照 [Vue 配置指南](/zh/guide/getting-started.md)操作。
 
-刚接触 Firebase？可以用一个演示项目[试试模拟器](./emulators.md)。正在更新现有应用？请按照 [1.2 升级检查清单](./upgrading.md)操作。
+刚接触 Firebase？可以用一个演示项目[试试模拟器](./emulators.md)。正在更新现有应用？请按照 [1.3 升级检查清单](./upgrading.md)操作。
 
 ## 安装 %{#Installation}%
 
 请使用 **Nuxt 3.6.2 或更高版本**（包括 Nuxt 4）。
-
-<!-- stable -->
-已发布的 `nuxt-vuefire@1.2.0` 声明的最低版本是 Nuxt 3.1.0，因此请直接检查你的 Nuxt 版本。
-<!-- end -->
 
 请安装 **Node.js 22 或更高版本**，并检查所用 Nuxt 版本对 Node.js 的要求。
 
@@ -41,7 +37,7 @@ npm install firebase vuefire nuxt-vuefire
 <!-- end -->
 
 <!-- next -->
-要试用 **Nuxt VueFire 1.3（尚未发布）**，请先[打包 VueFire](../guide/getting-started.md#Installation)，然后在同一仓库中构建 Nuxt 模块。
+要试用 Nuxt VueFire 开发版，请先[打包 VueFire](../guide/getting-started.md#Installation)，然后在同一仓库中构建 Nuxt 模块。
 
 ```sh
 pnpm -C packages/nuxt run build
@@ -73,7 +69,7 @@ npm install firebase-admin firebase-functions @firebase/app-types
 
 :::
 
-Nuxt VueFire 需要 VueFire 3.3 或更高版本。它支持 `firebase` `^9.0.0 || ^10.0.0 || ^11.1.0 || ^12.0.0 || ^13.0.0` 和 `firebase-admin` `^11.3.0 || ^12.2.0 || ^13.0.1 || ^14.0.0`。
+Nuxt VueFire 需要 VueFire 3.4.0 或更高版本。它支持 `firebase` `^9.0.0 || ^10.0.0 || ^11.1.0 || ^12.0.0 || ^13.0.0` 和 `firebase-admin` `^11.3.0 || ^12.2.0 || ^13.0.1 || ^14.0.0`。
 
 ## 配置 %{#Configuration}%
 
@@ -113,13 +109,7 @@ export default defineNuxtConfig({
 
 要在 SSR 期间识别用户，请配置 Admin SDK 凭据或运行[模拟器](./emulators.md)。
 
-<!-- stable -->
-使用 `nuxt-vuefire@1.2.0` 时，只要同时开启 SSR 和 `auth`，就需要凭据或模拟器。
-<!-- end -->
-
-<!-- next -->
-在 `nuxt-vuefire` 1.3（尚未发布）中，如果两者都没有，服务端会以匿名方式渲染，用户仍可在浏览器中登录。
-<!-- end -->
+在 `nuxt-vuefire` 1.3 中，如果两者都没有，服务端会以匿名方式渲染，用户仍可在浏览器中登录。
 
 在 Firebase App Hosting 上，将 `vuefire.useRole` 设置为 `true`，即可使用运行时服务账号启用服务端插件。不要设置 `GOOGLE_APPLICATION_CREDENTIALS`，以便使用应用默认凭据。该选项不会为账号授予任何权限。
 

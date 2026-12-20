@@ -12,6 +12,8 @@ Utilisez le rendu côté serveur (SSR) lorsque la première réponse HTML doit c
 2. Nuxt VueFire stocke l’état initial dans le payload de la requête courante. L’état et les lectures en cours appartiennent à cette application Vue, même si les requêtes partagent une application Firebase.
 3. Le navigateur hydrate le composant à partir du payload et écoute les mises à jour. Lorsque vous quittez la page, VueFire arrête les écouteurs du composant.
 
+Avec Nuxt VueFire 1.3 et VueFire 3.4 sur un serveur prenant en charge `AsyncLocalStorage` nativement, les composables VueFire conservent l’application Firebase de la requête après `await` dans les middlewares et plugins Nuxt. Lors des appels directs au SDK Firebase, passez explicitement l’application de la requête, par exemple avec `getFirestore(useFirebaseApp())`. L’application par défaut peut correspondre à une session invitée.
+
 Laissez activés les payloads JSON enrichis de Nuxt. VueFire s’en sert pour restaurer les types Firestore dans le navigateur. Si un `Timestamp` perd sa méthode `toDate()` ou `toMillis()` après le rechargement d’une page, vérifiez votre [version de Nuxt](./getting-started.md#Installation) et supprimez tout paramètre `experimental.renderJsonPayloads: false`.
 
 Vous n’avez pas besoin d’appeler `useSSRInitialState()` ou `usePendingPromises()` pour ces liaisons de composants. Gardez les refs propres à l’utilisateur dans le setup ou dans un composable appelé depuis le setup. Une ref au niveau du module peut survivre à la requête.

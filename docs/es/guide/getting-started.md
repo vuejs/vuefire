@@ -31,7 +31,7 @@ npm i vuefire firebase
 <!-- end -->
 
 <!-- next -->
-Para probar **VueFire 3.4 (aún sin publicar)**, ejecuta estos comandos con Node.js 24 y pnpm en una copia local del [repositorio de VueFire](https://github.com/vuejs/vuefire).
+Para probar la versión de desarrollo de VueFire, ejecuta estos comandos con Node.js 24 y pnpm en una copia local del [repositorio de VueFire](https://github.com/vuejs/vuefire).
 
 ```sh
 pnpm install --frozen-lockfile
@@ -194,15 +194,7 @@ Si quieres modificar los datos, debes usar la API de Firebase (p. ej., `setDoc()
 
 ### Options API %{#Options-API}%
 
-<!-- stable -->
-Con VueFire 3.3.0, los ejemplos de la Options API requieren Vue 3.3 o posterior. En Vue 2.7 o Vue 3.2, usa la [Composition API](#Composition-API) para vincular datos.
-<!-- end -->
-
-<!-- next -->
-**VueFire 3.4 (sin publicar)**
-
 Los ejemplos de configuración de la Options API usan Vue 3. Para [Vue 2.7](./getting-started.md#Vue-2), importa `createApp` de `vue-demi` y pasa los módulos de base de datos a `VueFire(app, options)`.
-<!-- end -->
 
 Si prefieres la [Options API](./options-api-realtime-data.md), añade el módulo de tu base de datos al registrar VueFire.
 

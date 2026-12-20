@@ -47,4 +47,4 @@ const { data: todos, pending, error } = useDatabaseList(
 2. [Füge ein Todo hinzu](/de/guide/writing-data.md). Die Liste sollte die Meldung für eine leere Liste ersetzen.
 3. Verweigere in einem [lokalen Emulator](./prototyping.md) den Lesezugriff und lade neu. Jetzt sollte die Meldung zum Zugriff erscheinen. Stelle die Regel wieder her und lade neu, um die Wiederherstellung zu testen.
 
-VueFire 3.3 leert die Daten, wenn die Berechtigung verweigert wird. Deshalb kommt die Fehlerprüfung vor der Prüfung auf eine leere Liste. Ein fehlgeschlagener Schreibvorgang ist etwas anderes als ein fehlgeschlagenes Abonnement. Fang ihn im Submit-Handler des Formulars ab.
+Seit Version 3.3 leert VueFire die Daten, wenn die Berechtigung verweigert wird. Deshalb kommt die Fehlerprüfung vor der Prüfung auf eine leere Liste. Ein fehlgeschlagener Schreibvorgang ist etwas anderes als ein fehlgeschlagenes Abonnement. Fang ihn im Submit-Handler des Formulars ab.

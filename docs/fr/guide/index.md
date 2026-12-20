@@ -6,7 +6,7 @@ description: Choisissez une configuration Vue ou Nuxt et découvrez comment VueF
 
 VueFire relie Firebase au système de réactivité de Vue. Commencez par le [guide Vue](./getting-started.md) ou le [guide Nuxt](/fr/nuxt/getting-started.md) pour afficher une liste de tâches dans votre application.
 
-Vous mettez à jour une application existante ? Consultez les [changements de VueFire 3.3](./upgrading.md) ou la [liste de contrôle pour Nuxt 1.2](/fr/nuxt/upgrading.md).
+Vous mettez à jour une application existante ? Consultez les [changements de VueFire 3.4](./upgrading.md) ou la [liste de contrôle pour Nuxt VueFire 1.3](/fr/nuxt/upgrading.md).
 
 ## Pourquoi VueFire %{#Why-VueFire}%
 

@@ -115,12 +115,7 @@ onMounted(() => checkBanner(promise.value))
 
 ## Deleting a file
 
-<!-- stable -->
-**VueFire 3.3.0** does not expose `deleteObject` on the binding. Import `deleteObject` from `firebase/storage` and call `await deleteObject(banner)` with the Storage reference. Prevent concurrent uploads and remove the file from the UI after deletion succeeds.
-<!-- end -->
-
-<!-- next -->
-**In VueFire 3.4 (unreleased)**, the binding includes a deletion helper. Call `deleteObject()` on the same binding you use to upload and display the file. Wait for any active upload to finish first. While deletion is pending, the binding rejects uploads and additional deletes for the same file. Await `deleteObject()` before uploading a replacement.
+**In VueFire 3.4**, the binding includes a deletion helper. Call `deleteObject()` on the same binding you use to upload and display the file. Wait for any active upload to finish first. While deletion is pending, the binding rejects uploads and additional deletes for the same file. Await `deleteObject()` before uploading a replacement.
 
 ```ts
 import { useFirebaseStorage, useStorageFile } from 'vuefire'
@@ -136,7 +131,8 @@ async function removeBanner() {
 ```
 
 After Firebase confirms deletion, VueFire clears the URL, metadata and upload state for that file. If deletion fails, the promise rejects and the current values stay available. Calling `deleteObject()` without a selected file does nothing.
-<!-- end -->
+
+**VueFire 3.3.0** does not expose `deleteObject` on the binding. Import `deleteObject` from `firebase/storage` and call `await deleteObject(banner)` with the Storage reference. Prevent concurrent uploads and remove the file from the UI after deletion succeeds.
 
 ## File metadata
 

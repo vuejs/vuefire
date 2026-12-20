@@ -8,7 +8,7 @@ description: Effectuez le rendu des données Firebase côté serveur dans Vue, a
 Vous utilisez Nuxt ? Le [guide SSR pour Nuxt](/fr/nuxt/ssr.md) traite de l’hydratation automatique, des clés de requête et des pages réservées aux utilisateurs connectés. L’intégration manuelle ci-dessous concerne les autres configurations Vue.
 :::
 
-## Isolation des requêtes dans VueFire 3.3 %{#Request-isolation-in-VueFire-3-3}%
+## Isolation des requêtes %{#Request-isolation-in-VueFire-3-3}%
 
 Créez une application Vue pour chaque requête. Une application Firebase peut être partagée, mais chaque application Vue possède ses propres lectures en cours, son état initial et son utilisateur courant. Installez VueFire avant d’enregistrer des liaisons. Ne stockez pas les données de la requête dans des refs au niveau du module.
 
@@ -118,12 +118,7 @@ La sécurité web est un vaste sujet que nous ne pouvons pas couvrir ici. Nous v
 
 ## Réduire la taille du bundle client Firestore %{#Smaller-Firestore-client-bundles}%
 
-<!-- stable -->
-Avec VueFire 3.3, conservez la sérialisation ci-dessus.
-<!-- end -->
-
-<!-- next -->
-**À partir de VueFire 3.4 (pas encore publiée)**, si vous utilisez les fonctions de `devalue`, ajoutez `VueFireVite()` aux plugins de `vite.config.ts`. Vite élimine les exports Firestore inutilisés du bundle client de production. Si les exports du SDK sont incertains, VueFire conserve la méthode de recherche actuelle.
+**À partir de VueFire 3.4**, si vous utilisez les fonctions de `devalue`, ajoutez `VueFireVite()` aux plugins de `vite.config.ts`. Vite élimine les exports Firestore inutilisés du bundle client de production. Si les exports du SDK sont incertains, VueFire conserve la méthode de recherche actuelle.
 
 ```ts
 import { defineConfig } from 'vite'
@@ -134,8 +129,7 @@ export default defineConfig({
 })
 ```
 
-Avec `nuxt-vuefire` 1.3 (pas encore publiée) et VueFire 3.4, Nuxt ajoute automatiquement le plugin si les données Firestore sont activées dans le payload.
-<!-- end -->
+Avec `nuxt-vuefire` 1.3 et VueFire 3.4, Nuxt ajoute automatiquement le plugin si les données Firestore sont activées dans le payload.
 
 ## Clés SSR manuelles %{#Manual-SSR-keys}%
 
@@ -160,9 +154,7 @@ useCollection(queryRef, { ssrKey: 'my-quiz' })
 
 Pour un même service Firebase et une même requête SSR, donnez un `ssrKey` distinct à chaque source de données. Par exemple, utilisez `open-quizzes` et `closed-quizzes` pour deux requêtes filtrées. Reprenez les mêmes clés côté client. Si les deux requêtes partagent une clé, les deux liaisons peuvent recevoir le même résultat à l’hydratation. Une erreur de permission peut aussi effacer la valeur partagée.
 
-<!-- next -->
-**À partir de VueFire 3.4 (pas encore publiée)**, VueFire vous avertit en développement si, parmi les lectures SSR en attente, il détecte que des sources différentes utilisent la même clé dans Firestore ou dans Realtime Database.
-<!-- end -->
+**À partir de VueFire 3.4**, VueFire vous avertit en développement si, parmi les lectures SSR en attente, il détecte que des sources différentes utilisent la même clé dans Firestore ou dans Realtime Database.
 
 ## Utilisation en dehors des composants %{#Usage-outside-of-components}%
 

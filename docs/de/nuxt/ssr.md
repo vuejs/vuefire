@@ -12,6 +12,8 @@ Verwende serverseitiges Rendering (SSR), wenn die erste HTML-Antwort bereits Fir
 2. Nuxt VueFire speichert den Anfangszustand im Payload des aktuellen Requests. Zustand und ausstehende Lesevorgänge gehören zu dieser Vue-App, auch wenn sich Requests eine Firebase-App teilen.
 3. Der Browser hydriert die Komponente aus dem Payload und hört auf Updates. Wenn du die Seite verlässt, beendet VueFire die Listener der Komponente.
 
+Mit Nuxt VueFire 1.3 und VueFire 3.4 verwenden VueFire-Composables auf Servern mit nativem `AsyncLocalStorage` in Nuxt-Middleware und Plugins auch nach `await` die Firebase-App der aktuellen Anfrage. Übergib bei direkten Aufrufen des Firebase SDK die Firebase-App der aktuellen Anfrage explizit, etwa mit `getFirestore(useFirebaseApp())`. Die Standard-App kann zu einer Gastsitzung gehören.
+
 Lass die Rich-JSON-Payloads von Nuxt aktiviert. VueFire nutzt sie, um Firestore-Typen im Browser wiederherzustellen. Wenn ein `Timestamp` nach dem Neuladen der Seite seine Methode `toDate()` oder `toMillis()` verliert, prüfe deine [Nuxt-Version](./getting-started.md#Installation) und entferne eine eventuelle Einstellung `experimental.renderJsonPayloads: false`.
 
 Für diese Bindungen in Komponenten musst du weder `useSSRInitialState()` noch `usePendingPromises()` aufrufen. Halte benutzerspezifische Refs im Setup oder in einem Composable, das aus dem Setup aufgerufen wird. Ein Ref auf Modulebene kann den Request überdauern.
@@ -61,4 +63,4 @@ Die Persistenz im Browser allein kann den Besucher beim ersten HTTP-Request nich
 
 Nuxt VueFire sendet bei Seiten, die für einen angemeldeten Benutzer gerendert werden, `Cache-Control: private, no-store`. Vermeide Prerendering und das Teilen gecachter Antworten für personalisierte Routen. Alles, was du renderst oder in den Payload serialisierst, ist im Browser verfügbar.
 
-Wenn nach einem Neuladen Daten fehlen, vergleiche die [Antwort des Session-Endpunkts](./auth.md#Check-the-session-endpoint), die Leseberechtigungen und die SSR-Schlüssel. Bindungen außerhalb des Komponenten-Setups behandelt der [allgemeine SSR-Leitfaden](/de/guide/ssr.md).
+Wenn nach einem Neuladen Daten fehlen, vergleiche die [Antwort des Session-Endpunkts](./auth.md#Check-the-session-endpoint), die Leseberechtigungen und die SSR-Schlüssel. Bindungen ausserhalb des Komponenten-Setups behandelt der [allgemeine SSR-Leitfaden](/de/guide/ssr.md).
