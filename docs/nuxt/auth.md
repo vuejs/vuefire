@@ -144,7 +144,7 @@ By default the cookie uses `secure: true`, `httpOnly: true`, `sameSite: 'lax'` a
 
 ## Check the session endpoint
 
-Sign in, reload a protected page, then sign out. Inspect the status of `POST /api/__session` in the browser network panel. Avoid logging tokens or cookies.
+Sign in, reload a protected page, then sign out. Inspect the status of the `POST` request to your configured endpoint in the browser network panel: `/mint` in the example above, or `/api/__session` by default. Avoid logging tokens or cookies.
 
 | HTTP status | What it means |
 | --- | --- |
