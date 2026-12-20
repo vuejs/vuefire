@@ -1,0 +1,213 @@
+:root {
+  --vp-layout-top-height: 40px;
+  --vp-nav-height: 62px;
+  --vp-sidebar-width: 280px;
+  --vp-c-bg-alt: #fff;
+  --vp-c-text-1: #30465b;
+  --vp-c-text-2: #465b70;
+  --vp-c-brand-1: #187953;
+  --vp-c-brand-2: #116746;
+  --vp-c-brand-3: #238257;
+  --vp-c-divider: #e2e7eb;
+  --vp-font-family-base: 'Source Sans Pro', 'Segoe UI', sans-serif;
+  --vp-code-block-bg: #f7f8f9;
+  --vp-code-color: #af5023;
+  --vp-code-font-size: 14px;
+  --vp-home-hero-name-color: var(--vp-c-text-1);
+}
+
+:root.dark {
+  --vp-c-bg: #1a1a1a;
+  --vp-c-bg-alt: #1a1a1a;
+  --vp-c-bg-soft: #242424;
+  --vp-c-bg-elv: #292929;
+  --vp-c-text-1: #e5e5e5;
+  --vp-c-text-2: #b8bec4;
+  --vp-c-text-3: #a0a8af;
+  --vp-c-brand-1: #55d69c;
+  --vp-c-brand-2: #81e3b5;
+  --vp-c-brand-3: #42b883;
+  --vp-c-brand-soft: #42b88324;
+  --vp-c-divider: #383838;
+  --vp-code-block-bg: #24292e;
+  --vp-code-color: #ffb483;
+  --vp-button-brand-text: #102a21;
+  --vp-button-brand-hover-text: var(--vp-button-brand-text);
+  --vp-button-brand-active-text: var(--vp-button-brand-text);
+}
+
+.dark .archive {
+  background: #3b311e;
+  color: #ffda8a;
+}
+
+.archive {
+  position: fixed;
+  inset: 0 0 auto;
+  z-index: var(--vp-z-index-nav);
+  height: var(--vp-layout-top-height);
+  background: #f6bf51;
+  color: #302918;
+  text-align: center;
+  font-size: 15px;
+  padding: 8px 10px;
+}
+
+.archive a {
+  font-weight: 600;
+  text-decoration: underline;
+  text-underline-offset: 3px;
+}
+
+.Layout .VPNavBar {
+  background: var(--vp-c-bg);
+  border-bottom: 1px solid var(--vp-c-divider);
+}
+.Layout .VPNavBarTitle .title {
+  font-size: 21px;
+  font-weight: 500;
+  border: 0;
+}
+.Layout .VPNavBarTitle .logo {
+  height: 35px;
+}
+.Layout .VPNavBarMenuLink {
+  font-size: 16px;
+  font-weight: 400;
+}
+.Layout .VPSidebar {
+  border-right: 1px solid var(--vp-c-divider);
+}
+.Layout .VPSidebarItem.level-0 > .item .text {
+  font-size: 18px;
+  color: var(--vp-c-text-1);
+}
+.Layout .VPSidebarItem.level-1 .text {
+  font-size: 15px;
+  line-height: 22px;
+  font-weight: 400;
+}
+.Layout .VPSidebarItem.is-active > .item .text {
+  font-weight: 600;
+  color: var(--vp-c-brand-1);
+}
+
+.Layout .VPDoc .content-container {
+  max-width: 720px;
+}
+.vp-doc h1,
+.vp-doc h2,
+.vp-doc h3 {
+  letter-spacing: 0;
+  font-weight: 600;
+}
+.vp-doc h2 {
+  border-top: 0;
+  padding: 0 0 10px;
+  border-bottom: 1px solid var(--vp-c-divider);
+}
+.vp-doc p,
+.vp-doc li {
+  font-size: 16px;
+  line-height: 1.7;
+}
+.vp-doc a {
+  text-decoration: none;
+  font-weight: 600;
+}
+.vp-doc a:hover {
+  text-decoration: underline;
+}
+.vp-doc div[class*='language-'] {
+  border-radius: 3px;
+}
+.vp-doc p svg {
+  display: inline-block;
+  fill: currentColor;
+  vertical-align: middle;
+  width: 22px;
+  height: 22px;
+}
+
+.Layout .VPHero .container {
+  flex-direction: column-reverse;
+  align-items: center;
+  text-align: center;
+}
+.Layout .VPHero .main {
+  order: 1;
+  display: grid;
+  justify-items: center;
+  width: 100%;
+}
+.Layout .VPHero .image {
+  order: 2;
+  margin: 0 0 28px;
+}
+.Layout .VPHero .image-container {
+  transform: none;
+  width: 146px;
+  height: 192px;
+}
+.Layout .VPHero .image-src {
+  max-width: 100%;
+  max-height: 100%;
+  width: 100%;
+}
+.Layout .VPHero .name {
+  font-size: 48px;
+  line-height: 1.2;
+  letter-spacing: 0;
+  font-weight: 600;
+}
+.Layout .VPHero .tagline {
+  font-weight: 400;
+}
+.Layout .VPHero .actions {
+  justify-content: center;
+}
+.Layout .VPButton.brand {
+  border-radius: 4px;
+  padding: 0 26px;
+  line-height: 48px;
+  font-size: 18px;
+  font-weight: 500;
+}
+.features {
+  max-width: 960px;
+  margin: 48px auto;
+  display: flex;
+  gap: 40px;
+  border-top: 1px solid var(--vp-c-divider);
+}
+.feature {
+  flex: 1;
+}
+.feature h2 {
+  margin-top: 28px;
+  border: 0;
+  padding: 0;
+  font-size: 22px;
+}
+.feature p {
+  color: var(--vp-c-text-2);
+}
+@media (min-width: 768px) and (max-width: 959px) {
+  .Layout .VPNavBarMenuLink {
+    padding-inline: 7px;
+    font-size: 14px;
+  }
+}
+@media (max-width: 639px) {
+  .features {
+    display: block;
+  }
+  .archive {
+    font-size: 13px;
+  }
+}
+@media (max-width: 349px) {
+  :root {
+    --vp-layout-top-height: 60px;
+  }
+}

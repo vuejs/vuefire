@@ -1,16 +1,24 @@
 ---
-description: Passez de VueFire 3.2 à 3.3 et vérifiez l’état des requêtes, les applications Firebase nommées et les erreurs d’autorisation dans vos liaisons.
+description: Passez de VueFire 3.3 à 3.4 et vérifiez l’état des requêtes, les applications Firebase nommées et les erreurs d’autorisation dans vos liaisons.
 ---
 
-# Passer à VueFire 3.3 %{#Upgrade-to-VueFire-3-3}%
+# Passer à VueFire 3.4 %{#Upgrade-to-VueFire-3-3}%
 
-Pour une application Vue sous VueFire 3.2, installez la version stable et vérifiez les comportements décrits ci-dessous. Le SDK JS 13 de Firebase est désormais pris en charge. Si vous utilisez déjà une version de Firebase prise en charge, vous pouvez mettre à jour VueFire séparément.
+Installez VueFire 3.4 dans votre application Vue. Si votre version du SDK Firebase est compatible, vous pouvez la conserver.
 
 ```sh
-npm install vuefire@3.3.0
+npm install vuefire@3.4.0
 ```
 
 Avec Nuxt, [mettez à jour les deux paquets ensemble](/fr/nuxt/upgrading.md). Vous venez de VueFire 2 ? Commencez par le [guide de migration](/fr/cookbook/migration-v2-v3.md).
+
+- Si vous utilisez l’[Options API](./getting-started.md#Options-API) avec Vue 2.7 ou 3.2, passez à VueFire 3.4 pour les liaisons de données.
+- Après un refus d’accès, VueFire attend côté client la confirmation du serveur lorsque vous [liez à nouveau le même document ou la même requête](./realtime-data.md#Subscription-state) dans la même instance Firestore. Testez les états de chargement et d’erreur hors ligne.
+- Avec VueFire 3.4, les listes Realtime Database liées via l’Options API reviennent à `[]` au lieu de `null` en cas de refus d’accès.
+- Si vous utilisez Vite et sérialisez des données Firestore avec `devalue`, vous pouvez ajouter [`VueFireVite()`](./ssr.md#Smaller-Firestore-client-bundles) pour exclure les exports Firestore inutilisés du bundle client de production.
+- Pour supprimer un fichier envoyé, appelez [`deleteObject()`](./storage.md#Deleting-a-file) sur sa liaison.
+
+Si vous partez de VueFire 3.2, vérifiez également les changements suivants.
 
 ## Vérifier le rendu côté serveur %{#Check-server-rendering}%
 
@@ -32,7 +40,7 @@ Avec Vue 2.7, en SSR ou avec des applications Firebase nommées, appelez `VueFir
 
 ## Vérifier les changements dans vos composants %{#Check-changes-in-your-components}%
 
-- **Accès en lecture** — En cas de refus, les collections Firestore et `useDatabaseList()` sont réinitialisés à `[]`. Dans VueFire 3.3.0, les listes Realtime Database liées via l’Options API peuvent alors prendre la valeur `null`. Sur `main`, elles reviennent aussi à `[]`. Les documents, les objets, les URL et les métadonnées Storage deviennent `null`. [Gérez les échecs de lecture](/fr/cookbook/loading-state.md) avant d’afficher un état vide.
+- **Accès en lecture** — En cas de refus, les collections Firestore et `useDatabaseList()` sont réinitialisés à `[]`. Les documents, les objets, les URL et les métadonnées Storage deviennent `null`. [Gérez les échecs de lecture](/fr/cookbook/loading-state.md) avant d’afficher un état vide.
 - **Applications Firebase nommées** — Passer un nom à `useFirebaseApp`, `useFirestore`, `useDatabase` ou `useFirebaseStorage` sélectionne exactement cette application, y compris dans les composants. Un nom inexistant lève une erreur. Omettez l’argument pour utiliser l’application installée.
 - **Converters Firestore** — VueFire conserve les instances de classe imbriquées et ne parcourt pas les références qu’elles contiennent. Renvoyez des objets simples pour les champs contenant des références que VueFire doit suivre.
 - **App Check** — Les builds de production ignorent l’option de débogage. Vérifiez le fournisseur déployé avant d’imposer App Check.
@@ -45,4 +53,4 @@ Ces changements concernent `vuefire/server`, qui s’exécute sur votre serveur.
 - **Ordre des identifiants** — `ensureAdminApp()` vérifie d’abord `GOOGLE_APPLICATION_CREDENTIALS`, même pour un chemin de fichier. `FIREBASE_PRIVATE_KEY` ne prime sur le compte de la plateforme Firebase que si cette variable est absente. Supprimez les deux variables pour utiliser les identifiants de la plateforme.
 - **Messages d’erreur** — Les erreurs levées lors de l’initialisation de l’Admin SDK ou de la création d’un jeton App Check n’incluent plus le message ni le code d’origine du SDK. Consultez les journaux et la configuration de votre serveur au lieu de vous fier à ces messages.
 
-Consultez les [notes de version de la 3.3.0](https://github.com/vuejs/vuefire/blob/v3.3.0/CHANGELOG.md) pour la liste complète des changements.
+Consultez les [notes de version de la 3.4.0](https://github.com/vuejs/vuefire/blob/v3.4.0/CHANGELOG.md) pour la liste complète des changements.

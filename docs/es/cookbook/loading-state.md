@@ -47,4 +47,4 @@ const { data: todos, pending, error } = useDatabaseList(
 2. [Añade una tarea](/es/guide/writing-data.md). La lista debería sustituir al mensaje de lista vacía.
 3. En un [emulador local](./prototyping.md), deniega la lectura y recarga. Deberías ver el mensaje de acceso. Restablece la regla y recarga para probar la recuperación.
 
-VueFire 3.3 borra los datos cuando se deniega el permiso. Por eso la comprobación del error va antes que la de la lista vacía. Una escritura fallida es independiente de una suscripción fallida. Captúrala en el manejador de envío del formulario.
+Desde la versión 3.3, VueFire borra los datos cuando se deniega el permiso. Por eso la comprobación del error va antes que la de la lista vacía. Una escritura fallida es independiente de una suscripción fallida. Captúrala en el manejador de envío del formulario.

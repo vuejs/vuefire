@@ -31,7 +31,7 @@ Kopiere die Werte aus deiner Firebase-Web-App. Lass `databaseURL` und `storageBu
 | --- | --- |
 | `config` | Pflicht. Das Modul übergibt dieses Objekt an `initializeApp()`. |
 | `auth` | Aktiviere die [Authentifizierung](./auth.md) mit `true` (Standard `false`). Für SSR mit angemeldeten Benutzern brauchst du Admin-Zugangsdaten oder Emulatoren. |
-| `auth.sessionCookie` | Aktiviert [SSR für angemeldete Benutzer](./auth.md#Session-Cookie) über ein Objekt mit Auth-Optionen. Standardmäßig deaktiviert. |
+| `auth.sessionCookie` | Aktiviert [SSR für angemeldete Benutzer](./auth.md#Session-Cookie) über ein Objekt mit Auth-Optionen. Standardmässig deaktiviert. |
 | `appCheck` | Lege einen [Anbieter und Websiteschlüssel](./app-check.md) fest, um App Check zu initialisieren. |
 | `emulators` | [Erkennt laufende Emulatoren](./emulators.md) in der Entwicklung. Setze sie auf `false`, um das abzuschalten. |
 | `useRole` | Aktiviert Server-Plugins mit einem [Dienstkonto der Laufzeitumgebung](./environment-variables.md#Admin-SDK). Standardwert ist `false`. |
@@ -41,9 +41,7 @@ Die vollständigen Signaturen findest du in den [Typen der Moduloptionen](/api/n
 
 ### Firestore im Nuxt-Payload %{#Firestore-payloads}%
 
-Behalte mit `nuxt-vuefire` 1.2 die obige Konfiguration bei. Das Modul bindet die Firestore-Handler für den Payload immer ein.
-
-**Ab `nuxt-vuefire` 1.3 (noch nicht veröffentlicht)** kannst du in einer reinen Auth-App unter `vuefire` die Option `firestorePayload: false` setzen. So ziehen diese Handler Firestore nicht mehr ins Client-Bundle.
+**Ab `nuxt-vuefire` 1.3** kannst du in einer reinen Auth-App unter `vuefire` die Option `firestorePayload: false` setzen. So ziehen die Firestore-Payload-Handler Firestore nicht mehr ins Client-Bundle.
 
 Behalte den Standardwert (`true`) bei, wenn dein Nuxt-Payload Firestore-Werte wie `Timestamp`, `GeoPoint` oder `Bytes` enthalten kann, auch wenn sie nur auf dem Server entstehen. Nicht aufzählbare Dokument-IDs bleiben in beiden Fällen erhalten. Andere Importe können Firestore weiterhin ins Bundle aufnehmen.
 

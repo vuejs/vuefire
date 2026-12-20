@@ -41,9 +41,7 @@ Consulta los [tipos de las opciones del módulo](/api/nuxt-vuefire/interfaces/Vu
 
 ### Firestore en el payload de Nuxt %{#Firestore-payloads}%
 
-Con `nuxt-vuefire` 1.2, conserva la configuración anterior. El módulo siempre incluye los controladores de valores de Firestore en el payload.
-
-**A partir de `nuxt-vuefire` 1.3 (aún sin publicar)**, si tu aplicación solo usa Auth, añade `firestorePayload: false` en `vuefire` para evitar que estos controladores incluyan Firestore en el paquete del cliente.
+**A partir de `nuxt-vuefire` 1.3**, si tu aplicación solo usa Auth, añade `firestorePayload: false` en `vuefire` para evitar que los controladores de la carga útil de Firestore incluyan Firestore en el paquete del cliente.
 
 Mantén el valor predeterminado (`true`) si el payload de Nuxt puede contener valores de Firestore como `Timestamp`, `GeoPoint` o `Bytes`, aunque solo se creen en el servidor. Los identificadores de documentos no enumerables se conservan en ambos casos. Otras importaciones pueden seguir incluyendo Firestore en el paquete.
 

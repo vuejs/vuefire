@@ -47,4 +47,4 @@ const { data: todos, pending, error } = useDatabaseList(
 2. [Add a todo](/guide/writing-data.md). The list should replace the empty message.
 3. In a [local emulator](./prototyping.md), deny the read and reload. Expect the access message. Restore the rule and reload to test recovery.
 
-VueFire 3.3 clears data when permission is denied. This is why the error check comes before the empty check. A failed write is separate from a failed subscription. Catch it in the form's submit handler.
+Since version 3.3, VueFire clears data when permission is denied. This is why the error check comes before the empty check. A failed write is separate from a failed subscription. Catch it in the form's submit handler.

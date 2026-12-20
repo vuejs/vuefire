@@ -85,7 +85,7 @@ const contacts = useCollection(
 
 </FirebaseExample>
 
-Wenn sich der Benutzer ändert, beendet VueFire den vorherigen Listener. Standardmäßig behalten die Daten ihren letzten Wert, bis die neue Quelle geladen ist, selbst wenn die Quelle zu `null` wird. Die Option `reset: true` leert sie sofort, sodass die Daten des vorherigen Benutzers nach dem Abmelden nicht auf dem Bildschirm bleiben. Schütze die zugrunde liegenden Datensätze mit Firebase Security Rules.
+Wenn sich der Benutzer ändert, beendet VueFire den vorherigen Listener. Standardmässig behalten die Daten ihren letzten Wert, bis die neue Quelle geladen ist, selbst wenn die Quelle zu `null` wird. Die Option `reset: true` leert sie sofort, sodass die Daten des vorherigen Benutzers nach dem Abmelden nicht auf dem Bildschirm bleiben. Schütze die zugrunde liegenden Datensätze mit Firebase Security Rules.
 
 ### Status des Abonnements %{#Subscription-state}%
 
@@ -99,7 +99,7 @@ const { data: todos, pending, error, promise } = useCollection(
 
 Verwende `pending` und `error` im Template, bevor du eine leere Liste anzeigst. In JavaScript wartest du mit `await` auf `promise.value`, um das aktuelle Ergebnis zu erhalten. Diese zusätzlichen Eigenschaften sind nicht aufzählbar, destrukturiere sie also über ihren Namen. Ein Spread wie `{ ...todos }` lässt sie weg.
 
-**Ab VueFire 3.4 (noch nicht veröffentlicht)** wartet VueFire nach `permission-denied` oder `unauthenticated` auf die Bestätigung des Servers, bevor es beim erneuten Binden desselben Dokuments oder derselben Abfrage in derselben Firestore-Instanz Daten anzeigt. Offline bleibt dieses Abonnement ausstehend und ein Abruf mit `once: true` schlägt fehl. Andere Quellen können den Cache weiterhin nutzen. VueFire merkt sich die Ablehnung nur im Arbeitsspeicher und lässt den Firestore-Cache unverändert. VueFire vergleicht Dokumentpfade und nutzt für Abfragen `queryEqual()`. Datenkonverter spielen dabei keine Rolle.
+**Ab VueFire 3.4** wartet VueFire auf dem Client nach `permission-denied` oder `unauthenticated` auf die Bestätigung des Servers, bevor es beim erneuten Binden desselben Dokuments oder derselben Abfrage in derselben Firestore-Instanz Daten anzeigt. Offline bleibt dieses Abonnement ausstehend und ein Abruf mit `once: true` schlägt fehl. Andere Quellen können den Cache weiterhin nutzen. VueFire merkt sich die Ablehnung nur im Arbeitsspeicher und lässt den Firestore-Cache unverändert. VueFire vergleicht Dokumentpfade und nutzt für Abfragen `queryEqual()`. Datenkonverter spielen dabei keine Rolle.
 
 Das gilt für direkte Bindungen, sobald VueFire den Fehler erhält. In anderen Dokumenten aufgelöste Verweise und Werte, die deine App selbst behält, sind davon ausgenommen. Mit `reset: true` löschst du den vorherigen Wert beim Quellenwechsel.
 
@@ -141,7 +141,7 @@ VueFire fügt dem Daten-Snapshot einige Eigenschaften hinzu, damit du einfacher 
 
 ### Die `id` eines Dokuments %{#Document-s-id}%
 
-VueFire ergänzt die Dokument-ID oder den Datenbankschlüssel standardmäßig als nicht aufzählbare `id`. Beim Kopieren per Spread entfällt diese neue Eigenschaft. Hat das gespeicherte Objekt bereits eine aufzählbare `id`, ersetzt VueFire deren Wert und Spread behält sie bei. Bei primitiven Werten der Realtime Database kopiert Spread beide Felder von `{ $value, id }`. Wähle die Felder zum Zurückschreiben explizit aus.
+VueFire ergänzt die Dokument-ID oder den Datenbankschlüssel standardmässig als nicht aufzählbare `id`. Beim Kopieren per Spread entfällt diese neue Eigenschaft. Hat das gespeicherte Objekt bereits eine aufzählbare `id`, ersetzt VueFire deren Wert und Spread behält sie bei. Bei primitiven Werten der Realtime Database kopiert Spread beide Felder von `{ $value, id }`. Wähle die Felder zum Zurückschreiben explizit aus.
 
 <FirebaseExample>
 
@@ -175,11 +175,11 @@ VueFire erhält Firestore-Instanzen vom Typ [GeoPoint](https://firebase.google.c
 
 ### Timestamps (nur Firestore) %{#Timestamps-Firestore-only-}%
 
-Mit `event.value.date.toDate()` wandelst du einen Firestore-[Timestamp](https://firebase.google.com/docs/reference/js/firestore_.timestamp) in ein JavaScript-Date um. Prüfe vorher, ob Dokument und Feld existieren. VueFire schätzt ausstehende Server-Timestamps standardmäßig (`snapshotOptions: { serverTimestamps: 'estimate' }`). Sie können `null` sein, wenn du `snapshotOptions` änderst oder einen Converter verwendest, der die Snapshot-Optionen ignoriert. Unter [Timestamps schreiben](./writing-data.md#Server-timestamps) findest du beide Datenbanken.
+Mit `event.value.date.toDate()` wandelst du einen Firestore-[Timestamp](https://firebase.google.com/docs/reference/js/firestore_.timestamp) in ein JavaScript-Date um. Prüfe vorher, ob Dokument und Feld existieren. VueFire schätzt ausstehende Server-Timestamps standardmässig (`snapshotOptions: { serverTimestamps: 'estimate' }`). Sie können `null` sein, wenn du `snapshotOptions` änderst oder einen Converter verwendest, der die Snapshot-Optionen ignoriert. Unter [Timestamps schreiben](./writing-data.md#Server-timestamps) findest du beide Datenbanken.
 
 ### Referenzen (nur Firestore) %{#References-Firestore-only-}%
 
-In Firestore kannst du [verschachtelte Referenzen](https://firebase.google.com/docs/firestore/manage-data/structure-data) speichern. Stell sie dir als Zeiger auf Dokumente innerhalb eines Dokuments vor. VueFire bindet Referenzen in Collections und Dokumenten automatisch. Das funktioniert auch für verschachtelte Referenzen (Referenzen innerhalb gebundener Referenzen). Standardmäßig hört VueFire auf dieser Ebene auf (2 Verschachtelungsebenen), aber mit `maxRefDepth` kannst du das ändern.
+In Firestore kannst du [verschachtelte Referenzen](https://firebase.google.com/docs/firestore/manage-data/structure-data) speichern. Stell sie dir als Zeiger auf Dokumente innerhalb eines Dokuments vor. VueFire bindet Referenzen in Collections und Dokumenten automatisch. Das funktioniert auch für verschachtelte Referenzen (Referenzen innerhalb gebundener Referenzen). Standardmässig hört VueFire auf dieser Ebene auf (2 Verschachtelungsebenen), aber mit `maxRefDepth` kannst du das ändern.
 
 Angenommen, es gibt _Benutzer_ mit _Dokumenten_, die von anderen _Benutzern_ angesehen werden. Das könnte **users/1** sein:
 
@@ -205,7 +205,7 @@ Im Beispiel oben ist `documents` ein Array von Referenzen. Sehen wir uns das Dok
 }
 ```
 
-`sharedWith` ist ebenfalls ein Array von Referenzen, aber diese Referenzen sind Benutzer. Benutzer enthalten wiederum Referenzen auf Dokumente. Würden wir jede verschachtelte Referenz automatisch binden, könnten wir also bei einer Bindung landen, die unendlich viel Speicher verbraucht. Wenn wir `users/1` mit VueFire binden, erhalten wir standardmäßig Folgendes:
+`sharedWith` ist ebenfalls ein Array von Referenzen, aber diese Referenzen sind Benutzer. Benutzer enthalten wiederum Referenzen auf Dokumente. Würden wir jede verschachtelte Referenz automatisch binden, könnten wir also bei einer Bindung landen, die unendlich viel Speicher verbraucht. Wenn wir `users/1` mit VueFire binden, erhalten wir standardmässig Folgendes:
 
 ```js
 {
@@ -309,7 +309,7 @@ const converter: FirestoreDataConverter<Todo> = {
       text: typeof data.text === 'string' ? data.text : 'Untitled todo',
       done: data.done === true,
     }
-    // Die Dokument-ID nicht aufzählbar halten, wie es VueFire standardmäßig tut.
+    // Die Dokument-ID nicht aufzählbar halten, wie es VueFire standardmässig tut.
     return Object.defineProperty(todo, 'id', { enumerable: false, writable: false })
   },
 }
@@ -318,4 +318,4 @@ const source = collection(useFirestore(), 'todos').withConverter(converter)
 const todos = useCollection(source)
 ```
 
-Gib für [SSR](./ssr.md) einfache, serialisierbare Daten zurück. In VueFire 3.3 behalten verschachtelte Klasseninstanzen ihre Methoden, aber VueFire folgt keinen Dokumentreferenzen darin. Die Realtime Database verwendet stattdessen einen [Serializer](./global-options.md).
+Gib für [SSR](./ssr.md) einfache, serialisierbare Daten zurück. Seit VueFire 3.3 behalten verschachtelte Klasseninstanzen ihre Methoden, aber VueFire folgt keinen Dokumentreferenzen darin. Die Realtime Database verwendet stattdessen einen [Serializer](./global-options.md).

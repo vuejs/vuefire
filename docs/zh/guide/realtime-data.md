@@ -99,7 +99,7 @@ const { data: todos, pending, error, promise } = useCollection(
 
 在显示空列表之前，先在模板中使用 `pending` 和 `error`。在 JavaScript 中，可以 await `promise.value` 来获取当前结果。这些额外的属性是不可枚举的，因此请按名称解构它们。像 `{ ...todos }` 这样的展开操作会忽略它们。
 
-**从 VueFire 3.4（尚未发布）开始**，如果 Firestore 返回 `permission-denied` 或 `unauthenticated`，在同一个 Firestore 实例中重新绑定同一文档或查询时，VueFire 会等到服务器确认后再显示数据。离线时，该订阅会一直处于等待状态，使用 `once: true` 的读取会失败。其他数据源仍可使用缓存。VueFire 仅在内存中记录拒绝访问的状态，并保留 Firestore 缓存。 VueFire 按路径比较文档，使用 `queryEqual()` 比较查询，忽略数据转换器。
+**从 VueFire 3.4 开始**，在客户端，如果 Firestore 返回 `permission-denied` 或 `unauthenticated`，在同一个 Firestore 实例中重新绑定同一文档或查询时，VueFire 会等到服务器确认后再显示数据。离线时，该订阅会一直处于等待状态，使用 `once: true` 的读取会失败。其他数据源仍可使用缓存。VueFire 仅在内存中记录拒绝访问的状态，并保留 Firestore 缓存。 VueFire 按路径比较文档，使用 `queryEqual()` 比较查询，忽略数据转换器。
 
 此保护仅适用于 VueFire 收到错误后的直接绑定，不涵盖在其他文档中展开的引用或应用自行保留的值。若要在切换数据源时清除之前的值，请使用 `reset: true`。
 
@@ -318,4 +318,4 @@ const source = collection(useFirestore(), 'todos').withConverter(converter)
 const todos = useCollection(source)
 ```
 
-为 [SSR](./ssr.md) 返回普通的、可序列化的数据。在 VueFire 3.3 中，嵌套的类实例会保留它们的方法，但 VueFire 不会跟随其中的文档引用。Realtime Database 则使用[序列化器](./global-options.md)。
+为 [SSR](./ssr.md) 返回普通的、可序列化的数据。从 VueFire 3.3 开始，嵌套的类实例会保留它们的方法，但 VueFire 不会跟随其中的文档引用。Realtime Database 则使用[序列化器](./global-options.md)。

@@ -12,6 +12,8 @@ description: Nuxt のサーバーレンダリング中に Firebase のデータ�
 2. Nuxt VueFire は、現在のリクエストのペイロードに初期状態を格納します。リクエスト間で Firebase アプリを共有していても、状態と保留中の読み取りはその Vue アプリに属します。
 3. ブラウザーはペイロードからコンポーネントをハイドレーションし、更新を監視します。ページを離れると、VueFire はコンポーネントのリスナーを停止します。
 
+Nuxt VueFire 1.3 と VueFire 3.4 を利用し、サーバーが `AsyncLocalStorage` をネイティブにサポートしている場合、Nuxt のミドルウェアやプラグインで `await` の後も `useFirestore()` は現在のリクエストの Firebase アプリを使います。自動インポートされる `useFirebaseApp()` には Nuxt のコンテキストが必要ですが、`await` の後に失われることがあります。Firebase SDK を直接呼び出す場合は、最初の `await` の前に `const app = useFirebaseApp()` でアプリを取得し、`getFirestore(app)` に渡してください。デフォルトアプリはゲストセッションのものである可能性があります。
+
 Nuxt のリッチな JSON ペイロードは有効のままにしておいてください。VueFire はそれを使って、ブラウザーで Firestore の型を復元します。ページの再読み込み後に `Timestamp` の `toDate()` や `toMillis()` メソッドが失われる場合は、[Nuxt のバージョン](./getting-started.md#Installation)を確認し、`experimental.renderJsonPayloads: false` の設定があれば削除してください。
 
 これらのコンポーネントのバインディングでは、`useSSRInitialState()` や `usePendingPromises()` を呼び出す必要はありません。ユーザー固有の ref は、setup の中か、setup から呼び出すコンポーザブルの中に置いてください。モジュールレベルの ref は、リクエストよりも長く残る可能性があります。

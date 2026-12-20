@@ -35,7 +35,9 @@ v3 の場合は、`ReCaptchaV3Provider` をインポートし、v3 のサイト�
 
 SSR で保護されたデータを読み取るには、`firebase-admin` をインストールし、App Check トークンを発行できる認証情報をサーバーに設定します。サーバーのエントリーポイントでのみ、VueFire のインストール後、データの読み取り前に、リクエスト用の Vue アプリと `appId` を設定した Firebase ウェブアプリを渡します。
 
-**VueFire 3.1.9 から 3.3.0 まで**のバージョンで `vuefire/server` を使う場合は、`consola` を別途インストールしてください。**VueFire 3.4**（未リリース）以降は、`consola` が自動的にインストールされます。
+**VueFire 3.4**以降は、`consola` が自動的にインストールされます。
+
+**VueFire 3.1.9 から 3.3.0 まで**のバージョンで `vuefire/server` を使う場合は、`consola` を別途インストールしてください。
 
 ```js
 import { ensureAdminApp, VueFireAppCheckServer } from 'vuefire/server'

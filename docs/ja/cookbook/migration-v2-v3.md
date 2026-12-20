@@ -17,7 +17,7 @@ VueFire(app, { firebaseApp })
 app.mount('#app')
 ```
 
-VueFire 3.3.0 で以下の Options API の例を使うには Vue 3.3 以降が必要です。Vue 2.7 または Vue 3.2 では、データのバインドに [Composition API](../guide/getting-started.md#Composition-API) を使ってください。
+以下の Options API の設定例では Vue 3 を使います。[Vue 2.7](../guide/getting-started.md#Vue-2) では `vue-demi` から `createApp` をインポートし、データベースモジュールを `VueFire(app, options)` に渡してください。
 
 したがって、VueFire v3 にアップグレードするための要件は次のとおりです。
 

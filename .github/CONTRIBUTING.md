@@ -74,6 +74,51 @@ A retry accepts an existing published release only if its tag still points to
 the published commit and its title, notes and prerelease status match. If they
 differ, inspect the release manually. The workflow never overwrites it.
 
+## Preview documentation versions
+
+Use Node 24, Git with tags and the `v2` history, and `tar`. In a shallow
+checkout, fetch the release tag and the legacy branch first. After a frozen
+pnpm install, run the following from the repository root.
+
+```sh
+pnpm run docs:build:versions
+pnpm exec vite preview --host 127.0.0.1 --outDir temp/versioned-site
+```
+
+The local preview serves Stable at `/`, Next at `/next/` and the English
+VueFire 2.x archive at `/v2/`. To preview the same sites on Firebase Hosting,
+use a branch starting with `docs/versioned-` in this repository. The PR
+workflow checks the combined site first, then deploys the versioned build
+to the preview channel. Other PRs and the live site keep the combined build.
+
+On every platform, stop the Vite preview server before rebuilding. Run
+`pnpm run docs:build:versions` and restart the server only after it succeeds.
+The builder checks all three sites before replacing the output, but the path
+can briefly disappear during the swap. On Windows, open files can also block
+the swap with `EPERM`. If a build is interrupted, rerun the build command
+to recover the previous output and finish the replacement.
+
+If the OS has reused the interrupted build's process ID, automatic recovery
+can report that a build is still running. Stop Vite and all preview builds
+for this checkout and confirm no publisher is active before proceeding.
+If you cannot confirm this, leave the lock in place. Otherwise, rename
+`temp/versioned-site.publishing` to an unused backup name. If
+`temp/versioned-site` is missing and the saved directory contains
+`<pid>/previous`, move that `previous` directory back to `temp/versioned-site`.
+Keep any existing output and the remaining backup files. Run the build again
+before restarting Vite.
+
+Keep shared instructions in the guide once. Wrap each differing block in
+standalone `<!-- stable -->` or `<!-- next -->` and `<!-- end -->` lines
+in all six languages. Keep headings and their IDs shared so version links
+preserve the section. The regular build shows both blocks in source order.
+
+The preview uses `docs/.vitepress/versions.json` for the two package pairs.
+Stable reads the source of both packages from the core release tag and
+checks their versions. Next reads the working tree. Each build generates
+its own API reference, search indexes and Markdown exports. The legacy
+build reads the pinned guides from Git without installing Vue 2 dependencies.
+
 ## Project structure
 
 ### Root

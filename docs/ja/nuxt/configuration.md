@@ -41,9 +41,7 @@ export default defineNuxtConfig({
 
 ### Nuxt ペイロードの Firestore 値 %{#Firestore-payloads}%
 
-`nuxt-vuefire` 1.2 では上記の設定を使用してください。Firestore の値をペイロードで扱うためのハンドラーが常に組み込まれます。
-
-**`nuxt-vuefire` 1.3（未リリース）以降**、Auth のみを使用するアプリでは、`vuefire` に `firestorePayload: false` を設定すると、このハンドラーが Firestore をクライアントバンドルに取り込むのを防げます。
+**`nuxt-vuefire` 1.3 以降**、Auth のみを使用するアプリでは、`vuefire` に `firestorePayload: false` を設定すると、Firestore ペイロードのハンドラーが Firestore をクライアントバンドルに取り込むのを防げます。
 
 Nuxt のペイロードに `Timestamp`、`GeoPoint`、`Bytes` などの Firestore の値が含まれる可能性がある場合は、サーバーでのみ生成する値でもデフォルトの `true` を維持してください。列挙不可のドキュメント ID はどちらの設定でも保持されます。他のインポートによって Firestore がバンドルに含まれる場合があります。
 

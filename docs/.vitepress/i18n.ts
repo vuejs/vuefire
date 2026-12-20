@@ -12,6 +12,10 @@ export interface Strings {
   ogLocale: string
   description: string
   nav: {
+    versions: string
+    stable: string
+    unreleased: string
+    archive: string
     guide: string
     api: string
     releaseNotes: string
@@ -108,6 +112,10 @@ const en: Strings = {
   ogLocale: 'en_US',
   description: headDescription,
   nav: {
+    versions: 'Documentation versions',
+    stable: 'Stable',
+    unreleased: 'Unreleased',
+    archive: 'Archive',
     guide: 'Guide',
     api: 'API',
     releaseNotes: 'Release Notes',
@@ -128,7 +136,7 @@ const en: Strings = {
     '/guide/options-api-realtime-data': 'Options API',
     '/guide/global-options': 'Global Options',
     '/guide/troubleshooting': 'Troubleshooting',
-    '/guide/upgrading': 'Upgrade to 3.3',
+    '/guide/upgrading': 'Upgrade to 3.4',
     '/nuxt/getting-started': 'Getting Started',
     '/nuxt/configuration': 'Module Configuration',
     '/nuxt/realtime-data': 'Realtime Data',
@@ -139,7 +147,7 @@ const en: Strings = {
     '/nuxt/emulators': 'Local Emulators',
     '/nuxt/environment-variables': 'Environment Variables',
     '/nuxt/deployment': 'Deployment',
-    '/nuxt/upgrading': 'Upgrade to 1.2',
+    '/nuxt/upgrading': 'Upgrade to 1.3',
     '/cookbook/': 'Cookbook Index',
     '/cookbook/prototyping': 'Local Emulators with Vue',
     '/cookbook/loading-state': 'Loading and Errors',
@@ -193,6 +201,10 @@ const de: Strings = {
   description:
     'Mit VueFire, den offiziellen Firebase-Bindings für Vue.js, synchronisierst du Daten aus Firestore und der Realtime Database, verwaltest Anmeldungen und lädst Dateien in Vue und Nuxt hoch.',
   nav: {
+    versions: 'Dokumentationsversionen',
+    stable: 'Stabil',
+    unreleased: 'Unveröffentlicht',
+    archive: 'Archiv',
     guide: 'Leitfaden',
     api: 'API',
     releaseNotes: 'Versionshinweise',
@@ -213,7 +225,7 @@ const de: Strings = {
     '/guide/options-api-realtime-data': 'Options API',
     '/guide/global-options': 'Globale Optionen',
     '/guide/troubleshooting': 'Fehlerbehebung',
-    '/guide/upgrading': 'Upgrade auf 3.3',
+    '/guide/upgrading': 'Upgrade auf 3.4',
     '/nuxt/getting-started': 'Erste Schritte',
     '/nuxt/configuration': 'Modulkonfiguration',
     '/nuxt/realtime-data': 'Echtzeitdaten',
@@ -224,7 +236,7 @@ const de: Strings = {
     '/nuxt/emulators': 'Lokale Emulatoren',
     '/nuxt/environment-variables': 'Umgebungsvariablen',
     '/nuxt/deployment': 'Deployment',
-    '/nuxt/upgrading': 'Upgrade auf 1.2',
+    '/nuxt/upgrading': 'Upgrade auf 1.3',
     '/cookbook/': 'Übersicht',
     '/cookbook/prototyping': 'Lokale Emulatoren mit Vue',
     '/cookbook/loading-state': 'Laden und Fehler',
@@ -297,6 +309,10 @@ const fr: Strings = {
   description:
     'Utilisez VueFire, les liaisons Firebase officielles pour Vue.js, pour synchroniser les données Firestore et Realtime Database, gérer la connexion et téléverser des fichiers dans Vue et Nuxt.',
   nav: {
+    versions: 'Versions de la documentation',
+    stable: 'Stable',
+    unreleased: 'À paraître',
+    archive: 'Archives',
     guide: 'Guide',
     api: 'API',
     releaseNotes: 'Notes de version',
@@ -317,7 +333,7 @@ const fr: Strings = {
     '/guide/options-api-realtime-data': 'Options API',
     '/guide/global-options': 'Options globales',
     '/guide/troubleshooting': 'Dépannage',
-    '/guide/upgrading': 'Passer à la 3.3',
+    '/guide/upgrading': 'Passer à la 3.4',
     '/nuxt/getting-started': 'Premiers pas',
     '/nuxt/configuration': 'Configuration du module',
     '/nuxt/realtime-data': 'Données en temps réel',
@@ -328,7 +344,7 @@ const fr: Strings = {
     '/nuxt/emulators': 'Émulateurs locaux',
     '/nuxt/environment-variables': 'Variables d’environnement',
     '/nuxt/deployment': 'Déploiement',
-    '/nuxt/upgrading': 'Passer à la 1.2',
+    '/nuxt/upgrading': 'Passer à la 1.3',
     '/cookbook/': 'Sommaire',
     '/cookbook/prototyping': 'Émulateurs locaux avec Vue',
     '/cookbook/loading-state': 'Chargement et erreurs',
@@ -401,6 +417,10 @@ const zh: Strings = {
   description:
     '使用 VueFire（Vue.js 官方 Firebase 绑定库）在 Vue 和 Nuxt 中同步 Firestore 与 Realtime Database 数据、管理用户登录并上传文件。',
   nav: {
+    versions: '文档版本',
+    stable: '稳定版',
+    unreleased: '未发布',
+    archive: '归档',
     guide: '指南',
     api: 'API',
     releaseNotes: '更新日志',
@@ -421,7 +441,7 @@ const zh: Strings = {
     '/guide/options-api-realtime-data': '选项式 API',
     '/guide/global-options': '全局选项',
     '/guide/troubleshooting': '故障排查',
-    '/guide/upgrading': '升级到 3.3',
+    '/guide/upgrading': '升级到 3.4',
     '/nuxt/getting-started': '快速开始',
     '/nuxt/configuration': '模块配置',
     '/nuxt/realtime-data': '实时数据',
@@ -432,7 +452,7 @@ const zh: Strings = {
     '/nuxt/emulators': '本地模拟器',
     '/nuxt/environment-variables': '环境变量',
     '/nuxt/deployment': '部署',
-    '/nuxt/upgrading': '升级到 1.2',
+    '/nuxt/upgrading': '升级到 1.3',
     '/cookbook/': '手册目录',
     '/cookbook/prototyping': '在 Vue 中使用本地模拟器',
     '/cookbook/loading-state': '加载与错误',
@@ -501,6 +521,10 @@ const ja: Strings = {
   description:
     'Vue.js 公式の Firebase バインディングである VueFire を使って、Vue と Nuxt で Firestore と Realtime Database のデータを同期し、サインインを管理し、ファイルをアップロードできます。',
   nav: {
+    versions: 'ドキュメントのバージョン',
+    stable: '安定版',
+    unreleased: '未リリース',
+    archive: 'アーカイブ',
     guide: 'ガイド',
     api: 'API',
     releaseNotes: 'リリースノート',
@@ -525,7 +549,7 @@ const ja: Strings = {
     '/guide/options-api-realtime-data': 'Options API',
     '/guide/global-options': 'グローバルオプション',
     '/guide/troubleshooting': 'トラブルシューティング',
-    '/guide/upgrading': '3.3 へのアップグレード',
+    '/guide/upgrading': '3.4 へのアップグレード',
     '/nuxt/getting-started': 'はじめに',
     '/nuxt/configuration': 'モジュールの設定',
     '/nuxt/realtime-data': 'リアルタイムデータ',
@@ -536,7 +560,7 @@ const ja: Strings = {
     '/nuxt/emulators': 'ローカルエミュレーター',
     '/nuxt/environment-variables': '環境変数',
     '/nuxt/deployment': 'デプロイ',
-    '/nuxt/upgrading': '1.2 へのアップグレード',
+    '/nuxt/upgrading': '1.3 へのアップグレード',
     '/cookbook/': 'クックブック一覧',
     '/cookbook/prototyping': 'Vue でローカルエミュレーターを使う',
     '/cookbook/loading-state': '読み込みとエラー',
@@ -606,6 +630,10 @@ const es: Strings = {
   description:
     'Usa VueFire, los bindings oficiales de Firebase para Vue.js, para sincronizar datos de Firestore y Realtime Database, gestionar el inicio de sesión y subir archivos en Vue y Nuxt.',
   nav: {
+    versions: 'Versiones de la documentación',
+    stable: 'Estable',
+    unreleased: 'Sin publicar',
+    archive: 'Archivo',
     guide: 'Guía',
     api: 'API',
     releaseNotes: 'Notas de la versión',
@@ -626,7 +654,7 @@ const es: Strings = {
     '/guide/options-api-realtime-data': 'Options API',
     '/guide/global-options': 'Opciones globales',
     '/guide/troubleshooting': 'Solución de problemas',
-    '/guide/upgrading': 'Actualizar a 3.3',
+    '/guide/upgrading': 'Actualizar a 3.4',
     '/nuxt/getting-started': 'Primeros pasos',
     '/nuxt/configuration': 'Configuración del módulo',
     '/nuxt/realtime-data': 'Datos en tiempo real',
@@ -637,7 +665,7 @@ const es: Strings = {
     '/nuxt/emulators': 'Emuladores locales',
     '/nuxt/environment-variables': 'Variables de entorno',
     '/nuxt/deployment': 'Despliegue',
-    '/nuxt/upgrading': 'Actualizar a 1.2',
+    '/nuxt/upgrading': 'Actualizar a 1.3',
     '/cookbook/': 'Índice de recetas',
     '/cookbook/prototyping': 'Emuladores locales con Vue',
     '/cookbook/loading-state': 'Carga y errores',

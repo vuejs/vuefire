@@ -1,6 +1,6 @@
 {
   "name": "vuefire",
-  "version": "3.3.0",
+  "version": "3.4.0",
   "description": "Official Firebase bindings for Vue.js",
   "packageManager": "pnpm@10.33.0",
   "engines": {
@@ -54,6 +54,7 @@
   "scripts": {
     "docs": "vitepress dev docs --port 3000",
     "docs:build": "pnpm run docs:api:build && vitepress build docs && node docs/.vitepress/check-build.mjs",
+    "docs:build:versions": "node --test scripts/docs-preview-lock.test.mjs && node scripts/docs-versions.mjs",
     "docs:api:build": "node ./scripts/run-typedoc.mjs",
     "build": "unbuild",
     "size": "node scripts/size-check.mjs",
@@ -63,7 +64,7 @@
     "lint": "prettier -c \"{src,tests}/**/*.[jt]s?(x)\" eslint.config.mjs \"packages/nuxt/{src,tests}/**/*.{ts,vue}\" packages/nuxt/eslint.config.mjs",
     "lint:core": "eslint --max-warnings 0 src tests eslint.config.mjs",
     "lint:fix": "pnpm run lint --write",
-    "test:types": "tsc --project tsconfig.json",
+    "test:types": "tsc --project tsconfig.json && vue-tsc -b packages/nuxt packages/nuxt/playground playground && vue-tsc -p docs/.vitepress --noEmit",
     "test:unit": "vitest --coverage",
     "firebase:emulators": "firebase emulators:start",
     "test:dev": "vitest --ui",
@@ -132,7 +133,8 @@
     "vite": "^8.4.2",
     "vitepress": "1.6.4",
     "vitest": "^4.1.12",
-    "vue": "^3.5.47"
+    "vue": "^3.5.47",
+    "vue-tsc": "^3.4.1"
   },
   "simple-git-hooks": {
     "pre-commit": "pnpm lint-staged",

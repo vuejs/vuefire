@@ -4,7 +4,9 @@ description: Activa Firebase Authentication en Nuxt y usa cookies de sesión par
 
 # Autenticación en Nuxt %{#Authentication-in-Nuxt}%
 
-Usa `auth: true` para seguir el inicio de sesión. Para identificar al usuario durante el SSR, configura [las credenciales del Admin SDK](./getting-started.md#Configuring-the-Admin-SDK) o inicia los [emuladores](./emulators.md). En `main`, sin ellos, el servidor renderiza de forma anónima y el inicio de sesión funciona en el navegador. Con `nuxt-vuefire@1.2.0` necesitas credenciales o emuladores siempre que actives tanto SSR como `auth`.
+Usa `auth: true` para seguir el inicio de sesión. Para identificar al usuario durante el SSR, configura [las credenciales del Admin SDK](./getting-started.md#Configuring-the-Admin-SDK) o inicia los [emuladores](./emulators.md).
+
+En `nuxt-vuefire` 1.3, sin ellos, el servidor renderiza de forma anónima y el inicio de sesión funciona en el navegador.
 
 Si una solicitud directa a una página privada también debe identificar al usuario, [activa las cookies de sesión](#Session-Cookie). Mantén la configuración web de Firebase de [Primeros pasos](./getting-started.md#Configuration).
 
@@ -132,7 +134,9 @@ export default defineNuxtConfig({
 
 El módulo envía un ID token reciente a `/api/__session` y guarda la sesión resultante en la cookie `__session`. En la siguiente solicitud de página, el servidor verifica la cookie antes de renderizar. Cierra la sesión para borrarla.
 
-Espera a que termine cada inicio o cierre de sesión antes de iniciar otro. **A partir de `nuxt-vuefire` 1.3.0 (aún sin publicar)**, Firebase rechaza el inicio de sesión con `auth/login-blocked` si otro inicio o cierre de sesión lo sustituye mientras el módulo prepara la solicitud de la cookie. El módulo no puede cancelar el inicio de sesión mientras Firebase comprueba las credenciales. Gestiona el error antes de redirigir al usuario.
+Espera a que termine cada inicio o cierre de sesión antes de iniciar otro.
+
+**A partir de `nuxt-vuefire` 1.3.0**, Firebase rechaza el inicio de sesión con `auth/login-blocked` si otro inicio o cierre de sesión lo sustituye mientras el módulo prepara la solicitud de la cookie. El módulo no puede cancelar el inicio de sesión mientras Firebase comprueba las credenciales. Gestiona el error antes de redirigir al usuario.
 
 De forma predeterminada, la cookie usa `secure: true`, `httpOnly: true`, `sameSite: 'lax'` y `path: '/'`. La sesión de Firebase dura cinco días. Pasar un objeto de opciones con `maxAge` en segundos solo cambia la duración de la cookie en el navegador. Una cookie más larga no puede ampliar la sesión de Firebase.
 

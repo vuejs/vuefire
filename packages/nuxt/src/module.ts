@@ -212,6 +212,7 @@ export default defineNuxtModule<VueFireNuxtModuleOptions>({
         // Add the session handler than mints a cookie for the user
         addServerHandler({
           route: endpoint,
+          method: 'post',
           handler: resolve(runtimeDir, './auth/api.session-verification'),
         })
 

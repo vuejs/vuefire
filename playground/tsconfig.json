@@ -2,14 +2,18 @@
   "extends": "@vue/tsconfig/tsconfig.dom.json",
   "include": ["env.d.ts", "./typed-router.d.ts", "src/**/*", "src/**/*.vue"],
   "compilerOptions": {
-    "baseUrl": ".",
+    "tsBuildInfoFile": "./node_modules/.cache/playground.tsbuildinfo",
     "types": ["node"],
     "paths": {
+      "vuefire": ["../src/index.ts"],
       "vuex": ["./node_modules/vuex/types/index.d.ts"],
       "@/*": ["./src/*"]
     }
   },
   "references": [
+    {
+      "path": "../tsconfig.core.json"
+    },
     {
       "path": "./tsconfig.config.json"
     }

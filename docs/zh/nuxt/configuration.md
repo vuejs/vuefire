@@ -41,9 +41,7 @@ export default defineNuxtConfig({
 
 ### Nuxt 载荷中的 Firestore 数据 %{#Firestore-payloads}%
 
-使用 `nuxt-vuefire` 1.2 时，请保留上面的配置。模块始终会包含处理载荷中 Firestore 数据的代码。
-
-**从 `nuxt-vuefire` 1.3（尚未发布）开始**，如果应用只使用 Auth，可以在 `vuefire` 下设置 `firestorePayload: false`，避免这些处理程序将 Firestore 引入客户端构建产物。
+**从 `nuxt-vuefire` 1.3 开始**，如果应用只使用 Auth，可以在 `vuefire` 下设置 `firestorePayload: false`，避免 Firestore 载荷处理程序将 Firestore 引入客户端构建产物。
 
 如果 Nuxt 载荷可能包含 `Timestamp`、`GeoPoint` 或 `Bytes` 等 Firestore 类型的值，即使它们只在服务端生成，也请保留默认值 `true`。两种设置都会保留不可枚举的文档 ID。其他导入仍可能将 Firestore 引入构建产物。
 

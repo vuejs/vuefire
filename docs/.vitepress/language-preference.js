@@ -1,6 +1,7 @@
 // Inlined in the document head. Only the language menus change the preference.
 ;(() => {
   const locales = document.currentScript.dataset.locales.split(' ')
+  const base = document.currentScript.dataset.base || '/'
   const key = 'vuefire-docs-language'
   function saveLanguage(event) {
     if (!(event.target instanceof Element) || event.altKey) return
@@ -9,7 +10,7 @@
     )
     if (!link || link.origin !== location.origin) return
 
-    const prefix = link.pathname.split('/')[1]
+    const prefix = link.pathname.slice(base.length).split('/')[0]
     try {
       localStorage.setItem(key, locales.includes(prefix) ? prefix : 'root')
     } catch {
@@ -24,7 +25,7 @@
   })
 
   // Respect direct links, including English guides and the API reference.
-  if (location.pathname !== '/') return
+  if (location.pathname !== base) return
   let locale
   try {
     locale = localStorage.getItem(key)
@@ -41,6 +42,6 @@
       .find((code) => locales.includes(code))
   }
   if (locale && locale !== 'root') {
-    location.replace('/' + locale + '/' + location.search + location.hash)
+    location.replace(base + locale + '/' + location.search + location.hash)
   }
 })()

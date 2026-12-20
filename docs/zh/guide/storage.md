@@ -115,9 +115,7 @@ onMounted(() => checkBanner(promise.value))
 
 ## 删除文件 %{#Deleting-a-file}%
 
-**VueFire 3.3.0** 的绑定不提供 `deleteObject`。请从 `firebase/storage` 导入 `deleteObject`，将 Storage 引用传给 `await deleteObject(banner)`。删除期间禁止并发上传，删除成功后从界面中移除该文件。
-
-**在 `main` 分支上**，绑定提供了删除方法。 在用于上传和显示文件的同一个绑定上调用 `deleteObject()`。如果文件仍在上传，请先等待上传完成。删除期间，绑定会拒绝对同一文件的上传和重复删除请求。请等待 `deleteObject()` 完成后再上传替换文件。
+**在 VueFire 3.4 中**，绑定提供了删除方法。 在用于上传和显示文件的同一个绑定上调用 `deleteObject()`。如果文件仍在上传，请先等待上传完成。删除期间，绑定会拒绝对同一文件的上传和重复删除请求。请等待 `deleteObject()` 完成后再上传替换文件。
 
 ```ts
 import { useFirebaseStorage, useStorageFile } from 'vuefire'
@@ -133,6 +131,8 @@ async function removeBanner() {
 ```
 
 Firebase 确认删除后，VueFire 会清除该文件的 URL、元数据和上传状态。如果删除失败，Promise 会被拒绝，当前值将保留。未选择文件时，调用 `deleteObject()` 不会有任何效果。
+
+**VueFire 3.3.0** 的绑定不提供 `deleteObject`。请从 `firebase/storage` 导入 `deleteObject`，将 Storage 引用传给 `await deleteObject(banner)`。删除期间禁止并发上传，删除成功后从界面中移除该文件。
 
 ## 文件元数据 %{#File-metadata}%
 

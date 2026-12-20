@@ -6,7 +6,7 @@ description: Choose a Vue or Nuxt setup and learn how VueFire keeps Firebase dat
 
 VueFire connects Firebase to Vue's reactivity system. Start with the [Vue guide](./getting-started.md) or the [Nuxt guide](/nuxt/getting-started.md) to display a list of todos in your app.
 
-Upgrading an existing app? Check the [VueFire 3.3 changes](./upgrading.md) or the [Nuxt 1.2 checklist](/nuxt/upgrading.md).
+Upgrading an existing app? Check the [VueFire 3.4 changes](./upgrading.md) or the [Nuxt VueFire 1.3 checklist](/nuxt/upgrading.md).
 
 ## Why VueFire
 

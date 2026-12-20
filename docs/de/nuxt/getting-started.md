@@ -6,16 +6,17 @@ description: Installiere nuxt-vuefire, konfiguriere Firebase und rendere eine li
 
 Das Nuxt-Modul initialisiert Firebase, registriert VueFire und importiert die Composables von VueFire automatisch. Wenn du Vue ohne Nuxt verwendest, folge der [Einrichtungsanleitung für Vue](/de/guide/getting-started.md).
 
-Neu bei Firebase? [Probier die Emulatoren](./emulators.md) mit einem Demoprojekt aus. Du aktualisierst eine bestehende App? Folge der [Upgrade-Checkliste für 1.2](./upgrading.md).
+Neu bei Firebase? [Probier die Emulatoren](./emulators.md) mit einem Demoprojekt aus. Du aktualisierst eine bestehende App? Folge der [Upgrade-Checkliste für 1.3](./upgrading.md).
 
 ## Installation %{#Installation}%
 
-Verwende **Nuxt 3.6.2 oder neuer** (einschließlich Nuxt 4). Das Modul auf `main` und Releases mit der neuen Prüfung setzen 3.6.2 voraus. Das veröffentlichte `nuxt-vuefire@1.2.0` gibt Nuxt 3.1.0 als Mindestversion an. Prüfe daher deine Nuxt-Version direkt.
+Verwende **Nuxt 3.6.2 oder neuer** (einschliesslich Nuxt 4).
 
 Installiere **Node.js 22 oder neuer** und prüfe auch die Node.js-Anforderungen deiner Nuxt-Version.
 
 Unterschreitet deine Nuxt-Version die vom installierten Modul angegebene Mindestversion, deaktiviert Nuxt VueFire und meldet „Module `vuefire` is disabled“. Ein expliziter Import wie `import { useCurrentUser } from '#imports'` kann dann den Build verhindern.
 
+<!-- stable -->
 Installiere das Modul zusammen mit VueFire und dem Firebase JS SDK in deinem Nuxt-Projekt.
 
 ::: code-group Paketmanager
@@ -33,8 +34,24 @@ npm install firebase vuefire nuxt-vuefire
 ```
 
 :::
+<!-- end -->
 
-Für [serverseitiges Rendering](./ssr.md) (standardmäßig aktiviert) installierst du außerdem das Admin SDK und seine Peer-Dependencies. Überspringe diesen Schritt, wenn du `ssr: false` setzt.
+<!-- next -->
+Für die Entwicklungsversion von Nuxt VueFire [erstelle zuerst das VueFire-Archiv](../guide/getting-started.md#Installation). Baue dann im selben Repository das Nuxt-Modul.
+
+```sh
+pnpm -C packages/nuxt run build
+pnpm -C packages/nuxt pack
+```
+
+Ersetze in deinem Nuxt-Projekt beide Beispielpfade durch die Pfade zu den erstellten Archiven.
+
+```sh
+npm install firebase ./vuefire.tgz ./nuxt-vuefire.tgz
+```
+<!-- end -->
+
+Für [serverseitiges Rendering](./ssr.md) (standardmässig aktiviert) installierst du ausserdem das Admin SDK und seine Peer-Dependencies. Überspringe diesen Schritt, wenn du `ssr: false` setzt.
 
 ::: code-group Paketmanager
 
@@ -52,7 +69,7 @@ npm install firebase-admin firebase-functions @firebase/app-types
 
 :::
 
-Nuxt VueFire 1.2 setzt VueFire 3.3 oder neuer voraus. Es unterstützt `firebase` `^9.0.0 || ^10.0.0 || ^11.1.0 || ^12.0.0 || ^13.0.0` und `firebase-admin` `^11.3.0 || ^12.2.0 || ^13.0.1 || ^14.0.0`.
+Nuxt VueFire setzt VueFire 3.4.0 oder neuer voraus. Es unterstützt `firebase` `^9.0.0 || ^10.0.0 || ^11.1.0 || ^12.0.0 || ^13.0.0` und `firebase-admin` `^11.3.0 || ^12.2.0 || ^13.0.1 || ^14.0.0`.
 
 ## Konfiguration %{#Configuration}%
 
@@ -90,7 +107,9 @@ Füge `databaseURL` zu `vuefire.config` hinzu und folge dem [Beispiel für die R
 
 ### Das Admin SDK konfigurieren %{#Configuring-the-Admin-SDK}%
 
-Damit der Server Benutzer beim SSR erkennt, konfiguriere Zugangsdaten für das Admin SDK oder starte die [Emulatoren](./emulators.md). Auf `main` rendert der Server ohne beides anonym und die Anmeldung funktioniert im Browser. Bei `nuxt-vuefire@1.2.0` brauchst du Zugangsdaten oder Emulatoren, sobald SSR und `auth` zugleich aktiv sind.
+Damit der Server Benutzer beim SSR erkennt, konfiguriere Zugangsdaten für das Admin SDK oder starte die [Emulatoren](./emulators.md).
+
+In `nuxt-vuefire` 1.3 rendert der Server ohne beides anonym und die Anmeldung funktioniert im Browser.
 
 Setze auf Firebase App Hosting
 `vuefire.useRole` auf `true`, um die Server-Plugins mit dem Dienstkonto der Laufzeitumgebung
@@ -117,7 +136,7 @@ Aktiviere [Auth](./auth.md), um Anmeldungen zu verfolgen, und [App Check](./app-
 
 Nuxt importiert `useFirestore()` und `useCollection()` automatisch, daher kannst du im Beispiel oben den Import aus `vuefire` weglassen. Behalte den Import von `collection` aus `firebase/firestore`.
 
-Sieh dir [alle Auto-Imports](./configuration.md#Auto-imports) an, einschließlich der Benutzer-Helfer von Nuxt, die den Request berücksichtigen.
+Sieh dir [alle Auto-Imports](./configuration.md#Auto-imports) an, einschliesslich der Benutzer-Helfer von Nuxt, die den Request berücksichtigen.
 
 ## Nächste Schritte %{#Next-steps}%
 

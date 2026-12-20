@@ -17,7 +17,7 @@ VueFire(app, { firebaseApp })
 app.mount('#app')
 ```
 
-Mit VueFire 3.3.0 benötigen die folgenden Options-API-Beispiele Vue 3.3 oder neuer. Nutze unter Vue 2.7 oder Vue 3.2 die [Composition API](../guide/getting-started.md#Composition-API) für Datenbankbindungen.
+Die folgende Einrichtung der Options API verwendet Vue 3. Importiere für [Vue 2.7](../guide/getting-started.md#Vue-2) `createApp` aus `vue-demi` und übergib die Datenbankmodule an `VueFire(app, options)`.
 
 Für ein Upgrade auf VueFire v3 gelten daher diese Voraussetzungen:
 
@@ -117,13 +117,13 @@ const userConverter: FirestoreDataConverter<User> = {
 const usersRef = collection(db, 'users').withConverter(userConverter)
 ```
 
-### `$bind` heißt jetzt `$firestoreBind` %{#Rename-bind-to-firestoreBind}%
+### `$bind` heisst jetzt `$firestoreBind` %{#Rename-bind-to-firestoreBind}%
 
-Die Methode `$bind` heißt jetzt `$firestoreBind`, um Konflikte mit anderen Bibliotheken zu vermeiden. Ebenso heißt `$unbind` jetzt `$firestoreUnbind`.
+Die Methode `$bind` heisst jetzt `$firestoreBind`, um Konflikte mit anderen Bibliotheken zu vermeiden. Ebenso heisst `$unbind` jetzt `$firestoreUnbind`.
 
-### `$rtdbBind` heißt jetzt `$databaseBind` %{#Rename-rtdbBind-to-databaseBind}%
+### `$rtdbBind` heisst jetzt `$databaseBind` %{#Rename-rtdbBind-to-databaseBind}%
 
-Die Methode `$rtdbBind` heißt jetzt `$databaseBind`, damit die Benennung einheitlich ist und zum Firebase SDK passt. Ebenso heißt `$rtdbUnbind` jetzt `$databaseUnbind`.
+Die Methode `$rtdbBind` heisst jetzt `$databaseBind`, damit die Benennung einheitlich ist und zum Firebase SDK passt. Ebenso heisst `$rtdbUnbind` jetzt `$databaseUnbind`.
 
 ### Geänderte Standardwerte für `reset` und `wait` %{#Default-changes-to-reset-and-wait}%
 
