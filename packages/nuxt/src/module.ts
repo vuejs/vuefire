@@ -189,6 +189,15 @@ export default defineNuxtModule<VueFireNuxtModuleOptions>({
         options.auth.sessionCookie
       ) {
         logger.debug('Enabling session cookie verification endpoint')
+        const endpoint =
+          typeof options.auth.sessionCookie === 'object'
+            ? (options.auth.sessionCookie.endpoint ?? '/api/__session')
+            : '/api/__session'
+        if (!/^\/[\w-]+(?:\/[\w-]+)*\/?$/.test(endpoint)) {
+          throw new Error(
+            '[nuxt-vuefire]: session cookie endpoint must be a same-origin path'
+          )
+        }
         // Nitro may bundle the Admin SDK's CommonJS require('jsonwebtoken').
         // Node's namespace wrapper does not expose verify as a named export.
         const nitro = (nuxt.options.nitro ??= {}) as NitroConfig
@@ -202,12 +211,16 @@ export default defineNuxtModule<VueFireNuxtModuleOptions>({
               : (original ?? 'auto')
         // Add the session handler than mints a cookie for the user
         addServerHandler({
-          route: '/api/__session',
+          route: endpoint,
           handler: resolve(runtimeDir, './auth/api.session-verification'),
         })
 
         // must be added after (which means before in code) the plugin module
-        addPlugin(resolve(runtimeDir, 'auth/plugin-mint-cookie.client'))
+        addPluginTemplate({
+          filename: 'vuefire-mint-cookie.client.mjs',
+          getContents: () =>
+            `import { defineNuxtPlugin } from '#imports'\nimport { setupMintCookie } from ${JSON.stringify(resolve(runtimeDir, 'auth/plugin-mint-cookie.client'))}\nexport default defineNuxtPlugin(nuxtApp => setupMintCookie(nuxtApp, ${JSON.stringify(endpoint)}))`,
+        })
       }
 
       // loads the user on the current app

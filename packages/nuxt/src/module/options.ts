@@ -89,6 +89,10 @@ export interface VueFireNuxtModuleOptions {
           | boolean
           | {
               /**
+               * Same-origin path for the session endpoint. Defaults to `/api/__session`.
+               */
+              endpoint?: string
+              /**
                * maxAge property of the cookie. Defaults to 5 days.
                */
               maxAge?: number

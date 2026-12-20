@@ -4,13 +4,13 @@ import {
   type User,
   type Auth,
 } from 'firebase/auth'
-import { defineNuxtPlugin } from '#imports'
+import type { NuxtApp } from '#app'
 import { logger } from '../logging'
 
 // Leave room for a cold start, but don't block the next request indefinitely.
 const REQUEST_TIMEOUT = 30_000
 
-export default defineNuxtPlugin((nuxtApp) => {
+export function setupMintCookie(nuxtApp: NuxtApp, endpoint: string) {
   const auth = nuxtApp.$firebaseAuth as Auth
   let change = 0
   let previousUser: User | null | undefined
@@ -126,7 +126,7 @@ export default defineNuxtPlugin((nuxtApp) => {
       if (blocking && id !== change)
         throw new Error('Superseded by a newer auth change')
       if (!blocking && user !== auth.currentUser) return
-      await $fetch('/api/__session', {
+      await $fetch(endpoint, {
         method: 'POST',
         timeout: REQUEST_TIMEOUT,
         headers: { 'x-requested-with': 'XMLHttpRequest' },
@@ -144,4 +144,4 @@ export default defineNuxtPlugin((nuxtApp) => {
     )
     await request
   }
-})
+}

@@ -1,7 +1,12 @@
 import { mkdtempSync, rmSync, writeFileSync } from 'node:fs'
 import { createRequire } from 'node:module'
 import { join } from 'node:path'
-import { addPlugin, addPluginTemplate, extendViteConfig } from '@nuxt/kit'
+import {
+  addPlugin,
+  addPluginTemplate,
+  addServerHandler,
+  extendViteConfig,
+} from '@nuxt/kit'
 import type { Nuxt } from '@nuxt/schema'
 import { deleteApp, initializeApp } from 'firebase/app'
 import { createApp } from 'vue'
@@ -74,6 +79,32 @@ function renderTemplate(filename: string) {
 }
 
 describe('module setup', () => {
+  it.each([
+    'https://example.com/mint',
+    '//example.com/mint',
+    '/mint?x=1',
+    '/a/../mint',
+    '/a/%2e%2e/mint',
+    '/café',
+    '/foo"bar',
+  ])('rejects unsafe session endpoint %s', async (endpoint) => {
+    await expect(
+      run({ auth: { sessionCookie: { endpoint } }, useRole: true })
+    ).rejects.toThrow('session cookie endpoint must be a same-origin path')
+  })
+  it('registers the configured session cookie endpoint', async () => {
+    await run({
+      auth: { sessionCookie: { endpoint: '/mint' } },
+      useRole: true,
+    })
+    expect(addServerHandler).toHaveBeenCalledWith(
+      expect.objectContaining({ route: '/mint' })
+    )
+    const generated = renderTemplate('vuefire-mint-cookie.client.mjs')()
+    expect(generated).toContain('export default defineNuxtPlugin(')
+    expect(generated).toContain('setupMintCookie(nuxtApp, "/mint")')
+  })
+
   it.each([undefined, true, false])(
     'registers the Firestore payload plugin unless explicitly disabled (firestorePayload=%s)',
     async (firestorePayload) => {
