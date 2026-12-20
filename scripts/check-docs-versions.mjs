@@ -42,56 +42,49 @@ for (const channel of ['stable', 'next']) {
   for (const locale of ['', 'de/', 'fr/', 'es/', 'ja/', 'zh/']) {
     const doc = (page) => read(prefix + locale + page + '.md')
     const next = channel === 'next'
-    for (const path of [
-      'guide/getting-started',
-      'guide/options-api-realtime-data',
-      'cookbook/migration-v2-v3',
-    ]) {
-      assert.equal(
-        doc(path).includes('`VueFire(app, options)`'),
-        next,
-        prefix + locale + path + ' Vue 2 instructions'
-      )
-    }
-    for (const section of ['guide', 'nuxt']) {
-      const intro = doc(section + '/upgrading').split('npm install')[0]
-      const product = section === 'guide' ? 'VueFire ' : 'Nuxt VueFire '
-      const version =
-        section === 'guide' ? versions.next.core : versions.next.nuxt
-      const link =
-        '/next/' + locale + section + '/getting-started.html#Installation'
-      assert.equal(
-        intro.includes(
-          '[' + product + version.split('.').slice(0, 2).join('.')
-        ) && intro.includes('](' + link + ')'),
-        next,
-        prefix + locale + section + ' upgrade instructions'
-      )
-    }
+    // Released features and migration instructions belong to both guides.
     for (const [path, feature] of [
+      ['guide/getting-started', '`VueFire(app, options)`'],
+      ['guide/options-api-realtime-data', '`VueFire(app, options)`'],
+      ['cookbook/migration-v2-v3', '`VueFire(app, options)`'],
+      ['guide/realtime-data', 'queryEqual()'],
       ['guide/ssr', 'VueFireVite'],
       ['guide/storage', 'await deleteObject()'],
+      ['guide/upgrading', 'npm install vuefire@' + versions.stable.core],
       ['nuxt/auth', 'auth/login-blocked'],
-      ['nuxt/getting-started', 'pnpm -C packages/nuxt pack'],
+      ['nuxt/configuration', 'firestorePayload: false'],
+      ['nuxt/getting-started', 'Nuxt 3.6.2'],
+      ['nuxt/ssr', 'AsyncLocalStorage'],
+      [
+        'nuxt/upgrading',
+        'npm install nuxt-vuefire@' +
+          versions.stable.nuxt +
+          ' vuefire@' +
+          versions.stable.core,
+      ],
     ]) {
-      assert.equal(
+      assert(
         doc(path).includes(feature),
-        next,
         prefix + locale + path + ' ' + feature
       )
     }
-    assert.equal(
-      doc('guide/getting-started').includes('npm i vuefire firebase'),
-      !next,
-      locale + 'install'
-    )
-    assert.equal(
-      doc('nuxt/getting-started').includes(
-        'npm install firebase vuefire nuxt-vuefire'
-      ),
-      !next,
-      locale + 'nuxt install'
-    )
+    // Only the development guide installs packages from the working tree.
+    for (const [section, published, source] of [
+      ['guide', 'npm i vuefire firebase', 'pnpm pack'],
+      [
+        'nuxt',
+        'npm install firebase vuefire nuxt-vuefire',
+        'pnpm -C packages/nuxt pack',
+      ],
+    ]) {
+      const setup = doc(section + '/getting-started')
+      assert.equal(
+        setup.includes(published),
+        !next,
+        prefix + locale + published
+      )
+      assert.equal(setup.includes(source), next, prefix + locale + source)
+    }
   }
   assert(!/<!-- (stable|next|end) -->/.test(full))
   assert(
@@ -99,26 +92,22 @@ for (const channel of ['stable', 'next']) {
       'github.com/vuejs/vuefire/blob/'
     )
   )
-  // The switcher reads the section map from VitePress's client page data.
-  // Both the function and its deprecated alias gain a deleteObject member.
+  // The function and its deprecated alias now share this anchor across
+  // versions. The switcher must preserve it instead of redirecting it.
   const assets = prefix + 'assets/'
   const files = readdirSync(join(out, assets))
   for (const page of [
-    'functions_useStorageFile',
-    'variables_useStorageObject',
+    'api/vuefire/functions/useStorageFile',
+    'api/vuefire/variables/useStorageObject',
   ]) {
+    assert(read(prefix + page + '.html').includes('id="deleteObject"'), page)
     const chunk = files.find(
       (f) =>
-        f.startsWith('api_vuefire_' + page + '.md.') && f.endsWith('.lean.js')
+        f.startsWith(page.replaceAll('/', '_') + '.md.') &&
+        f.endsWith('.lean.js')
     )
     assert(chunk, page)
-    const data = read(assets + chunk)
-    if (channel === 'next') {
-      assert(data.includes('"#deleteObject":""'), page)
-      assert(data.includes('"#Returns-2":"#Returns-1"'), page)
-    } else {
-      assert(data.includes('"#Returns-1":"#Returns-2"'), page)
-    }
+    assert(!read(assets + chunk).includes('"#deleteObject":'), page)
   }
 }
 const broken = new Set()

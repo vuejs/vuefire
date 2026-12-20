@@ -31,7 +31,7 @@ npm i vuefire firebase
 <!-- end -->
 
 <!-- next -->
-Um **VueFire 3.4 (noch nicht veröffentlicht)** auszuprobieren, führe diese Befehle mit Node.js 24 und pnpm in einer lokalen Kopie des [VueFire-Repositorys](https://github.com/vuejs/vuefire) aus.
+Um die Entwicklungsversion von VueFire auszuprobieren, führe diese Befehle mit Node.js 24 und pnpm in einer lokalen Kopie des [VueFire-Repositorys](https://github.com/vuejs/vuefire) aus.
 
 ```sh
 pnpm install --frozen-lockfile
@@ -80,7 +80,7 @@ Jetzt kannst du `useFirestore()` oder `useDatabase()` in deinen Komponenten aufr
 
 #### Vue 2 %{#Vue-2}%
 
-Installiere `vue-demi` direkt, da die App es importiert. Überspringt dein Paketmanager Installationsskripte, führe anschließend `npx vue-demi-switch 2.7` aus.
+Installiere `vue-demi` direkt, da die App es importiert. Überspringt dein Paketmanager Installationsskripte, führe anschliessend `npx vue-demi-switch 2.7` aus.
 
 ::: code-group
 
@@ -194,15 +194,7 @@ Wenn du die Daten ändern möchtest, verwende dafür die Firebase-API (z. B. `se
 
 ### Options API %{#Options-API}%
 
-<!-- stable -->
-Mit VueFire 3.3.0 benötigen die folgenden Options-API-Beispiele Vue 3.3 oder neuer. Nutze unter Vue 2.7 oder Vue 3.2 die [Composition API](#Composition-API) für Datenbankbindungen.
-<!-- end -->
-
-<!-- next -->
-**VueFire 3.4 (unveröffentlicht)**
-
 Die folgende Einrichtung der Options API verwendet Vue 3. Importiere für [Vue 2.7](./getting-started.md#Vue-2) `createApp` aus `vue-demi` und übergib die Datenbankmodule an `VueFire(app, options)`.
-<!-- end -->
 
 Wenn du die [Options API](./options-api-realtime-data.md) bevorzugst, füge beim Registrieren von VueFire das Modul für deine Datenbank hinzu.
 

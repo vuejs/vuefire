@@ -6,15 +6,11 @@ description: nuxt-vuefire をインストールして Firebase を設定し、Nu
 
 Nuxt モジュールは Firebase を初期化し、VueFire を登録し、VueFire のコンポーザブルを自動インポートします。Nuxt を使わずに Vue を使う場合は、[Vue のセットアップガイド](/ja/guide/getting-started.md)に従ってください。
 
-Firebase を初めて使いますか？ デモプロジェクトで[エミュレーターを試して](./emulators.md)みてください。既存のアプリを更新する場合は、[1.2 へのアップグレードのチェックリスト](./upgrading.md)に従ってください。
+Firebase を初めて使いますか？ デモプロジェクトで[エミュレーターを試して](./emulators.md)みてください。既存のアプリを更新する場合は、[1.3 へのアップグレードのチェックリスト](./upgrading.md)に従ってください。
 
 ## インストール %{#Installation}%
 
 **Nuxt 3.6.2 以降**（Nuxt 4 を含む）を使用してください。
-
-<!-- stable -->
-公開済みの `nuxt-vuefire@1.2.0` が宣言する最低バージョンは Nuxt 3.1.0 なので、使用中の Nuxt のバージョンを直接確認してください。
-<!-- end -->
 
 **Node.js 22 以降**をインストールし、使用する Nuxt のバージョンが要求する Node.js のバージョンも確認してください。
 
@@ -41,7 +37,7 @@ npm install firebase vuefire nuxt-vuefire
 <!-- end -->
 
 <!-- next -->
-**Nuxt VueFire 1.3（未リリース）** を試すには、まず [VueFire のアーカイブを作成](../guide/getting-started.md#Installation)し、同じリポジトリで Nuxt モジュールをビルドします。
+Nuxt VueFire の開発版 を試すには、まず [VueFire のアーカイブを作成](../guide/getting-started.md#Installation)し、同じリポジトリで Nuxt モジュールをビルドします。
 
 ```sh
 pnpm -C packages/nuxt run build
@@ -73,7 +69,7 @@ npm install firebase-admin firebase-functions @firebase/app-types
 
 :::
 
-Nuxt VueFire には VueFire 3.3 以降が必要です。`firebase` は `^9.0.0 || ^10.0.0 || ^11.1.0 || ^12.0.0 || ^13.0.0`、`firebase-admin` は `^11.3.0 || ^12.2.0 || ^13.0.1 || ^14.0.0` に対応しています。
+Nuxt VueFire には VueFire 3.4.0 以降が必要です。`firebase` は `^9.0.0 || ^10.0.0 || ^11.1.0 || ^12.0.0 || ^13.0.0`、`firebase-admin` は `^11.3.0 || ^12.2.0 || ^13.0.1 || ^14.0.0` に対応しています。
 
 ## 設定 %{#Configuration}%
 
@@ -113,13 +109,7 @@ export default defineNuxtConfig({
 
 SSR でユーザーを識別するには、Admin SDK の認証情報を設定するか、[エミュレーター](./emulators.md)を起動します。
 
-<!-- stable -->
-`nuxt-vuefire@1.2.0` で SSR と `auth` の両方を有効にする場合は、必ず認証情報かエミュレーターを用意してください。
-<!-- end -->
-
-<!-- next -->
-`nuxt-vuefire` 1.3（未リリース）では、どちらもない場合は匿名でレンダリングし、ブラウザーでサインインできます。
-<!-- end -->
+`nuxt-vuefire` 1.3 では、どちらもない場合は匿名でレンダリングし、ブラウザーでサインインできます。
 
 Firebase App Hosting では、`vuefire.useRole` を `true` に設定すると、ランタイムのサービスアカウントでサーバープラグインが有効になります。アプリケーションのデフォルト認証情報を使うには、`GOOGLE_APPLICATION_CREDENTIALS` を設定しないでおきます。このオプションはアカウントに権限を付与するものではありません。
 

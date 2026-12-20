@@ -6,13 +6,7 @@ description: Enable Firebase Authentication in Nuxt and use session cookies to i
 
 Use `auth: true` to track sign-in. To identify users during SSR, configure [Admin SDK credentials](./getting-started.md#Configuring-the-Admin-SDK) or run the [emulators](./emulators.md).
 
-<!-- stable -->
-With `nuxt-vuefire@1.2.0`, provide credentials or emulators whenever SSR and `auth` are both enabled.
-<!-- end -->
-
-<!-- next -->
-In `nuxt-vuefire` 1.3 (unreleased), without either, the server renders anonymously and sign-in works in the browser.
-<!-- end -->
+In `nuxt-vuefire` 1.3, without either, the server renders anonymously and sign-in works in the browser.
 
 If a direct request to a private page must also identify the user, [enable session cookies](#Session-Cookie). Keep the Firebase web configuration from [Getting Started](./getting-started.md#Configuration).
 
@@ -144,9 +138,7 @@ The module posts a fresh ID token to `/api/__session` and stores the resulting s
 
 Wait for each sign-in or sign-out to finish before starting another.
 
-<!-- next -->
-**From `nuxt-vuefire` 1.3.0 (unreleased)**, Firebase rejects a sign-in with `auth/login-blocked` if a newer sign-in or sign-out supersedes it while the module is preparing its cookie request. The module cannot cancel a sign-in while Firebase is still checking credentials. Handle the rejection before redirecting.
-<!-- end -->
+**From `nuxt-vuefire` 1.3.0**, Firebase rejects a sign-in with `auth/login-blocked` if a newer sign-in or sign-out supersedes it while the module is preparing its cookie request. The module cannot cancel a sign-in while Firebase is still checking credentials. Handle the rejection before redirecting.
 
 By default the cookie uses `secure: true`, `httpOnly: true`, `sameSite: 'lax'` and `path: '/'`. The Firebase session lasts five days. Passing an options object with `maxAge` in seconds changes the browser cookie's lifetime only. A longer cookie cannot extend the Firebase session.
 

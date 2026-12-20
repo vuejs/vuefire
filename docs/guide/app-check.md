@@ -35,13 +35,9 @@ For v3, import `ReCaptchaV3Provider` and use it with your v3 site key. In SSR ap
 
 For protected SSR reads, install `firebase-admin` and configure server credentials that can mint App Check tokens. In the server entry only, after installing VueFire and before reading data, pass the request’s Vue app and its Firebase web app (configured with `appId`).
 
-<!-- stable -->
-With **VueFire 3.1.9 through 3.3.0**, install `consola` separately when using `vuefire/server`.
-<!-- end -->
+Starting with **VueFire 3.4**, VueFire installs `consola` automatically.
 
-<!-- next -->
-Starting with **VueFire 3.4** (not yet released), VueFire installs `consola` automatically.
-<!-- end -->
+With **VueFire 3.1.9 through 3.3.0**, install `consola` separately when using `vuefire/server`.
 
 ```js
 import { ensureAdminApp, VueFireAppCheckServer } from 'vuefire/server'

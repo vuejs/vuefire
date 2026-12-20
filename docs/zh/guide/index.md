@@ -6,7 +6,7 @@ description: 选择 Vue 或 Nuxt 的配置方式，了解 VueFire 如何让 Fire
 
 VueFire 将 Firebase 与 Vue 的响应式系统连接起来。你可以从 [Vue 指南](./getting-started.md)或 [Nuxt 指南](/zh/nuxt/getting-started.md)开始，在应用中显示一个待办事项列表。
 
-正在升级现有应用？请查看 [VueFire 3.3 的变更](./upgrading.md)或 [Nuxt 1.2 检查清单](/zh/nuxt/upgrading.md)。
+正在升级现有应用？请查看 [VueFire 3.4 的变更](./upgrading.md)或 [Nuxt VueFire 1.3 检查清单](/zh/nuxt/upgrading.md)。
 
 ## 为什么选择 VueFire %{#Why-VueFire}%
 

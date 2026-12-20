@@ -115,12 +115,7 @@ onMounted(() => checkBanner(promise.value))
 
 ## Eliminar un archivo %{#Deleting-a-file}%
 
-<!-- stable -->
-**VueFire 3.3.0** no expone `deleteObject` en la vinculación. Importa `deleteObject` de `firebase/storage` y llama a `await deleteObject(banner)` con la referencia de Storage. Evita las subidas simultáneas y retira el archivo de la interfaz cuando se confirme la eliminación.
-<!-- end -->
-
-<!-- next -->
-**En VueFire 3.4 (aún sin publicar)**, la vinculación incluye un método de eliminación. Llama a `deleteObject()` en la misma vinculación que usas para subir y mostrar el archivo. Espera a que termine cualquier subida en curso. Durante la eliminación, la vinculación rechaza nuevas subidas y solicitudes de eliminación del mismo archivo. Espera a que termine `deleteObject()` antes de subir un archivo de reemplazo.
+**En VueFire 3.4**, la vinculación incluye un método de eliminación. Llama a `deleteObject()` en la misma vinculación que usas para subir y mostrar el archivo. Espera a que termine cualquier subida en curso. Durante la eliminación, la vinculación rechaza nuevas subidas y solicitudes de eliminación del mismo archivo. Espera a que termine `deleteObject()` antes de subir un archivo de reemplazo.
 
 ```ts
 import { useFirebaseStorage, useStorageFile } from 'vuefire'
@@ -136,7 +131,8 @@ async function removeBanner() {
 ```
 
 Cuando Firebase confirma la eliminación, VueFire restablece la URL, los metadatos y el estado de la subida del archivo. Si la eliminación falla, la promesa se rechaza y se conservan los valores actuales. Si no hay ningún archivo seleccionado, `deleteObject()` no hace nada.
-<!-- end -->
+
+**VueFire 3.3.0** no expone `deleteObject` en la vinculación. Importa `deleteObject` de `firebase/storage` y llama a `await deleteObject(banner)` con la referencia de Storage. Evita las subidas simultáneas y retira el archivo de la interfaz cuando se confirme la eliminación.
 
 ## Metadatos de archivos %{#File-metadata}%
 

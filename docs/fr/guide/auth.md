@@ -80,13 +80,9 @@ Utilisez l’[utilisateur courant comme source réactive](./realtime-data.md#Swi
 
 Dans le navigateur, gardez `VueFireAuth()` pour suivre la connexion. Passer `app` à la garde ne transmet pas la session au serveur. En SSR, créez une application Vue et un routeur par requête. Côté serveur, installez VueFire **sans** `VueFireAuth()` pour éviter que son écouteur ne remplace l’utilisateur vérifié. Installez `firebase-admin`, configurez les identifiants Admin et utilisez un [cookie de session Firebase](https://firebase.google.com/docs/auth/admin/manage-cookies) nommé `__session`.
 
-<!-- stable -->
-Si vous utilisez `vuefire/server` avec les versions **3.1.9 à 3.3.0** de VueFire, installez `consola` séparément.
-<!-- end -->
+À partir de **VueFire 3.4**, `consola` est installé automatiquement.
 
-<!-- next -->
-À partir de **VueFire 3.4** (version à venir), `consola` sera installé automatiquement.
-<!-- end -->
+Si vous utilisez `vuefire/server` avec les versions **3.1.9 à 3.3.0** de VueFire, installez `consola` séparément.
 
 Pour cet exemple personnalisé, servez l’application, les routes SSR et `/api/session` directement depuis le même serveur HTTPS afin qu’il reçoive `__session` et le cookie d’identification du navigateur. Les réécritures de [Firebase Hosting](https://firebase.google.com/docs/hosting/manage-cache#using_cookies) vers Cloud Functions ou Cloud Run ne transmettent que `__session`. Cette configuration à deux cookies y est donc incompatible.
 

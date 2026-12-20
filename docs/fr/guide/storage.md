@@ -115,12 +115,7 @@ onMounted(() => checkBanner(promise.value))
 
 ## Supprimer un fichier %{#Deleting-a-file}%
 
-<!-- stable -->
-**VueFire 3.3.0** n’expose pas `deleteObject` sur la liaison. Importez `deleteObject` depuis `firebase/storage` et appelez `await deleteObject(banner)` avec la référence Storage. Bloquez les envois simultanés et retirez le fichier de l’interface une fois la suppression confirmée.
-<!-- end -->
-
-<!-- next -->
-**Avec VueFire 3.4 (version à venir)**, la liaison fournit une méthode de suppression. Appelez `deleteObject()` sur la liaison utilisée pour importer et afficher le fichier. Attendez la fin de tout envoi en cours. Pendant la suppression, la liaison refuse tout nouvel envoi ou toute autre demande de suppression pour ce fichier. Attendez que `deleteObject()` se termine avant d’envoyer un fichier de remplacement.
+**Avec VueFire 3.4**, la liaison fournit une méthode de suppression. Appelez `deleteObject()` sur la liaison utilisée pour importer et afficher le fichier. Attendez la fin de tout envoi en cours. Pendant la suppression, la liaison refuse tout nouvel envoi ou toute autre demande de suppression pour ce fichier. Attendez que `deleteObject()` se termine avant d’envoyer un fichier de remplacement.
 
 ```ts
 import { useFirebaseStorage, useStorageFile } from 'vuefire'
@@ -136,7 +131,8 @@ async function removeBanner() {
 ```
 
 Dès que Firebase confirme la suppression, VueFire réinitialise l’URL, les métadonnées et l’état de l’envoi du fichier. Si la suppression échoue, la promesse est rejetée et les valeurs actuelles restent disponibles. Si aucun fichier n’est sélectionné, `deleteObject()` n’a aucun effet.
-<!-- end -->
+
+**VueFire 3.3.0** n’expose pas `deleteObject` sur la liaison. Importez `deleteObject` depuis `firebase/storage` et appelez `await deleteObject(banner)` avec la référence Storage. Bloquez les envois simultanés et retirez le fichier de l’interface une fois la suppression confirmée.
 
 ## Métadonnées des fichiers %{#File-metadata}%
 

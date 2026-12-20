@@ -6,13 +6,7 @@ description: Activez Firebase Authentication dans Nuxt et utilisez des cookies d
 
 Utilisez `auth: true` pour suivre la connexion. Pour identifier les utilisateurs lors du rendu côté serveur, configurez [les identifiants du SDK Admin](./getting-started.md#Configuring-the-Admin-SDK) ou lancez les [émulateurs](./emulators.md).
 
-<!-- stable -->
-Avec `nuxt-vuefire@1.2.0`, les identifiants ou les émulateurs sont nécessaires dès que le SSR et `auth` sont tous deux activés.
-<!-- end -->
-
-<!-- next -->
-Avec `nuxt-vuefire` 1.3 (version à venir), sans ces éléments, le serveur effectue un rendu anonyme et la connexion fonctionne dans le navigateur.
-<!-- end -->
+Avec `nuxt-vuefire` 1.3, sans ces éléments, le serveur effectue un rendu anonyme et la connexion fonctionne dans le navigateur.
 
 Si une requête directe vers une page privée doit aussi identifier l’utilisateur, [activez les cookies de session](#Session-Cookie). Gardez la configuration web de Firebase décrite dans [Premiers pas](./getting-started.md#Configuration).
 
@@ -142,9 +136,7 @@ Le module envoie un nouveau jeton d’ID à `/api/__session` par une requête PO
 
 Attendez la fin de chaque connexion ou déconnexion avant d’en lancer une autre.
 
-<!-- next -->
-**À partir de `nuxt-vuefire` 1.3.0 (pas encore publiée)**, Firebase rejette la connexion avec `auth/login-blocked` si une nouvelle connexion ou déconnexion la remplace pendant que le module prépare la requête de cookie. Le module ne peut pas annuler la connexion tant que Firebase vérifie les identifiants. Gérez cette erreur avant toute redirection.
-<!-- end -->
+**À partir de `nuxt-vuefire` 1.3.0**, Firebase rejette la connexion avec `auth/login-blocked` si une nouvelle connexion ou déconnexion la remplace pendant que le module prépare la requête de cookie. Le module ne peut pas annuler la connexion tant que Firebase vérifie les identifiants. Gérez cette erreur avant toute redirection.
 
 Par défaut, le cookie utilise `secure: true`, `httpOnly: true`, `sameSite: 'lax'` et `path: '/'`. La session Firebase dure cinq jours. Passer un objet d’options avec `maxAge` en secondes ne modifie que la durée de vie du cookie dans le navigateur. Un cookie plus long ne peut pas prolonger la session Firebase.
 

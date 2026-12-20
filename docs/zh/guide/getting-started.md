@@ -31,7 +31,7 @@ npm i vuefire firebase
 <!-- end -->
 
 <!-- next -->
-要试用 **VueFire 3.4（尚未发布）**，请在本地克隆 [VueFire 仓库](https://github.com/vuejs/vuefire)，使用 Node.js 24 和 pnpm 运行以下命令。
+要试用 VueFire 开发版，请在本地克隆 [VueFire 仓库](https://github.com/vuejs/vuefire)，使用 Node.js 24 和 pnpm 运行以下命令。
 
 ```sh
 pnpm install --frozen-lockfile
@@ -194,15 +194,7 @@ const settings = useDocument(doc(useFirestore(), 'settings', 'some_id'))
 
 ### 选项式 API %{#Options-API}%
 
-<!-- stable -->
-使用 VueFire 3.3.0 时，下方的选项式 API 示例需要 Vue 3.3 或更高版本。在 Vue 2.7 或 Vue 3.2 中，请使用[组合式 API](#Composition-API) 绑定数据。
-<!-- end -->
-
-<!-- next -->
-**VueFire 3.4（尚未发布）**
-
 下方的选项式 API 配置示例使用 Vue 3。如果使用 [Vue 2.7](./getting-started.md#Vue-2)，请从 `vue-demi` 导入 `createApp`，并将数据库模块传给 `VueFire(app, options)`。
-<!-- end -->
 
 如果你更喜欢[选项式 API](./options-api-realtime-data.md)，请在注册 VueFire 时添加对应数据库的模块。
 
