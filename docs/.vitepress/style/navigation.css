@@ -74,6 +74,12 @@
   line-height: 1.4;
 }
 
+/* Keep the pointer inside the flyout between the compact button and its panel. */
+.VPNavBar .VPNavBarMenuGroup > .menu {
+  top: 100%;
+  padding-top: 12px;
+}
+
 /* The header menu takes over the chapter list below VitePress's 768px breakpoint. */
 @media (max-width: 767px) {
   .Layout:has(.VPDoc) .VPNav {
