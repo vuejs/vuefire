@@ -89,9 +89,12 @@ The local preview serves Stable at `/`, Next at `/next/` and the English
 VueFire 2.x archive at `/v2/`. The regular build and Firebase Hosting keep
 using `docs/.vitepress/dist`.
 
-The preview builder checks all three sites before replacing the local output.
-On Windows, stop the preview server before rebuilding if it holds files open.
-If replacing the directory fails with `EPERM`, close the server and retry.
+On every platform, stop the Vite preview server before rebuilding. Run
+`pnpm run docs:build:versions` and restart the server only after it succeeds.
+The builder checks all three sites before replacing the output, but the path
+can briefly disappear during the swap. On Windows, open files can also block
+the swap with `EPERM`. If a build is interrupted, rerun the build command
+to recover the previous output and finish the replacement.
 
 Keep shared instructions in the guide once. Wrap each differing block in
 standalone `<!-- stable -->` or `<!-- next -->` and `<!-- end -->` lines
