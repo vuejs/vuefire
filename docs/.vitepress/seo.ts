@@ -15,7 +15,10 @@ export function isCurrentPage(path: string) {
 
 export function pageUrl(path: string) {
   return new URL(
-    path.replace(/(^|\/)index\.md$/, '$1').replace(/\.md$/, '.html'),
+    path
+      .replace(/^\//, '')
+      .replace(/(^|\/)index\.md$/, '$1')
+      .replace(/\.md$/, '.html'),
     ogUrl
   ).href
 }

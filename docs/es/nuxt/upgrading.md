@@ -4,6 +4,10 @@ description: Actualiza a nuxt-vuefire 1.2 con VueFire 3.3 y revisa los requisito
 
 # Actualizar a Nuxt VueFire 1.2 %{#Upgrade-to-Nuxt-VueFire-1-2}%
 
+<!-- next -->
+Para probar [Nuxt VueFire 1.3 (sin publicar)](./getting-started.md#Installation), sigue los pasos de instalación en lugar de usar el comando de la versión estable que aparece más abajo.
+<!-- end -->
+
 Comprueba tu versión de Nuxt directamente. `nuxt-vuefire@1.2.0` declaraba Nuxt 3.1.0 como mínimo.
 
 <!-- next -->

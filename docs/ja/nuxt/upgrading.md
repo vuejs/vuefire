@@ -4,6 +4,10 @@ description: VueFire 3.3 とともに nuxt-vuefire 1.2 にアップグレード�
 
 # Nuxt VueFire 1.2 へのアップグレード %{#Upgrade-to-Nuxt-VueFire-1-2}%
 
+<!-- next -->
+[Nuxt VueFire 1.3（未リリース）](./getting-started.md#Installation) を試すには、以下の安定版用コマンドの代わりにインストール手順に従ってください。
+<!-- end -->
+
 Nuxt のバージョンを直接確認してください。`nuxt-vuefire@1.2.0` が宣言していた最低バージョンは Nuxt 3.1.0 です。
 
 <!-- next -->

@@ -4,6 +4,10 @@ description: Aktualisiere auf nuxt-vuefire 1.2 mit VueFire 3.3 und prüfe Node.j
 
 # Upgrade auf Nuxt VueFire 1.2 %{#Upgrade-to-Nuxt-VueFire-1-2}%
 
+<!-- next -->
+Um [Nuxt VueFire 1.3 (unveröffentlicht)](./getting-started.md#Installation) zu testen, folge der Installationsanleitung anstelle des Befehls für die stabile Version weiter unten.
+<!-- end -->
+
 Prüfe deine Nuxt-Version direkt. `nuxt-vuefire@1.2.0` gab Nuxt 3.1.0 als Mindestversion an.
 
 <!-- next -->

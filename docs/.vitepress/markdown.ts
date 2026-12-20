@@ -8,6 +8,7 @@ import { headDescription, ogUrl } from './meta'
 import { isCurrentPage, pageUrl } from './seo'
 
 const sources = new Map<string, string>()
+let renderer: MarkdownRenderer
 const summaries = new Map<string, string>()
 const sections = {
   guide: 'Vue',
@@ -26,6 +27,11 @@ const isLocaleHome = (path: string) =>
 
 // VitePress has expanded @include regions and removed frontmatter at this point.
 export function captureMarkdown(md: MarkdownRenderer) {
+  renderer = md
+  // The regular build still displays the stable setup followed by unreleased changes.
+  md.core.ruler.before('block', 'vuefire-versions', (state) => {
+    state.src = state.src.replace(/^<!-- (?:next|stable|end) -->\r?$/gm, '')
+  })
   md.core.ruler.before('block', 'vuefire-markdown', ({ src, env }) => {
     if (env.relativePath && !env.isExcerpt) sources.set(env.relativePath, src)
   })
@@ -36,6 +42,33 @@ export function captureMarkdown(md: MarkdownRenderer) {
         tokens[i + 1].content = tokens[i + 1].content.replace(headingId, '')
     })
   })
+}
+
+// TypeDoc repeats headings like "Returns" under different members. Match the
+// full heading path, using VitePress's actual IDs for formatted and repeated names.
+function apiSections(markdown: string) {
+  const tokens = renderer.parse(markdown, {})
+  const parents: string[] = []
+  const sections = new Map<string, string>()
+  tokens.forEach((token, i) => {
+    if (token.type !== 'heading_open') return
+    const level = Number(token.tag.slice(1))
+    parents.length = level - 1
+    parents.push(tokens[i + 1].content)
+    const id = token.attrGet('id')
+    if (id) sections.set(JSON.stringify(parents), '#' + id)
+  })
+  return sections
+}
+
+export function apiSectionLinks(source: string, target: string) {
+  const destination = apiSections(target)
+  const links: Record<string, string> = {}
+  for (const [path, hash] of apiSections(source)) {
+    const other = destination.get(path) ?? ''
+    if (hash !== other) links[hash] = other
+  }
+  return Object.keys(links).length ? links : undefined
 }
 
 export function linkMarkdown(page: PageData) {
@@ -80,9 +113,14 @@ export const markdownPreview: Plugin = {
 // Fragments use VitePress's case-sensitive heading IDs, so link to the HTML
 // for a specific section and to the Markdown for a whole page.
 function resolveLink(path: string, href: string) {
-  const url = new URL(href, new URL(path, ogUrl))
+  const url = /^\/(?!\/)/.test(href)
+    ? new URL(href.slice(1), ogUrl)
+    : new URL(href, new URL(path, ogUrl))
   if (!url.href.startsWith(ogUrl)) return href
-  if (url.hash) return pageUrl(url.pathname) + url.hash
+  if (url.hash)
+    return (
+      pageUrl(url.pathname.slice(new URL(ogUrl).pathname.length)) + url.hash
+    )
   if (url.pathname.endsWith('/')) url.pathname += 'index.md'
   return url.href
 }

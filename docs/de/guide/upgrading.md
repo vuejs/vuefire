@@ -4,6 +4,10 @@ description: Aktualisiere von VueFire 3.2 auf 3.3 und prüfe Request-Zustand, be
 
 # Upgrade auf VueFire 3.3 %{#Upgrade-to-VueFire-3-3}%
 
+<!-- next -->
+Um [VueFire 3.4 (unveröffentlicht)](./getting-started.md#Installation) zu testen, folge der Installationsanleitung anstelle des Befehls für die stabile Version weiter unten.
+<!-- end -->
+
 Für eine Vue-App mit VueFire 3.2 installierst du das stabile Release und prüfst das unten beschriebene Verhalten. Firebase JS SDK 13 wird jetzt unterstützt. Wenn du bereits eine unterstützte Firebase-Version verwendest, kannst du VueFire separat aktualisieren.
 
 ```sh

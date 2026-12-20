@@ -74,6 +74,32 @@ A retry accepts an existing published release only if its tag still points to
 the published commit and its title, notes and prerelease status match. If they
 differ, inspect the release manually. The workflow never overwrites it.
 
+## Preview documentation versions
+
+Use Node 24, Git with tags and the `v2` history, and `tar`. In a shallow
+checkout, fetch the release tag and the legacy branch first. After a frozen
+pnpm install, run the following from the repository root.
+
+```sh
+pnpm run docs:build:versions
+pnpm exec vite preview --host 127.0.0.1 --outDir temp/versioned-site
+```
+
+The local preview serves Stable at `/`, Next at `/next/` and the English
+VueFire 2.x archive at `/v2/`. The regular build and Firebase Hosting keep
+using `docs/.vitepress/dist`.
+
+Keep shared instructions in the guide once. Wrap each differing block in
+standalone `<!-- stable -->` or `<!-- next -->` and `<!-- end -->` lines
+in all six languages. Keep headings and their IDs shared so version links
+preserve the section. The regular build shows both blocks in source order.
+
+The preview uses `docs/.vitepress/versions.json` for the two package pairs.
+Stable reads the source of both packages from the core release tag and
+checks their versions. Next reads the working tree. Each build generates
+its own API reference, search indexes and Markdown exports. The legacy
+build reads the pinned guides from Git without installing Vue 2 dependencies.
+
 ## Project structure
 
 ### Root

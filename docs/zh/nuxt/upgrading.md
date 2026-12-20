@@ -4,6 +4,10 @@ description: 升级到搭配 VueFire 3.3 的 nuxt-vuefire 1.2，并检查 Node.j
 
 # 升级到 Nuxt VueFire 1.2 %{#Upgrade-to-Nuxt-VueFire-1-2}%
 
+<!-- next -->
+如需试用 [Nuxt VueFire 1.3（尚未发布）](./getting-started.md#Installation)，请按照安装步骤操作，跳过下方的稳定版安装命令。
+<!-- end -->
+
 请直接检查你的 Nuxt 版本。`nuxt-vuefire@1.2.0` 声明的最低版本为 Nuxt 3.1.0。
 
 <!-- next -->

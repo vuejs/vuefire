@@ -4,6 +4,10 @@ description: Passez de VueFire 3.2 à 3.3 et vérifiez l’état des requêtes, 
 
 # Passer à VueFire 3.3 %{#Upgrade-to-VueFire-3-3}%
 
+<!-- next -->
+Pour essayer [VueFire 3.4 (à paraître)](./getting-started.md#Installation), suivez les étapes d’installation au lieu d’utiliser la commande de la version stable ci-dessous.
+<!-- end -->
+
 Pour une application Vue sous VueFire 3.2, installez la version stable et vérifiez les comportements décrits ci-dessous. Le SDK JS 13 de Firebase est désormais pris en charge. Si vous utilisez déjà une version de Firebase prise en charge, vous pouvez mettre à jour VueFire séparément.
 
 ```sh

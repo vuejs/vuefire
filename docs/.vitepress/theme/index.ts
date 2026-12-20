@@ -11,6 +11,7 @@ import RtdbLogo from '../components/RtdbLogo.vue'
 import FirestoreLogo from '../components/FirestoreLogo.vue'
 import MarkdownActions from './components/MarkdownActions.vue'
 import MobileChapters from './components/MobileChapters.vue'
+import VersionMenu from './components/VersionMenu.vue'
 
 export default {
   extends: DefaultTheme,
@@ -26,8 +27,9 @@ export default {
     const useHome = computed(
       () => data.frontmatter.value.englishOnly || data.page.value.isNotFound
     )
-    // VitePress builds both menus from the current path and hash. Neither
-    // exists on the destination home page for untranslated content.
+    // Language links for untranslated pages lead home. The version menu can
+    // still link to the same API section in the other release.
+    provide('vuefire-version-hash', data.hash)
     provide(dataSymbol, {
       ...data,
       theme: computed(() =>
@@ -39,8 +41,9 @@ export default {
     })
   },
   Layout() {
-    const { frontmatter } = useData()
+    const { frontmatter, theme } = useData()
     return h(DefaultTheme.Layout, null, {
+      'nav-bar-content-before': () => theme.value.versions && h(VersionMenu),
       'doc-before': () => {
         const path = frontmatter.value.markdownPath
         return path && h(MarkdownActions, { key: path, path: withBase(path) })

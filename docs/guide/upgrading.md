@@ -4,6 +4,10 @@ description: Upgrade from VueFire 3.2 to 3.3 and check request state, named Fire
 
 # Upgrade to VueFire 3.3
 
+<!-- next -->
+To test [VueFire 3.4 (unreleased)](./getting-started.md#Installation), follow the installation steps instead of the stable command below.
+<!-- end -->
+
 For a Vue app on VueFire 3.2, install the stable release and check the behavior below. Firebase JS SDK 13 is now supported. If you already use a supported Firebase version, you can upgrade VueFire separately.
 
 ```sh

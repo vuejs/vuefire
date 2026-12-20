@@ -3,9 +3,11 @@ import { join } from 'node:path'
 import { fileURLToPath } from 'node:url'
 import { defineConfig, DefaultTheme } from 'vitepress'
 import { version } from '../../package.json'
+import releasesByChannel from './versions.json'
 import { tokenize } from './search.mjs'
 import { addPageMetadata, isCurrentPage } from './seo'
 import {
+  apiSectionLinks,
   captureMarkdown,
   linkMarkdown,
   markdownPreview,
@@ -52,13 +54,17 @@ export const slugify = (str: string): string =>
 
 // The config runs before the helpers below are declared.
 const docsDir = fileURLToPath(new URL('../', import.meta.url))
+const channel = process.env.VUEFIRE_DOCS_CHANNEL
+const versions = channel ? releasesByChannel : undefined
+const next = channel === 'next'
 
 export default defineConfig({
+  base: next ? '/next/' : '/',
   lang: 'en',
   title: headTitle,
   description: headDescription,
   // Git dates for the sitemap's <lastmod> and the page footer.
-  lastUpdated: true,
+  lastUpdated: !versions,
   transformHead({ head }) {
     // VitePress 1.6 reads localStorage before checking the system colour scheme.
     const index = head.findIndex(
@@ -88,6 +94,26 @@ export default defineConfig({
     // The API reference is generated on each build, so git has no useful date for it.
     if (page.relativePath.startsWith('api/')) delete page.lastUpdated
     addPageMetadata(page)
+    if (next && isCurrentPage(page.relativePath)) {
+      page.frontmatter.head.push([
+        'meta',
+        { name: 'robots', content: 'noindex' },
+      ])
+    }
+    if (versions && page.relativePath.startsWith('api/')) {
+      const other = join(docsDir, '../../', next ? 'stable' : 'next', 'docs')
+      const counterpart = join(other, page.relativePath)
+      if (!existsSync(counterpart)) {
+        page.frontmatter.otherVersionPath =
+          page.relativePath.split('/').slice(0, 2).join('/') + '/index.md'
+      } else {
+        const links = apiSectionLinks(
+          readFileSync(join(docsDir, page.relativePath), 'utf8'),
+          readFileSync(counterpart, 'utf8')
+        )
+        if (links) page.frontmatter.sectionLinks = links
+      }
+    }
     linkMarkdown(page)
   },
   buildEnd: writeMarkdown,
@@ -136,7 +162,10 @@ export default defineConfig({
     // Choose the landing page before the English home renders.
     [
       'script',
-      { 'data-locales': Object.keys(languages).join(' ') },
+      {
+        'data-locales': Object.keys(languages).join(' '),
+        ...(next && { 'data-base': '/next/' }),
+      },
       readFileSync(join(docsDir, '.vitepress/language-preference.js'), 'utf8'),
     ],
     ['meta', { name: 'theme-color', content: '#ffca28' }],
@@ -169,6 +198,7 @@ export default defineConfig({
   ],
 
   themeConfig: {
+    ...(versions && { versions }),
     logo: '/logo.svg',
 
     socialLinks: [{ icon: 'github', link: github }],
@@ -243,14 +273,18 @@ function localeThemeConfig(locale: LocaleKey) {
       },
       { text: s.nav.api, link: '/api/', activeMatch: '^/api/' },
       { component: 'MobileChapters' },
-      {
-        text: `v${version}`,
-        items: [
-          { text: s.nav.releaseNotes, link: releases },
-          { text: s.nav.contributing, link: contributing },
-          { text: 'VueFire 2.x', link: 'https://v2.vuefire.vuejs.org' },
-        ],
-      },
+      ...(versions
+        ? []
+        : [
+            {
+              text: `v${version}`,
+              items: [
+                { text: s.nav.releaseNotes, link: releases },
+                { text: s.nav.contributing, link: contributing },
+                { text: 'VueFire 2.x', link: 'https://v2.vuefire.vuejs.org' },
+              ],
+            },
+          ]),
     ],
 
     sidebar: {
@@ -307,8 +341,10 @@ function localeThemeConfig(locale: LocaleKey) {
     },
     examples: s.examples,
     markdownActions: s.markdown,
+    versionMenu: s.nav,
   } satisfies DefaultTheme.Config & {
     examples: Strings['examples']
     markdownActions: Strings['markdown']
+    versionMenu: Strings['nav']
   }
 }

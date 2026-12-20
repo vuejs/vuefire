@@ -3,6 +3,40 @@
   box-shadow: 0 1px var(--vp-c-divider);
 }
 
+:root:has(.version-switch.next) {
+  --vp-c-brand-1: #6845b7;
+  --vp-c-brand-2: #54329d;
+  --vp-c-brand-3: #6845b7;
+  --vp-c-brand-soft: #764adc16;
+}
+
+:root.dark:has(.version-switch.next) {
+  --vp-c-brand-1: #c5b4ff;
+  --vp-c-brand-2: #d7cbff;
+  --vp-c-brand-3: #b196f6;
+  --vp-c-brand-soft: #b398ff20;
+}
+
+.VPNavBar:has(.version-switch.next)::after {
+  content: '';
+  position: absolute;
+  inset: 0 0 auto;
+  z-index: 3;
+  height: 3px;
+  background: var(--vp-c-brand-1);
+}
+
+@media (max-width: 380px) {
+  .VPNav .VPNavBar:has(.version-switch) .VPNavBarTitle .title {
+    font-size: 18px;
+  }
+
+  .VPNavBar:has(.version-switch.next) .VPNavBarTitle .title span {
+    position: absolute;
+    clip-path: inset(50%);
+  }
+}
+
 .VPNav .VPNavBarTitle .title {
   font-size: 21px;
   font-weight: 700;

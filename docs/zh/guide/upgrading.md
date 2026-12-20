@@ -4,6 +4,10 @@ description: 从 VueFire 3.2 升级到 3.3，并检查现有绑定中的请求�
 
 # 升级到 VueFire 3.3 %{#Upgrade-to-VueFire-3-3}%
 
+<!-- next -->
+如需试用 [VueFire 3.4（尚未发布）](./getting-started.md#Installation)，请按照安装步骤操作，跳过下方的稳定版安装命令。
+<!-- end -->
+
 如果你的 Vue 应用正在使用 VueFire 3.2，请安装稳定版本，并检查下面列出的行为。现在已经支持 Firebase JS SDK 13。如果你已经在使用受支持的 Firebase 版本，可以单独升级 VueFire。
 
 ```sh
