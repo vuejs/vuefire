@@ -12,7 +12,7 @@ Verwende serverseitiges Rendering (SSR), wenn die erste HTML-Antwort bereits Fir
 2. Nuxt VueFire speichert den Anfangszustand im Payload des aktuellen Requests. Zustand und ausstehende Lesevorgänge gehören zu dieser Vue-App, auch wenn sich Requests eine Firebase-App teilen.
 3. Der Browser hydriert die Komponente aus dem Payload und hört auf Updates. Wenn du die Seite verlässt, beendet VueFire die Listener der Komponente.
 
-Mit Nuxt VueFire 1.3 und VueFire 3.4 verwenden VueFire-Composables auf Servern mit nativem `AsyncLocalStorage` in Nuxt-Middleware und Plugins auch nach `await` die Firebase-App der aktuellen Anfrage. Übergib bei direkten Aufrufen des Firebase SDK die Firebase-App der aktuellen Anfrage explizit, etwa mit `getFirestore(useFirebaseApp())`. Die Standard-App kann zu einer Gastsitzung gehören.
+Mit Nuxt VueFire 1.3 und VueFire 3.4 verwendet `useFirestore()` auf Servern mit nativem `AsyncLocalStorage` in Nuxt-Middleware und Plugins auch nach `await` die Firebase-App der aktuellen Anfrage. Das automatisch importierte `useFirebaseApp()` braucht den Nuxt-Kontext, der nach `await` verloren gehen kann. Für direkte Aufrufe des Firebase SDK speichere vor dem ersten `await` die App mit `const app = useFirebaseApp()` und übergib sie explizit an `getFirestore(app)`. Die Standard-App kann zu einer Gastsitzung gehören.
 
 Lass die Rich-JSON-Payloads von Nuxt aktiviert. VueFire nutzt sie, um Firestore-Typen im Browser wiederherzustellen. Wenn ein `Timestamp` nach dem Neuladen der Seite seine Methode `toDate()` oder `toMillis()` verliert, prüfe deine [Nuxt-Version](./getting-started.md#Installation) und entferne eine eventuelle Einstellung `experimental.renderJsonPayloads: false`.
 

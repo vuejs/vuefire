@@ -99,7 +99,7 @@ const { data: todos, pending, error, promise } = useCollection(
 
 Use `pending` and `error` in the template before showing an empty list. In JavaScript, await `promise.value` for the current result. These extra properties are non-enumerable, so destructure them by name. A spread such as `{ ...todos }` will omit them.
 
-**Starting with VueFire 3.4**, after Firestore reports `permission-denied` or `unauthenticated`, VueFire waits for server confirmation before showing data when you bind the same document or query again in the same Firestore instance. Offline, that subscription stays pending and a `once: true` read fails. Other sources can still use the cache. This check lives in memory and leaves the Firestore cache intact. VueFire compares document paths and uses `queryEqual()` for queries, ignoring data converters.
+**Starting with VueFire 3.4**, after Firestore reports `permission-denied` or `unauthenticated`, VueFire waits on the client for server confirmation before showing data when you bind the same document or query again in the same Firestore instance. Offline, that subscription stays pending and a `once: true` read fails. Other sources can still use the cache. This check lives in memory and leaves the Firestore cache intact. VueFire compares document paths and uses `queryEqual()` for queries, ignoring data converters.
 
 This applies to direct bindings after VueFire receives the error. It does not cover references expanded inside another document or values your app retains. Use `reset: true` to clear the previous value when switching sources.
 

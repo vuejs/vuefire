@@ -28,7 +28,7 @@ Nuxt がインストール済みモジュールの宣言する最低バージョ
 ## セッションとデプロイを確認する %{#Check-sessions-and-deployment}%
 
 1. サーバーが Firebase Auth のユーザーを読み取れることを確認します。[セッションの取り消しの確認](./auth.md#Session-Cookie)はデフォルトで有効です。
-2. Nuxt VueFire 1.2 以降、`/api/__session` は発行から 5 分を超えた ID トークンに対して `401` を返し、Cookie の作成に失敗すると `500` を返します。ブラウザーからのリクエストは、同一オリジンの JSON を送信する必要があります。リバースプロキシの背後では、[オリジンのチェック](./auth.md#Check-the-session-endpoint)が公開ホストを参照できるように、`X-Forwarded-Host` と `X-Forwarded-Proto` を転送してください。
+2. `/api/__session` の応答を独自に処理している場合は、1.1 からの移行時に判定条件を更新してください。Nuxt VueFire 1.2 以降、発行から 5 分を超えた ID トークンには `401`（以前は `301`）、Cookie の作成に失敗した場合には `500`（以前は `401`）が返されます。ブラウザーからのリクエストは、同一オリジンの JSON を送信する必要があります。リバースプロキシの背後では、[オリジンのチェック](./auth.md#Check-the-session-endpoint)が公開ホストを参照できるように、`X-Forwarded-Host` と `X-Forwarded-Proto` を転送してください。
 3. 認証済みのページを再読み込みし、`Cache-Control: private, no-store` が付いていることを確認します。サインアウトしてから再度読み込み、非公開のデータが表示されなくなったことを確認してください。
 4. 非公開の本番モードのテストでは、`VUEFIRE_EMULATORS=1` を `VUEFIRE_EMULATORS=true` に置き換えます。デプロイ時にはこのフラグを削除してください。本番ビルドでは App Check のデバッグ設定は無視されます。
 

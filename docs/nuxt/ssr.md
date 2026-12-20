@@ -12,7 +12,7 @@ Use server-side rendering (SSR) when the first HTML response should include Fire
 2. Nuxt VueFire stores the initial state in the current request's payload. State and pending reads belong to that Vue app, even if requests share a Firebase app.
 3. The browser hydrates the component from the payload and listens for updates. When you leave the page, VueFire stops the component's listeners.
 
-With Nuxt VueFire 1.3 and VueFire 3.4 on servers with native `AsyncLocalStorage`, VueFire composables keep the request’s Firebase app after `await` in Nuxt middleware and plugins. When calling the Firebase SDK directly, pass the request’s Firebase app explicitly (for example, `getFirestore(useFirebaseApp())`). The default app can belong to a guest session.
+With Nuxt VueFire 1.3 and VueFire 3.4 on servers with native `AsyncLocalStorage`, `useFirestore()` keeps the request’s Firebase app after `await` in Nuxt middleware and plugins. The auto-imported `useFirebaseApp()` needs the Nuxt context, which can be lost after `await`. For direct Firebase SDK calls, capture `const app = useFirebaseApp()` before the first `await` and pass it explicitly to `getFirestore(app)`. The default app can belong to a guest session.
 
 Keep Nuxt's rich JSON payloads enabled. VueFire uses them to restore Firestore types in the browser. If a `Timestamp` loses its `toDate()` or `toMillis()` method after a page reload, check your [Nuxt version](./getting-started.md#Installation) and remove any `experimental.renderJsonPayloads: false` setting.
 

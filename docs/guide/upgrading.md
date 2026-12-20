@@ -13,7 +13,7 @@ npm install vuefire@3.4.0
 For Nuxt, [upgrade both packages together](/nuxt/upgrading.md). Coming from VueFire 2? Start with the [migration guide](/cookbook/migration-v2-v3.md).
 
 - If you use the [Options API](./getting-started.md#Options-API) on Vue 2.7 or 3.2, upgrade to VueFire 3.4 for database bindings.
-- After Firestore denies access, [rebinding the same document or query](./realtime-data.md#Subscription-state) in the same Firestore instance requires server confirmation. Test your loading and error states offline.
+- On the client, after Firestore denies access, [rebinding the same document or query](./realtime-data.md#Subscription-state) in the same Firestore instance requires server confirmation. Test your loading and error states offline.
 - In VueFire 3.4, Realtime Database lists bound through the Options API reset to `[]` instead of `null` when access is denied.
 - If you use Vite and serialize Firestore data with `devalue`, you can add [`VueFireVite()`](./ssr.md#Smaller-Firestore-client-bundles) to remove unused Firestore exports from production client builds.
 - To delete an uploaded file, use [`deleteObject()`](./storage.md#Deleting-a-file) on its binding.

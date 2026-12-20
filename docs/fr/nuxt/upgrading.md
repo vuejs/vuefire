@@ -28,7 +28,7 @@ Vérifiez votre application en développement et en production. Si vous utilisez
 ## Vérifier les sessions et le déploiement %{#Check-sessions-and-deployment}%
 
 1. Vérifiez que le serveur peut lire les utilisateurs Firebase Auth. Les [vérifications de révocation de session](./auth.md#Session-Cookie) sont activées par défaut.
-2. Depuis Nuxt VueFire 1.2, `/api/__session` renvoie `401` si le jeton d’identité date de plus de cinq minutes et `500` si la création du cookie échoue. Les requêtes du navigateur doivent envoyer du JSON de même origine. Derrière un proxy inverse, transmettez `X-Forwarded-Host` et `X-Forwarded-Proto` pour que la [vérification de l’origine](./auth.md#Check-the-session-endpoint) voie l’hôte public.
+2. Si vous traitez vous-même les réponses de `/api/__session`, adaptez vos contrôles lors de la migration depuis la version 1.1. Depuis Nuxt VueFire 1.2, le serveur renvoie `401` (auparavant `301`) pour les jetons d’identité de plus de cinq minutes et `500` (auparavant `401`) en cas d’échec de la création du cookie. Les requêtes du navigateur doivent envoyer du JSON de même origine. Derrière un proxy inverse, transmettez `X-Forwarded-Host` et `X-Forwarded-Proto` pour que la [vérification de l’origine](./auth.md#Check-the-session-endpoint) voie l’hôte public.
 3. Rechargez une page authentifiée et vérifiez la présence de `Cache-Control: private, no-store`. Déconnectez-vous et rechargez de nouveau pour confirmer que les données privées ont disparu.
 4. Dans les tests privés en mode production, remplacez `VUEFIRE_EMULATORS=1` par `VUEFIRE_EMULATORS=true`. Retirez cette variable pour le déploiement. Les builds de production ignorent les paramètres de débogage d’App Check.
 

@@ -13,7 +13,7 @@ npm install vuefire@3.4.0
 对于 Nuxt，请[同时升级这两个包](/zh/nuxt/upgrading.md)。从 VueFire 2 升级？请先阅读[迁移指南](/zh/cookbook/migration-v2-v3.md)。
 
 - 如果在 Vue 2.7 或 3.2 中使用[选项式 API](./getting-started.md#Options-API) 绑定数据库，请升级到 VueFire 3.4。
-- Firestore 拒绝访问后，在同一 Firestore 实例中[再次绑定同一文档或查询](./realtime-data.md#Subscription-state)时，VueFire 会等待服务器确认。请在离线时测试加载和错误状态。
+- 在客户端，Firestore 拒绝访问后，在同一 Firestore 实例中[再次绑定同一文档或查询](./realtime-data.md#Subscription-state)时，VueFire 会等待服务器确认。请在离线时测试加载和错误状态。
 - 从 VueFire 3.4 开始，访问被拒绝时，通过选项式 API 绑定的实时数据库列表会重置为 `[]`，而非 `null`。
 - 如果使用 Vite 并通过 `devalue` 序列化 Firestore 数据，可以添加 [`VueFireVite()`](./ssr.md#Smaller-Firestore-client-bundles)，在生产环境的客户端构建中移除未使用的 Firestore 导出。
 - 要删除已上传的文件，请调用其绑定上的 [`deleteObject()`](./storage.md#Deleting-a-file)。

@@ -13,7 +13,7 @@ npm install vuefire@3.4.0
 En Nuxt, [actualiza ambos paquetes a la vez](/es/nuxt/upgrading.md). ¿Vienes de VueFire 2? Empieza por la [guía de migración](/es/cookbook/migration-v2-v3.md).
 
 - Si usas la [Options API](./getting-started.md#Options-API) con Vue 2.7 o 3.2, actualiza a VueFire 3.4 para vincular datos.
-- Si Firestore deniega el acceso, al [volver a vincular el mismo documento o consulta](./realtime-data.md#Subscription-state) en la misma instancia de Firestore, VueFire espera la confirmación del servidor. Prueba los estados de carga y error sin conexión.
+- Si Firestore deniega el acceso, al [volver a vincular el mismo documento o consulta](./realtime-data.md#Subscription-state) en la misma instancia de Firestore, VueFire espera en el cliente la confirmación del servidor. Prueba los estados de carga y error sin conexión.
 - En VueFire 3.4, las listas de Realtime Database vinculadas mediante la Options API se restablecen a `[]` en lugar de `null` cuando se deniega el acceso.
 - Si usas Vite y serializas datos de Firestore con `devalue`, puedes añadir [`VueFireVite()`](./ssr.md#Smaller-Firestore-client-bundles) para eliminar las exportaciones de Firestore que no se usan en la compilación del cliente para producción.
 - Para eliminar un archivo subido, llama a [`deleteObject()`](./storage.md#Deleting-a-file) en su vinculación.

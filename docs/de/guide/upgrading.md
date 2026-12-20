@@ -13,7 +13,7 @@ npm install vuefire@3.4.0
 Für Nuxt [aktualisierst du beide Pakete gemeinsam](/de/nuxt/upgrading.md). Du kommst von VueFire 2? Beginne mit dem [Migrationsleitfaden](/de/cookbook/migration-v2-v3.md).
 
 - Wenn du die [Options API](./getting-started.md#Options-API) mit Vue 2.7 oder 3.2 nutzt, aktualisiere für Datenbankbindungen auf VueFire 3.4.
-- Verweigert Firestore den Zugriff, wartet VueFire beim [erneuten Binden desselben Dokuments oder derselben Abfrage](./realtime-data.md#Subscription-state) in derselben Firestore-Instanz auf die Bestätigung des Servers. Teste die Lade- und Fehleranzeige offline.
+- Verweigert Firestore den Zugriff, wartet VueFire auf dem Client beim [erneuten Binden desselben Dokuments oder derselben Abfrage](./realtime-data.md#Subscription-state) in derselben Firestore-Instanz auf die Bestätigung des Servers. Teste die Lade- und Fehleranzeige offline.
 - In VueFire 3.4 werden über die Options API gebundene Realtime-Database-Listen bei verweigertem Zugriff auf `[]` statt auf `null` zurückgesetzt.
 - Wenn du Vite nutzt und Firestore-Daten mit `devalue` serialisierst, kannst du [`VueFireVite()`](./ssr.md#Smaller-Firestore-client-bundles) hinzufügen, um ungenutzte Firestore-Exporte aus dem Client-Build für die Produktion zu entfernen.
 - Lösche hochgeladene Dateien mit [`deleteObject()`](./storage.md#Deleting-a-file) auf der jeweiligen Bindung.

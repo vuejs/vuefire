@@ -28,7 +28,7 @@ npm install nuxt-vuefire@1.3.0 vuefire@3.4.0
 ## 检查会话与部署 %{#Check-sessions-and-deployment}%
 
 1. 确认服务器可以读取 Firebase Auth 用户。[会话撤销检查](./auth.md#Session-Cookie)默认是启用的。
-2. 从 Nuxt VueFire 1.2 开始，`/api/__session` 在 ID 令牌签发超过 5 分钟时返回 `401`，在创建 Cookie 失败时返回 `500`。浏览器请求必须发送同源的 JSON。在反向代理之后，请转发 `X-Forwarded-Host` 和 `X-Forwarded-Proto`，以便[来源检查](./auth.md#Check-the-session-endpoint)能够看到公开的主机名。
+2. 如果你自行处理 `/api/__session` 的响应，请在从 1.1 升级时更新判断逻辑。从 Nuxt VueFire 1.2 开始，ID 令牌签发超过 5 分钟时返回 `401`（原为 `301`），创建 Cookie 失败时返回 `500`（原为 `401`）。浏览器请求必须发送同源的 JSON。在反向代理之后，请转发 `X-Forwarded-Host` 和 `X-Forwarded-Proto`，以便[来源检查](./auth.md#Check-the-session-endpoint)能够看到公开的主机名。
 3. 重新加载一个已通过身份验证的页面，检查是否带有 `Cache-Control: private, no-store`。退出登录后再次重新加载，确认私有数据已经消失。
 4. 在私有的生产模式测试中，将 `VUEFIRE_EMULATORS=1` 替换为 `VUEFIRE_EMULATORS=true`。部署时请移除该标志。生产构建会忽略 App Check 的调试设置。
 

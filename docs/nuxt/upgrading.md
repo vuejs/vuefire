@@ -28,7 +28,7 @@ Check your app in development and production. If you use Firestore, reload a ser
 ## Check sessions and deployment
 
 1. Confirm the server can read Firebase Auth users. [Session revocation checks](./auth.md#Session-Cookie) are enabled by default.
-2. Since Nuxt VueFire 1.2, `/api/__session` returns `401` for ID tokens older than five minutes and `500` if cookie creation fails. Browser requests must send same-origin JSON. Behind a reverse proxy, forward `X-Forwarded-Host` and `X-Forwarded-Proto` so the [origin check](./auth.md#Check-the-session-endpoint) sees the public host.
+2. If you handle `/api/__session` responses yourself, update your checks when upgrading from 1.1. Since Nuxt VueFire 1.2, ID tokens older than five minutes return `401` (previously `301`) and cookie creation failures return `500` (previously `401`). Browser requests must send same-origin JSON. Behind a reverse proxy, forward `X-Forwarded-Host` and `X-Forwarded-Proto` so the [origin check](./auth.md#Check-the-session-endpoint) sees the public host.
 3. Reload an authenticated page and check for `Cache-Control: private, no-store`. Sign out and reload again to confirm that private data is gone.
 4. In private production-mode tests, replace `VUEFIRE_EMULATORS=1` with `VUEFIRE_EMULATORS=true`. Remove the flag for deployment. Production builds ignore App Check debug settings.
 

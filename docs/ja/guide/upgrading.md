@@ -13,7 +13,7 @@ npm install vuefire@3.4.0
 Nuxt の場合は、[両方のパッケージを一緒にアップグレード](/ja/nuxt/upgrading.md)してください。VueFire 2 から移行する場合は、[移行ガイド](/ja/cookbook/migration-v2-v3.md)から始めてください。
 
 - Vue 2.7 または 3.2 の [Options API](./getting-started.md#Options-API) でデータベースをバインドするには、VueFire 3.4 にアップグレードしてください。
-- アクセス拒否後、同じ Firestore インスタンスで[同じドキュメントやクエリを再度バインド](./realtime-data.md#Subscription-state)すると、VueFire はサーバーの確認を待ちます。オフラインで読み込み中とエラーの表示を確認してください。
+- クライアント側でアクセスが拒否された後、同じ Firestore インスタンスで[同じドキュメントやクエリを再度バインド](./realtime-data.md#Subscription-state)すると、VueFire はサーバーの確認を待ちます。オフラインで読み込み中とエラーの表示を確認してください。
 - VueFire 3.4 では、アクセスが拒否されると、Options API でバインドした Realtime Database のリストは `null` ではなく `[]` に戻ります。
 - Vite を使い、`devalue` で Firestore データをシリアライズする場合は、[`VueFireVite()`](./ssr.md#Smaller-Firestore-client-bundles) を追加すると、本番用のクライアントビルドから未使用の Firestore エクスポートを除外できます。
 - アップロードしたファイルを削除するには、バインディングの [`deleteObject()`](./storage.md#Deleting-a-file) を呼び出します。
