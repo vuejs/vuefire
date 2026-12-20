@@ -1,3 +1,32 @@
+# [3.4.0](https://github.com/vuejs/vuefire/compare/v3.3.0...v3.4.0) (2026-12-20)
+
+🎄 **Happy Christmas and Happy New Year!** 🎉
+
+Thank you for testing VueFire, sharing bug reports and helping each other out this year. In 2027, we’ll be spending more time developing VueFire and its Nuxt module. Two things we’re excited to work on are support for named Firestore databases and Firebase Auth tenants. You can follow along on our [2027 roadmap](https://github.com/vuejs/vuefire/issues/1701).
+
+VueFire 3.4 adds file deletion to `useStorageFile()` and a Vite plugin that helps keep unused Firestore code out of client bundles. If you use Nuxt, upgrade to `nuxt-vuefire@1.3.0` alongside `vuefire@3.4.0`.
+
+### Features
+
+- **ssr:** use `VueFireVite()` from `vuefire/vite` to remove unused Firestore exports from production client builds that use the devalue helpers ([#1690](https://github.com/vuejs/vuefire/pull/1690)) ([26d1af8](https://github.com/vuejs/vuefire/commit/26d1af83891b123738fd2c28f209a84b6e2f7800))
+- **storage:** `useStorageFile()` returns `deleteObject()`. It clears the URL and metadata once the file is deleted, and rejects while the same file is still uploading or being deleted ([#1674](https://github.com/vuejs/vuefire/pull/1674)) ([affea0b](https://github.com/vuejs/vuefire/commit/affea0b65ba1a1bb96a6ee89c7bca4a8071e3312))
+
+### Bug Fixes
+
+- **auth:** avoid the Firebase assertion when `VueFireAuth()` runs with the Node SDK in Vitest ([#1681](https://github.com/vuejs/vuefire/pull/1681)) ([a1cfd9e](https://github.com/vuejs/vuefire/commit/a1cfd9e43413d069f2b85f60123f2224caea719d))
+- **database:** lists bound with the Options API become empty instead of `null` when access is denied ([#1672](https://github.com/vuejs/vuefire/pull/1672)) ([1993179](https://github.com/vuejs/vuefire/commit/199317946333bfb313994866419f38be0deafdff))
+- **firestore:** wait for server confirmation before showing data when rebinding the same document or query in the same Firestore instance after an access denial. Offline, the binding stays pending and a one-off read fails ([#1700](https://github.com/vuejs/vuefire/pull/1700)) ([8da2e39](https://github.com/vuejs/vuefire/commit/8da2e390573704d457184602504431bec49a52f0))
+- **firestore:** do not show the data of the previous document when a nested reference is replaced by another one ([#1679](https://github.com/vuejs/vuefire/pull/1679)) ([0085f18](https://github.com/vuejs/vuefire/commit/0085f18bc7b24cace9f7df9274a03e7060e6f1ae))
+- **options-api:** support the Firestore and Realtime Database plugins on Vue 2.7 and 3.2, and keep the bindings of each app separate ([#1677](https://github.com/vuejs/vuefire/pull/1677)) ([84f5f78](https://github.com/vuejs/vuefire/commit/84f5f7879135b2522521f588125b7343f301e4cc))
+- **ssr:** invalidate the selected Firestore or Realtime Database source when access is denied after switching sources ([#1688](https://github.com/vuejs/vuefire/pull/1688)) ([f7114b1](https://github.com/vuejs/vuefire/commit/f7114b1e202b702b58be1fa0c790a4ff83617c57))
+- **ssr:** load `vuefire/server` without requiring applications to install `consola` separately ([#1685](https://github.com/vuejs/vuefire/pull/1685)) ([42bef34](https://github.com/vuejs/vuefire/commit/42bef3417a870760cef2b1f5ccf4b16a621b8381))
+- **ssr:** isolate hydration state and pending reads per app. With `nuxt-vuefire@1.3.0` on servers with native `AsyncLocalStorage`, VueFire composables keep the request's Firebase app after `await` in Nuxt middleware and plugins ([#1695](https://github.com/vuejs/vuefire/pull/1695)) ([9f253cc](https://github.com/vuejs/vuefire/commit/9f253cca447f7da5c0914501b5df14b92863e3c3))
+- **ssr:** prevent an older in-flight read or completed fallback from republishing after a later access denial, including across consumed `usePendingPromises()` collectors ([#1687](https://github.com/vuejs/vuefire/pull/1687)) ([c1eef7e](https://github.com/vuejs/vuefire/commit/c1eef7eddf961ef32e259941ceaaeec13343422f))
+- **ssr:** warn in development when pending Firestore or Realtime Database reads from different sources share a hydration key. Give each source a distinct `ssrKey` ([#1697](https://github.com/vuejs/vuefire/pull/1697)) ([db2c96e](https://github.com/vuejs/vuefire/commit/db2c96ea4b4157b3f8560c5a09e535df1a8d393e))
+- **ssr:** warn about a query without an `ssrKey` only while rendering on the server ([#1679](https://github.com/vuejs/vuefire/pull/1679)) ([0085f18](https://github.com/vuejs/vuefire/commit/0085f18bc7b24cace9f7df9274a03e7060e6f1ae)), closes [#1315](https://github.com/vuejs/vuefire/issues/1315)
+- **storage:** cancel a paused upload when it is replaced or the file is deselected ([#1674](https://github.com/vuejs/vuefire/pull/1674)) ([affea0b](https://github.com/vuejs/vuefire/commit/affea0b65ba1a1bb96a6ee89c7bca4a8071e3312))
+- **storage:** keep active SSR waits connected to refreshes and prevent stale URLs or metadata from returning after a deletion or access denial ([#1687](https://github.com/vuejs/vuefire/pull/1687), [#1688](https://github.com/vuejs/vuefire/pull/1688)) ([c1eef7e](https://github.com/vuejs/vuefire/commit/c1eef7eddf961ef32e259941ceaaeec13343422f), [f7114b1](https://github.com/vuejs/vuefire/commit/f7114b1e202b702b58be1fa0c790a4ff83617c57))
+
 # [3.3.0](https://github.com/vuejs/vuefire/compare/v3.2.3...v3.3.0) (2026-12-15)
 
 VueFire 3.3 adds Firebase 13 support and isolates server-rendered data per Vue app. It includes all changes since 3.2.3. Nuxt users should upgrade to `nuxt-vuefire@1.2.0` at the same time.

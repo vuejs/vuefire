@@ -1,3 +1,34 @@
+# [1.3.0](https://github.com/vuejs/vuefire/compare/nuxt-vuefire@1.2.0...nuxt-vuefire@1.3.0) (2026-12-20)
+
+🎄 **Happy Christmas and Happy New Year!** 🎉
+
+Thank you for testing VueFire, sharing bug reports and helping each other out this year. In 2027, we’ll be spending more time developing VueFire and its Nuxt module. Two things we’re excited to work on are support for named Firestore databases and Firebase Auth tenants. You can follow along on our [2027 roadmap](https://github.com/vuejs/vuefire/issues/1701).
+
+Nuxt VueFire 1.3 preserves anonymous sessions during server rendering. It also rejects a sign-in if a newer sign-in or sign-out supersedes it while the module is preparing the session cookie request. Upgrade both packages together with `npm install nuxt-vuefire@1.3.0 vuefire@3.4.0`.
+
+### ⚠ BREAKING CHANGES
+
+- Nuxt VueFire 1.3 requires `vuefire >=3.4.0`.
+- Nuxt 3.6.2 or newer is required, the earliest tested version that hydrates Firestore timestamps correctly. The module is disabled on older versions, so importing its composables from `#imports` can fail the build ([#1675](https://github.com/vuejs/vuefire/pull/1675)) ([a3fb56e](https://github.com/vuejs/vuefire/commit/a3fb56e620f32b1637f9af292fad7b9a17153963))
+
+### Features
+
+- **nuxt:** set `firestorePayload: false` to skip Firestore payload handlers while preserving document IDs. Keep the default if your Nuxt payload can contain Firestore values such as `Timestamp`, even when only server code creates them ([#1689](https://github.com/vuejs/vuefire/pull/1689)) ([183cd00](https://github.com/vuejs/vuefire/commit/183cd0098f6a2a04eecfb48174c9d7067a861dd7))
+- **ssr:** automatically enable VueFire’s Vite plugin when Firestore payloads are enabled ([#1690](https://github.com/vuejs/vuefire/pull/1690)) ([26d1af8](https://github.com/vuejs/vuefire/commit/26d1af83891b123738fd2c28f209a84b6e2f7800))
+
+### Bug Fixes
+
+- **auth:** reject a sign-in with `auth/login-blocked` when a newer sign-in or sign-out supersedes it during session cookie preparation. Handle the rejection before redirecting ([#1696](https://github.com/vuejs/vuefire/pull/1696)) ([fa16098](https://github.com/vuejs/vuefire/commit/fa1609802228be1756d44990a163e4c7e20d4f92))
+- **auth:** render pages for signed-out visitors without Admin credentials ([#1672](https://github.com/vuejs/vuefire/pull/1672)) ([1993179](https://github.com/vuejs/vuefire/commit/199317946333bfb313994866419f38be0deafdff))
+- **auth:** initialize Auth in Nuxt tests that load Firebase's Node SDK without having to disable the browser resolver ([#1681](https://github.com/vuejs/vuefire/pull/1681)) ([a1cfd9e](https://github.com/vuejs/vuefire/commit/a1cfd9e43413d069f2b85f60123f2224caea719d))
+- **auth:** share the app’s Auth instance with components in Nuxt layers that install their own copy of VueFire ([#1682](https://github.com/vuejs/vuefire/pull/1682)) ([9a4c970](https://github.com/vuejs/vuefire/commit/9a4c97011512b436639873175b963b4b4adb9aca))
+- **auth:** prevent `getCurrentUser()` from hanging in route middleware on the first navigation with an empty Vite cache ([#1692](https://github.com/vuejs/vuefire/pull/1692)) ([c32165a](https://github.com/vuejs/vuefire/commit/c32165a356a94228f3cff35777df02db1e00ce79))
+- **auth:** preserve `isAnonymous` for anonymous Firebase users during SSR and hydration ([#1694](https://github.com/vuejs/vuefire/pull/1694)) ([3268941](https://github.com/vuejs/vuefire/commit/3268941a23708cfecd0bd1cc3cf494ba77bcbfa4))
+- **dependencies:** install `consola` with the Nuxt module so it loads even when dependencies are not hoisted ([#1685](https://github.com/vuejs/vuefire/pull/1685)) ([42bef34](https://github.com/vuejs/vuefire/commit/42bef3417a870760cef2b1f5ccf4b16a621b8381))
+- **emulators:** pass the project ID to the Admin SDK, so session cookies can be verified with the Auth emulator ([#1672](https://github.com/vuejs/vuefire/pull/1672)) ([1993179](https://github.com/vuejs/vuefire/commit/199317946333bfb313994866419f38be0deafdff))
+- **emulators:** do not connect to the Auth emulator when `auth.enabled` is `false` ([#1672](https://github.com/vuejs/vuefire/pull/1672)) ([1993179](https://github.com/vuejs/vuefire/commit/199317946333bfb313994866419f38be0deafdff))
+- **ssr:** preserve the signed-in Firebase app after `await` in Nuxt middleware and plugins with VueFire 3.4.0 on servers with native `AsyncLocalStorage` ([#1695](https://github.com/vuejs/vuefire/pull/1695)) ([9f253cc](https://github.com/vuejs/vuefire/commit/9f253cca447f7da5c0914501b5df14b92863e3c3))
+
 # [1.2.0](https://github.com/vuejs/vuefire/compare/nuxt-vuefire@1.1.2...nuxt-vuefire@1.2.0) (2026-12-15)
 
 Nuxt VueFire 1.2 adds support for Firebase 13 and Firebase Admin 14 and changes how sessions are verified. It includes all changes since 1.1.2. Upgrade both packages together with `npm install nuxt-vuefire@1.2.0 vuefire@3.3.0` and check the [breaking changes of VueFire 3.3](https://github.com/vuejs/vuefire/blob/v3.3.0/CHANGELOG.md) too.
