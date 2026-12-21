@@ -64,7 +64,10 @@ describe('custom session endpoint', async () => {
         (await page.context().cookies()).some((c) => c.name === '__session')
       ).toBe(false)
       const guest = await page.reload()
-      expect(await guest?.text()).not.toContain(uid!)
+      expect(guest?.status()).toBe(200)
+      const guestHtml = await guest?.text()
+      expect(guestHtml).toContain('>anon</div>')
+      expect(guestHtml).not.toContain(uid!)
     } finally {
       await browser.close()
     }
