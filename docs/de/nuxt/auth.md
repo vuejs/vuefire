@@ -136,6 +136,8 @@ Das Modul sendet ein frisches ID-Token per POST an `/api/__session` und speicher
 
 <!-- next -->
 Wenn ein Reverse-Proxy `/api` belegt, kannst du auf `main` (noch nicht veröffentlicht) `auth: { sessionCookie: { endpoint: '/mint' } }` setzen. Der Pfad muss mit `/` beginnen und ist relativ zu `app.baseURL` in Nuxt. Verwende in jedem Pfadsegment nur ASCII-Buchstaben, Ziffern, Unterstriche und Bindestriche. Leite den resultierenden Pfad auf demselben Origin an Nuxt weiter. Name und Pfad des Cookies bleiben gleich.
+
+Leite bei einem Pfadwechsel oder Rollback `POST`-Anfragen auf dem alten und dem neuen Pfad an den Session-Handler weiter, bis alle offenen Tabs neu geladen wurden. Ältere Clients können eine HTML-Ersatzseite mit Status `200` als erfolgreiche Abmeldung werten. Das Session-Cookie bleibt dabei bestehen.
 <!-- end -->
 
 Warte mit der nächsten An- oder Abmeldung, bis die vorherige abgeschlossen ist.
@@ -152,6 +154,8 @@ Melde dich an, lade eine geschützte Seite neu und melde dich dann ab. Prüfe de
 
 <!-- next -->
 Prüfe beim benutzerdefinierten Endpunkt auf `main` stattdessen `POST /mint`. Mit `app.baseURL` auf `/store/` lautet der Aufruf `POST /store/mint`.
+
+Der Client auf `main` akzeptiert beim Setzen des Cookies nur `201` und beim Löschen nur `204`. Wenn die An- oder Abmeldung blockiert wird, lade die App neu und versuche es erneut.
 <!-- end -->
 
 | HTTP-Status | Bedeutung |

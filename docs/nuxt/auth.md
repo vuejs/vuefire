@@ -138,6 +138,8 @@ The module posts a fresh ID token to `/api/__session` and stores the resulting s
 
 <!-- next -->
 On `main` (unreleased), if a reverse proxy reserves `/api`, set `auth: { sessionCookie: { endpoint: '/mint' } }`. Start the path with `/`. Nuxt resolves it relative to `app.baseURL`. Use only ASCII letters, digits, underscores and hyphens in each segment. Route the resulting path to Nuxt on the same origin. The cookie name and path stay the same.
+
+When deploying or rolling back a path change, route `POST` requests on both the old and new paths to the session handler until all open tabs have reloaded. Older clients can mistake a fallback HTML page with status `200` for a successful sign-out, leaving the session cookie in place.
 <!-- end -->
 
 Wait for each sign-in or sign-out to finish before starting another.
@@ -154,6 +156,8 @@ Sign in, reload a protected page, then sign out. Inspect the status of `POST /ap
 
 <!-- next -->
 With the custom endpoint on `main`, inspect `POST /mint` instead, or `POST /store/mint` if `app.baseURL` is `/store/`.
+
+The client on `main` accepts only `201` when setting the cookie and `204` when clearing it. If sign-in or sign-out is blocked, reload the app and try again.
 <!-- end -->
 
 | HTTP status | What it means |

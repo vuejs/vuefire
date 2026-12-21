@@ -136,6 +136,8 @@ Le module envoie un nouveau jeton d’ID à `/api/__session` par une requête PO
 
 <!-- next -->
 Si un proxy inverse réserve `/api`, vous pouvez définir `auth: { sessionCookie: { endpoint: '/mint' } }` sur `main` (version non publiée). Le chemin doit commencer par `/` et est relatif à `app.baseURL` de Nuxt. Dans chaque segment, utilisez uniquement des lettres ASCII, des chiffres, des tirets bas et des traits d’union. Transmettez les requêtes sur ce chemin à Nuxt sur la même origine. Le nom et le chemin du cookie restent inchangés.
+
+Lors du déploiement ou de l’annulation d’un changement de chemin, acheminez les requêtes `POST` des deux chemins vers le gestionnaire de session jusqu’au rechargement de tous les onglets ouverts. Les anciens clients peuvent interpréter une page HTML de secours avec le statut `200` comme une déconnexion réussie alors que le cookie de session reste en place.
 <!-- end -->
 
 Attendez la fin de chaque connexion ou déconnexion avant d’en lancer une autre.
@@ -152,6 +154,8 @@ Connectez-vous, rechargez une page protégée, puis déconnectez-vous. Examinez 
 
 <!-- next -->
 Avec le chemin personnalisé sur `main`, vérifiez plutôt `POST /mint` ou `POST /store/mint` si `app.baseURL` vaut `/store/`.
+
+Le client sur `main` accepte uniquement `201` pour la création du cookie et `204` pour sa suppression. Si la connexion ou la déconnexion est bloquée, rechargez l’application et réessayez.
 <!-- end -->
 
 | Statut HTTP | Signification |

@@ -29,8 +29,10 @@ beforeEach(async () => {
   vi.resetModules()
   auth.currentUser = null
   vi.mocked(logger.warn).mockClear()
-  post.mockReset().mockResolvedValue('')
-  vi.stubGlobal('$fetch', post)
+  post.mockReset().mockImplementation(async (_url, { body }) => ({
+    status: body.token ? 201 : 204,
+  }))
+  vi.stubGlobal('$fetch', { raw: post })
   const { setupMintCookie } = await import(
     '../src/runtime/auth/plugin-mint-cookie.client'
   )
@@ -63,20 +65,41 @@ it.each([
   )
 })
 
-it('clears the cookie only after a mint in flight has finished', async () => {
-  let finishMint!: () => void
-  post.mockReturnValueOnce(
-    new Promise<void>((resolve) => {
-      finishMint = resolve
-    })
+it.each([
+  [user('a'), 200],
+  [user('a'), 204],
+  [null, 200],
+  [null, 201],
+] as const)(
+  'blocks a change to %s on HTTP %i and allows a retry',
+  async (next, status) => {
+    post.mockResolvedValueOnce({ status })
+    await expect(mintCookie(next)).rejects.toThrow(
+      'Unexpected session endpoint response'
+    )
+    await mintCookie(next)
+    expect(post).toHaveBeenCalledTimes(2)
+  }
+)
+
+it('warns when a background refresh receives a fallback page', async () => {
+  post.mockResolvedValueOnce({ status: 200 })
+  await refresh(null)
+  expect(logger.warn).toHaveBeenCalledWith(
+    'Failed to refresh the session cookie'
   )
+})
+
+it('clears the cookie only after a mint in flight has finished', async () => {
+  const response = Promise.withResolvers<{ status: number }>()
+  post.mockReturnValueOnce(response.promise)
   const first = user('a')
   const mint = mintCookie(first)
   await flush()
   const logout = mintCookie(null)
   await flush()
   expect(tokens()).toEqual(['a-token'])
-  finishMint()
+  response.resolve({ status: 201 })
   await mint
   auth.currentUser = first
   await refresh(first)
@@ -118,7 +141,7 @@ it('does not mistake the initial signed-out notification for a logout', async ()
 
 it('blocks a sign-in if logout finishes during its POST while still signed out', async () => {
   await refresh(null)
-  const response = Promise.withResolvers<undefined>()
+  const response = Promise.withResolvers<{ status: number }>()
   post.mockReturnValueOnce(response.promise)
   const attempt = mintCookie(user('a'))
   await flush()
@@ -128,7 +151,7 @@ it('blocks a sign-in if logout finishes during its POST while still signed out',
     throw new Error('No token')
   })
   await expect(mintCookie(failed)).rejects.toThrow('No token')
-  response.resolve(undefined)
+  response.resolve({ status: 201 })
   await expect(attempt).rejects.toThrow('Superseded')
   await logout
   expect(tokens()).toEqual([undefined, 'a-token', undefined])
@@ -212,14 +235,14 @@ it('silently drops an earlier background refresh after a logout', async () => {
 })
 
 it('checks queued sign-ins again before sending a POST', async () => {
-  const first = Promise.withResolvers<undefined>()
+  const first = Promise.withResolvers<{ status: number }>()
   post.mockReturnValueOnce(first.promise)
   const background = refresh(null)
   await flush()
   const old = mintCookie(user('a'))
   await flush()
   const latest = mintCookie(user('b'))
-  first.resolve(undefined)
+  first.resolve({ status: 204 })
   await expect(old).rejects.toThrow('Superseded')
   await Promise.all([background, latest])
   expect(tokens()).toEqual([undefined, 'b-token'])
