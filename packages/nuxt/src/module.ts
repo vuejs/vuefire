@@ -193,7 +193,10 @@ export default defineNuxtModule<VueFireNuxtModuleOptions>({
           typeof options.auth.sessionCookie === 'object'
             ? (options.auth.sessionCookie.endpoint ?? '/api/__session')
             : '/api/__session'
-        if (!/^\/[\w-]+(?:\/[\w-]+)*\/?$/.test(endpoint)) {
+        if (
+          typeof endpoint !== 'string' ||
+          !/^\/[\w-]+(?:\/[\w-]+)*\/?$/.test(endpoint)
+        ) {
           throw new Error(
             '[nuxt-vuefire]: session cookie endpoint must be a same-origin path'
           )
@@ -209,9 +212,9 @@ export default defineNuxtModule<VueFireNuxtModuleOptions>({
             : typeof original === 'function'
               ? original(id)
               : (original ?? 'auto')
-        // Add the session handler than mints a cookie for the user
+        // Match Nitro's file routes so H3 keeps GET and POST on one route.
         addServerHandler({
-          route: endpoint,
+          route: endpoint.replace(/\/$/, ''),
           method: 'post',
           handler: resolve(runtimeDir, './auth/api.session-verification'),
         })

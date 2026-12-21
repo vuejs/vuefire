@@ -93,23 +93,27 @@ describe('module setup', () => {
     '/a/%2e%2e/mint',
     '/café',
     '/foo"bar',
+    ['/mint'] as unknown as string,
   ])('rejects unsafe session endpoint %s', async (endpoint) => {
     await expect(
       run({ auth: { sessionCookie: { endpoint } }, useRole: true })
     ).rejects.toThrow('session cookie endpoint must be a same-origin path')
   })
-  it('registers the configured session cookie endpoint', async () => {
-    await run({
-      auth: { sessionCookie: { endpoint: '/mint' } },
-      useRole: true,
-    })
-    expect(addServerHandler).toHaveBeenCalledWith(
-      expect.objectContaining({ route: '/mint', method: 'post' })
-    )
-    const generated = renderTemplate('vuefire-mint-cookie.client.mjs')()
-    expect(generated).toContain('export default defineNuxtPlugin(')
-    expect(generated).toContain('setupMintCookie(nuxtApp, "/mint")')
-  })
+  it.each(['/mint', '/mint/'])(
+    'registers the configured session cookie endpoint %s',
+    async (endpoint) => {
+      await run({
+        auth: { sessionCookie: { endpoint } },
+        useRole: true,
+      })
+      expect(addServerHandler).toHaveBeenCalledWith(
+        expect.objectContaining({ route: '/mint', method: 'post' })
+      )
+      const generated = renderTemplate('vuefire-mint-cookie.client.mjs')()
+      expect(generated).toContain('export default defineNuxtPlugin(')
+      expect(generated).toContain(`setupMintCookie(nuxtApp, "${endpoint}")`)
+    }
+  )
 
   it.each([undefined, true, false])(
     'registers the Firestore payload plugin unless explicitly disabled (firestorePayload=%s)',

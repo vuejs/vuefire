@@ -34,10 +34,11 @@ describe('custom session endpoint', async () => {
     try {
       const page = await browser.newPage()
       page.setDefaultTimeout(8000)
+      const endpoint = url('/login/')
       const session = (status: number) =>
         page.waitForResponse(
           (response) =>
-            response.url() === url('/login') &&
+            response.url() === endpoint &&
             response.request().method() === 'POST' &&
             response.status() === status
         )
@@ -64,7 +65,7 @@ describe('custom session endpoint', async () => {
       expect(await reload?.text()).toContain('>' + uid + '</div>')
 
       // An open tab can outlive the server route during a rollback.
-      await page.route(url('/login'), (route) =>
+      await page.route(endpoint, (route) =>
         route.request().method() === 'POST'
           ? route.fulfill({
               status: 200,
@@ -81,7 +82,7 @@ describe('custom session endpoint', async () => {
       expect(
         (await page.context().cookies()).some((c) => c.name === '__session')
       ).toBe(true)
-      await page.unroute(url('/login'))
+      await page.unroute(endpoint)
 
       await Promise.all([
         session(204),
