@@ -134,6 +134,10 @@ export default defineNuxtConfig({
 
 该模块会把一个新的 ID 令牌 POST 到 `/api/__session`，并将生成的会话存储在 `__session` cookie 中。在下一次页面请求时，服务器会在渲染之前验证这个 cookie。退出登录即可清除它。
 
+<!-- next -->
+如果反向代理占用了 `/api`，可以在 `main`（尚未发布）中设置 `auth: { sessionCookie: { endpoint: '/mint' } }`。路径必须以 `/` 开头，并且相对于 Nuxt 的 `app.baseURL`。每个路径段只能包含 ASCII 字母、数字、下划线和连字符。请将最终路径的请求转发给同源的 Nuxt 服务。Cookie 的名称和路径保持不变。
+<!-- end -->
+
 请等待每次登录或退出登录操作完成后再开始下一次操作。
 
 **从 `nuxt-vuefire` 1.3.0 起**，如果在模块准备 cookie 请求期间，新的登录或退出登录操作取代了先前的登录操作，Firebase 会拒绝先前的登录并返回 `auth/login-blocked` 错误。Firebase 仍在验证凭据时，模块无法取消登录。请在重定向前处理该错误。
@@ -145,6 +149,10 @@ export default defineNuxtConfig({
 ## 检查会话接口 %{#Check-the-session-endpoint}%
 
 登录，重新加载一个受保护的页面，然后退出登录。在浏览器的网络面板中查看 `POST /api/__session` 的状态码。请避免在日志中记录令牌或 cookie。
+
+<!-- next -->
+如果在 `main` 中配置了上述自定义端点，请改为检查 `POST /mint`。如果 `app.baseURL` 为 `/store/`，则检查 `POST /store/mint`。
+<!-- end -->
 
 | HTTP 状态码 | 含义 |
 | --- | --- |

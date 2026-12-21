@@ -136,6 +136,10 @@ export default defineNuxtConfig({
 
 The module posts a fresh ID token to `/api/__session` and stores the resulting session in the `__session` cookie. On the next page request the server verifies the cookie before rendering. Sign out to clear it.
 
+<!-- next -->
+On `main` (unreleased), if a reverse proxy reserves `/api`, set `auth: { sessionCookie: { endpoint: '/mint' } }`. Start the path with `/`. Nuxt resolves it relative to `app.baseURL`. Use only ASCII letters, digits, underscores and hyphens in each segment. Route the resulting path to Nuxt on the same origin. The cookie name and path stay the same.
+<!-- end -->
+
 Wait for each sign-in or sign-out to finish before starting another.
 
 **From `nuxt-vuefire` 1.3.0**, Firebase rejects a sign-in with `auth/login-blocked` if a newer sign-in or sign-out supersedes it while the module is preparing its cookie request. The module cannot cancel a sign-in while Firebase is still checking credentials. Handle the rejection before redirecting.
@@ -147,6 +151,10 @@ By default the cookie uses `secure: true`, `httpOnly: true`, `sameSite: 'lax'` a
 ## Check the session endpoint
 
 Sign in, reload a protected page, then sign out. Inspect the status of `POST /api/__session` in the browser network panel. Avoid logging tokens or cookies.
+
+<!-- next -->
+With the custom endpoint on `main`, inspect `POST /mint` instead, or `POST /store/mint` if `app.baseURL` is `/store/`.
+<!-- end -->
 
 | HTTP status | What it means |
 | --- | --- |

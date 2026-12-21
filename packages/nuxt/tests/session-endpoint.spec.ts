@@ -1,0 +1,82 @@
+import { fileURLToPath } from 'node:url'
+import { setup, url } from '@nuxt/test-utils/e2e'
+import { chromium } from 'playwright-core'
+import { afterAll, describe, expect, it, vi } from 'vitest'
+
+describe('custom session endpoint', async () => {
+  // Emulator discovery also runs when test-utils builds the fixture.
+  vi.stubEnv('VUEFIRE_EMULATORS', 'true')
+  vi.stubEnv('GOOGLE_APPLICATION_CREDENTIALS', undefined)
+  vi.stubEnv('FIREBASE_PRIVATE_KEY', undefined)
+  vi.stubEnv('FIREBASE_AUTH_EMULATOR_HOST', '127.0.0.1:9099')
+  afterAll(() => vi.unstubAllEnvs())
+
+  await setup({
+    rootDir: fileURLToPath(
+      new URL('./fixtures/session-endpoint', import.meta.url)
+    ),
+    browser: false,
+    env: {
+      VUEFIRE_EMULATORS: 'true',
+      GOOGLE_APPLICATION_CREDENTIALS: '',
+      FIREBASE_PRIVATE_KEY: '',
+      FIREBASE_AUTH_EMULATOR_HOST: '127.0.0.1:9099',
+      FIREBASE_CONFIG: JSON.stringify({ projectId: 'demo-vuefire' }),
+    },
+  })
+
+  it('serves the page on GET and uses POST for sign-in and sign-out', async () => {
+    const initial = await fetch(url('/login'))
+    expect(initial.status).toBe(200)
+    expect(await initial.text()).toContain('data-uid')
+
+    const browser = await chromium.launch({ channel: 'chrome' })
+    try {
+      const page = await browser.newPage()
+      page.setDefaultTimeout(8000)
+      const session = (status: number) =>
+        page.waitForResponse(
+          (response) =>
+            response.url() === url('/login') &&
+            response.request().method() === 'POST' &&
+            response.status() === status
+        )
+      const [response] = await Promise.all([
+        page.goto(url('/login')),
+        session(204),
+      ])
+      expect(response?.status()).toBe(200)
+      expect(await response?.text()).toContain('data-uid')
+      const identity = page.locator('[data-uid]')
+      await Promise.all([
+        session(201),
+        page.getByRole('button', { name: 'Sign in' }).click(),
+      ])
+      await expect.poll(() => identity.textContent()).not.toBe('anon')
+      const uid = await identity.textContent()
+      expect(uid).toBeTruthy()
+      expect(
+        (await page.context().cookies()).some((c) => c.name === '__session')
+      ).toBe(true)
+
+      const [reload] = await Promise.all([page.reload(), session(201)])
+      expect(reload?.status()).toBe(200)
+      expect(await reload?.text()).toContain('>' + uid + '</div>')
+      await Promise.all([
+        session(204),
+        page.getByRole('button', { name: 'Sign out' }).click(),
+      ])
+      await expect.poll(() => identity.textContent()).toBe('anon')
+      expect(
+        (await page.context().cookies()).some((c) => c.name === '__session')
+      ).toBe(false)
+      const guest = await page.reload()
+      expect(guest?.status()).toBe(200)
+      const guestHtml = await guest?.text()
+      expect(guestHtml).toContain('>anon</div>')
+      expect(guestHtml).not.toContain(uid!)
+    } finally {
+      await browser.close()
+    }
+  }, 30000)
+})

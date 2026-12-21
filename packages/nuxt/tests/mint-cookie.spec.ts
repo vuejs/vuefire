@@ -1,4 +1,5 @@
 import { afterEach, beforeEach, expect, it, vi } from 'vitest'
+import type { NuxtApp } from '#app'
 import {
   beforeAuthStateChanged,
   onIdTokenChanged,
@@ -6,7 +7,6 @@ import {
 } from 'firebase/auth'
 import { logger } from '../src/runtime/logging'
 
-vi.mock('#imports', () => ({ defineNuxtPlugin: (plugin: unknown) => plugin }))
 vi.mock('../src/runtime/logging', () => ({ logger: { warn: vi.fn() } }))
 vi.mock('firebase/auth', () => ({
   onIdTokenChanged: vi.fn(),
@@ -22,6 +22,8 @@ const user = (uid: string, getIdToken = async () => uid + '-token') =>
 let mintCookie: (user: User | null) => Promise<void>
 let refresh: (user: User | null) => void | Promise<void>
 const auth = { currentUser: null as User | null }
+const app = (baseURL: string) =>
+  ({ $firebaseAuth: auth, $config: { app: { baseURL } } }) as unknown as NuxtApp
 
 beforeEach(async () => {
   vi.resetModules()
@@ -29,15 +31,37 @@ beforeEach(async () => {
   vi.mocked(logger.warn).mockClear()
   post.mockReset().mockResolvedValue('')
   vi.stubGlobal('$fetch', post)
-  const { default: plugin } = await import(
+  const { setupMintCookie } = await import(
     '../src/runtime/auth/plugin-mint-cookie.client'
   )
-  ;(plugin as unknown as (app: unknown) => void)({ $firebaseAuth: auth })
+  setupMintCookie(app('/'), '/api/__session')
   mintCookie = vi.mocked(beforeAuthStateChanged).mock
     .lastCall![1] as typeof mintCookie
   refresh = vi.mocked(onIdTokenChanged).mock.lastCall![1] as typeof refresh
 })
 afterEach(() => vi.unstubAllGlobals())
+
+it.each([
+  ['/', '/mint', '/mint'],
+  ['/store/', '/store-session', '/store/store-session'],
+  ['/store', '/store/mint', '/store/store/mint'],
+  ['/api/', '/api/__session', '/api/api/__session'],
+])('posts within base %s to endpoint %s', async (base, endpoint, path) => {
+  const { setupMintCookie } = await import(
+    '../src/runtime/auth/plugin-mint-cookie.client'
+  )
+  setupMintCookie(app(base), endpoint)
+  mintCookie = vi.mocked(beforeAuthStateChanged).mock
+    .lastCall![1] as typeof mintCookie
+  await mintCookie(user('a'))
+  expect(post).toHaveBeenCalledWith(
+    path,
+    expect.objectContaining({
+      baseURL: '',
+      body: { token: 'a-token' },
+    })
+  )
+})
 
 it('clears the cookie only after a mint in flight has finished', async () => {
   let finishMint!: () => void

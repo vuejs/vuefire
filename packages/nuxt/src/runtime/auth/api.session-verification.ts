@@ -32,6 +32,7 @@ export default defineEventHandler(async (event) => {
   const sessionCookie = runtimeConfig.vuefire?.auth?.sessionCookie
   const {
     checkRevoked: _checkRevoked,
+    endpoint: _endpoint,
     maxAge,
     ...cookieAttributes
   } = typeof sessionCookie === 'object' ? sessionCookie : {}

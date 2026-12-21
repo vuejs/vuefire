@@ -79,7 +79,7 @@ export interface VueFireNuxtModuleOptions {
         enabled?: boolean
 
         /**
-         * Enables the `/api/__session` endpoint to mint cookies and verifying the user during SSR. This requires you to
+         * Enables the session endpoint to mint cookies and verify the user during SSR. This requires you to
          * configure a [valid Service
          * Account](https://vuefire.vuejs.org/nuxt/getting-started.html#Configuring-the-Admin-SDK) and the valid
          * permissions on your Google Cloud project. You can find more information about what happens behind the scenes
@@ -88,6 +88,12 @@ export interface VueFireNuxtModuleOptions {
         sessionCookie?:
           | boolean
           | {
+              /**
+               * Same-origin path relative to Nuxt's `app.baseURL`. Must start with `/`.
+               * Each segment may contain only ASCII letters, digits, underscores and hyphens.
+               * Defaults to `/api/__session`.
+               */
+              endpoint?: string
               /**
                * maxAge property of the cookie. Defaults to 5 days.
                */
