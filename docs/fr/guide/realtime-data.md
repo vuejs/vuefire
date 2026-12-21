@@ -53,6 +53,37 @@ const first = useDocument(doc(db, 'todos', 'first'))
 
 Ici, `first` est une clé ou un ID de document littéral, indépendant de l’ordre de la liste. Considérez les données renvoyées comme étant en lecture seule. Utilisez des [requêtes](./querying.md) pour trier ou filtrer les données et les [écritures Firebase](./writing-data.md) pour enregistrer les modifications.
 
+### Choisir une base de données Firestore %{#Choose-a-Firestore-database}%
+
+`useFirestore()` renvoie la base de données `(default)` de l’application Firebase configurée dans VueFire. Une chaîne de caractères désigne l’application. Ainsi, `useFirestore('shop')` renvoie la base de données par défaut de l’application `shop`.
+
+<!-- next -->
+Sur `main` (fonctionnalité prévue pour VueFire 3.5, pas encore publiée), utilisez `databaseId` pour choisir une base de données par son nom.
+
+Pour utiliser des bases de données nommées, installez `firebase@9.23.0` ou une version ultérieure. Si vous utilisez l’émulateur Firestore, appelez `connectFirestoreEmulator()` pour chaque instance de base de données avant de lire ou d’écrire des données.
+
+VueFire hydrate les bases de données nommées séparément. Pour une même requête SSR, les bases de données par défaut des différentes applications Firebase partagent `state.f`. Si deux applications lisent le même chemin, attribuez un `ssrKey` distinct à chaque liaison pour qu’elle reçoive la bonne valeur lors de l’hydratation. Utilisez les mêmes clés sur le serveur et dans le navigateur.
+
+Si vous convertissez les résultats de `usePendingPromises()` en `Map`, utilisez des clés distinctes même pour les bases de données nommées. Sinon, les deux collections ci-dessous utilisent la clé `todos` et la seconde entrée écrase la première.
+
+```js
+const db = useFirestore()
+const archive = useFirestore({ databaseId: 'archive' })
+const todos = useCollection(collection(db, 'todos'), {
+  ssrKey: 'todos:current',
+})
+const archivedTodos = useCollection(collection(archive, 'todos'), {
+  ssrKey: 'todos:archive',
+})
+```
+
+Si vous avez déjà initialisé une application Firebase nommée `shop`, appelez `useFirestore({ appName: 'shop', databaseId: 'archive' })` pour accéder à sa base de données `archive`.
+
+Avec le rendu côté serveur (SSR), déployez ensemble le code du serveur et celui du navigateur. Si une page utilise une base de données nommée, les anciennes versions de VueFire côté client rechargent les données Firestore, y compris celles de la base par défaut.
+
+Si vous gérez le SSR manuellement, vous pouvez filtrer la base par défaut avec `Object.keys(state.f)` avant la sérialisation. Si des clients plus anciens peuvent encore charger la page, passez ensuite `state.databases ? { ...state, f: {} } : state` à `devalue`. Le cache de ces clients reste ainsi vide. Le module Nuxt sur `main` se charge de cette étape.
+<!-- end -->
+
 ### Changer d’abonnement %{#Switch-subscriptions}%
 
 Passez un getter, une ref calculée ou une `shallowRef` lorsque la source peut changer. Renvoyez `null` tant qu’aucune source n’est disponible. Par exemple, [activez l’authentification](./auth.md) et écoutez les contacts de l’utilisateur connecté.

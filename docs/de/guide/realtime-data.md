@@ -53,6 +53,37 @@ const first = useDocument(doc(db, 'todos', 'first'))
 
 Hier ist `first` ein fester Schlüssel bzw. eine feste Dokument-ID, unabhängig von der Reihenfolge der Liste. Behandle die zurückgegebenen Daten als schreibgeschützt. Verwende [Abfragen](./querying.md), um Daten zu sortieren oder zu filtern, und [Schreibvorgänge mit Firebase](./writing-data.md), um Änderungen zu speichern.
 
+### Firestore-Datenbank auswählen %{#Choose-a-Firestore-database}%
+
+`useFirestore()` gibt die Datenbank `(default)` der mit VueFire eingerichteten Firebase-App zurück. Ein String wählt die App aus. So liefert `useFirestore('shop')` die Standarddatenbank der App `shop`.
+
+<!-- next -->
+Auf `main` (noch nicht veröffentlicht, für VueFire 3.5 geplant) kannst du mit `databaseId` eine benannte Datenbank auswählen.
+
+Verwende für benannte Datenbanken `firebase@9.23.0` oder höher. Wenn du den Firestore-Emulator verwendest, rufe vor dem ersten Lese- oder Schreibzugriff für jede Datenbankinstanz `connectFirestoreEmulator()` auf.
+
+VueFire hydratisiert benannte Datenbanken getrennt. Innerhalb einer SSR-Anfrage teilen sich die Standarddatenbanken verschiedener Firebase-Apps `state.f`. Lesen zwei Apps denselben Pfad, gib jeder Bindung einen eigenen `ssrKey`, damit sie den richtigen Wert erhält. Verwende auf dem Server und im Browser dieselben Schlüssel.
+
+Wenn du die Ergebnisse von `usePendingPromises()` in eine `Map` übernimmst, brauchst du auch bei benannten Datenbanken unterschiedliche Schlüssel. Sonst verwenden beide Sammlungen unten den Schlüssel `todos` und der zweite Eintrag überschreibt den ersten.
+
+```js
+const db = useFirestore()
+const archive = useFirestore({ databaseId: 'archive' })
+const todos = useCollection(collection(db, 'todos'), {
+  ssrKey: 'todos:current',
+})
+const archivedTodos = useCollection(collection(archive, 'todos'), {
+  ssrKey: 'todos:archive',
+})
+```
+
+Wenn du bereits eine Firebase-App namens `shop` initialisiert hast, erhältst du deren Datenbank `archive` mit `useFirestore({ appName: 'shop', databaseId: 'archive' })`.
+
+Wenn du SSR verwendest, stelle Server- und Browser-Bundle gemeinsam bereit. Sobald eine Seite eine benannte Datenbank verwendet, laden ältere VueFire-Clients die Firestore-Daten erneut, auch die der Standarddatenbank.
+
+Bei manueller SSR kannst du die Standarddatenbank vor der Serialisierung mit `Object.keys(state.f)` filtern. Wenn ältere Clients die Seite noch laden können, übergib danach `state.databases ? { ...state, f: {} } : state` an `devalue`. So bleibt der Cache für ältere Clients leer. Das Nuxt-Modul auf `main` übernimmt diesen Schritt für dich.
+<!-- end -->
+
 ### Abonnements wechseln %{#Switch-subscriptions}%
 
 Übergib einen Getter, ein Computed Ref oder ein `shallowRef`, wenn sich die Quelle ändern kann. Gib `null` zurück, solange keine Quelle verfügbar ist. Du kannst zum Beispiel die [Authentifizierung aktivieren](./auth.md) und auf die Kontakte des angemeldeten Benutzers hören.

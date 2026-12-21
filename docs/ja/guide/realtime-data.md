@@ -53,6 +53,37 @@ const first = useDocument(doc(db, 'todos', 'first'))
 
 ここでの `first` はリテラルのキーまたはドキュメント ID であり、リストの順序とは関係ありません。返されたデータは読み取り専用として扱ってください。データの並べ替えや絞り込みには[クエリ](./querying.md)を、変更の保存には [Firebase の書き込み](./writing-data.md)を使います。
 
+### Firestore データベースの選択 %{#Choose-a-Firestore-database}%
+
+`useFirestore()` は、VueFire に設定した Firebase アプリのデータベース `(default)` を返します。文字列を渡すと、その名前のアプリを選択します。例えば、`useFirestore('shop')` は `shop` というアプリのデフォルトのデータベースを返します。
+
+<!-- next -->
+`main`（未リリース、VueFire 3.5 で提供予定）では、`databaseId` でデータベースを名前で指定できます。
+
+名前付きデータベースには `firebase@9.23.0` 以降を使ってください。Firestore エミュレータを使う場合は、データを読み書きする前に、データベースのインスタンスごとに `connectFirestoreEmulator()` を呼び出してください。
+
+VueFire は名前付きデータベースごとにハイドレーションを行います。同じ SSR リクエスト内では、異なる Firebase アプリのデフォルトデータベースが `state.f` を共有します。2 つのアプリが同じパスを読み取る場合は、ハイドレーション時に正しい値を取得できるよう、バインディングごとに異なる `ssrKey` を指定してください。サーバーとブラウザでは同じキーを使用してください。
+
+`usePendingPromises()` の結果を `Map` に変換する場合は、名前付きデータベースでも異なるキーを使用してください。そうしないと、以下の両方のコレクションでキーが `todos` になり、2 番目のエントリが最初のエントリを上書きします。
+
+```js
+const db = useFirestore()
+const archive = useFirestore({ databaseId: 'archive' })
+const todos = useCollection(collection(db, 'todos'), {
+  ssrKey: 'todos:current',
+})
+const archivedTodos = useCollection(collection(archive, 'todos'), {
+  ssrKey: 'todos:archive',
+})
+```
+
+初期化済みの Firebase アプリ `shop` のデータベース `archive` を使うには、`useFirestore({ appName: 'shop', databaseId: 'archive' })` を呼び出します。
+
+SSR を使う場合は、サーバー用とブラウザー用のバンドルを同時にデプロイしてください。ページで名前付きデータベースを使うと、古いバージョンの VueFire クライアントはデフォルトのデータベースを含むすべての Firestore データを再取得します。
+
+SSR を手動で実装する場合は、シリアライズする前に `Object.keys(state.f)` でデフォルトのデータベースのデータを絞り込めます。古いクライアントでもページを読み込む可能性がある場合は、絞り込み後に `state.databases ? { ...state, f: {} } : state` を `devalue` に渡してください。これで古いクライアント用のキャッシュが空になります。`main` の Nuxt モジュールではこの処理が自動的に行われます。
+<!-- end -->
+
 ### 購読の切り替え %{#Switch-subscriptions}%
 
 ソースが変わる可能性がある場合は、ゲッター、computed ref、または `shallowRef` を渡します。ソースがまだない間は `null` を返してください。たとえば、[Authentication を有効にして](./auth.md)、サインイン中のユーザーの連絡先を監視できます。

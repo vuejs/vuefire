@@ -53,6 +53,37 @@ const first = useDocument(doc(db, 'todos', 'first'))
 
 这里的 `first` 是一个字面量键名或文档 ID，与列表顺序无关。请将返回的数据视为只读。使用[查询](./querying.md)对数据进行排序或筛选，使用 [Firebase 写入操作](./writing-data.md)保存更改。
 
+### 选择 Firestore 数据库 %{#Choose-a-Firestore-database}%
+
+`useFirestore()` 返回在 VueFire 中配置的 Firebase 应用的 `(default)` 数据库。传入字符串时，字符串表示应用名称。例如，`useFirestore('shop')` 返回名为 `shop` 的应用的默认数据库。
+
+<!-- next -->
+在 `main` 分支上（尚未发布，计划在 VueFire 3.5 中提供），可以通过 `databaseId` 按名称选择数据库。
+
+使用命名数据库时，请使用 `firebase@9.23.0` 或更高版本。如果使用 Firestore 模拟器，请在读写数据之前为每个数据库实例调用 `connectFirestoreEmulator()`。
+
+VueFire 会分别对各个命名数据库进行水合。在同一次 SSR 请求中，不同 Firebase 应用的默认数据库共享 `state.f`。如果两个应用读取相同的路径，请为每个绑定指定不同的 `ssrKey`，以便在水合时获取正确的值。请在服务端和浏览器中使用相同的键。
+
+如果将 `usePendingPromises()` 的结果转换为 `Map`，即使使用命名数据库，也要使用不同的键。否则，下面两个集合的键都是 `todos`，第二个条目会覆盖第一个条目。
+
+```js
+const db = useFirestore()
+const archive = useFirestore({ databaseId: 'archive' })
+const todos = useCollection(collection(db, 'todos'), {
+  ssrKey: 'todos:current',
+})
+const archivedTodos = useCollection(collection(archive, 'todos'), {
+  ssrKey: 'todos:archive',
+})
+```
+
+如果已初始化名为 `shop` 的 Firebase 应用，请调用 `useFirestore({ appName: 'shop', databaseId: 'archive' })` 访问该应用的 `archive` 数据库。
+
+使用 SSR 时，请同时部署服务端和浏览器端的代码包。如果页面使用了具名数据库，旧版 VueFire 客户端会重新获取 Firestore 数据，包括默认数据库中的数据。
+
+手动实现 SSR 时，可以在序列化之前使用 `Object.keys(state.f)` 筛选默认数据库中的数据。如果旧版客户端仍可能加载该页面，请在筛选后将 `state.databases ? { ...state, f: {} } : state` 传给 `devalue`，以便将旧版客户端的缓存留空。`main` 分支上的 Nuxt 模块会自动完成这一步。
+<!-- end -->
+
 ### 切换订阅 %{#Switch-subscriptions}%
 
 当数据源可能变化时，请传入一个 getter、一个计算属性 ref 或一个 `shallowRef`。在没有可用数据源时返回 `null`。例如，[启用身份验证](./auth.md)并监听已登录用户的联系人。

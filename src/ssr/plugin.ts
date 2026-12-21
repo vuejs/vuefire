@@ -22,7 +22,8 @@ interface KeyReadState {
 interface PendingRead {
   key: string
   source?: DataSource
-  storage?: Record<string, unknown>
+  initialState: Record<string, unknown>
+  storage: boolean
   promise: Promise<unknown>
   order: number
   state: KeyReadState
@@ -172,7 +173,14 @@ function registerPendingRead(
     keyStates.set(id, state)
   }
   const reads = pendingPromises.get(id) || []
-  const read: PendingRead = { key, promise, order: ++state.seq, state }
+  const read: PendingRead = {
+    key,
+    initialState,
+    storage: isStorageReference(dataSource),
+    promise,
+    order: ++state.seq,
+    state,
+  }
   if (process.env.NODE_ENV !== 'production' && matchesSSRSource) {
     const previous = reads[reads.length - 1]?.source
     if (previous && !matchesSSRSource(previous)) {
@@ -182,7 +190,6 @@ function registerPendingRead(
     }
     read.source = dataSource
   }
-  if (isStorageReference(dataSource)) read.storage = initialState
   reads.push(read)
   pendingPromises.set(id, reads)
 
@@ -198,7 +205,8 @@ function registerPendingRead(
         if (latest.order < latest.state.published) return
         latest.state.published = latest.order
       }
-      initialState[key] = latest.value
+      // The caller may have replaced the cache since this read started.
+      latest.initialState[latest.key] = latest.value
       reads.splice(0, index)
     }
   }
@@ -312,7 +320,9 @@ async function resolvePendingRead(reads: PendingRead[]) {
  *
  * @param app - the firebase app
  * @param vueApp - optional Vue app instance to isolate pending reads per request
- * @returns - a Promise that resolves with an array of all the resolved pending promises
+ * @returns Pairs of keys and resolved values. Firestore keys are the supplied
+ * `ssrKey` or the source path. When building a Map from the pairs, use a unique
+ * `ssrKey` for each binding, including matching paths in different databases.
  */
 export function usePendingPromises(app?: FirebaseApp, vueApp?: App) {
   const scopeKey = getSSRScope(app, vueApp)
@@ -330,7 +340,7 @@ export function usePendingPromises(app?: FirebaseApp, vueApp?: App) {
             (value === STORAGE_FALLBACK ||
               (value !== null && read.order < read.state.published))
           ) {
-            value = read.storage[read.key] ?? null
+            value = read.initialState[read.key] ?? null
           }
           return [read.key, value] as const
         })

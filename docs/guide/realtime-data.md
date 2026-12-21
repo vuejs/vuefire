@@ -53,6 +53,37 @@ const first = useDocument(doc(db, 'todos', 'first'))
 
 Here `first` is a literal key or document ID, independent of list order. Treat the returned data as readonly. Use [queries](./querying.md) to sort or filter data and [Firebase writes](./writing-data.md) to save changes.
 
+### Choose a Firestore database
+
+`useFirestore()` returns the `(default)` database of the Firebase app installed with VueFire. A string selects an app, so `useFirestore('shop')` returns the default database of the app named `shop`.
+
+<!-- next -->
+On `main` (unreleased, planned for VueFire 3.5), pass `databaseId` to select a named database.
+
+For named databases, use `firebase@9.23.0` or later. If you use the Firestore emulator, call `connectFirestoreEmulator()` on each database instance before reading or writing data.
+
+VueFire hydrates named databases separately. Within one SSR request, the default databases of different Firebase apps share `state.f`. If two apps read the same path, give each binding a distinct `ssrKey` so it hydrates with the right value. Use the same keys on the server and in the browser.
+
+If you convert the results of `usePendingPromises()` to a `Map`, use distinct keys even for named databases. Otherwise both collections below use `todos` and the second entry overwrites the first.
+
+```js
+const db = useFirestore()
+const archive = useFirestore({ databaseId: 'archive' })
+const todos = useCollection(collection(db, 'todos'), {
+  ssrKey: 'todos:current',
+})
+const archivedTodos = useCollection(collection(archive, 'todos'), {
+  ssrKey: 'todos:archive',
+})
+```
+
+To use the `archive` database of a Firebase app you’ve already initialized as `shop`, call `useFirestore({ appName: 'shop', databaseId: 'archive' })`.
+
+For SSR, deploy the server and browser bundles together. When a page uses a named database, older VueFire clients fetch Firestore data again, including data from the default database.
+
+For manual SSR, filter the default database with `Object.keys(state.f)` before serialization. If older clients can still load the page, pass `state.databases ? { ...state, f: {} } : state` to `devalue` after filtering. This keeps the legacy cache empty. The Nuxt module on `main` handles this step for you.
+<!-- end -->
+
 ### Switch subscriptions
 
 Pass a getter, a computed ref or a `shallowRef` when the source can change. Return `null` while no source is available. For example, [enable Authentication](./auth.md) and listen to the signed-in user's contacts.

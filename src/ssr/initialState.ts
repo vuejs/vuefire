@@ -2,8 +2,10 @@ import type { FirebaseApp } from 'firebase/app'
 import { DatabaseReference, Query as DatabaseQuery } from 'firebase/database'
 import { StorageReference } from 'firebase/storage'
 import type { App } from 'vue-demi'
+import { getDatabaseId } from '../firestore/databaseId'
 import { getSSRScope } from './scope'
 import {
+  isClient,
   isDatabaseReference,
   isFirestoreDataReference,
   isFirestoreQuery,
@@ -16,6 +18,7 @@ import {
 export interface SSRStore {
   // firestore data
   f: Record<string, unknown>
+  databases?: Record<string, Record<string, unknown>>
   // rtdb data
   r: Record<string, unknown>
 
@@ -28,6 +31,30 @@ export interface SSRStore {
 
 // @internal
 export const _initialStatesMap = new WeakMap<App | FirebaseApp, SSRStore>()
+
+function bindDefaultCache(
+  store: SSRStore,
+  databases: NonNullable<SSRStore['databases']>
+) {
+  // Server filters must see every default entry through state.f. Hide the
+  // alias on the enclosing store so devalue only sends the scoped data.
+  Object.defineProperty(store, 'f', {
+    enumerable: isClient,
+    configurable: true,
+    get: () => databases['(default)'],
+    set(value: SSRStore['f']) {
+      databases['(default)'] = value
+    },
+  })
+
+  // JSON allowlists can explicitly include non-enumerable properties.
+  if (!isClient) {
+    Object.defineProperty(store, 'toJSON', {
+      configurable: true,
+      value: () => ({ ...store, f: {} }),
+    })
+  }
+}
 
 /**
  * Allows getting the initial state set during SSR on the client.
@@ -44,6 +71,9 @@ export function useSSRInitialState(
 ): SSRStore {
   const key = getSSRScope(firebaseApp, app)
   if (initialState) {
+    if (initialState.databases?.['(default)']) {
+      bindDefaultCache(initialState, initialState.databases)
+    }
     _initialStatesMap.set(key, initialState)
   } else if (!_initialStatesMap.has(key)) {
     _initialStatesMap.set(key, { f: {}, r: {}, s: {}, u: {} })
@@ -61,22 +91,10 @@ export function getInitialValue(
   firebaseApp: FirebaseApp,
   app?: App
 ) {
-  if (!dataSource) return fallbackValue
-
-  const [sourceType, path] = getDataSourceInfo(dataSource)
-  if (!sourceType) return fallbackValue
-
-  const initialState: Record<string, unknown> =
-    useSSRInitialState(undefined, firebaseApp, app)[sourceType] || {}
-  const key = ssrKey || path
-
-  // TODO: warn for queries on the client if there are other keys and this is during hydration
-
-  // returns the fallback value if no key, otherwise initial state
-  return key &&
-    !isUnsafeKey(key) &&
-    Object.prototype.hasOwnProperty.call(initialState, key)
-    ? initialState[key]
+  const target = getInitialValueTarget(dataSource, ssrKey, firebaseApp, app)
+  return target?.initialState &&
+    Object.prototype.hasOwnProperty.call(target.initialState, target.key)
+    ? target.initialState[target.key]
     : fallbackValue
 }
 
@@ -90,21 +108,34 @@ export function getInitialValueTarget(
 ) {
   if (!dataSource) return
 
-  const [sourceType, path] = getDataSourceInfo(dataSource)
+  const [sourceType, path, databaseId] = getDataSourceInfo(dataSource)
   if (!sourceType) return
 
-  const initialState: Record<string, unknown> = useSSRInitialState(
-    undefined,
-    firebaseApp,
-    app
-  )[sourceType]
+  const store = useSSRInitialState(undefined, firebaseApp, app)
   const key = ssrKey || path
+  if (!key || isUnsafeKey(key)) return
 
-  if (key && !isUnsafeKey(key)) {
-    // Match the separate Firestore, RTDB and Storage hydration stores.
-    const id = `${sourceType}:${key}`
-    return { id, key, initialState }
+  if (databaseId && databaseId.database !== '(default)') {
+    if (!store.databases) {
+      // Pending reads may already hold a reference to the default cache.
+      store.databases = { '(default)': store.f }
+      bindDefaultCache(store, store.databases)
+    }
+    // Nuxt can give the installed app a request-specific name on the server.
+    // Other apps in the same project can have different signed-in users.
+    const { projectId, database, appName } = databaseId
+    const scope = JSON.stringify([
+      projectId,
+      database,
+      appName === firebaseApp.name ? null : appName,
+    ])
+    return {
+      id: `named:${scope}:${key}`,
+      key,
+      initialState: (store.databases[scope] ??= {}),
+    }
   }
+  return { id: `${sourceType}:${key}`, key, initialState: store[sourceType] }
 }
 
 function getDataSourceInfo(
@@ -115,7 +146,7 @@ function getDataSourceInfo(
     | StorageReference
 ) {
   return isFirestoreDataReference(dataSource) || isFirestoreQuery(dataSource)
-    ? (['f', dataSource.path] as const)
+    ? (['f', dataSource.path, getDatabaseId(dataSource.firestore)] as const)
     : isDatabaseReference(dataSource)
       ? (['r', dataSource.toString()] as const)
       : isStorageReference(dataSource)

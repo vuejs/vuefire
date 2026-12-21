@@ -1,8 +1,10 @@
 import { deleteApp, initializeApp } from 'firebase/app'
+import { doc, getFirestore } from 'firebase/firestore'
 import { afterEach, beforeEach, expect, it, vi } from 'vitest'
 import { createApp } from 'vue'
 import type { FirebaseApp } from 'firebase/app'
 import { VueFire, usePendingPromises, useSSRInitialState } from '../../src'
+import { getInitialValue } from '../../src/ssr/initialState'
 
 let firebaseApp: FirebaseApp
 beforeEach(() => {
@@ -18,6 +20,30 @@ const mount = () => {
   app.mount(document.createElement('div'))
   return app
 }
+
+it('keeps the default cache writable after hydrating a multi-database payload', () => {
+  const state = useSSRInitialState(
+    {
+      f: {},
+      databases: { '(default)': { shared: 'server' } },
+      r: {},
+      s: {},
+      u: {},
+    },
+    firebaseApp
+  )
+  const source = doc(getFirestore(firebaseApp), 'users/a')
+  expect(getInitialValue(source, 'shared', null, firebaseApp)).toBe('server')
+  state.f.shared = 'updated'
+  expect(getInitialValue(source, 'shared', null, firebaseApp)).toBe('updated')
+  delete state.f.shared
+  expect(getInitialValue(source, 'shared', null, firebaseApp)).toBeNull()
+  state.f = { shared: 'replacement' }
+  useSSRInitialState(state, firebaseApp)
+  expect(getInitialValue(source, 'shared', null, firebaseApp)).toBe(
+    'replacement'
+  )
+})
 
 it('uses the latest app outside of components after a remount', async () => {
   mount().unmount()

@@ -9,6 +9,7 @@ import {
   useDatabaseList,
   useDatabaseObject,
   useDocument,
+  useFirestore,
   usePendingPromises,
   useSSRInitialState,
 } from '../../src'
@@ -89,6 +90,33 @@ for (const product of ['f', 'r'] as const) {
     }
   )
 }
+
+it('keeps the same path in another database hydrated after a denial', async () => {
+  const app = server()
+  const rejected = Promise.withResolvers<never>()
+  read.mockResolvedValueOnce(snapshot).mockReturnValueOnce(rejected.promise)
+  const archive = app.runWithContext(() =>
+    doc(useFirestore({ databaseId: 'archive' }), 'users/a')
+  )
+  const [accepted, denied] = app.runWithContext(() => [
+    useDocument(vueRef(archive)),
+    useDocument(doc(firestore, 'users/a')),
+  ])
+  await accepted.promise.value
+  const error = { code: 'permission-denied' }
+  rejected.reject(error)
+  await expect(denied.promise.value).rejects.toBe(error)
+  await usePendingPromises(firebaseApp, app)
+  const client = createApp({}).use(VueFire, { firebaseApp })
+  const state = useSSRInitialState(undefined, firebaseApp, app)
+  useSSRInitialState(state, firebaseApp, client)
+  const hydrated = client.runWithContext(() =>
+    useDocument(vueRef(archive), { once: true })
+  )
+  expect(hydrated.value).toEqual(profile)
+  await hydrated.promise.value
+  expect(collision).not.toHaveBeenWarned()
+})
 
 it('distinguishes query constraints and ignores equivalent queries and other products', async () => {
   const app = server()
