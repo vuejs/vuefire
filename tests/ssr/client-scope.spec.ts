@@ -38,6 +38,11 @@ it('keeps the default cache writable after hydrating a multi-database payload', 
   expect(getInitialValue(source, 'shared', null, firebaseApp)).toBe('updated')
   delete state.f.shared
   expect(getInitialValue(source, 'shared', null, firebaseApp)).toBeNull()
+  state.f = { shared: 'replacement' }
+  useSSRInitialState(state, firebaseApp)
+  expect(getInitialValue(source, 'shared', null, firebaseApp)).toBe(
+    'replacement'
+  )
 })
 
 it('uses the latest app outside of components after a remount', async () => {

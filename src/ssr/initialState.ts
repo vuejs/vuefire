@@ -32,6 +32,53 @@ export interface SSRStore {
 // @internal
 export const _initialStatesMap = new WeakMap<App | FirebaseApp, SSRStore>()
 
+const boundCaches = new WeakSet<SSRStore>()
+
+function bindDefaultCache(
+  store: SSRStore,
+  databases: NonNullable<SSRStore['databases']>
+) {
+  // A second view over the same state could be assigned back as its own cache.
+  if (boundCaches.has(store)) return
+  boundCaches.add(store)
+
+  // Older clients use f for every database. Keep its wire representation
+  // empty, even when a JSON replacer explicitly lists keys to include.
+  if (!isClient) {
+    Object.defineProperty(store, 'toJSON', {
+      configurable: true,
+      value: () => ({ ...store, f: {} }),
+    })
+  }
+
+  // devalue enumerates the cache itself. Forward individual operations
+  // without exposing the default entries a second time in the payload.
+  const cache = () => databases['(default)']
+  const view =
+    !isClient &&
+    new Proxy<SSRStore['f']>(
+      {},
+      {
+        get: (_, key) => Reflect.get(cache(), key),
+        set: (_, key, value) => Reflect.set(cache(), key, value),
+        deleteProperty: (_, key) => Reflect.deleteProperty(cache(), key),
+        has: (_, key) => Reflect.has(cache(), key),
+        getOwnPropertyDescriptor(_, key) {
+          const descriptor = Object.getOwnPropertyDescriptor(cache(), key)
+          return descriptor && { ...descriptor, configurable: true }
+        },
+      }
+    )
+  Object.defineProperty(store, 'f', {
+    enumerable: true,
+    configurable: true,
+    get: () => view || cache(),
+    set(value: SSRStore['f']) {
+      if (value !== view) databases['(default)'] = value
+    },
+  })
+}
+
 /**
  * Allows getting the initial state set during SSR on the client.
  *
@@ -47,9 +94,8 @@ export function useSSRInitialState(
 ): SSRStore {
   const key = getSSRScope(firebaseApp, app)
   if (initialState) {
-    // In the browser, keep the public default cache writable through f.
-    if (isClient && initialState.databases?.['(default)']) {
-      initialState.f = initialState.databases['(default)']
+    if (initialState.databases?.['(default)']) {
+      bindDefaultCache(initialState, initialState.databases)
     }
     _initialStatesMap.set(key, initialState)
   } else if (!_initialStatesMap.has(key)) {
@@ -94,10 +140,9 @@ export function getInitialValueTarget(
 
   if (databaseId && databaseId.database !== '(default)') {
     if (!store.databases) {
-      // Older clients read every Firestore source from f. Move the existing
-      // object so pending default reads keep writing to the same store.
+      // Pending reads may already hold a reference to the default cache.
       store.databases = { '(default)': store.f }
-      if (!isClient) store.f = {}
+      bindDefaultCache(store, store.databases)
     }
     // Nuxt can give the installed app a request-specific name on the server.
     // Other apps in the same project can have different signed-in users.
@@ -113,8 +158,9 @@ export function getInitialValueTarget(
       initialState: (store.databases[scope] ??= {}),
     }
   }
+  // A pending read must keep its original cache if the app replaces f.
   const initialState =
-    sourceType === 'f' && !isClient && store.databases
+    sourceType === 'f' && store.databases
       ? store.databases['(default)']
       : store[sourceType]
   return { id: `${sourceType}:${key}`, key, initialState }

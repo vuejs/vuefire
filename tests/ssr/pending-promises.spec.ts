@@ -1,4 +1,5 @@
 // @vitest-environment node
+import { parse, stringify } from 'devalue'
 import { deleteApp, initializeApp } from 'firebase/app'
 import { getDatabase, ref as databaseRef } from 'firebase/database'
 import { collection, doc, getFirestore, limit, query } from 'firebase/firestore'
@@ -67,8 +68,9 @@ describe('SSR pending promises', () => {
 
     const state = useSSRInitialState(undefined, app)
     // Older clients look up every Firestore database in f.
-    expect(state.f).toEqual({})
-    useSSRInitialState(JSON.parse(JSON.stringify(state)), app)
+    const payload = JSON.parse(JSON.stringify(state))
+    expect(payload.f).toEqual({})
+    useSSRInitialState(payload, app)
     for (const id of databases) {
       const db = useFirestore({ appName: app.name, databaseId: id })
       const list = collection(db, 'users')
@@ -97,6 +99,83 @@ describe('SSR pending promises', () => {
     expect(getInitialValue(document, undefined, null, app)).toBe('default')
     expect(getInitialValue(archive, undefined, null, app)).toBe('archive')
     expect(getInitialValue(document, 'later', null, app)).toBe('later')
+  })
+
+  it('keeps server edits to the default cache out of legacy hydration', async () => {
+    const state = useSSRInitialState(undefined, app)
+    const cache = state.f
+    const archive = doc(getFirestore(app, 'archive'), document.path)
+    addPendingPromise(Promise.resolve('original'), document, 'shared', app)
+    addPendingPromise(Promise.resolve('private'), document, 'removed', app)
+    await usePendingPromises(app)
+    addPendingPromise(Promise.resolve('archive'), archive, 'shared', app)
+    await usePendingPromises(app)
+
+    expect(state.f.shared).toBe('original')
+    state.f.shared = 'corrected'
+    state.f.seed = 'added'
+    delete state.f.removed
+    expect('seed' in state.f).toBe(true)
+    expect('removed' in state.f).toBe(false)
+    expect(Object.hasOwn(state.f, 'seed')).toBe(true)
+    expect(Object.hasOwn(state.f, 'removed')).toBe(false)
+    expect(cache).toEqual({ shared: 'corrected', seed: 'added' })
+    expect(getInitialValue(document, 'shared', null, app)).toBe('corrected')
+    expect(getInitialValue(document, 'removed', null, app)).toBeNull()
+    expect(JSON.parse(JSON.stringify(state, ['f', 'shared']))).toEqual({
+      f: {},
+    })
+
+    for (const payload of [
+      JSON.parse(JSON.stringify(state)),
+      parse(stringify(state)),
+    ]) {
+      expect(payload.f).toEqual({})
+      useSSRInitialState(payload, app)
+      expect(getInitialValue(document, 'shared', null, app)).toBe('corrected')
+      expect(getInitialValue(document, 'seed', null, app)).toBe('added')
+      expect(getInitialValue(document, 'removed', null, app)).toBeNull()
+      expect(getInitialValue(archive, 'shared', null, app)).toBe('archive')
+    }
+  })
+
+  it('keeps a replaced default cache isolated when forwarding a mixed payload', () => {
+    const archive = doc(getFirestore(app, 'archive'), document.path)
+    getInitialValue(archive, 'shared', null, app)
+    const state = useSSRInitialState(undefined, app)
+    state.f = { shared: 'replacement' }
+    expect(getInitialValue(document, 'shared', null, app)).toBe('replacement')
+    const payload = JSON.parse(JSON.stringify(state))
+    expect(payload.f).toEqual({})
+    const restored = useSSRInitialState(payload, app)
+    restored.f.shared = 'updated'
+    const forwarded = parse(stringify(restored))
+    expect(forwarded.f).toEqual({})
+    expect(forwarded.databases['(default)']).toEqual({ shared: 'updated' })
+    restored.f = Object.freeze({ shared: 'sealed' })
+    expect(parse(stringify(restored)).f).toEqual({})
+  })
+
+  it('keeps pending writes with their original cache after replacement', async () => {
+    const archive = doc(getFirestore(app, 'archive'), document.path)
+    getInitialValue(archive, 'shared', null, app)
+    const state = useSSRInitialState(undefined, app)
+    addPendingPromise(Promise.resolve('old'), document, 'shared', app)
+    state.f = { shared: 'replacement' }
+    await usePendingPromises(app)
+    expect(state.f.shared).toBe('replacement')
+  })
+
+  it('preserves the default cache view when registering the same state again', () => {
+    const archive = doc(getFirestore(app, 'archive'), document.path)
+    getInitialValue(archive, 'shared', null, app)
+    const state = useSSRInitialState(undefined, app)
+    const cache = state.f
+    useSSRInitialState(state, app)
+    expect(state.f).toBe(cache)
+    state.f = cache
+    state.f.shared = 'updated'
+    expect(getInitialValue(document, 'shared', null, app)).toBe('updated')
   })
 
   it('does not hydrate a named reference from a legacy payload', () => {
