@@ -89,7 +89,9 @@ export interface VueFireNuxtModuleOptions {
           | boolean
           | {
               /**
-               * Same-origin path relative to Nuxt's `app.baseURL`. Defaults to `/api/__session`.
+               * Same-origin path relative to Nuxt's `app.baseURL`. Must start with `/`.
+               * Each segment may contain only ASCII letters, digits, underscores and hyphens.
+               * Defaults to `/api/__session`.
                */
               endpoint?: string
               /**

@@ -135,7 +135,7 @@ export default defineNuxtConfig({
 El módulo envía un ID token reciente a `/api/__session` y guarda la sesión resultante en la cookie `__session`. En la siguiente solicitud de página, el servidor verifica la cookie antes de renderizar. Cierra la sesión para borrarla.
 
 <!-- next -->
-Si un proxy inverso reserva `/api`, en `main` (aún sin publicar) puedes configurar `auth: { sessionCookie: { endpoint: '/mint' } }`. La ruta es relativa a `app.baseURL` de Nuxt. Usa solo letras ASCII, dígitos, guiones bajos y guiones en cada segmento. Dirige la ruta resultante a Nuxt en el mismo origen. El nombre y la ruta de la cookie no cambian.
+Si un proxy inverso reserva `/api`, en `main` (aún sin publicar) puedes configurar `auth: { sessionCookie: { endpoint: '/mint' } }`. La ruta debe empezar por `/` y es relativa a `app.baseURL` de Nuxt. Usa solo letras ASCII, dígitos, guiones bajos y guiones en cada segmento. Dirige la ruta resultante a Nuxt en el mismo origen. El nombre y la ruta de la cookie no cambian.
 <!-- end -->
 
 Espera a que termine cada inicio o cierre de sesión antes de iniciar otro.

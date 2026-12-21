@@ -135,7 +135,7 @@ export default defineNuxtConfig({
 该模块会把一个新的 ID 令牌 POST 到 `/api/__session`，并将生成的会话存储在 `__session` cookie 中。在下一次页面请求时，服务器会在渲染之前验证这个 cookie。退出登录即可清除它。
 
 <!-- next -->
-如果反向代理占用了 `/api`，可以在 `main`（尚未发布）中设置 `auth: { sessionCookie: { endpoint: '/mint' } }`。路径相对于 Nuxt 的 `app.baseURL`。每个路径段只能包含 ASCII 字母、数字、下划线和连字符。请将最终路径的请求转发给同源的 Nuxt 服务。Cookie 的名称和路径保持不变。
+如果反向代理占用了 `/api`，可以在 `main`（尚未发布）中设置 `auth: { sessionCookie: { endpoint: '/mint' } }`。路径必须以 `/` 开头，并且相对于 Nuxt 的 `app.baseURL`。每个路径段只能包含 ASCII 字母、数字、下划线和连字符。请将最终路径的请求转发给同源的 Nuxt 服务。Cookie 的名称和路径保持不变。
 <!-- end -->
 
 请等待每次登录或退出登录操作完成后再开始下一次操作。

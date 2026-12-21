@@ -135,7 +135,7 @@ export default defineNuxtConfig({
 Le module envoie un nouveau jeton d’ID à `/api/__session` par une requête POST et stocke la session obtenue dans le cookie `__session`. À la requête de page suivante, le serveur vérifie le cookie avant le rendu. Déconnectez-vous pour l’effacer.
 
 <!-- next -->
-Si un proxy inverse réserve `/api`, vous pouvez définir `auth: { sessionCookie: { endpoint: '/mint' } }` sur `main` (version non publiée). Le chemin est relatif à `app.baseURL` de Nuxt. Dans chaque segment, utilisez uniquement des lettres ASCII, des chiffres, des tirets bas et des traits d’union. Transmettez les requêtes sur ce chemin à Nuxt sur la même origine. Le nom et le chemin du cookie restent inchangés.
+Si un proxy inverse réserve `/api`, vous pouvez définir `auth: { sessionCookie: { endpoint: '/mint' } }` sur `main` (version non publiée). Le chemin doit commencer par `/` et est relatif à `app.baseURL` de Nuxt. Dans chaque segment, utilisez uniquement des lettres ASCII, des chiffres, des tirets bas et des traits d’union. Transmettez les requêtes sur ce chemin à Nuxt sur la même origine. Le nom et le chemin du cookie restent inchangés.
 <!-- end -->
 
 Attendez la fin de chaque connexion ou déconnexion avant d’en lancer une autre.

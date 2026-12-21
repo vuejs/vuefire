@@ -135,7 +135,7 @@ export default defineNuxtConfig({
 Das Modul sendet ein frisches ID-Token per POST an `/api/__session` und speichert die daraus entstehende Sitzung im Cookie `__session`. Beim nächsten Seiten-Request prüft der Server das Cookie vor dem Rendern. Durch Abmelden wird es gelöscht.
 
 <!-- next -->
-Wenn ein Reverse-Proxy `/api` belegt, kannst du auf `main` (noch nicht veröffentlicht) `auth: { sessionCookie: { endpoint: '/mint' } }` setzen. Der Pfad ist relativ zu `app.baseURL` in Nuxt. Verwende in jedem Pfadsegment nur ASCII-Buchstaben, Ziffern, Unterstriche und Bindestriche. Leite den resultierenden Pfad auf demselben Origin an Nuxt weiter. Name und Pfad des Cookies bleiben gleich.
+Wenn ein Reverse-Proxy `/api` belegt, kannst du auf `main` (noch nicht veröffentlicht) `auth: { sessionCookie: { endpoint: '/mint' } }` setzen. Der Pfad muss mit `/` beginnen und ist relativ zu `app.baseURL` in Nuxt. Verwende in jedem Pfadsegment nur ASCII-Buchstaben, Ziffern, Unterstriche und Bindestriche. Leite den resultierenden Pfad auf demselben Origin an Nuxt weiter. Name und Pfad des Cookies bleiben gleich.
 <!-- end -->
 
 Warte mit der nächsten An- oder Abmeldung, bis die vorherige abgeschlossen ist.
