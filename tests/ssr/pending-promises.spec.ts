@@ -1,3 +1,4 @@
+// @vitest-environment node
 import { deleteApp, initializeApp } from 'firebase/app'
 import { getDatabase, ref as databaseRef } from 'firebase/database'
 import { collection, doc, getFirestore, limit, query } from 'firebase/firestore'

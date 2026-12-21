@@ -5,6 +5,7 @@ import type { App } from 'vue-demi'
 import { getDatabaseId } from '../firestore/databaseId'
 import { getSSRScope } from './scope'
 import {
+  isClient,
   isDatabaseReference,
   isFirestoreDataReference,
   isFirestoreQuery,
@@ -46,6 +47,10 @@ export function useSSRInitialState(
 ): SSRStore {
   const key = getSSRScope(firebaseApp, app)
   if (initialState) {
+    // In the browser, keep the public default cache writable through f.
+    if (isClient && initialState.databases?.['(default)']) {
+      initialState.f = initialState.databases['(default)']
+    }
     _initialStatesMap.set(key, initialState)
   } else if (!_initialStatesMap.has(key)) {
     _initialStatesMap.set(key, { f: {}, r: {}, s: {}, u: {} })
@@ -92,7 +97,7 @@ export function getInitialValueTarget(
       // Older clients read every Firestore source from f. Move the existing
       // object so pending default reads keep writing to the same store.
       store.databases = { '(default)': store.f }
-      store.f = {}
+      if (!isClient) store.f = {}
     }
     // Nuxt can give the installed app a request-specific name on the server.
     // Other apps in the same project can have different signed-in users.
@@ -109,7 +114,7 @@ export function getInitialValueTarget(
     }
   }
   const initialState =
-    sourceType === 'f' && store.databases
+    sourceType === 'f' && !isClient && store.databases
       ? store.databases['(default)']
       : store[sourceType]
   return { id: `${sourceType}:${key}`, key, initialState }
