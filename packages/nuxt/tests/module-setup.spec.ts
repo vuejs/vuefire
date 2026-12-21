@@ -10,7 +10,7 @@ import {
 import type { Nuxt, ViteConfig } from '@nuxt/schema'
 import { deleteApp, initializeApp } from 'firebase/app'
 import { createApp } from 'vue'
-import { afterEach, describe, expect, it, vi } from 'vitest'
+import { afterEach, describe, expect, it, onTestFinished, vi } from 'vitest'
 import setup from '../src/module'
 
 const warn = vi.hoisted(() => vi.fn())
@@ -336,6 +336,16 @@ describe('plugin templates', () => {
 
   it('initializes the generated client plugin with the Node Auth SDK', async () => {
     await run({ auth: true })
+    // VueFire's public entry also imports SDKs the Auth plugin never uses.
+    const unusedSDKs = ['firestore', 'database', 'storage', 'app-check']
+    onTestFinished(() => {
+      for (const sdk of unusedSDKs) vi.doUnmock(`firebase/${sdk}`)
+      // The cached VueFire entry still holds references to the mocks.
+      vi.resetModules()
+    })
+    for (const sdk of unusedSDKs) {
+      vi.doMock(`firebase/${sdk}`, () => ({}))
+    }
     const filename = 'vuefire-auth-plugin.client.mjs'
     const dir = mkdtempSync(join(import.meta.dirname, 'auth-'))
     const firebaseApp = initializeApp(
