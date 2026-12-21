@@ -12,6 +12,10 @@ const REQUEST_TIMEOUT = 30_000
 
 export function setupMintCookie(nuxtApp: NuxtApp, endpoint: string) {
   const auth = nuxtApp.$firebaseAuth as Auth
+  // Nitro always mounts routes under the app base. ofetch would treat
+  // /store/mint as already prefixed when the app base is /store/.
+  const base = nuxtApp.$config.app.baseURL.replace(/\/$/, '')
+  const sessionURL = base + endpoint
   let change = 0
   let previousUser: User | null | undefined
   let externalChange = 0
@@ -126,7 +130,8 @@ export function setupMintCookie(nuxtApp: NuxtApp, endpoint: string) {
       if (blocking && id !== change)
         throw new Error('Superseded by a newer auth change')
       if (!blocking && user !== auth.currentUser) return
-      await $fetch(endpoint, {
+      await $fetch(sessionURL, {
+        baseURL: '',
         method: 'POST',
         timeout: REQUEST_TIMEOUT,
         headers: { 'x-requested-with': 'XMLHttpRequest' },

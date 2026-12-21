@@ -1,9 +1,16 @@
 import { fileURLToPath } from 'node:url'
 import { setup, url } from '@nuxt/test-utils/e2e'
 import { chromium } from 'playwright-core'
-import { describe, expect, it } from 'vitest'
+import { afterAll, describe, expect, it, vi } from 'vitest'
 
 describe('custom session endpoint', async () => {
+  // Emulator discovery also runs when test-utils builds the fixture.
+  vi.stubEnv('VUEFIRE_EMULATORS', 'true')
+  vi.stubEnv('GOOGLE_APPLICATION_CREDENTIALS', undefined)
+  vi.stubEnv('FIREBASE_PRIVATE_KEY', undefined)
+  vi.stubEnv('FIREBASE_AUTH_EMULATOR_HOST', '127.0.0.1:9099')
+  afterAll(() => vi.unstubAllEnvs())
+
   await setup({
     rootDir: fileURLToPath(
       new URL('./fixtures/session-endpoint', import.meta.url)
