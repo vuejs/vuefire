@@ -360,6 +360,14 @@ export default defineNuxtModule<VueFireNuxtModuleOptions>({
       nuxt.options.rootDir,
       nitro
     )
+    if (databasePlugin && nuxt.options.dev) {
+      // In dev, Node would load Database directly and bypass the Vite
+      // resolver that supplies its missing @firebase/app peer.
+      nuxt.options.build.transpile.push(
+        'firebase/database',
+        '@firebase/database'
+      )
+    }
     extendViteConfig((viteInlineConfig) => {
       viteInlineConfig.resolve ??= {}
       viteInlineConfig.resolve.dedupe ??= []

@@ -1,5 +1,6 @@
-import { mkdtempSync, rmSync, writeFileSync } from 'node:fs'
+import { mkdirSync, mkdtempSync, rmSync, writeFileSync } from 'node:fs'
 import { createRequire } from 'node:module'
+import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 import {
   addPlugin,
@@ -171,6 +172,25 @@ describe('module setup', () => {
     await extend(config)
     expect(config.resolve?.dedupe).toContain('vuefire')
     expect(config.optimizeDeps?.exclude).toContain('vuefire')
+  })
+
+  it('runs isolated Database imports through the Vite resolver in dev', async () => {
+    const rootDir = mkdtempSync(join(tmpdir(), 'vuefire-dev-'))
+    onTestFinished(() => rmSync(rootDir, { recursive: true, force: true }))
+    const modules = join(rootDir, 'node_modules')
+    const sdk = join(modules, 'firebase')
+    const database = join(modules, '@firebase/database')
+    const app = join(sdk, 'node_modules/@firebase/app')
+    mkdirSync(database, { recursive: true })
+    mkdirSync(app, { recursive: true })
+    writeFileSync(join(database, 'package.json'), '{}')
+    writeFileSync(join(app, 'index.js'), '')
+    writeFileSync(join(sdk, 'app.js'), '')
+
+    const { nuxt } = await run({}, { rootDir, dev: true })
+    expect(nuxt.options.build.transpile).toEqual(
+      expect.arrayContaining(['firebase/database', '@firebase/database'])
+    )
   })
 
   it('preserves existing Vite settings and layer deduplication', async () => {
