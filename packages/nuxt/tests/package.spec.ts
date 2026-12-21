@@ -6,6 +6,11 @@ import { expect, it } from 'vitest'
 const require = createRequire(import.meta.url)
 const manifest = require('../package.json')
 
+it('declares the runtime imports needed in an isolated Nuxt app', () => {
+  expect(manifest.peerDependencies).toHaveProperty('vue')
+  expect(manifest.dependencies).toHaveProperty('h3')
+})
+
 it('avoids a duplicate Vue auto-import in linked VueFire builds', async () => {
   // Use the auto-import engine installed with Nuxt.
   const { createUnimport } = createRequire(import.meta.resolve('nuxt'))(

@@ -135,6 +135,9 @@ importers:
       consola:
         specifier: ^3.4.2
         version: 3.4.2
+      h3:
+        specifier: ^1.15.11
+        version: 1.15.11
       strip-json-comments:
         specifier: ^5.1.0
         version: 5.1.0
@@ -175,6 +178,9 @@ importers:
       playwright-core:
         specifier: 1.65.2
         version: 1.65.2
+      vue:
+        specifier: ^3.5.47
+        version: 3.5.47(typescript@5.9.3)
       vuefire:
         specifier: workspace:*
         version: link:../..
