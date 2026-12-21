@@ -6,6 +6,15 @@ defineOptions({ name: 'SessionLogin' })
 const auth = useFirebaseAuth()
 const user = useCurrentUser()
 const ready = ref(false)
+const error = ref('')
+async function logout() {
+  error.value = ''
+  try {
+    await signOut(auth)
+  } catch (err) {
+    error.value = err.code
+  }
+}
 onMounted(() => {
   ready.value = true
 })
@@ -14,5 +23,6 @@ onMounted(() => {
 <template>
   <div data-uid>{{ user?.uid ?? 'anon' }}</div>
   <button v-if="ready" @click="signInAnonymously(auth)">Sign in</button>
-  <button v-if="ready" @click="signOut(auth)">Sign out</button>
+  <button v-if="ready" @click="logout">Sign out</button>
+  <div v-if="error" data-error>{{ error }}</div>
 </template>

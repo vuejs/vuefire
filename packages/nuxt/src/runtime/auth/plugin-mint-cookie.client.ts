@@ -130,13 +130,17 @@ export function setupMintCookie(nuxtApp: NuxtApp, endpoint: string) {
       if (blocking && id !== change)
         throw new Error('Superseded by a newer auth change')
       if (!blocking && user !== auth.currentUser) return
-      await $fetch(sessionURL, {
+      const response = await $fetch.raw(sessionURL, {
         baseURL: '',
         method: 'POST',
         timeout: REQUEST_TIMEOUT,
         headers: { 'x-requested-with': 'XMLHttpRequest' },
         body: { token },
       })
+      // After a deployment an old tab can hit Nuxt's HTML fallback (200).
+      if (response.status !== (user ? 201 : 204)) {
+        throw new Error('Unexpected session endpoint response')
+      }
       // An external change can finish even during the POST.
       if (blocking && id < externalChange)
         throw new Error('Superseded by an external auth change')

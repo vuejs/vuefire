@@ -62,6 +62,27 @@ describe('custom session endpoint', async () => {
       const [reload] = await Promise.all([page.reload(), session(201)])
       expect(reload?.status()).toBe(200)
       expect(await reload?.text()).toContain('>' + uid + '</div>')
+
+      // An open tab can outlive the server route during a rollback.
+      await page.route(url('/login'), (route) =>
+        route.request().method() === 'POST'
+          ? route.fulfill({
+              status: 200,
+              contentType: 'text/html',
+              body: '<html></html>',
+            })
+          : route.continue()
+      )
+      await page.getByRole('button', { name: 'Sign out' }).click()
+      expect(await page.locator('[data-error]').textContent()).toBe(
+        'auth/login-blocked'
+      )
+      expect(await identity.textContent()).toBe(uid)
+      expect(
+        (await page.context().cookies()).some((c) => c.name === '__session')
+      ).toBe(true)
+      await page.unroute(url('/login'))
+
       await Promise.all([
         session(204),
         page.getByRole('button', { name: 'Sign out' }).click(),
