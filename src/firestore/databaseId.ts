@@ -9,7 +9,7 @@ export function getDatabaseId(db: Firestore) {
   if (isObject(json) && isObject(json.databaseId)) {
     const { database, projectId } = json.databaseId
     if (typeof database === 'string' && typeof projectId === 'string') {
-      return { database, projectId }
+      return { database, projectId, appName: db.app.name }
     }
   }
 }

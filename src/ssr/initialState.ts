@@ -94,7 +94,14 @@ export function getInitialValueTarget(
       store.databases = { '(default)': store.f }
       store.f = {}
     }
-    const scope = JSON.stringify([databaseId.projectId, databaseId.database])
+    // Nuxt can give the installed app a request-specific name on the server.
+    // Other apps in the same project can have different signed-in users.
+    const { projectId, database, appName } = databaseId
+    const scope = JSON.stringify([
+      projectId,
+      database,
+      appName === firebaseApp.name ? null : appName,
+    ])
     return {
       id: `named:${scope}:${key}`,
       key,

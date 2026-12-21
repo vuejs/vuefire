@@ -2,7 +2,14 @@ import { deleteApp, initializeApp } from 'firebase/app'
 import { getDatabase, ref as databaseRef } from 'firebase/database'
 import { collection, doc, getFirestore, limit, query } from 'firebase/firestore'
 import { getStorage, ref as storageRef } from 'firebase/storage'
-import { afterAll, beforeEach, describe, expect, it } from 'vitest'
+import {
+  afterAll,
+  beforeEach,
+  describe,
+  expect,
+  it,
+  onTestFinished,
+} from 'vitest'
 import { useFirestore, useSSRInitialState } from '../../src'
 import { getInitialValue } from '../../src/ssr/initialState'
 import { addPendingPromise, usePendingPromises } from '../../src/ssr/plugin'
@@ -96,6 +103,27 @@ describe('SSR pending promises', () => {
     const archive = doc(getFirestore(app, 'archive'), 'users/one')
     expect(getInitialValue(archive, 'shared', null, app)).toBeNull()
     expect(getInitialValue(document, 'shared', null, app)).toBe('legacy')
+  })
+
+  it('isolates named reads by app while allowing a different client app name', async () => {
+    const other = initializeApp(app.options, 'shop')
+    const client = initializeApp(app.options, 'browser')
+    onTestFinished(() => deleteApp(other))
+    onTestFinished(() => deleteApp(client))
+    const serverDoc = doc(getFirestore(app, 'archive'), 'users/a')
+    const otherDoc = doc(getFirestore(other, 'archive'), 'users/a')
+    const clientDoc = doc(getFirestore(client, 'archive'), 'users/a')
+    addPendingPromise(Promise.resolve('owner'), serverDoc, undefined, app)
+    addPendingPromise(Promise.resolve('shop'), otherDoc, undefined, app)
+    expect(await usePendingPromises(app)).toEqual([
+      ['users/a', 'owner'],
+      ['users/a', 'shop'],
+    ])
+
+    const state = useSSRInitialState(undefined, app)
+    useSSRInitialState(JSON.parse(JSON.stringify(state)), client)
+    expect(getInitialValue(clientDoc, undefined, null, client)).toBe('owner')
+    expect(getInitialValue(otherDoc, undefined, null, client)).toBe('shop')
   })
 
   it('restores an already resolved read when the newer read is cancelled', async () => {
