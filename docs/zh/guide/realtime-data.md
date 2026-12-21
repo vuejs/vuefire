@@ -53,6 +53,23 @@ const first = useDocument(doc(db, 'todos', 'first'))
 
 这里的 `first` 是一个字面量键名或文档 ID，与列表顺序无关。请将返回的数据视为只读。使用[查询](./querying.md)对数据进行排序或筛选，使用 [Firebase 写入操作](./writing-data.md)保存更改。
 
+### 选择 Firestore 数据库 %{#Choose-a-Firestore-database}%
+
+`useFirestore()` 返回在 VueFire 中配置的 Firebase 应用的 `(default)` 数据库。传入字符串时，字符串表示应用名称。例如，`useFirestore('shop')` 返回名为 `shop` 的应用的默认数据库。
+
+<!-- next -->
+在 `main` 分支上（尚未发布，计划在 VueFire 3.5 中提供），可以通过 `databaseId` 按名称选择数据库。
+
+使用命名数据库时，请使用 `firebase@9.23.0` 或更高版本。如果使用 Firestore 模拟器，请在读写数据之前为每个数据库实例调用 `connectFirestoreEmulator()`。
+
+```js
+const archive = useFirestore({ databaseId: 'archive' })
+const archivedTodos = useCollection(collection(archive, 'todos'))
+```
+
+如果已初始化名为 `shop` 的 Firebase 应用，请调用 `useFirestore({ appName: 'shop', databaseId: 'archive' })` 访问该应用的 `archive` 数据库。
+<!-- end -->
+
 ### 切换订阅 %{#Switch-subscriptions}%
 
 当数据源可能变化时，请传入一个 getter、一个计算属性 ref 或一个 `shallowRef`。在没有可用数据源时返回 `null`。例如，[启用身份验证](./auth.md)并监听已登录用户的联系人。

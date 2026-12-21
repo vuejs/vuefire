@@ -53,6 +53,23 @@ const first = useDocument(doc(db, 'todos', 'first'))
 
 ここでの `first` はリテラルのキーまたはドキュメント ID であり、リストの順序とは関係ありません。返されたデータは読み取り専用として扱ってください。データの並べ替えや絞り込みには[クエリ](./querying.md)を、変更の保存には [Firebase の書き込み](./writing-data.md)を使います。
 
+### Firestore データベースの選択 %{#Choose-a-Firestore-database}%
+
+`useFirestore()` は、VueFire に設定した Firebase アプリのデータベース `(default)` を返します。文字列を渡すと、その名前のアプリを選択します。例えば、`useFirestore('shop')` は `shop` というアプリのデフォルトのデータベースを返します。
+
+<!-- next -->
+`main`（未リリース、VueFire 3.5 で提供予定）では、`databaseId` でデータベースを名前で指定できます。
+
+名前付きデータベースには `firebase@9.23.0` 以降を使ってください。Firestore エミュレータを使う場合は、データを読み書きする前に、データベースのインスタンスごとに `connectFirestoreEmulator()` を呼び出してください。
+
+```js
+const archive = useFirestore({ databaseId: 'archive' })
+const archivedTodos = useCollection(collection(archive, 'todos'))
+```
+
+初期化済みの Firebase アプリ `shop` のデータベース `archive` を使うには、`useFirestore({ appName: 'shop', databaseId: 'archive' })` を呼び出します。
+<!-- end -->
+
 ### 購読の切り替え %{#Switch-subscriptions}%
 
 ソースが変わる可能性がある場合は、ゲッター、computed ref、または `shallowRef` を渡します。ソースがまだない間は `null` を返してください。たとえば、[Authentication を有効にして](./auth.md)、サインイン中のユーザーの連絡先を監視できます。

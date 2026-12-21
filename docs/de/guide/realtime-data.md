@@ -53,6 +53,23 @@ const first = useDocument(doc(db, 'todos', 'first'))
 
 Hier ist `first` ein fester Schlüssel bzw. eine feste Dokument-ID, unabhängig von der Reihenfolge der Liste. Behandle die zurückgegebenen Daten als schreibgeschützt. Verwende [Abfragen](./querying.md), um Daten zu sortieren oder zu filtern, und [Schreibvorgänge mit Firebase](./writing-data.md), um Änderungen zu speichern.
 
+### Firestore-Datenbank auswählen %{#Choose-a-Firestore-database}%
+
+`useFirestore()` gibt die Datenbank `(default)` der mit VueFire eingerichteten Firebase-App zurück. Ein String wählt die App aus. So liefert `useFirestore('shop')` die Standarddatenbank der App `shop`.
+
+<!-- next -->
+Auf `main` (noch nicht veröffentlicht, für VueFire 3.5 geplant) kannst du mit `databaseId` eine benannte Datenbank auswählen.
+
+Verwende für benannte Datenbanken `firebase@9.23.0` oder höher. Wenn du den Firestore-Emulator verwendest, rufe vor dem ersten Lese- oder Schreibzugriff für jede Datenbankinstanz `connectFirestoreEmulator()` auf.
+
+```js
+const archive = useFirestore({ databaseId: 'archive' })
+const archivedTodos = useCollection(collection(archive, 'todos'))
+```
+
+Wenn du bereits eine Firebase-App namens `shop` initialisiert hast, erhältst du deren Datenbank `archive` mit `useFirestore({ appName: 'shop', databaseId: 'archive' })`.
+<!-- end -->
+
 ### Abonnements wechseln %{#Switch-subscriptions}%
 
 Übergib einen Getter, ein Computed Ref oder ein `shallowRef`, wenn sich die Quelle ändern kann. Gib `null` zurück, solange keine Quelle verfügbar ist. Du kannst zum Beispiel die [Authentifizierung aktivieren](./auth.md) und auf die Kontakte des angemeldeten Benutzers hören.
