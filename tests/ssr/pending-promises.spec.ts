@@ -1,8 +1,9 @@
 import { deleteApp, initializeApp } from 'firebase/app'
 import { getDatabase, ref as databaseRef } from 'firebase/database'
-import { doc, getFirestore } from 'firebase/firestore'
+import { collection, doc, getFirestore, limit, query } from 'firebase/firestore'
 import { getStorage, ref as storageRef } from 'firebase/storage'
 import { afterAll, describe, expect, it } from 'vitest'
+import { useFirestore, useSSRInitialState } from '../../src'
 import { getInitialValue } from '../../src/ssr/initialState'
 import { addPendingPromise, usePendingPromises } from '../../src/ssr/plugin'
 
@@ -34,6 +35,32 @@ describe('SSR pending promises', () => {
       [key, 'status'],
       [key, 'avatar'],
     ])
+  })
+
+  it('hydrates matching paths and explicit query keys per Firestore database', async () => {
+    const databases = ['(default)', 'archive', 'reports']
+    for (const id of databases) {
+      const list = collection(getFirestore(app, id), 'users')
+      const top = query(list, limit(1))
+      addPendingPromise(Promise.resolve(id), doc(list, 'a'), undefined, app)
+      addPendingPromise(Promise.resolve([id]), list, undefined, app)
+      addPendingPromise(Promise.resolve([id, 1]), top, 'top', app)
+    }
+    expect(await usePendingPromises(app)).toHaveLength(9)
+
+    const state = useSSRInitialState(undefined, app)
+    expect(state.f['users/a']).toBe('(default)')
+    expect(state.f.users).toEqual(['(default)'])
+    expect(state.f.top).toEqual(['(default)', 1])
+    useSSRInitialState(JSON.parse(JSON.stringify(state)), app)
+    for (const id of databases) {
+      const db = useFirestore({ appName: app.name, databaseId: id })
+      const list = collection(db, 'users')
+      const top = query(list, limit(1))
+      expect(getInitialValue(doc(list, 'a'), undefined, null, app)).toBe(id)
+      expect(getInitialValue(list, undefined, null, app)).toEqual([id])
+      expect(getInitialValue(top, 'top', null, app)).toEqual([id, 1])
+    }
   })
 
   it('restores an already resolved read when the newer read is cancelled', async () => {

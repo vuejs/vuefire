@@ -1,11 +1,13 @@
 import {
   CollectionReference,
   DocumentReference,
+  type Firestore,
   Query,
   getFirestore,
 } from 'firebase/firestore'
 import { ref } from 'vue-demi'
 import { useFirebaseApp } from '../app'
+import { getDatabaseId } from './databaseId'
 import type { _Nullable, MaybeRefOrGetter } from '../shared'
 import {
   VueFirestoreDocumentData,
@@ -103,12 +105,37 @@ export function useDocument<T>(
   >
 }
 
+export interface UseFirestoreOptions {
+  /** Firebase app name. Omit to use the current app. */
+  appName?: string
+  /** Firestore database ID. Defaults to `(default)`. */
+  databaseId?: string
+}
+
 /**
- * Retrieves the Firestore instance.
+ * Retrieves a Firestore instance. A string always selects a Firebase app.
+ * Use `useFirestore({ databaseId: 'archive' })` to select a named database.
  *
- * @param name - name of the application
- * @returns the Firestore instance
+ * @throws If the database ID is empty or the SDK ignores it.
  */
-export function useFirestore(name?: string) {
-  return getFirestore(useFirebaseApp(name))
+export function useFirestore(
+  options?: string | UseFirestoreOptions
+): Firestore {
+  const { appName, databaseId } =
+    typeof options === 'string' ? { appName: options } : (options ?? {})
+  const app = useFirebaseApp(appName)
+  if (databaseId === undefined || databaseId === '(default)')
+    return getFirestore(app)
+  if (typeof databaseId !== 'string' || !databaseId.trim()) {
+    throw new TypeError('[VueFire] databaseId must be a non-empty string.')
+  }
+
+  const db = getFirestore(app, databaseId)
+  // Older SDKs silently ignore the second argument.
+  if (getDatabaseId(db)?.database !== databaseId) {
+    throw new Error(
+      '[VueFire] Could not select the requested databaseId. Use a Firebase SDK that supports named databases.'
+    )
+  }
+  return db
 }

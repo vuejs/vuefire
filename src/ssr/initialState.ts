@@ -2,6 +2,7 @@ import type { FirebaseApp } from 'firebase/app'
 import { DatabaseReference, Query as DatabaseQuery } from 'firebase/database'
 import { StorageReference } from 'firebase/storage'
 import type { App } from 'vue-demi'
+import { getDatabaseId } from '../firestore/databaseId'
 import { getSSRScope } from './scope'
 import {
   isDatabaseReference,
@@ -16,6 +17,8 @@ import {
 export interface SSRStore {
   // firestore data
   f: Record<string, unknown>
+  // Named databases use a separate store so no path or custom key in f can collide.
+  named?: Record<string, unknown>
   // rtdb data
   r: Record<string, unknown>
 
@@ -61,22 +64,10 @@ export function getInitialValue(
   firebaseApp: FirebaseApp,
   app?: App
 ) {
-  if (!dataSource) return fallbackValue
-
-  const [sourceType, path] = getDataSourceInfo(dataSource)
-  if (!sourceType) return fallbackValue
-
-  const initialState: Record<string, unknown> =
-    useSSRInitialState(undefined, firebaseApp, app)[sourceType] || {}
-  const key = ssrKey || path
-
-  // TODO: warn for queries on the client if there are other keys and this is during hydration
-
-  // returns the fallback value if no key, otherwise initial state
-  return key &&
-    !isUnsafeKey(key) &&
-    Object.prototype.hasOwnProperty.call(initialState, key)
-    ? initialState[key]
+  const target = getInitialValueTarget(dataSource, ssrKey, firebaseApp, app)
+  return target?.initialState &&
+    Object.prototype.hasOwnProperty.call(target.initialState, target.key)
+    ? target.initialState[target.key]
     : fallbackValue
 }
 
@@ -90,21 +81,18 @@ export function getInitialValueTarget(
 ) {
   if (!dataSource) return
 
-  const [sourceType, path] = getDataSourceInfo(dataSource)
+  const [sourceType, path, databaseId] = getDataSourceInfo(dataSource)
   if (!sourceType) return
 
-  const initialState: Record<string, unknown> = useSSRInitialState(
-    undefined,
-    firebaseApp,
-    app
-  )[sourceType]
-  const key = ssrKey || path
+  const store = useSSRInitialState(undefined, firebaseApp, app)
+  let key = ssrKey || path
+  if (!key || isUnsafeKey(key)) return
 
-  if (key && !isUnsafeKey(key)) {
-    // Match the separate Firestore, RTDB and Storage hydration stores.
-    const id = `${sourceType}:${key}`
-    return { id, key, initialState }
+  if (databaseId && databaseId.database !== '(default)') {
+    key = JSON.stringify([databaseId.projectId, databaseId.database, key])
+    return { id: `named:${key}`, key, initialState: (store.named ??= {}) }
   }
+  return { id: `${sourceType}:${key}`, key, initialState: store[sourceType] }
 }
 
 function getDataSourceInfo(
@@ -115,7 +103,7 @@ function getDataSourceInfo(
     | StorageReference
 ) {
   return isFirestoreDataReference(dataSource) || isFirestoreQuery(dataSource)
-    ? (['f', dataSource.path] as const)
+    ? (['f', dataSource.path, getDatabaseId(dataSource.firestore)] as const)
     : isDatabaseReference(dataSource)
       ? (['r', dataSource.toString()] as const)
       : isStorageReference(dataSource)

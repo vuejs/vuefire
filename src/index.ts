@@ -48,6 +48,7 @@ export {
 export type {
   UseCollectionOptions,
   UseDocumentOptions,
+  UseFirestoreOptions,
   _RefFirestore,
   VueFirestoreDocumentData,
   VueFirestoreQueryData,
