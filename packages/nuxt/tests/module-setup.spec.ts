@@ -10,6 +10,7 @@ import {
 } from '@nuxt/kit'
 import type { Nuxt, ViteConfig } from '@nuxt/schema'
 import { deleteApp, initializeApp } from 'firebase/app'
+import { createHooks } from 'hookable'
 import { createApp } from 'vue'
 import { afterEach, describe, expect, it, onTestFinished, vi } from 'vitest'
 import setup from '../src/module'
@@ -343,7 +344,7 @@ describe('plugin templates', () => {
     }
   )
 
-  it('keeps the legacy Firestore slot empty when sending a mixed SSR payload', async () => {
+  it('lets app:rendered hooks filter the default cache before sending a mixed payload', async () => {
     await run({})
     const filename = 'vuefire-plugin.mjs'
     const dir = mkdtempSync(join(import.meta.dirname, 'ssr-'))
@@ -358,21 +359,26 @@ describe('plugin templates', () => {
         renderTemplate(filename)().replace('import.meta.server', 'true')
       )
       const { default: plugin } = await import(path)
-      const hook = vi.fn()
+      const hooks = createHooks()
       const payload = { vuefire: { f: {}, databases: {} } }
       plugin({
         $firebaseApp: firebaseApp,
         vueApp: createApp({}),
         payload,
-        hook,
+        hooks,
+        hook: hooks.hook,
       })
       const state = payload.vuefire
       const cache = { keep: 'public', remove: 'private' }
       state.databases = { '(default)': cache }
       Object.defineProperty(state, 'f', { enumerable: false, value: cache })
-      Reflect.deleteProperty(state.f, 'remove')
-      expect(hook).toHaveBeenCalledWith('app:rendered', expect.any(Function))
-      hook.mock.calls.find(([name]) => name === 'app:rendered')![1]()
+      hooks.hook('app:rendered', () => {
+        const { f } = payload.vuefire
+        for (const key of Object.keys(f)) {
+          if (key === 'remove') Reflect.deleteProperty(f, key)
+        }
+      })
+      await hooks.callHook('app:rendered')
       expect(payload.vuefire.f).toEqual({})
       expect(payload.vuefire.databases).toEqual({
         '(default)': { keep: 'public' },

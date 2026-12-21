@@ -446,7 +446,9 @@ function renderVueFirePluginTemplate(ssr: boolean) {
   if (import.meta.server) {
     // collect the initial state scoped to this Vue app / request
     nuxtApp.payload.vuefire = useSSRInitialState(undefined, firebaseApp, nuxtApp.vueApp)
-    nuxtApp.hook('app:rendered', () => {
+    // Let all app:rendered hooks filter the live default cache first.
+    nuxtApp.hooks.afterEach(({ name }) => {
+      if (name !== 'app:rendered') return
       const state = nuxtApp.payload.vuefire
       // devalue skips the live default alias. Older clients still write to f.
       if (state?.databases) nuxtApp.payload.vuefire = { ...state, f: {} }
