@@ -134,6 +134,10 @@ export default defineNuxtConfig({
 
 モジュールは新しい ID トークンを `/api/__session` に POST し、得られたセッションを `__session` Cookie に保存します。次のページリクエストでは、サーバーがレンダリングの前に Cookie を検証します。Cookie をクリアするにはサインアウトします。
 
+<!-- next -->
+リバースプロキシが `/api` を使用している場合、`main`（未リリース）では `auth: { sessionCookie: { endpoint: '/mint' } }` を設定できます。パスは Nuxt の `app.baseURL` を基準とします。各セグメントには ASCII 英字、数字、アンダースコア、ハイフンのみを使用してください。設定したパスへのリクエストを同一オリジンの Nuxt に転送してください。Cookie の名前とパスは変わりません。
+<!-- end -->
+
 ログインやログアウトが完了してから、次の操作を開始してください。
 
 **`nuxt-vuefire` 1.3.0 以降**、モジュールが Cookie のリクエストを準備している間に別のログインまたはログアウトが優先されると、Firebase は先のログインを `auth/login-blocked` エラーで拒否します。Firebase が認証情報を確認している間は、モジュールからログインをキャンセルできません。リダイレクトする前にこのエラーを処理してください。
@@ -145,6 +149,10 @@ export default defineNuxtConfig({
 ## セッションのエンドポイントを確認する %{#Check-the-session-endpoint}%
 
 サインインして保護されたページを再読み込みし、その後サインアウトします。ブラウザーのネットワークパネルで `POST /api/__session` のステータスを確認してください。トークンや Cookie をログに出力しないでください。
+
+<!-- next -->
+`main` で上記のエンドポイントを設定した場合は、代わりに `POST /mint` を確認します。`app.baseURL` が `/store/` の場合は `POST /store/mint` です。
+<!-- end -->
 
 | HTTP ステータス | 意味 |
 | --- | --- |

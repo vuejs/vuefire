@@ -134,6 +134,10 @@ export default defineNuxtConfig({
 
 El módulo envía un ID token reciente a `/api/__session` y guarda la sesión resultante en la cookie `__session`. En la siguiente solicitud de página, el servidor verifica la cookie antes de renderizar. Cierra la sesión para borrarla.
 
+<!-- next -->
+Si un proxy inverso reserva `/api`, en `main` (aún sin publicar) puedes configurar `auth: { sessionCookie: { endpoint: '/mint' } }`. La ruta es relativa a `app.baseURL` de Nuxt. Usa solo letras ASCII, dígitos, guiones bajos y guiones en cada segmento. Dirige la ruta resultante a Nuxt en el mismo origen. El nombre y la ruta de la cookie no cambian.
+<!-- end -->
+
 Espera a que termine cada inicio o cierre de sesión antes de iniciar otro.
 
 **A partir de `nuxt-vuefire` 1.3.0**, Firebase rechaza el inicio de sesión con `auth/login-blocked` si otro inicio o cierre de sesión lo sustituye mientras el módulo prepara la solicitud de la cookie. El módulo no puede cancelar el inicio de sesión mientras Firebase comprueba las credenciales. Gestiona el error antes de redirigir al usuario.
@@ -145,6 +149,10 @@ De forma predeterminada, la cookie usa `secure: true`, `httpOnly: true`, `sameSi
 ## Comprobar el endpoint de sesión %{#Check-the-session-endpoint}%
 
 Inicia sesión, recarga una página protegida y luego cierra la sesión. Revisa el estado de `POST /api/__session` en el panel de red del navegador. Evita registrar tokens o cookies en los logs.
+
+<!-- next -->
+Con la ruta personalizada de `main`, revisa en su lugar `POST /mint` o `POST /store/mint` si `app.baseURL` es `/store/`.
+<!-- end -->
 
 | Estado HTTP | Qué significa |
 | --- | --- |

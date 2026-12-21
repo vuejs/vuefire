@@ -134,6 +134,10 @@ export default defineNuxtConfig({
 
 Le module envoie un nouveau jeton d’ID à `/api/__session` par une requête POST et stocke la session obtenue dans le cookie `__session`. À la requête de page suivante, le serveur vérifie le cookie avant le rendu. Déconnectez-vous pour l’effacer.
 
+<!-- next -->
+Si un proxy inverse réserve `/api`, vous pouvez définir `auth: { sessionCookie: { endpoint: '/mint' } }` sur `main` (version non publiée). Le chemin est relatif à `app.baseURL` de Nuxt. Dans chaque segment, utilisez uniquement des lettres ASCII, des chiffres, des tirets bas et des traits d’union. Transmettez les requêtes sur ce chemin à Nuxt sur la même origine. Le nom et le chemin du cookie restent inchangés.
+<!-- end -->
+
 Attendez la fin de chaque connexion ou déconnexion avant d’en lancer une autre.
 
 **À partir de `nuxt-vuefire` 1.3.0**, Firebase rejette la connexion avec `auth/login-blocked` si une nouvelle connexion ou déconnexion la remplace pendant que le module prépare la requête de cookie. Le module ne peut pas annuler la connexion tant que Firebase vérifie les identifiants. Gérez cette erreur avant toute redirection.
@@ -145,6 +149,10 @@ Par défaut, le cookie utilise `secure: true`, `httpOnly: true`, `sameSite: 'lax
 ## Vérifier l’endpoint de session %{#Check-the-session-endpoint}%
 
 Connectez-vous, rechargez une page protégée, puis déconnectez-vous. Examinez le statut de `POST /api/__session` dans le panneau réseau du navigateur. Évitez de journaliser les jetons ou les cookies.
+
+<!-- next -->
+Avec le chemin personnalisé sur `main`, vérifiez plutôt `POST /mint` ou `POST /store/mint` si `app.baseURL` vaut `/store/`.
+<!-- end -->
 
 | Statut HTTP | Signification |
 | --- | --- |

@@ -136,7 +136,9 @@ export default defineNuxtConfig({
 
 The module posts a fresh ID token to `/api/__session` and stores the resulting session in the `__session` cookie. On the next page request the server verifies the cookie before rendering. Sign out to clear it.
 
-On `main` (unreleased), if a reverse proxy uses `/api`, choose another same-origin endpoint with `auth: { sessionCookie: { endpoint: '/mint' } }`. Use path segments containing only letters, numbers, underscores, or hyphens, and configure the proxy to route that path to the Nuxt server. The cookie name and path do not change.
+<!-- next -->
+On `main` (unreleased), if a reverse proxy reserves `/api`, set `auth: { sessionCookie: { endpoint: '/mint' } }`. The path is relative to Nuxt’s `app.baseURL`. Use only ASCII letters, digits, underscores and hyphens in each segment. Route the resulting path to Nuxt on the same origin. The cookie name and path stay the same.
+<!-- end -->
 
 Wait for each sign-in or sign-out to finish before starting another.
 
@@ -148,7 +150,11 @@ By default the cookie uses `secure: true`, `httpOnly: true`, `sameSite: 'lax'` a
 
 ## Check the session endpoint
 
-Sign in, reload a protected page, then sign out. Inspect the status of the `POST` request to your configured endpoint in the browser network panel: `/mint` in the example above, or `/api/__session` by default. Avoid logging tokens or cookies.
+Sign in, reload a protected page, then sign out. Inspect the status of `POST /api/__session` in the browser network panel. Avoid logging tokens or cookies.
+
+<!-- next -->
+With the custom endpoint on `main`, inspect `POST /mint` instead, or `POST /store/mint` if `app.baseURL` is `/store/`.
+<!-- end -->
 
 | HTTP status | What it means |
 | --- | --- |

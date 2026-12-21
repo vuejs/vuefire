@@ -134,6 +134,10 @@ export default defineNuxtConfig({
 
 Das Modul sendet ein frisches ID-Token per POST an `/api/__session` und speichert die daraus entstehende Sitzung im Cookie `__session`. Beim nächsten Seiten-Request prüft der Server das Cookie vor dem Rendern. Durch Abmelden wird es gelöscht.
 
+<!-- next -->
+Wenn ein Reverse-Proxy `/api` belegt, kannst du auf `main` (noch nicht veröffentlicht) `auth: { sessionCookie: { endpoint: '/mint' } }` setzen. Der Pfad ist relativ zu `app.baseURL` in Nuxt. Verwende in jedem Pfadsegment nur ASCII-Buchstaben, Ziffern, Unterstriche und Bindestriche. Leite den resultierenden Pfad auf demselben Origin an Nuxt weiter. Name und Pfad des Cookies bleiben gleich.
+<!-- end -->
+
 Warte mit der nächsten An- oder Abmeldung, bis die vorherige abgeschlossen ist.
 
 **Ab `nuxt-vuefire` 1.3.0** lehnt Firebase eine Anmeldung mit `auth/login-blocked` ab, wenn eine neuere An- oder Abmeldung sie überholt, während das Modul die Cookie-Anfrage vorbereitet. Solange Firebase noch die Anmeldedaten prüft, kann das Modul die Anmeldung nicht abbrechen. Behandle den Fehler vor der Weiterleitung.
@@ -145,6 +149,10 @@ Standardmässig verwendet das Cookie `secure: true`, `httpOnly: true`, `sameSite
 ## Den Session-Endpunkt prüfen %{#Check-the-session-endpoint}%
 
 Melde dich an, lade eine geschützte Seite neu und melde dich dann ab. Prüfe den Status von `POST /api/__session` im Netzwerk-Panel des Browsers. Protokolliere keine Tokens oder Cookies.
+
+<!-- next -->
+Prüfe beim benutzerdefinierten Endpunkt auf `main` stattdessen `POST /mint`. Mit `app.baseURL` auf `/store/` lautet der Aufruf `POST /store/mint`.
+<!-- end -->
 
 | HTTP-Status | Bedeutung |
 | --- | --- |
