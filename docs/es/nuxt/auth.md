@@ -136,6 +136,8 @@ El módulo envía un ID token reciente a `/api/__session` y guarda la sesión re
 
 <!-- next -->
 Si un proxy inverso reserva `/api`, en `main` (aún sin publicar) puedes configurar `auth: { sessionCookie: { endpoint: '/mint' } }`. La ruta debe empezar por `/` y es relativa a `app.baseURL` de Nuxt. Usa solo letras ASCII, dígitos, guiones bajos y guiones en cada segmento. Dirige la ruta resultante a Nuxt en el mismo origen. El nombre y la ruta de la cookie no cambian.
+
+Al desplegar o revertir un cambio de ruta, dirige las solicitudes `POST` de la ruta anterior y de la nueva al controlador de sesión hasta que se hayan recargado todas las pestañas abiertas. Los clientes antiguos pueden interpretar una página HTML de respaldo con estado `200` como un cierre de sesión correcto, aunque la cookie de sesión siga presente.
 <!-- end -->
 
 Espera a que termine cada inicio o cierre de sesión antes de iniciar otro.
@@ -152,6 +154,8 @@ Inicia sesión, recarga una página protegida y luego cierra la sesión. Revisa 
 
 <!-- next -->
 Con la ruta personalizada de `main`, revisa en su lugar `POST /mint` o `POST /store/mint` si `app.baseURL` es `/store/`.
+
+El cliente de `main` solo acepta `201` al establecer la cookie y `204` al borrarla. Si se bloquea el inicio o el cierre de sesión, recarga la aplicación y vuelve a intentarlo.
 <!-- end -->
 
 | Estado HTTP | Qué significa |
