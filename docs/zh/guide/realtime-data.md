@@ -62,7 +62,9 @@ const first = useDocument(doc(db, 'todos', 'first'))
 
 使用命名数据库时，请使用 `firebase@9.23.0` 或更高版本。如果使用 Firestore 模拟器，请在读写数据之前为每个数据库实例调用 `connectFirestoreEmulator()`。
 
-VueFire 会分别对每个数据库进行水合。如果你将 `usePendingPromises()` 的结果转为 `Map`，请为每个绑定指定唯一的 `ssrKey`。否则，下例中的两个集合都会使用 `todos` 作为键，第二个值会覆盖第一个值。请在服务端和浏览器端使用相同的键。
+VueFire 会分别对各个命名数据库进行水合。在同一次 SSR 请求中，不同 Firebase 应用的默认数据库共享 `state.f`。如果两个应用读取相同的路径，请为每个绑定指定不同的 `ssrKey`，以便在水合时获取正确的值。请在服务端和浏览器中使用相同的键。
+
+如果将 `usePendingPromises()` 的结果转换为 `Map`，即使使用命名数据库，也要使用不同的键。否则，下面两个集合的键都是 `todos`，第二个条目会覆盖第一个条目。
 
 ```js
 const db = useFirestore()

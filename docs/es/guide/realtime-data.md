@@ -62,7 +62,9 @@ En `main` (aún sin publicar, previsto para VueFire 3.5), puedes usar `databaseI
 
 Para usar bases de datos con nombre, instala `firebase@9.23.0` o posterior. Si usas el emulador de Firestore, llama a `connectFirestoreEmulator()` en cada instancia de base de datos antes de leer o escribir datos.
 
-VueFire hidrata cada base de datos por separado. Si conviertes los resultados de `usePendingPromises()` en un `Map`, asigna un `ssrKey` único a cada enlace. De lo contrario, ambas colecciones del ejemplo usan la clave `todos` y la segunda entrada sobrescribe la primera. Usa las mismas claves en el servidor y en el navegador.
+VueFire hidrata las bases de datos con nombre por separado. En una misma solicitud SSR, las bases de datos predeterminadas de distintas aplicaciones de Firebase comparten `state.f`. Si dos aplicaciones leen la misma ruta, asigna un `ssrKey` distinto a cada enlace para que reciba el valor correcto durante la hidratación. Usa las mismas claves en el servidor y en el navegador.
+
+Si conviertes los resultados de `usePendingPromises()` en un `Map`, usa claves distintas incluso para las bases de datos con nombre. De lo contrario, ambas colecciones del ejemplo usan la clave `todos` y la segunda entrada sobrescribe la primera.
 
 ```js
 const db = useFirestore()

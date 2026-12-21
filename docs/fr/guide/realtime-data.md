@@ -62,7 +62,9 @@ Sur `main` (fonctionnalité prévue pour VueFire 3.5, pas encore publiée), util
 
 Pour utiliser des bases de données nommées, installez `firebase@9.23.0` ou une version ultérieure. Si vous utilisez l’émulateur Firestore, appelez `connectFirestoreEmulator()` pour chaque instance de base de données avant de lire ou d’écrire des données.
 
-VueFire hydrate chaque base de données séparément. Si vous convertissez les résultats de `usePendingPromises()` en `Map`, attribuez un `ssrKey` unique à chaque liaison. Sinon, les deux collections ci-dessous utilisent la clé `todos` et la seconde entrée écrase la première. Utilisez les mêmes clés sur le serveur et dans le navigateur.
+VueFire hydrate les bases de données nommées séparément. Pour une même requête SSR, les bases de données par défaut des différentes applications Firebase partagent `state.f`. Si deux applications lisent le même chemin, attribuez un `ssrKey` distinct à chaque liaison pour qu’elle reçoive la bonne valeur lors de l’hydratation. Utilisez les mêmes clés sur le serveur et dans le navigateur.
+
+Si vous convertissez les résultats de `usePendingPromises()` en `Map`, utilisez des clés distinctes même pour les bases de données nommées. Sinon, les deux collections ci-dessous utilisent la clé `todos` et la seconde entrée écrase la première.
 
 ```js
 const db = useFirestore()

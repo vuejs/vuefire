@@ -62,7 +62,9 @@ Auf `main` (noch nicht veröffentlicht, für VueFire 3.5 geplant) kannst du mit 
 
 Verwende für benannte Datenbanken `firebase@9.23.0` oder höher. Wenn du den Firestore-Emulator verwendest, rufe vor dem ersten Lese- oder Schreibzugriff für jede Datenbankinstanz `connectFirestoreEmulator()` auf.
 
-VueFire hydratisiert jede Datenbank separat. Wenn du die Ergebnisse von `usePendingPromises()` in eine `Map` übernimmst, gib jeder Bindung einen eindeutigen `ssrKey`. Sonst verwenden beide Sammlungen unten den Schlüssel `todos` und der zweite Eintrag überschreibt den ersten. Verwende auf dem Server und im Browser dieselben Schlüssel.
+VueFire hydratisiert benannte Datenbanken getrennt. Innerhalb einer SSR-Anfrage teilen sich die Standarddatenbanken verschiedener Firebase-Apps `state.f`. Lesen zwei Apps denselben Pfad, gib jeder Bindung einen eigenen `ssrKey`, damit sie den richtigen Wert erhält. Verwende auf dem Server und im Browser dieselben Schlüssel.
+
+Wenn du die Ergebnisse von `usePendingPromises()` in eine `Map` übernimmst, brauchst du auch bei benannten Datenbanken unterschiedliche Schlüssel. Sonst verwenden beide Sammlungen unten den Schlüssel `todos` und der zweite Eintrag überschreibt den ersten.
 
 ```js
 const db = useFirestore()

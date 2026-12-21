@@ -62,7 +62,9 @@ On `main` (unreleased, planned for VueFire 3.5), pass `databaseId` to select a n
 
 For named databases, use `firebase@9.23.0` or later. If you use the Firestore emulator, call `connectFirestoreEmulator()` on each database instance before reading or writing data.
 
-VueFire hydrates each database separately. If you turn the results of `usePendingPromises()` into a `Map`, give each binding a unique `ssrKey`. Otherwise both collections below use `todos` and the second entry overwrites the first. Use the same keys on the server and in the browser.
+VueFire hydrates named databases separately. Within one SSR request, the default databases of different Firebase apps share `state.f`. If two apps read the same path, give each binding a distinct `ssrKey` so it hydrates with the right value. Use the same keys on the server and in the browser.
+
+If you convert the results of `usePendingPromises()` to a `Map`, use distinct keys even for named databases. Otherwise both collections below use `todos` and the second entry overwrites the first.
 
 ```js
 const db = useFirestore()
