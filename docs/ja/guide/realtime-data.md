@@ -68,6 +68,8 @@ const archivedTodos = useCollection(collection(archive, 'todos'))
 ```
 
 初期化済みの Firebase アプリ `shop` のデータベース `archive` を使うには、`useFirestore({ appName: 'shop', databaseId: 'archive' })` を呼び出します。
+
+SSR を使う場合は、サーバー用とブラウザー用のバンドルを同時にデプロイしてください。ページで名前付きデータベースを使うと、古いバージョンの VueFire クライアントはデフォルトのデータベースを含むすべての Firestore データを再取得します。
 <!-- end -->
 
 ### 購読の切り替え %{#Switch-subscriptions}%

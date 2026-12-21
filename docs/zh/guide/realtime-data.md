@@ -68,6 +68,8 @@ const archivedTodos = useCollection(collection(archive, 'todos'))
 ```
 
 如果已初始化名为 `shop` 的 Firebase 应用，请调用 `useFirestore({ appName: 'shop', databaseId: 'archive' })` 访问该应用的 `archive` 数据库。
+
+使用 SSR 时，请同时部署服务端和浏览器端的代码包。如果页面使用了具名数据库，旧版 VueFire 客户端会重新获取 Firestore 数据，包括默认数据库中的数据。
 <!-- end -->
 
 ### 切换订阅 %{#Switch-subscriptions}%

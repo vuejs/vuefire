@@ -68,6 +68,8 @@ const archivedTodos = useCollection(collection(archive, 'todos'))
 ```
 
 Si ya has inicializado una aplicación de Firebase llamada `shop`, usa `useFirestore({ appName: 'shop', databaseId: 'archive' })` para acceder a su base de datos `archive`.
+
+Si usas SSR, despliega juntos el código del servidor y el del navegador. Cuando una página usa una base de datos con nombre, los clientes de versiones anteriores de VueFire vuelven a cargar los datos de Firestore, incluidos los de la base de datos predeterminada.
 <!-- end -->
 
 ### Cambiar de suscripción %{#Switch-subscriptions}%

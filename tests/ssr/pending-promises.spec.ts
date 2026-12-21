@@ -2,7 +2,7 @@ import { deleteApp, initializeApp } from 'firebase/app'
 import { getDatabase, ref as databaseRef } from 'firebase/database'
 import { collection, doc, getFirestore, limit, query } from 'firebase/firestore'
 import { getStorage, ref as storageRef } from 'firebase/storage'
-import { afterAll, describe, expect, it } from 'vitest'
+import { afterAll, beforeEach, describe, expect, it } from 'vitest'
 import { useFirestore, useSSRInitialState } from '../../src'
 import { getInitialValue } from '../../src/ssr/initialState'
 import { addPendingPromise, usePendingPromises } from '../../src/ssr/plugin'
@@ -18,6 +18,9 @@ describe('SSR pending promises', () => {
   const document = doc(getFirestore(app), 'users/one')
   const user = databaseRef(getDatabase(app), 'users/one')
   const avatar = storageRef(getStorage(app), 'users/one')
+  beforeEach(() => {
+    useSSRInitialState({ f: {}, r: {}, s: {}, u: {} }, app)
+  })
   afterAll(() => deleteApp(app))
 
   it('hydrates each Firebase product independently with the same SSR key', async () => {
@@ -55,9 +58,8 @@ describe('SSR pending promises', () => {
     )
 
     const state = useSSRInitialState(undefined, app)
-    expect(state.f['users/a']).toBe('(default)')
-    expect(state.f.users).toEqual(['(default)'])
-    expect(state.f.top).toEqual(['(default)', 1])
+    // Older clients look up every Firestore database in f.
+    expect(state.f).toEqual({})
     useSSRInitialState(JSON.parse(JSON.stringify(state)), app)
     for (const id of databases) {
       const db = useFirestore({ appName: app.name, databaseId: id })
@@ -67,6 +69,33 @@ describe('SSR pending promises', () => {
       expect(getInitialValue(list, undefined, null, app)).toEqual([id])
       expect(getInitialValue(top, 'top', null, app)).toEqual([id, 1])
     }
+  })
+
+  it('keeps the legacy payload until a named database joins the request', async () => {
+    const state = useSSRInitialState(undefined, app)
+    addPendingPromise(Promise.resolve('default'), document, undefined, app)
+    await usePendingPromises(app)
+    expect(state.f).toEqual({ 'users/one': 'default' })
+    expect(state.databases).toBeUndefined()
+
+    const archive = doc(getFirestore(app, 'archive'), 'users/one')
+    addPendingPromise(Promise.resolve('archive'), archive, undefined, app)
+    addPendingPromise(Promise.resolve('later'), document, 'later', app)
+    await usePendingPromises(app)
+
+    const payload = JSON.parse(JSON.stringify(state))
+    expect(payload.f).toEqual({})
+    useSSRInitialState(payload, app)
+    expect(getInitialValue(document, undefined, null, app)).toBe('default')
+    expect(getInitialValue(archive, undefined, null, app)).toBe('archive')
+    expect(getInitialValue(document, 'later', null, app)).toBe('later')
+  })
+
+  it('does not hydrate a named reference from a legacy payload', () => {
+    useSSRInitialState({ f: { shared: 'legacy' }, r: {}, s: {}, u: {} }, app)
+    const archive = doc(getFirestore(app, 'archive'), 'users/one')
+    expect(getInitialValue(archive, 'shared', null, app)).toBeNull()
+    expect(getInitialValue(document, 'shared', null, app)).toBe('legacy')
   })
 
   it('restores an already resolved read when the newer read is cancelled', async () => {

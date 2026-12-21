@@ -88,15 +88,24 @@ export function getInitialValueTarget(
   if (!key || isUnsafeKey(key)) return
 
   if (databaseId && databaseId.database !== '(default)') {
+    if (!store.databases) {
+      // Older clients read every Firestore source from f. Move the existing
+      // object so pending default reads keep writing to the same store.
+      store.databases = { '(default)': store.f }
+      store.f = {}
+    }
     const scope = JSON.stringify([databaseId.projectId, databaseId.database])
-    const databases = (store.databases ??= {})
     return {
       id: `named:${scope}:${key}`,
       key,
-      initialState: (databases[scope] ??= {}),
+      initialState: (store.databases[scope] ??= {}),
     }
   }
-  return { id: `${sourceType}:${key}`, key, initialState: store[sourceType] }
+  const initialState =
+    sourceType === 'f' && store.databases
+      ? store.databases['(default)']
+      : store[sourceType]
+  return { id: `${sourceType}:${key}`, key, initialState }
 }
 
 function getDataSourceInfo(
