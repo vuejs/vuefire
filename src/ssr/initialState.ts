@@ -17,8 +17,7 @@ import {
 export interface SSRStore {
   // firestore data
   f: Record<string, unknown>
-  // Named databases use a separate store so no path or custom key in f can collide.
-  named?: Record<string, unknown>
+  databases?: Record<string, Record<string, unknown>>
   // rtdb data
   r: Record<string, unknown>
 
@@ -85,12 +84,17 @@ export function getInitialValueTarget(
   if (!sourceType) return
 
   const store = useSSRInitialState(undefined, firebaseApp, app)
-  let key = ssrKey || path
+  const key = ssrKey || path
   if (!key || isUnsafeKey(key)) return
 
   if (databaseId && databaseId.database !== '(default)') {
-    key = JSON.stringify([databaseId.projectId, databaseId.database, key])
-    return { id: `named:${key}`, key, initialState: (store.named ??= {}) }
+    const scope = JSON.stringify([databaseId.projectId, databaseId.database])
+    const databases = (store.databases ??= {})
+    return {
+      id: `named:${scope}:${key}`,
+      key,
+      initialState: (databases[scope] ??= {}),
+    }
   }
   return { id: `${sourceType}:${key}`, key, initialState: store[sourceType] }
 }

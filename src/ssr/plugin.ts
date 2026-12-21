@@ -312,7 +312,8 @@ async function resolvePendingRead(reads: PendingRead[]) {
  *
  * @param app - the firebase app
  * @param vueApp - optional Vue app instance to isolate pending reads per request
- * @returns - a Promise that resolves with an array of all the resolved pending promises
+ * @returns Pairs of keys and resolved values. Firestore keys are the supplied
+ * `ssrKey` or the source path. Different databases can return the same key.
  */
 export function usePendingPromises(app?: FirebaseApp, vueApp?: App) {
   const scopeKey = getSSRScope(app, vueApp)

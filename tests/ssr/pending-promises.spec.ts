@@ -46,7 +46,13 @@ describe('SSR pending promises', () => {
       addPendingPromise(Promise.resolve([id]), list, undefined, app)
       addPendingPromise(Promise.resolve([id, 1]), top, 'top', app)
     }
-    expect(await usePendingPromises(app)).toHaveLength(9)
+    expect(await usePendingPromises(app)).toEqual(
+      databases.flatMap((id) => [
+        ['users/a', id],
+        ['users', [id]],
+        ['top', [id, 1]],
+      ])
+    )
 
     const state = useSSRInitialState(undefined, app)
     expect(state.f['users/a']).toBe('(default)')
