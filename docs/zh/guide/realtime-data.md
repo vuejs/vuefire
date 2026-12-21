@@ -62,14 +62,24 @@ const first = useDocument(doc(db, 'todos', 'first'))
 
 使用命名数据库时，请使用 `firebase@9.23.0` 或更高版本。如果使用 Firestore 模拟器，请在读写数据之前为每个数据库实例调用 `connectFirestoreEmulator()`。
 
+VueFire 会分别对每个数据库进行水合。如果你将 `usePendingPromises()` 的结果转为 `Map`，请为每个绑定指定唯一的 `ssrKey`。否则，下例中的两个集合都会使用 `todos` 作为键，第二个值会覆盖第一个值。请在服务端和浏览器端使用相同的键。
+
 ```js
+const db = useFirestore()
 const archive = useFirestore({ databaseId: 'archive' })
-const archivedTodos = useCollection(collection(archive, 'todos'))
+const todos = useCollection(collection(db, 'todos'), {
+  ssrKey: 'todos:current',
+})
+const archivedTodos = useCollection(collection(archive, 'todos'), {
+  ssrKey: 'todos:archive',
+})
 ```
 
 如果已初始化名为 `shop` 的 Firebase 应用，请调用 `useFirestore({ appName: 'shop', databaseId: 'archive' })` 访问该应用的 `archive` 数据库。
 
 使用 SSR 时，请同时部署服务端和浏览器端的代码包。如果页面使用了具名数据库，旧版 VueFire 客户端会重新获取 Firestore 数据，包括默认数据库中的数据。
+
+手动实现 SSR 时，可以在序列化之前使用 `Object.keys(state.f)` 筛选默认数据库中的数据。如果旧版客户端仍可能加载该页面，请在筛选后将 `state.databases ? { ...state, f: {} } : state` 传给 `devalue`，以便将旧版客户端的缓存留空。`main` 分支上的 Nuxt 模块会自动完成这一步。
 <!-- end -->
 
 ### 切换订阅 %{#Switch-subscriptions}%

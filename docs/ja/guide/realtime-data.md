@@ -62,14 +62,24 @@ const first = useDocument(doc(db, 'todos', 'first'))
 
 名前付きデータベースには `firebase@9.23.0` 以降を使ってください。Firestore エミュレータを使う場合は、データを読み書きする前に、データベースのインスタンスごとに `connectFirestoreEmulator()` を呼び出してください。
 
+VueFire はデータベースごとにハイドレーションを行います。`usePendingPromises()` の結果を `Map` に変換する場合は、各バインディングに一意の `ssrKey` を指定してください。指定しないと、次の例では両方のコレクションが `todos` というキーを使うため、最初の値が次の値で上書きされます。サーバーとブラウザーで同じキーを使ってください。
+
 ```js
+const db = useFirestore()
 const archive = useFirestore({ databaseId: 'archive' })
-const archivedTodos = useCollection(collection(archive, 'todos'))
+const todos = useCollection(collection(db, 'todos'), {
+  ssrKey: 'todos:current',
+})
+const archivedTodos = useCollection(collection(archive, 'todos'), {
+  ssrKey: 'todos:archive',
+})
 ```
 
 初期化済みの Firebase アプリ `shop` のデータベース `archive` を使うには、`useFirestore({ appName: 'shop', databaseId: 'archive' })` を呼び出します。
 
 SSR を使う場合は、サーバー用とブラウザー用のバンドルを同時にデプロイしてください。ページで名前付きデータベースを使うと、古いバージョンの VueFire クライアントはデフォルトのデータベースを含むすべての Firestore データを再取得します。
+
+SSR を手動で実装する場合は、シリアライズする前に `Object.keys(state.f)` でデフォルトのデータベースのデータを絞り込めます。古いクライアントでもページを読み込む可能性がある場合は、絞り込み後に `state.databases ? { ...state, f: {} } : state` を `devalue` に渡してください。これで古いクライアント用のキャッシュが空になります。`main` の Nuxt モジュールではこの処理が自動的に行われます。
 <!-- end -->
 
 ### 購読の切り替え %{#Switch-subscriptions}%

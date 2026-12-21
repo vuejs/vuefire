@@ -62,14 +62,24 @@ Sur `main` (fonctionnalité prévue pour VueFire 3.5, pas encore publiée), util
 
 Pour utiliser des bases de données nommées, installez `firebase@9.23.0` ou une version ultérieure. Si vous utilisez l’émulateur Firestore, appelez `connectFirestoreEmulator()` pour chaque instance de base de données avant de lire ou d’écrire des données.
 
+VueFire hydrate chaque base de données séparément. Si vous convertissez les résultats de `usePendingPromises()` en `Map`, attribuez un `ssrKey` unique à chaque liaison. Sinon, les deux collections ci-dessous utilisent la clé `todos` et la seconde entrée écrase la première. Utilisez les mêmes clés sur le serveur et dans le navigateur.
+
 ```js
+const db = useFirestore()
 const archive = useFirestore({ databaseId: 'archive' })
-const archivedTodos = useCollection(collection(archive, 'todos'))
+const todos = useCollection(collection(db, 'todos'), {
+  ssrKey: 'todos:current',
+})
+const archivedTodos = useCollection(collection(archive, 'todos'), {
+  ssrKey: 'todos:archive',
+})
 ```
 
 Si vous avez déjà initialisé une application Firebase nommée `shop`, appelez `useFirestore({ appName: 'shop', databaseId: 'archive' })` pour accéder à sa base de données `archive`.
 
 Avec le rendu côté serveur (SSR), déployez ensemble le code du serveur et celui du navigateur. Si une page utilise une base de données nommée, les anciennes versions de VueFire côté client rechargent les données Firestore, y compris celles de la base par défaut.
+
+Si vous gérez le SSR manuellement, vous pouvez filtrer la base par défaut avec `Object.keys(state.f)` avant la sérialisation. Si des clients plus anciens peuvent encore charger la page, passez ensuite `state.databases ? { ...state, f: {} } : state` à `devalue`. Le cache de ces clients reste ainsi vide. Le module Nuxt sur `main` se charge de cette étape.
 <!-- end -->
 
 ### Changer d’abonnement %{#Switch-subscriptions}%

@@ -62,14 +62,24 @@ On `main` (unreleased, planned for VueFire 3.5), pass `databaseId` to select a n
 
 For named databases, use `firebase@9.23.0` or later. If you use the Firestore emulator, call `connectFirestoreEmulator()` on each database instance before reading or writing data.
 
+VueFire hydrates each database separately. If you turn the results of `usePendingPromises()` into a `Map`, give each binding a unique `ssrKey`. Otherwise both collections below use `todos` and the second entry overwrites the first. Use the same keys on the server and in the browser.
+
 ```js
+const db = useFirestore()
 const archive = useFirestore({ databaseId: 'archive' })
-const archivedTodos = useCollection(collection(archive, 'todos'))
+const todos = useCollection(collection(db, 'todos'), {
+  ssrKey: 'todos:current',
+})
+const archivedTodos = useCollection(collection(archive, 'todos'), {
+  ssrKey: 'todos:archive',
+})
 ```
 
 To use the `archive` database of a Firebase app you’ve already initialized as `shop`, call `useFirestore({ appName: 'shop', databaseId: 'archive' })`.
 
 For SSR, deploy the server and browser bundles together. When a page uses a named database, older VueFire clients fetch Firestore data again, including data from the default database.
+
+For manual SSR, filter the default database with `Object.keys(state.f)` before serialization. If older clients can still load the page, pass `state.databases ? { ...state, f: {} } : state` to `devalue` after filtering. This keeps the legacy cache empty. The Nuxt module on `main` handles this step for you.
 <!-- end -->
 
 ### Switch subscriptions
