@@ -173,9 +173,11 @@ describe('Firestore database hydration', () => {
   it('keeps pending writes with their original cache after replacement', async () => {
     getInitialValue(archive, 'shared', null, app)
     const state = useSSRInitialState(undefined, app)
+    const original = state.f
     addPendingPromise(Promise.resolve('old'), document, 'shared', app)
     state.f = { shared: 'replacement' }
     await usePendingPromises(app)
+    expect(original.shared).toBe('old')
     expect(state.f.shared).toBe('replacement')
   })
 
