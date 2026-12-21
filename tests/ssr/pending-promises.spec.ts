@@ -166,6 +166,27 @@ describe('SSR pending promises', () => {
     expect(state.f.shared).toBe('replacement')
   })
 
+  it('restores the fallback in its original cache after cancellation', async () => {
+    const archive = doc(getFirestore(app, 'archive'), document.path)
+    const state = useSSRInitialState(undefined, app)
+    const original = state.f
+    getInitialValue(archive, 'shared', null, app)
+    addPendingPromise(Promise.resolve('first'), document, 'shared', app)
+    state.f = { shared: 'replacement' }
+    const stop = addPendingPromise(
+      new Promise(() => {}),
+      document,
+      'shared',
+      app
+    )
+    await Promise.resolve()
+    stop()
+
+    expect(await usePendingPromises(app)).toEqual([['shared', 'first']])
+    expect(original.shared).toBe('first')
+    expect(getInitialValue(document, 'shared', null, app)).toBe('replacement')
+  })
+
   it('preserves the default cache view when registering the same state again', () => {
     const archive = doc(getFirestore(app, 'archive'), document.path)
     getInitialValue(archive, 'shared', null, app)
