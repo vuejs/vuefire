@@ -32,51 +32,28 @@ export interface SSRStore {
 // @internal
 export const _initialStatesMap = new WeakMap<App | FirebaseApp, SSRStore>()
 
-const boundCaches = new WeakSet<SSRStore>()
-
 function bindDefaultCache(
   store: SSRStore,
   databases: NonNullable<SSRStore['databases']>
 ) {
-  // A second view over the same state could be assigned back as its own cache.
-  if (boundCaches.has(store)) return
-  boundCaches.add(store)
+  // Server filters must see every default entry through state.f. Hide the
+  // alias on the enclosing store so devalue only sends the scoped data.
+  Object.defineProperty(store, 'f', {
+    enumerable: isClient,
+    configurable: true,
+    get: () => databases['(default)'],
+    set(value: SSRStore['f']) {
+      databases['(default)'] = value
+    },
+  })
 
-  // Older clients use f for every database. Keep its wire representation
-  // empty, even when a JSON replacer explicitly lists keys to include.
+  // JSON allowlists can explicitly include non-enumerable properties.
   if (!isClient) {
     Object.defineProperty(store, 'toJSON', {
       configurable: true,
       value: () => ({ ...store, f: {} }),
     })
   }
-
-  // devalue enumerates the cache itself. Forward individual operations
-  // without exposing the default entries a second time in the payload.
-  const cache = () => databases['(default)']
-  const view =
-    !isClient &&
-    new Proxy<SSRStore['f']>(
-      {},
-      {
-        get: (_, key) => Reflect.get(cache(), key),
-        set: (_, key, value) => Reflect.set(cache(), key, value),
-        deleteProperty: (_, key) => Reflect.deleteProperty(cache(), key),
-        has: (_, key) => Reflect.has(cache(), key),
-        getOwnPropertyDescriptor(_, key) {
-          const descriptor = Object.getOwnPropertyDescriptor(cache(), key)
-          return descriptor && { ...descriptor, configurable: true }
-        },
-      }
-    )
-  Object.defineProperty(store, 'f', {
-    enumerable: true,
-    configurable: true,
-    get: () => view || cache(),
-    set(value: SSRStore['f']) {
-      if (value !== view) databases['(default)'] = value
-    },
-  })
 }
 
 /**
@@ -158,12 +135,7 @@ export function getInitialValueTarget(
       initialState: (store.databases[scope] ??= {}),
     }
   }
-  // A pending read must keep its original cache if the app replaces f.
-  const initialState =
-    sourceType === 'f' && store.databases
-      ? store.databases['(default)']
-      : store[sourceType]
-  return { id: `${sourceType}:${key}`, key, initialState }
+  return { id: `${sourceType}:${key}`, key, initialState: store[sourceType] }
 }
 
 function getDataSourceInfo(

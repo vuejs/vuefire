@@ -343,6 +343,47 @@ describe('plugin templates', () => {
     }
   )
 
+  it('keeps the legacy Firestore slot empty when sending a mixed SSR payload', async () => {
+    await run({})
+    const filename = 'vuefire-plugin.mjs'
+    const dir = mkdtempSync(join(import.meta.dirname, 'ssr-'))
+    const firebaseApp = initializeApp(
+      { projectId: 'demo-vuefire' },
+      'nuxt-server'
+    )
+    try {
+      const path = join(dir, filename)
+      writeFileSync(
+        path,
+        renderTemplate(filename)().replace('import.meta.server', 'true')
+      )
+      const { default: plugin } = await import(path)
+      const hook = vi.fn()
+      const payload = { vuefire: { f: {}, databases: {} } }
+      plugin({
+        $firebaseApp: firebaseApp,
+        vueApp: createApp({}),
+        payload,
+        hook,
+      })
+      const state = payload.vuefire
+      const cache = { keep: 'public', remove: 'private' }
+      state.databases = { '(default)': cache }
+      Object.defineProperty(state, 'f', { enumerable: false, value: cache })
+      Reflect.deleteProperty(state.f, 'remove')
+      expect(hook).toHaveBeenCalledWith('app:rendered', expect.any(Function))
+      hook.mock.calls.find(([name]) => name === 'app:rendered')![1]()
+      expect(payload.vuefire.f).toEqual({})
+      expect(payload.vuefire.databases).toEqual({
+        '(default)': { keep: 'public' },
+      })
+      expect(state.f).toBe(cache)
+    } finally {
+      rmSync(dir, { recursive: true, force: true })
+      await deleteApp(firebaseApp)
+    }
+  })
+
   it('renders the auth plugin with the default dependencies', async () => {
     await run({ auth: true })
     const contents = renderTemplate('vuefire-auth-plugin.client.mjs')()

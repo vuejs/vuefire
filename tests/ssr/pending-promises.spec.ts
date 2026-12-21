@@ -130,12 +130,51 @@ describe('SSR pending promises', () => {
       JSON.parse(JSON.stringify(state)),
       parse(stringify(state)),
     ]) {
-      expect(payload.f).toEqual({})
+      expect(payload.f ?? {}).toEqual({})
       useSSRInitialState(payload, app)
       expect(getInitialValue(document, 'shared', null, app)).toBe('corrected')
       expect(getInitialValue(document, 'seed', null, app)).toBe('added')
       expect(getInitialValue(document, 'removed', null, app)).toBeNull()
       expect(getInitialValue(archive, 'shared', null, app)).toBe('archive')
+    }
+  })
+
+  it('enumerates the live default cache for redaction before serialization', async () => {
+    const state = useSSRInitialState(undefined, app)
+    const archive = doc(getFirestore(app, 'archive'), document.path)
+    addPendingPromise(
+      Promise.resolve('private-default'),
+      document,
+      'shared',
+      app
+    )
+    addPendingPromise(Promise.resolve('public-archive'), archive, 'shared', app)
+    await usePendingPromises(app)
+    state.f.keep = 'public-default'
+    expect(Object.entries(state.f)).toEqual([
+      ['shared', 'private-default'],
+      ['keep', 'public-default'],
+    ])
+    for (const key of Object.keys(state.f)) {
+      if (key !== 'keep') delete state.f[key]
+    }
+    expect({ ...state.f }).toEqual({ keep: 'public-default' })
+    for (const payload of [
+      JSON.parse(JSON.stringify(state)),
+      parse(stringify(state)),
+      structuredClone(state),
+    ]) {
+      expect(payload.f?.shared).toBeUndefined()
+      expect(payload.f?.keep).toBeUndefined()
+      expect(JSON.stringify(payload)).not.toContain('private-default')
+      useSSRInitialState(payload, app)
+      expect(getInitialValue(document, 'shared', null, app)).toBeNull()
+      expect(getInitialValue(document, 'keep', null, app)).toBe(
+        'public-default'
+      )
+      expect(getInitialValue(archive, 'shared', null, app)).toBe(
+        'public-archive'
+      )
     }
   })
 
@@ -150,10 +189,10 @@ describe('SSR pending promises', () => {
     const restored = useSSRInitialState(payload, app)
     restored.f.shared = 'updated'
     const forwarded = parse(stringify(restored))
-    expect(forwarded.f).toEqual({})
+    expect(forwarded).not.toHaveProperty('f')
     expect(forwarded.databases['(default)']).toEqual({ shared: 'updated' })
     restored.f = Object.freeze({ shared: 'sealed' })
-    expect(parse(stringify(restored)).f).toEqual({})
+    expect(parse(stringify(restored))).not.toHaveProperty('f')
   })
 
   it('keeps pending writes with their original cache after replacement', async () => {
