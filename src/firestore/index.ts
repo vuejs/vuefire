@@ -7,6 +7,7 @@ import {
 } from 'firebase/firestore'
 import { ref } from 'vue-demi'
 import { useFirebaseApp } from '../app'
+import { getFirestoreContext } from './context'
 import { getDatabaseId } from './databaseId'
 import type { _Nullable, MaybeRefOrGetter } from '../shared'
 import {
@@ -108,7 +109,7 @@ export function useDocument<T>(
 export interface UseFirestoreOptions {
   /** Firebase app name. Omit to use the current app. */
   appName?: string
-  /** Firestore database ID. Defaults to `(default)`. */
+  /** Firestore database ID. Use `(default)` to override a Nuxt database setting. */
   databaseId?: string
 }
 
@@ -121,9 +122,13 @@ export interface UseFirestoreOptions {
 export function useFirestore(
   options?: string | UseFirestoreOptions
 ): Firestore {
-  const { appName, databaseId } =
+  const { appName, databaseId: requested } =
     typeof options === 'string' ? { appName: options } : (options ?? {})
   const app = useFirebaseApp(appName)
+  const context = getFirestoreContext(app)
+  // Explicit app selection keeps the SDK default, even for the installed app.
+  const databaseId =
+    requested === undefined && !appName ? context?.databaseId : requested
   if (databaseId === undefined || databaseId === '(default)')
     return getFirestore(app)
   if (typeof databaseId !== 'string' || !databaseId.trim()) {
@@ -137,5 +142,6 @@ export function useFirestore(
       '[VueFire] Could not select the requested databaseId. Use a Firebase SDK that supports named databases.'
     )
   }
+  context?.connect?.(db)
   return db
 }
