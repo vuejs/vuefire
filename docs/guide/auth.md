@@ -210,7 +210,7 @@ With VueFire 3.4, set `auth.tenantId = 'tenant-a'` in the browser before signing
 
 For SSR, read `tenantId` from your server configuration. Use `const tenantAuth = getAuth(admin).tenantManager().authForTenant(tenantId)` to verify ID tokens, create and verify session cookies and call `getUser(uid)`. Never fall back to a project account with the same UID. Keep each tenant’s `__session` cookie separate, for example by using a different host per tenant.
 
-In VueFire 3.4, replace the project-level `decodeSessionCookie()` call in `installServerAuth()` with `tenantAuth.verifySessionCookie(cookie, true)` and treat a missing or rejected cookie as a guest session.
+In VueFire 3.4, replace both the `claims` and `user` declarations in `installServerAuth()`. Verify the cookie with `tenantAuth.verifySessionCookie(cookie, true)` and load the user with `tenantAuth.getUser(claims.uid)`. If the cookie is missing or verification fails, set `user` to `null` and skip the lookup.
 
 <!-- next -->
 On `main` (unreleased, planned for VueFire 3.5), set the tenant when registering VueFire in the browser.

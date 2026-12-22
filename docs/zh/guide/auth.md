@@ -208,7 +208,7 @@ const authModule = VueFireAuthWithDependencies({
 
 使用 SSR 时，从服务端配置中读取 `tenantId`。验证 ID 令牌、创建和验证会话 Cookie 以及调用 `getUser(uid)` 时，都要使用 `const tenantAuth = getAuth(admin).tenantManager().authForTenant(tenantId)`。切勿回退到 UID 相同的项目级账号。请隔离各租户的 `__session` Cookie，例如为每个租户使用不同的主机名。
 
-在 VueFire 3.4 中，请将 `installServerAuth()` 中项目级的 `decodeSessionCookie()` 调用替换为 `tenantAuth.verifySessionCookie(cookie, true)`。如果没有 Cookie 或验证失败，请将用户视为访客。
+在 VueFire 3.4 中，请同时替换 `installServerAuth()` 中的 `claims` 和 `user` 声明。使用 `tenantAuth.verifySessionCookie(cookie, true)` 验证 Cookie，再使用 `tenantAuth.getUser(claims.uid)` 获取用户。如果没有 Cookie 或验证失败，请将 `user` 设为 `null` 并跳过用户查询。
 
 <!-- next -->
 在 `main` 分支上（尚未发布，计划在 VueFire 3.5 中提供），你可以在浏览器中注册 VueFire 时指定租户。

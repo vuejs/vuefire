@@ -208,7 +208,7 @@ Avec VueFire 3.4, définissez `auth.tenantId = 'tenant-a'` dans le navigateur av
 
 Pour le SSR, lisez `tenantId` dans la configuration du serveur. Utilisez `const tenantAuth = getAuth(admin).tenantManager().authForTenant(tenantId)` pour vérifier les jetons d’identité, créer et vérifier les cookies de session et appeler `getUser(uid)`. Ne vous rabattez jamais sur un compte du projet ayant le même UID. Isolez les cookies `__session`, par exemple en utilisant un hôte distinct par locataire.
 
-Avec VueFire 3.4, dans `installServerAuth()`, remplacez l’appel à `decodeSessionCookie()` au niveau du projet par `tenantAuth.verifySessionCookie(cookie, true)`. Si le cookie manque ou si la vérification échoue, traitez le visiteur comme un invité.
+Avec VueFire 3.4, remplacez les déclarations de `claims` et de `user` dans `installServerAuth()`. Vérifiez le cookie avec `tenantAuth.verifySessionCookie(cookie, true)` et chargez l’utilisateur avec `tenantAuth.getUser(claims.uid)`. Si le cookie manque ou si la vérification échoue, définissez `user` sur `null` et ignorez la recherche.
 
 <!-- next -->
 Sur `main` (fonctionnalité prévue pour VueFire 3.5, pas encore publiée), indiquez le locataire lors de l’enregistrement de VueFire dans le navigateur.

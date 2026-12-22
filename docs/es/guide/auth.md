@@ -208,7 +208,7 @@ Con VueFire 3.4, asigna `auth.tenantId = 'tenant-a'` en el navegador antes de in
 
 Para SSR, lee `tenantId` de la configuración del servidor. Usa `const tenantAuth = getAuth(admin).tenantManager().authForTenant(tenantId)` para verificar los tokens de ID, crear y verificar las cookies de sesión y llamar a `getUser(uid)`. Nunca recurras a una cuenta del proyecto con el mismo UID. Separa las cookies `__session`, por ejemplo, con un host distinto por inquilino.
 
-En VueFire 3.4, sustituye la llamada de proyecto a `decodeSessionCookie()` en `installServerAuth()` por `tenantAuth.verifySessionCookie(cookie, true)`. Si falta la cookie o falla la verificación, trata al usuario como invitado.
+En VueFire 3.4, sustituye las declaraciones de `claims` y `user` en `installServerAuth()`. Verifica la cookie con `tenantAuth.verifySessionCookie(cookie, true)` y carga el usuario con `tenantAuth.getUser(claims.uid)`. Si falta la cookie o falla la verificación, asigna `null` a `user` y omite la consulta.
 
 <!-- next -->
 En `main` (aún sin publicar, previsto para VueFire 3.5), puedes elegir el inquilino al registrar VueFire en el navegador.

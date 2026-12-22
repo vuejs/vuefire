@@ -208,7 +208,7 @@ VueFire 3.4 では、サインインする前にブラウザーで `auth.tenantI
 
 SSR ではサーバーの設定から `tenantId` を読み取ります。ID トークンの検証、セッション Cookie の作成と検証、`getUser(uid)` の呼び出しには、すべて `const tenantAuth = getAuth(admin).tenantManager().authForTenant(tenantId)` を使います。同じ UID のプロジェクト アカウントで代用しないでください。テナントごとにホストを分けるなどして、`__session` Cookie を分離します。
 
-VueFire 3.4 では、`installServerAuth()` 内のプロジェクト単位の `decodeSessionCookie()` を `tenantAuth.verifySessionCookie(cookie, true)` に置き換えます。Cookie がない場合や検証に失敗した場合はゲストとして扱います。
+VueFire 3.4 では、`installServerAuth()` 内の `claims` と `user` の宣言を両方変更します。`tenantAuth.verifySessionCookie(cookie, true)` で Cookie を検証し、`tenantAuth.getUser(claims.uid)` でユーザーを取得します。Cookie がない場合や検証に失敗した場合は、ユーザーを取得せずに `user` を `null` に設定します。
 
 <!-- next -->
 `main`（未リリース、VueFire 3.5 で提供予定）では、ブラウザーで VueFire を登録するときにテナントを指定できます。
