@@ -27,7 +27,7 @@ import {
 import { useFirebaseApp } from '../app'
 import { noop, _Nullable, MaybeRefOrGetter, toValue } from '../shared'
 import { getInitialValue, getInitialValueTarget } from '../ssr/initialState'
-import { createScopeResolver } from '../ssr/scope'
+import { createStorageScopeResolver } from '../ssr/scope'
 import { createStorageRead } from '../ssr/plugin'
 
 /**
@@ -71,14 +71,15 @@ function bindFileUrl(
 ) {
   const initialSourceValue = toValue(storageRef)
   const firebaseApp = useFirebaseApp()
-  const getScope = createScopeResolver(firebaseApp)
+  const getScope = createStorageScopeResolver(firebaseApp)
+  let scope = initialSourceValue ? getScope() : undefined
   const url = ref<string | null>()
   url.value = getInitialValue(
     initialSourceValue,
     undefined,
     url.value,
     firebaseApp,
-    initialSourceValue ? getScope() : undefined
+    scope
   ) as string
   const promise = shallowRef<Promise<string | null>>(Promise.resolve(null))
   let disposed = false
@@ -102,17 +103,21 @@ function bindFileUrl(
   ) {
     if (disposed || promise.value !== request) return
     const sourceKey = source.toString()
+    const nextScope = getScope()
     if (
-      activePending &&
-      (activePending.sourceKey !== sourceKey || !removePendingPromise('latest'))
+      scope !== nextScope ||
+      (activePending &&
+        (activePending.sourceKey !== sourceKey ||
+          !activePending.remove('latest')))
     ) {
       releasePending()
     }
     if (!activePending) {
       removePendingPromise()
+      scope = nextScope
       activePending = {
         sourceKey,
-        ...createStorageRead(source, undefined, firebaseApp, getScope()),
+        ...createStorageRead(source, undefined, firebaseApp, scope),
       }
       removePendingPromise = activePending.remove
     }
@@ -130,12 +135,7 @@ function bindFileUrl(
   function clear(source: StorageReference, action: ClearAction = 'delete') {
     // A discarded read can still reject after another binding has reloaded.
     const removed = action === 'evict' || releasePending('denied')
-    const target = getInitialValueTarget(
-      source,
-      undefined,
-      firebaseApp,
-      getScope()
-    )
+    const target = getInitialValueTarget(source, undefined, firebaseApp, scope)
     if (target && (action === 'delete' || removed !== false))
       delete target.initialState[target.key]
     if (action === 'evict') return
@@ -202,7 +202,8 @@ function bindFileMetadata(
 ) {
   const initialSourceValue = toValue(storageRef)
   const firebaseApp = useFirebaseApp()
-  const getScope = createScopeResolver(firebaseApp)
+  const getScope = createStorageScopeResolver(firebaseApp)
+  let scope = initialSourceValue ? getScope() : undefined
   const metadata = shallowRef<FullMetadata | null>()
   // The URL and metadata share a storage reference but hydrate separately.
   const ssrKey = initialSourceValue
@@ -214,7 +215,7 @@ function bindFileMetadata(
       ssrKey,
       metadata.value,
       firebaseApp,
-      getScope()
+      scope
     ) as FullMetadata
   }
   const promise = shallowRef<Promise<FullMetadata | null>>(
@@ -246,19 +247,23 @@ function bindFileMetadata(
   ) {
     if (disposed || promise.value !== request) return
     const sourceKey = source.toString()
+    const nextScope = getScope()
     if (
-      activePending &&
-      (activePending.sourceKey !== sourceKey || !activePending.remove('latest'))
+      scope !== nextScope ||
+      (activePending &&
+        (activePending.sourceKey !== sourceKey ||
+          !activePending.remove('latest')))
     ) {
       releasePending()
     }
     if (!activePending) {
+      scope = nextScope
       if (!fromUpdate) {
         removePendingPromise()
         removePendingPromise = noop
       }
       activePending = {
-        ...createStorageRead(source, 'm ' + sourceKey, firebaseApp, getScope()),
+        ...createStorageRead(source, 'm ' + sourceKey, firebaseApp, scope),
         sourceKey,
         createdByUpdate: fromUpdate,
       }
@@ -292,7 +297,7 @@ function bindFileMetadata(
       source,
       'm ' + source.toString(),
       firebaseApp,
-      getScope()
+      scope
     )
     if (target && (action === 'delete' || removed !== false))
       delete target.initialState[target.key]

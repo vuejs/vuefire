@@ -9,6 +9,8 @@ import { isClient } from '../shared'
 // A browser has a single visitor, so the latest installation can own the key.
 interface Owner {
   ref?: Pick<WeakRef<App>, 'deref'>
+  // Present only while browser modules are installing. Null means no prior app.
+  previous?: Owner | null
 }
 const owners = new WeakMap<FirebaseApp, Owner>()
 
@@ -16,6 +18,7 @@ export function registerSSRApp(firebaseApp: FirebaseApp, app: App) {
   const previous = owners.get(firebaseApp)
   const current: Owner = {}
   if (isClient) {
+    current.previous = previous ?? null
     // Without WeakRef, keep a browser-only owner until the app unmounts.
     current.ref =
       typeof WeakRef === 'undefined' ? { deref: () => app } : new WeakRef(app)
@@ -33,12 +36,34 @@ export function registerSSRApp(firebaseApp: FirebaseApp, app: App) {
   }
   owners.set(firebaseApp, current)
 
-  // A module may install another app or unmount the previous one before throwing.
+  return {
+    commit() {
+      delete current.previous
+    },
+    rollback() {
+      delete current.previous
+      // A module may install another app or unmount the previous one before throwing.
+      if (owners.get(firebaseApp) !== current) return
+      if (previous && (!isClient || previous.ref))
+        owners.set(firebaseApp, previous)
+      else owners.delete(firebaseApp)
+    },
+  }
+}
+
+// Only context-free browser reads follow successful app replacements. During
+// installation, a new binding belongs to that app, but existing ones stay put.
+export function createStorageScopeResolver(firebaseApp: FirebaseApp) {
+  const app = _getCurrentVueApp()
+  if (app || !isClient) return createScopeResolver(firebaseApp, app)
+
+  const origin = owners.get(firebaseApp)
   return () => {
-    if (owners.get(firebaseApp) !== current) return
-    if (previous && (!isClient || previous.ref))
-      owners.set(firebaseApp, previous)
-    else owners.delete(firebaseApp)
+    let owner = owners.get(firebaseApp)
+    while (owner && owner !== origin && owner.previous !== undefined) {
+      owner = owner.previous ?? undefined
+    }
+    return owner?.ref?.deref() ?? firebaseApp
   }
 }
 

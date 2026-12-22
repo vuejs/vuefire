@@ -64,6 +64,100 @@ describe.each([
   }
   const settle = () => new Promise((resolve) => setTimeout(resolve))
 
+  it.each(['app', 'fallback'])(
+    'collects a fresh read after replacing the previous %s',
+    async (origin) => {
+      // Unmount the last installation to start without a browser owner.
+      const app = createApp({ render: () => null }).use(VueFire, {
+        firebaseApp,
+      })
+      app.mount(document.createElement('div'))
+      if (origin === 'fallback') app.unmount()
+      const original = useSSRInitialState(undefined, firebaseApp).s
+      const scope = effectScope()
+      try {
+        read.mockResolvedValueOnce('original')
+        const binding = scope.run(use)!
+        await usePendingPromises(firebaseApp)
+        const { state } = setup()
+        read.mockResolvedValueOnce('fresh')
+        void binding.refresh()
+        await expect(usePendingPromises(firebaseApp)).resolves.toEqual([
+          [key, 'fresh'],
+        ])
+        expect(state[key]).toBe('fresh')
+        expect(original[key]).toBe('original')
+      } finally {
+        scope.stop()
+        if (origin === 'app') app.unmount()
+      }
+    }
+  )
+
+  it('releases the old collector when a refresh switches apps mid-read', async () => {
+    const original = setup()
+    const scope = effectScope()
+    const first = Promise.withResolvers<string>()
+    read.mockReturnValueOnce(first.promise)
+    try {
+      const binding = scope.run(use)!
+      const waiting = usePendingPromises(firebaseApp)
+      const replacement = setup()
+      read.mockResolvedValueOnce('fresh')
+      void binding.refresh()
+      await expect(waiting).resolves.toEqual([[key, null]])
+      await expect(usePendingPromises(firebaseApp)).resolves.toEqual([
+        [key, 'fresh'],
+      ])
+      first.reject(denied)
+      await settle()
+      expect(original.state).not.toHaveProperty([key])
+      expect(replacement.state[key]).toBe('fresh')
+      expect(binding.value.value).toBe('fresh')
+    } finally {
+      scope.stop()
+    }
+  })
+
+  it('keeps a late denial with the app that collected the request', async () => {
+    const { state } = setup()
+    const scope = effectScope()
+    try {
+      read.mockResolvedValueOnce('original')
+      const binding = scope.run(use)!
+      await usePendingPromises(firebaseApp)
+      const request = Promise.withResolvers<string>()
+      read.mockReturnValueOnce(request.promise)
+      const refresh = binding.refresh()
+      const replacement = setup()
+      replacement.state[key] = 'replacement'
+      request.reject(denied)
+      await refresh
+      expect(state).not.toHaveProperty([key])
+      expect(replacement.state[key]).toBe('replacement')
+    } finally {
+      scope.stop()
+    }
+  })
+
+  it('collects an explicit binding in its own app after replacement', async () => {
+    const { app, bind } = setup()
+    const binding = bind()
+    try {
+      binding.request.resolve('original')
+      await usePendingPromises(firebaseApp, app)
+      setup()
+      read.mockResolvedValueOnce('fresh')
+      void binding.refresh()
+      await expect(usePendingPromises(firebaseApp)).resolves.toEqual([])
+      await expect(usePendingPromises(firebaseApp, app)).resolves.toEqual([
+        [key, 'fresh'],
+      ])
+    } finally {
+      binding.scope.stop()
+    }
+  })
+
   it('keeps a refresh of a surviving binding with its original collector', async () => {
     const { state } = setup()
     const scope = effectScope()

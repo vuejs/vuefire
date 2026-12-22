@@ -318,7 +318,7 @@ async function resolvePendingRead(reads: PendingRead[]) {
 
 /**
  * Consumes the current list of pending reads. A replacement Storage request
- * for the same binding and file stays with the call already waiting for it.
+ * for the same binding, file and app stays with the call already waiting for it.
  *
  * @param app - the firebase app
  * @param vueApp - optional Vue app instance to isolate pending reads per request
