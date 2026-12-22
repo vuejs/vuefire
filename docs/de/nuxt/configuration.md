@@ -78,7 +78,7 @@ export default defineNuxtPlugin((nuxtApp) => {
 })
 ```
 
-Wenn du `databaseId` konfigurierst und der [Firestore-Emulator](./emulators.md) aktiv ist, verbindet Nuxt `(default)`, die konfigurierte Datenbank und weitere Datenbanken, die du für diese App über `useFirestore()` auswählst. Verbinde andere Apps und zusätzliche SDK-Instanzen manuell.
+Wenn du `databaseId` konfigurierst und den [Firestore-Emulator](./emulators.md) aktivierst, verbindet Nuxt `(default)` beim Start. Jede benannte Datenbank, auch `archive`, verbindet Nuxt erst, wenn du sie zum ersten Mal mit `useFirestore()` auswählst. Verwendest du zuerst `getFirestore(app, 'archive')`, rufe vor dem ersten Lese- oder Schreibzugriff `connectFirestoreEmulator()` für diese Instanz auf. Verbinde andere Firebase-Apps manuell.
 <!-- end -->
 
 ### Firestore im Nuxt-Payload %{#Firestore-payloads}%

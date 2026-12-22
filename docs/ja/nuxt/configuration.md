@@ -78,7 +78,7 @@ export default defineNuxtPlugin((nuxtApp) => {
 })
 ```
 
-`databaseId` を設定し、[Firestore エミュレーター](./emulators.md)を有効にすると、Nuxt は `(default)` と設定したデータベースに加え、このアプリで `useFirestore()` を使って選択した他のデータベースも接続します。他のアプリや追加の SDK インスタンスは手動で接続してください。
+`databaseId` を設定し、[Firestore エミュレーター](./emulators.md)を有効にすると、Nuxt は起動時に `(default)` を接続します。`archive` を含む名前付きデータベースは、それぞれ `useFirestore()` で初めて選択したときに接続されます。先に `getFirestore(app, 'archive')` を使う場合は、読み書きする前に、そのインスタンスに対して `connectFirestoreEmulator()` を呼び出してください。他の Firebase アプリは手動で接続してください。
 <!-- end -->
 
 ### Nuxt ペイロードの Firestore 値 %{#Firestore-payloads}%
