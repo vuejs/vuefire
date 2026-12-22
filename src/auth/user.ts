@@ -53,14 +53,13 @@ export function configureAuthTenant(auth: Auth, tenantId?: string) {
     )
   }
   if (tenantId !== undefined) auth.tenantId = tenantId
-  if (isClient) {
-    const binding = active ?? { tenantId, count: 0 }
-    binding.count++
-    authBindings.set(auth, binding)
-    onScopeDispose(() => {
-      if (--binding.count === 0) authBindings.delete(auth)
-    })
-  }
+
+  const binding = active ?? { tenantId, count: 0 }
+  binding.count++
+  authBindings.set(auth, binding)
+  onScopeDispose(() => {
+    if (--binding.count === 0) authBindings.delete(auth)
+  })
 }
 
 function _resolveAuthKey(

@@ -1,8 +1,41 @@
 // @vitest-environment node
 import { afterEach, describe, expect, it, vi } from 'vitest'
+import { createSSRApp } from 'vue'
+import { deleteApp, initializeApp } from 'firebase/app'
+import { initializeAuth } from 'firebase/auth'
 import type { UserRecord } from 'firebase-admin/auth'
+import { _VueFireAuthInit } from '../../src/auth'
+import { _stopGlobalScope } from '../../src/globals'
 import { createServerUser } from '../../src/server/auth'
 import { isFirebaseError } from '../../src/server/utils'
+
+it('protects shared Auth until the last SSR request releases it', async () => {
+  const firebaseApp = initializeApp({ apiKey: 'demo-key' }, 'shared-ssr-auth')
+  const auth = initializeAuth(firebaseApp)
+  const first = createSSRApp({})
+  const second = createSSRApp({})
+  const tenant = createSSRApp({})
+  const bindTenant = () =>
+    _VueFireAuthInit(firebaseApp, tenant, null, undefined, auth, 'tenant-a')
+
+  try {
+    _VueFireAuthInit(firebaseApp, first, null, undefined, auth)
+    _VueFireAuthInit(firebaseApp, second, null, undefined, auth)
+    expect(bindTenant).toThrow(/separate Firebase app/)
+    _stopGlobalScope(first)
+    expect(bindTenant).toThrow(/separate Firebase app/)
+    expect(auth.tenantId).toBeNull()
+
+    _stopGlobalScope(second)
+    bindTenant()
+    expect(auth.tenantId).toBe('tenant-a')
+  } finally {
+    _stopGlobalScope(first)
+    _stopGlobalScope(second)
+    _stopGlobalScope(tenant)
+    await deleteApp(firebaseApp)
+  }
+})
 
 function userRecord(data: Partial<UserRecord>) {
   return { toJSON: () => ({ uid: 'uid-1', ...data }) } as UserRecord
