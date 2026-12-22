@@ -64,13 +64,22 @@ if (import.meta.server && typeof route.query.leak === 'string') {
 }
 
 if (import.meta.server && typeof route.query.filter === 'string') {
+  const nuxtApp = useNuxtApp()
   const state = useSSRInitialState(undefined, firebaseApp)
-  useDocument(doc(useFirestore(), '__tests', route.query.filter), {
+  const db = route.query.primary
+    ? useFirestore({ databaseId: '(default)' })
+    : useFirestore()
+  useDocument(doc(db, '__tests', route.query.filter), {
     ssrKey: 'profile',
   })
-  useNuxtApp().hook('app:rendered', () => {
-    if (!state.f.profile) throw new Error('Missing profile in the SSR cache')
-    delete state.f.profile
+  nuxtApp.hook('app:rendered', () => {
+    const current = route.query.replace
+      ? useSSRInitialState({ ...state }, firebaseApp, nuxtApp.vueApp)
+      : state
+    if (route.query.replace) nuxtApp.payload.vuefire = current
+    if (!current.f.profile) throw new Error('Missing profile in the SSR cache')
+    if (route.query.clear) Reflect.deleteProperty(current, 'f')
+    else delete current.f.profile
   })
 }
 

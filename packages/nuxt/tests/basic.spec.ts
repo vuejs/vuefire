@@ -72,9 +72,14 @@ describe('ssr', async () => {
     expect(html).toContain('AQID')
   })
 
-  it('applies app:rendered filters to unqualified Firestore bindings', async () => {
+  it.each([
+    ['archive', ''],
+    ['archive', '&clear=1'],
+    ['archive', '&clear=1&replace=1'],
+    ['(default)', '&primary=1'],
+  ])('applies app:rendered filters to %s with %s', async (database, query) => {
     const id = randomUUID()
-    const endpoint = `http://127.0.0.1:8080/v1/projects/demo-vuefire/databases/archive/documents/__tests/${id}`
+    const endpoint = `http://127.0.0.1:8080/v1/projects/demo-vuefire/databases/${database}/documents/__tests/${id}`
     const result = await fetch(endpoint, {
       method: 'PATCH',
       headers: { 'Content-Type': 'application/json' },
@@ -84,8 +89,9 @@ describe('ssr', async () => {
     })
     expect(result.ok).toBe(true)
     try {
-      const html = await $fetch<string>(`/?filter=${id}`)
+      const html = await $fetch<string>(`/?filter=${id}${query}`)
       expect(html).not.toContain('private-profile')
+      expect(html).toContain('AQID')
     } finally {
       await fetch(endpoint, { method: 'DELETE' })
     }

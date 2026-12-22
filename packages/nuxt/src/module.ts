@@ -465,8 +465,15 @@ function renderVueFirePluginTemplate(ssr: boolean, databaseId?: string) {
     nuxtApp.hooks.afterEach(({ name }) => {
       if (name !== 'app:rendered') return
       const state = nuxtApp.payload.vuefire
-      // devalue skips the live default alias. Older clients still write to f.
-      if (state?.databases) nuxtApp.payload.vuefire = { ...state, f: {} }
+      if (state?.databases) {
+        // A legacy filter can remove all Firestore data by deleting f.
+        // Keep an empty slot for older clients without restoring the data.
+        const payload = { ...state, f: {} }
+        // A shallow copy also omits the alias. Check the currently registered store.
+        const current = useSSRInitialState(undefined, firebaseApp, nuxtApp.vueApp)
+        if (!Object.prototype.hasOwnProperty.call(current, 'f')) delete payload.databases
+        nuxtApp.payload.vuefire = payload
+      }
     })
   } else if (nuxtApp.payload?.vuefire) {
     // hydrate the plugin state from nuxtApp.payload.vuefire

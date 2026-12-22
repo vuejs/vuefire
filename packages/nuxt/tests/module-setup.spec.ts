@@ -402,6 +402,7 @@ describe('plugin templates', () => {
         for (const key of Object.keys(f)) {
           if (key === 'remove') Reflect.deleteProperty(f, key)
         }
+        payload.vuefire = { ...payload.vuefire }
       })
       await hooks.callHook('app:rendered')
       expect(payload.vuefire.f).toEqual({})
