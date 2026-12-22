@@ -63,6 +63,35 @@ it('uses the latest app outside of components after a remount', async () => {
   app.unmount()
 })
 
+it('keeps a newer app installed by a module that then throws', () => {
+  const newer = createApp({ render: () => null })
+  const install = () => {
+    newer.use(VueFire, { firebaseApp }).mount(document.createElement('div'))
+    throw new Error('module failed')
+  }
+  expect(() =>
+    createApp({}).use(VueFire, { firebaseApp, modules: [install] })
+  ).toThrow('module failed')
+  expect(useSSRInitialState(undefined, firebaseApp)).toBe(
+    useSSRInitialState(undefined, firebaseApp, newer)
+  )
+  newer.unmount()
+})
+
+it('does not restore an app unmounted during a failed installation', () => {
+  vi.stubGlobal('WeakRef', undefined)
+  const previous = mount()
+  const state = useSSRInitialState(undefined, firebaseApp)
+  const replace = () => {
+    previous.unmount()
+    throw new Error('module failed')
+  }
+  expect(() =>
+    createApp({}).use(VueFire, { firebaseApp, modules: [replace] })
+  ).toThrow('module failed')
+  expect(useSSRInitialState(undefined, firebaseApp)).not.toBe(state)
+})
+
 it('shares the latest mounted app state without WeakRef and releases it on unmount', () => {
   vi.stubGlobal('WeakRef', undefined)
   const previous = mount()

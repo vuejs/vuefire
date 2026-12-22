@@ -186,7 +186,7 @@ export function VueFire(app: App, options?: VueFireOptions) {
   if (options._getAppContext) _setAppContextResolver(options._getAppContext)
   app.provide(_FirebaseAppInjectionKey, firebaseApp)
   app.provide(_VueAppInjectionKey, app)
-  registerSSRApp(firebaseApp, app)
+  const rollbackSSRApp = registerSSRApp(firebaseApp, app)
 
   try {
     for (const firebaseModule of modules) {
@@ -195,6 +195,7 @@ export function VueFire(app: App, options?: VueFireOptions) {
     }
   } catch (error) {
     // An app that failed to install may never mount or unmount.
+    rollbackSSRApp()
     _stopGlobalScope(app)
     throw error
   }

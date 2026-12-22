@@ -4,7 +4,7 @@ import { createSSRApp } from 'vue'
 import { deleteApp, initializeApp } from 'firebase/app'
 import { getAuth, initializeAuth } from 'firebase/auth'
 import type { UserRecord } from 'firebase-admin/auth'
-import { VueFire, VueFireAuth } from '../../src'
+import { VueFire, VueFireAuth, useSSRInitialState } from '../../src'
 import { _VueFireAuthInit } from '../../src/auth'
 import { _stopGlobalScope } from '../../src/globals'
 import { createServerUser } from '../../src/server/auth'
@@ -26,6 +26,9 @@ it('allows a new SSR app to reuse Auth after a later module throws', async () =>
     ).toThrow('module failed')
     replacement.use(VueFire, { firebaseApp, modules: [VueFireAuth()] })
     expect(getAuth(firebaseApp).tenantId).toBeNull()
+    expect(useSSRInitialState(undefined, firebaseApp)).toBe(
+      useSSRInitialState(undefined, firebaseApp, replacement)
+    )
   } finally {
     _stopGlobalScope(failed)
     _stopGlobalScope(replacement)

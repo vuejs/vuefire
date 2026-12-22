@@ -18,6 +18,7 @@ import {
   getCurrentUser,
   useCurrentUser,
   useFirebaseAuth,
+  useSSRInitialState,
 } from '../../src'
 
 // Simulate the browser SDK. The Node SDK's defaults are covered in user.spec.ts.
@@ -211,6 +212,7 @@ it('releases only the failed installation when apps share Auth', () => {
     modules: [fixed],
   })
   owner.mount(document.createElement('div'))
+  const state = useSSRInitialState(undefined, firebaseApp, owner)
   const unsubscribe = vi.fn()
   auth.onIdTokenChanged.mockReturnValueOnce(unsubscribe)
   const failure = new Error('module failed')
@@ -221,6 +223,7 @@ it('releases only the failed installation when apps share Auth', () => {
     createApp({}).use(VueFire, { firebaseApp, modules: [fixed, fail] })
   ).toThrow(failure)
   expect(unsubscribe).toHaveBeenCalledOnce()
+  expect(useSSRInitialState(undefined, firebaseApp)).toBe(state)
   expect(auth.tenantId).toBe('a')
   const [[notify]] = auth.onIdTokenChanged.mock.calls
   notify(alice)
