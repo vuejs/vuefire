@@ -49,6 +49,39 @@ it('keeps a late denial in the cache of the failed installation', async () => {
   }
 })
 
+it('uses the owner at the first live path when starting without a source', async () => {
+  const source = databaseRef(database, 'late-source')
+  const selected = shallowRef<typeof source | null>(null)
+  let cancel!: (error: Error) => void
+  vi.mocked(onValue).mockImplementationOnce((_source, next, onCancel) => {
+    if (typeof onCancel !== 'function') throw new Error('Missing cancel')
+    cancel = onCancel
+    next({ exists: () => true, val: () => 'loaded' } as DataSnapshot)
+    return vi.fn()
+  })
+  const scope = effectScope()
+  try {
+    const binding = createApp({}).runWithContext(
+      () => scope.run(() => useDatabaseObject(selected))!
+    )
+    const first = createApp({}).use(VueFire, { firebaseApp })
+    const original = useSSRInitialState(undefined, firebaseApp, first)
+    original.r[source.toString()] = 'first'
+    selected.value = source
+    await nextTick()
+    await binding.promise.value
+
+    const second = createApp({}).use(VueFire, { firebaseApp })
+    const other = useSSRInitialState(undefined, firebaseApp, second)
+    other.r[source.toString()] = 'second'
+    cancel(new Error('Permission denied'))
+    expect(other.r[source.toString()]).toBe('second')
+    expect(original.r).not.toHaveProperty([source.toString()])
+  } finally {
+    scope.stop()
+  }
+})
+
 it('clears a live read and unsubscribes when access is lost after loading', async () => {
   const unsubscribe = vi.fn()
   let cancel!: (error: Error) => void

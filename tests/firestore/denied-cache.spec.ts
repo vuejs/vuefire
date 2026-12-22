@@ -88,6 +88,28 @@ it('keeps a late denial in the cache of the failed installation', async () => {
   expect(state.f[source.path]).toEqual(note)
 })
 
+it('uses the owner at the first live document when starting without a source', async () => {
+  const source = doc(firestore, 'notes/late-source')
+  const selected = shallowRef<DocumentReference | null>(null)
+  const binding = createApp({}).runWithContext(
+    () => scope.run(() => useDocument(selected))!
+  )
+  const first = createApp({}).use(VueFire, { firebaseApp })
+  const original = useSSRInitialState(undefined, firebaseApp, first)
+  original.f[source.path] = note
+  selected.value = source
+  await nextTick()
+  listeners[0].next(snapshot(false))
+  await binding.promise.value
+
+  const second = createApp({}).use(VueFire, { firebaseApp })
+  const other = useSSRInitialState(undefined, firebaseApp, second)
+  other.f[source.path] = note
+  listeners[0].error(denied)
+  expect(other.f[source.path]).toEqual(note)
+  expect(original.f).not.toHaveProperty([source.path])
+})
+
 it('withholds an already denied document across rebinds until a server confirmation', async () => {
   const selected = shallowRef<DocumentReference | null>(
     doc(firestore, 'notes/reopen')

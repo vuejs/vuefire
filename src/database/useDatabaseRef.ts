@@ -108,6 +108,7 @@ export function _useDatabaseRef(
 
   function bindDatabaseRef() {
     const referenceValue = toValue(reference)
+    const scope = referenceValue ? getScope() : undefined
     const register = options.once || !promise.value
     if (options.once) removePendingPromise()
     error.value = undefined
@@ -136,11 +137,11 @@ export function _useDatabaseRef(
           referenceValue,
           options.ssrKey,
           firebaseApp,
-          getScope()
+          scope
         )
         if (target) {
           if (register) removePendingPromise('denied')
-          else denyLiveRead(target.id, firebaseApp, getScope())
+          else denyLiveRead(target.id, firebaseApp, scope)
           delete target.initialState[target.key]
         }
         data.value = isList ? [] : null
@@ -188,7 +189,7 @@ export function _useDatabaseRef(
         referenceValue,
         options.ssrKey,
         firebaseApp,
-        getScope(),
+        scope,
         process.env.NODE_ENV !== 'production' && isSSR
           ? (other) =>
               isDatabaseReference(other) &&

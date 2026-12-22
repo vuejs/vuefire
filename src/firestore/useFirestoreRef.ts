@@ -127,6 +127,7 @@ export function _useFirestoreRef(
   function bindFirestoreRef() {
     // Applying a converter to a proxy would retain the proxied Firestore instance.
     let docRefValue = toRaw(toValue(docOrCollectionRef))
+    const scope = docRefValue ? getScope() : undefined
     const register = options.once || !promise.value
     if (options.once) removePendingPromise()
     error.value = undefined
@@ -164,11 +165,11 @@ export function _useFirestoreRef(
             docRefValue,
             options.ssrKey,
             firebaseApp,
-            getScope()
+            scope
           )
           if (target) {
             if (register) removePendingPromise('denied')
-            else denyLiveRead(target.id, firebaseApp, getScope())
+            else denyLiveRead(target.id, firebaseApp, scope)
             delete target.initialState[target.key]
           }
         }
@@ -212,7 +213,7 @@ export function _useFirestoreRef(
         source,
         options.ssrKey,
         firebaseApp,
-        getScope(),
+        scope,
         process.env.NODE_ENV !== 'production' && isSSR
           ? (other) =>
               source.type === 'document'
