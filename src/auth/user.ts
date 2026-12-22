@@ -166,7 +166,7 @@ export async function updateCurrentUserEmail(
 // @internal
 type _UserState =
   // state 1 waiting for the initial load: [Promise, resolveFn]
-  | [Promise<_Nullable<User>>, (user: Ref<_Nullable<User>>) => void]
+  | [Promise<_Nullable<User>>, (user: _Nullable<User>) => void]
   // state 2 loaded
   | Ref<_Nullable<User>>
 
@@ -191,8 +191,15 @@ export function _setInitialUser(
   user: Ref<_Nullable<User>>
 ) {
   const pending = initialUserMap.get(key)
-  if (Array.isArray(pending)) pending[1](user)
-  else initialUserMap.set(key, user)
+  initialUserMap.set(key, user)
+  if (Array.isArray(pending)) pending[1](user.value)
+}
+
+function clearInitialUser(key: App | FirebaseApp) {
+  const pending = initialUserMap.get(key)
+  initialUserMap.delete(key)
+  // The last listener can disappear before its first SDK notification.
+  if (Array.isArray(pending)) pending[1](null)
 }
 
 /**
@@ -206,25 +213,16 @@ function _getCurrentUserState(name?: string, app?: App) {
     app,
     (vueApp) => initialUserMap.has(vueApp) || authUserMap.has(vueApp)
   )
-  if (!initialUserMap.has(key)) {
-    let resolve!: (resolvedUser: _Nullable<User>) => void
-    const promise = new Promise<_Nullable<User>>((_resolve) => {
-      resolve = _resolve
-    })
+  const current = initialUserMap.get(key)
+  if (current) return current
 
-    const userState: _UserState = [
-      promise,
-      (user: Ref<_Nullable<User>>) => {
-        initialUserMap.set(key, user)
-        // resolve the actual promise
-        resolve(user.value)
-      },
-    ]
-
-    initialUserMap.set(key, userState)
-  }
-
-  return initialUserMap.get(key)!
+  let resolve!: (value: _Nullable<User>) => void
+  const promise = new Promise<_Nullable<User>>((done) => {
+    resolve = done
+  })
+  const pending: _UserState = [promise, resolve]
+  initialUserMap.set(key, pending)
+  return pending
 }
 
 /**
@@ -276,6 +274,7 @@ export function setupOnAuthStateChanged(
   getGlobalScope(auth.app, app).run(() => {
     onScopeDispose(() => {
       unsubscribe()
+      if (authUserMap.get(app) === user) clearInitialUser(app)
       const index = listeners.indexOf(listener)
       if (index >= 0) listeners.splice(index, 1)
       if (firebaseApp && authUserMap.get(firebaseApp) === user) {
@@ -292,7 +291,7 @@ export function setupOnAuthStateChanged(
 function _moveAuthAlias(firebaseApp: FirebaseApp, next?: AuthListener) {
   if (!next) {
     authUserMap.delete(firebaseApp)
-    initialUserMap.delete(firebaseApp)
+    clearInitialUser(firebaseApp)
     return
   }
   authUserMap.set(firebaseApp, next.user)

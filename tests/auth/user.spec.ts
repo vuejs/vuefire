@@ -91,17 +91,39 @@ function setupSharedAuth(name: string) {
       return () => listeners.delete(listener)
     },
   } as unknown as Auth
-  function mount() {
+  function mount(...extra: Array<() => void>) {
     const app = createApp({ render: () => null })
     app.use(VueFire, {
       firebaseApp,
-      modules: [VueFireAuthOptionsFromAuth({ auth })],
+      modules: [VueFireAuthOptionsFromAuth({ auth }), ...extra],
     })
     app.mount(document.createElement('div'))
     return app
   }
   return { firebaseApp, listeners, mount }
 }
+
+it('settles a waiting guard when the only Auth installation fails', async () => {
+  const { firebaseApp, listeners, mount } = setupSharedAuth('failed-auth')
+  try {
+    const guard = getCurrentUser(firebaseApp.name)
+    expect(() =>
+      mount(() => {
+        throw new Error('module failed')
+      })
+    ).toThrow('module failed')
+    expect(listeners.size).toBe(0)
+    await expect(guard).resolves.toBeNull()
+
+    const replacement = mount()
+    const next = getCurrentUser(firebaseApp.name)
+    listeners.forEach((notify) => notify({ uid: 'new' } as User))
+    await expect(next).resolves.toMatchObject({ uid: 'new' })
+    replacement.unmount()
+  } finally {
+    await deleteApp(firebaseApp)
+  }
+})
 
 it('unsubscribes only the unmounted app from shared auth updates', async () => {
   const { firebaseApp, listeners, mount } = setupSharedAuth('lifecycle')

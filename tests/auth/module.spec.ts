@@ -206,6 +206,11 @@ it('checks a supplied Auth independently of the plugin Firebase app', async ({
 
 it('releases only the failed installation when apps share Auth', () => {
   const { auth, firebaseApp } = mockAuth()
+  const unsubscribeOwner = vi.fn()
+  const unsubscribeFailed = vi.fn()
+  auth.onIdTokenChanged
+    .mockReturnValueOnce(unsubscribeOwner)
+    .mockReturnValueOnce(unsubscribeFailed)
   const fixed = VueFireAuth({ tenantId: 'a' })
   const owner = createApp({ render: () => null }).use(VueFire, {
     firebaseApp,
@@ -213,8 +218,6 @@ it('releases only the failed installation when apps share Auth', () => {
   })
   owner.mount(document.createElement('div'))
   const state = useSSRInitialState(undefined, firebaseApp, owner)
-  const unsubscribe = vi.fn()
-  auth.onIdTokenChanged.mockReturnValueOnce(unsubscribe)
   const failure = new Error('module failed')
   const fail = () => {
     throw failure
@@ -222,13 +225,16 @@ it('releases only the failed installation when apps share Auth', () => {
   expect(() =>
     createApp({}).use(VueFire, { firebaseApp, modules: [fixed, fail] })
   ).toThrow(failure)
-  expect(unsubscribe).toHaveBeenCalledOnce()
+  expect(unsubscribeFailed).toHaveBeenCalledOnce()
+  expect(unsubscribeOwner).not.toHaveBeenCalled()
   expect(useSSRInitialState(undefined, firebaseApp)).toBe(state)
   expect(auth.tenantId).toBe('a')
   const [[notify]] = auth.onIdTokenChanged.mock.calls
   notify(alice)
   expect(useCurrentUser(undefined, owner).value).toEqual(alice)
   owner.unmount()
+  expect(unsubscribeOwner).toHaveBeenCalledOnce()
+  expect(unsubscribeFailed).toHaveBeenCalledOnce()
   expect(auth.tenantId).toBeNull()
 })
 
