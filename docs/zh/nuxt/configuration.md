@@ -66,7 +66,13 @@ const primary = useFirestore({ databaseId: '(default)' })
 
 此设置仅适用于 Nuxt VueFire 初始化的 Firebase 应用。`useFirestore('shop')` 仍然选择名为 `shop` 的应用。直接调用 Firebase SDK 时，默认行为保持不变。
 
-在服务端的 `app:rendered` 钩子中，`state.f` 包含 `archive` 和 `(default)` 的键。如果两者存在同名键，读取时会返回 `archive` 的值。`delete state.f.profile` 会从两个缓存中删除该键。执行 `delete state.f` 后，Nuxt 会从响应中排除所有 Firestore 数据，包括 `reports` 的数据。要单独过滤某个数据库，请修改 `state.databases` 中对应的缓存。以下服务端插件会从所有缓存中删除指定的键。
+在服务端的 `app:rendered` 钩子中，`state.f` 包含 `archive` 和 `(default)` 的键。如果两者存在同名键，读取时会返回 `archive` 的值。`delete state.f.profile` 会从两个缓存中删除该键。
+
+如果两个缓存都包含 `profile`，`delete state.f.profile.secret` 只会修改 `archive` 中的对象。请在 `state.databases` 中的每个相关缓存里分别删除嵌套字段。服务端视图 `state.f` 不支持 `Object.defineProperty` 或 `Object.freeze`。
+
+在已注册的状态对象上执行 `delete state.f` 后，Nuxt 会从响应中排除所有 Firestore 数据，包括 `reports` 的数据。仅从普通副本中删除 `f` 不会产生此效果。如果要替换状态对象，请先用 `nuxtApp.payload.vuefire = useSSRInitialState(replacement, firebaseApp, nuxtApp.vueApp)` 注册新对象，再删除 `nuxtApp.payload.vuefire.f`。
+
+要单独过滤某个数据库，请修改 `state.databases` 中对应的缓存。以下服务端插件会从所有缓存中删除指定的键。
 
 ```js
 export default defineNuxtPlugin((nuxtApp) => {

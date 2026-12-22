@@ -66,7 +66,13 @@ const primary = useFirestore({ databaseId: '(default)' })
 
 Ce réglage s’applique uniquement à l’application Firebase initialisée par Nuxt VueFire. `useFirestore('shop')` sélectionne toujours l’application `shop`. Les appels directs au SDK Firebase conservent leurs valeurs par défaut.
 
-Dans le hook `app:rendered` côté serveur, `state.f` contient les clés de `archive` et de `(default)`. Si une clé existe dans les deux bases, la lecture renvoie la valeur de `archive`. `delete state.f.profile` supprime la clé des deux caches. Avec `delete state.f`, Nuxt exclut de la réponse toutes les données Firestore, y compris celles de `reports`. Pour filtrer une seule base, modifiez son cache dans `state.databases`. Ce plugin serveur supprime une clé de tous les caches.
+Dans le hook `app:rendered` côté serveur, `state.f` contient les clés de `archive` et de `(default)`. Si une clé existe dans les deux bases, la lecture renvoie la valeur de `archive`. `delete state.f.profile` supprime la clé des deux caches.
+
+Si les deux caches contiennent `profile`, `delete state.f.profile.secret` modifie uniquement l’objet de `archive`. Supprimez les champs imbriqués dans chaque cache concerné de `state.databases`. La vue serveur `state.f` ne prend en charge ni `Object.defineProperty` ni `Object.freeze`.
+
+Avec `delete state.f` sur l’état enregistré, Nuxt exclut de la réponse toutes les données Firestore, y compris celles de `reports`. Supprimer `f` sur une simple copie ne suffit pas. Si vous remplacez cet état, enregistrez-le d’abord avec `nuxtApp.payload.vuefire = useSSRInitialState(replacement, firebaseApp, nuxtApp.vueApp)`, puis supprimez `nuxtApp.payload.vuefire.f`.
+
+Pour filtrer une seule base, modifiez son cache dans `state.databases`. Ce plugin serveur supprime une clé de tous les caches.
 
 ```js
 export default defineNuxtPlugin((nuxtApp) => {

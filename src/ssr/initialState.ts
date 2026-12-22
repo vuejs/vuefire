@@ -52,6 +52,8 @@ function getDatabases(store: SSRStore) {
 
 // Before Nuxt selected a database, filters only knew about state.f. Show
 // both defaults there, but keep the underlying caches separate for bindings.
+// Nested edits affect only the object returned by the view. Redact nested
+// fields in each relevant cache in state.databases.
 function createFilterView(store: SSRStore, scope: string) {
   const selected = () => (getDatabases(store)[scope] ??= {})
   const primary = () => (getDatabases(store)['(default)'] ??= {})

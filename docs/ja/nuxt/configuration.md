@@ -66,7 +66,13 @@ const primary = useFirestore({ databaseId: '(default)' })
 
 この設定は Nuxt VueFire が初期化した Firebase アプリにのみ適用されます。`useFirestore('shop')` は引き続き `shop` という名前のアプリを選択します。Firebase SDK を直接呼び出す場合のデフォルトは変わりません。
 
-サーバー側の `app:rendered` フックでは、`state.f` に `archive` と `(default)` のキーが含まれます。同じキーが両方にある場合は `archive` の値が返ります。`delete state.f.profile` は両方のキャッシュからキーを削除します。`delete state.f` を実行すると、Nuxt は `reports` を含むすべての Firestore データをペイロードから除外します。特定のデータベースだけを対象にするには、`state.databases` 内の該当するキャッシュを編集します。すべてのキャッシュからキーを削除するには、次のサーバープラグインを使用します。
+サーバー側の `app:rendered` フックでは、`state.f` に `archive` と `(default)` のキーが含まれます。同じキーが両方にある場合は `archive` の値が返ります。`delete state.f.profile` は両方のキャッシュからキーを削除します。
+
+両方のキャッシュに `profile` がある場合、`delete state.f.profile.secret` で変更されるのは `archive` のオブジェクトだけです。ネストしたフィールドは `state.databases` 内の該当するキャッシュごとに削除してください。サーバー側の `state.f` は `Object.defineProperty` と `Object.freeze` をサポートしていません。
+
+登録済みのストアで `delete state.f` を実行すると、Nuxt は `reports` を含むすべての Firestore データをペイロードから除外します。単なるコピーから `f` を削除しても、この効果はありません。ストアを置き換える場合は、まず `nuxtApp.payload.vuefire = useSSRInitialState(replacement, firebaseApp, nuxtApp.vueApp)` で登録し、次に `nuxtApp.payload.vuefire.f` を削除してください。
+
+特定のデータベースだけを対象にするには、`state.databases` 内の該当するキャッシュを編集します。すべてのキャッシュからキーを削除するには、次のサーバープラグインを使用します。
 
 ```js
 export default defineNuxtPlugin((nuxtApp) => {
