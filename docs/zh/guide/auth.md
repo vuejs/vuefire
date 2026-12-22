@@ -71,7 +71,7 @@ async function toggleSession() {
 | 值 | 显示内容 |
 | --- | --- |
 | `undefined` | Firebase 仍在解析初始会话。 |
-| `null` | 用户已退出登录。请提供登录入口。 |
+| `null` | 当前应用没有可用的用户。请提供登录入口。 |
 | 一个用户对象 | 使用 `uid` 作为身份标识，使用 `displayName` 或 `email` 作为显示名称。 |
 
 可以把[当前用户作为响应式数据源](./realtime-data.md#Switch-subscriptions)，在账号变化时启动和停止监听器。
@@ -122,7 +122,7 @@ export async function signInWithSession(auth, csrfToken, reauthenticate = false)
   return withSessionLock(async () => {
     const provider = new GoogleAuthProvider()
     let user = auth.currentUser
-    if (!user) {
+    if (!user || user.tenantId !== auth.tenantId) {
       user = (await signInWithPopup(auth, provider)).user
     } else if (reauthenticate) {
       await reauthenticateWithPopup(user, provider)
@@ -201,3 +201,33 @@ const authModule = VueFireAuthWithDependencies({
 ```
 
 关于其他环境，请参阅 [Firebase Auth 依赖](https://firebase.google.com/docs/auth/web/custom-dependencies)。
+
+## 选择 Auth 租户 %{#Choose-an-Auth-tenant}%
+
+在 VueFire 3.4 中，登录前需在浏览器中设置 `auth.tenantId = 'tenant-a'`，每次刷新页面后都要重新设置。更改 `tenantId` 后，`auth.currentUser` 仍保持登录状态。要隔离已保存的会话，请为每个租户使用[名称不同的 Firebase 应用](https://docs.cloud.google.com/identity-platform/docs/multi-tenancy-authentication)，并为每个 Auth 实例指定一个固定租户。
+
+使用 SSR 时，从服务端配置中读取 `tenantId`。验证 ID 令牌、创建和验证会话 Cookie 以及调用 `getUser(uid)` 时，都要使用 `const tenantAuth = getAuth(admin).tenantManager().authForTenant(tenantId)`。切勿回退到 UID 相同的项目级账号。请隔离各租户的 `__session` Cookie，例如为每个租户使用不同的主机名。
+
+在 VueFire 3.4 中，请将 `installServerAuth()` 中项目级的 `decodeSessionCookie()` 调用替换为 `tenantAuth.verifySessionCookie(cookie, true)`。如果没有 Cookie 或验证失败，请将用户视为访客。
+
+<!-- next -->
+在 `main` 分支上（尚未发布，计划在 VueFire 3.5 中提供），你可以在浏览器中注册 VueFire 时指定租户。
+
+```js
+app.use(VueFire, {
+  firebaseApp,
+  modules: [VueFireAuth({ tenantId: 'tenant-a' })],
+})
+```
+
+`VueFireAuth(initialUser)` 仍然可用。使用 `VueFireAuthWithDependencies()` 时，请将 `tenantId` 和 `dependencies` 放在同一层级。如果初始用户或恢复的用户属于其他租户或不属于任何租户，`useCurrentUser().value` 会返回 `null`。VueFire 会保留 SDK 会话，因此使用 SDK 中已登录的用户前，请先检查 `auth.currentUser?.tenantId`。
+
+在 `main` 分支上，如果未传入预期的租户 ID，`decodeSessionCookie()` 会拒绝租户的 Cookie。请将上方 `installServerAuth()` 中 `claims` 和 `user` 的声明替换为以下代码。
+
+```js
+const tenantId = 'tenant-a'
+const tenantAuth = getAuth(admin).tenantManager().authForTenant(tenantId)
+const claims = await decodeSessionCookie(cookies[AUTH_COOKIE_NAME], admin, true, tenantId)
+const user = claims ? createServerUser(await tenantAuth.getUser(claims.uid)) : null
+```
+<!-- end -->

@@ -71,7 +71,7 @@ Para usar redirecciones, importa `signInWithRedirect` y `getRedirectResult` desd
 | Valor | Qué mostrar |
 | --- | --- |
 | `undefined` | Firebase todavía está resolviendo la sesión inicial. |
-| `null` | El usuario no ha iniciado sesión. Ofrécele iniciarla. |
+| `null` | No hay ningún usuario disponible para esta aplicación. Ofrece iniciar sesión. |
 | Un objeto de usuario | Usa `uid` para la identidad y `displayName` o `email` como etiqueta. |
 
 Usa el [usuario actual como fuente reactiva](./realtime-data.md#Switch-subscriptions) para iniciar y detener listeners cuando cambie la cuenta.
@@ -122,7 +122,7 @@ export async function signInWithSession(auth, csrfToken, reauthenticate = false)
   return withSessionLock(async () => {
     const provider = new GoogleAuthProvider()
     let user = auth.currentUser
-    if (!user) {
+    if (!user || user.tenantId !== auth.tenantId) {
       user = (await signInWithPopup(auth, provider)).user
     } else if (reauthenticate) {
       await reauthenticateWithPopup(user, provider)
@@ -201,3 +201,33 @@ const authModule = VueFireAuthWithDependencies({
 ```
 
 Consulta las [dependencias de Firebase Auth](https://firebase.google.com/docs/auth/web/custom-dependencies) para otros entornos.
+
+## Elegir un inquilino de Auth %{#Choose-an-Auth-tenant}%
+
+Con VueFire 3.4, asigna `auth.tenantId = 'tenant-a'` en el navegador antes de iniciar sesión, también después de cada recarga. Si cambias `tenantId`, `auth.currentUser` sigue conectado. Para separar las sesiones guardadas, usa [una aplicación de Firebase con un nombre distinto](https://docs.cloud.google.com/identity-platform/docs/multi-tenancy-authentication) por inquilino y un solo inquilino por instancia de Auth.
+
+Para SSR, lee `tenantId` de la configuración del servidor. Usa `const tenantAuth = getAuth(admin).tenantManager().authForTenant(tenantId)` para verificar los tokens de ID, crear y verificar las cookies de sesión y llamar a `getUser(uid)`. Nunca recurras a una cuenta del proyecto con el mismo UID. Separa las cookies `__session`, por ejemplo, con un host distinto por inquilino.
+
+En VueFire 3.4, sustituye la llamada de proyecto a `decodeSessionCookie()` en `installServerAuth()` por `tenantAuth.verifySessionCookie(cookie, true)`. Si falta la cookie o falla la verificación, trata al usuario como invitado.
+
+<!-- next -->
+En `main` (aún sin publicar, previsto para VueFire 3.5), puedes elegir el inquilino al registrar VueFire en el navegador.
+
+```js
+app.use(VueFire, {
+  firebaseApp,
+  modules: [VueFireAuth({ tenantId: 'tenant-a' })],
+})
+```
+
+`VueFireAuth(initialUser)` sigue funcionando. Con `VueFireAuthWithDependencies()`, pasa `tenantId` al mismo nivel que `dependencies`. Si el usuario inicial o restaurado pertenece a otro inquilino o no tiene ninguno, `useCurrentUser().value` devuelve `null`. VueFire mantiene la sesión del SDK. Comprueba `auth.currentUser?.tenantId` antes de usar un usuario que ya haya iniciado sesión en el SDK.
+
+En `main`, `decodeSessionCookie()` rechaza las cookies de inquilino si omites el ID del inquilino esperado. En la función `installServerAuth()` anterior, sustituye las declaraciones de `claims` y `user` por estas líneas.
+
+```js
+const tenantId = 'tenant-a'
+const tenantAuth = getAuth(admin).tenantManager().authForTenant(tenantId)
+const claims = await decodeSessionCookie(cookies[AUTH_COOKIE_NAME], admin, true, tenantId)
+const user = claims ? createServerUser(await tenantAuth.getUser(claims.uid)) : null
+```
+<!-- end -->

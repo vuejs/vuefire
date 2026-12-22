@@ -71,7 +71,7 @@ Für Weiterleitungen importierst du `signInWithRedirect` und `getRedirectResult`
 | Wert | Was du anzeigst |
 | --- | --- |
 | `undefined` | Firebase ermittelt noch die anfängliche Sitzung. |
-| `null` | Der Benutzer ist abgemeldet. Biete die Anmeldung an. |
+| `null` | Für diese App ist kein Benutzer verfügbar. Biete die Anmeldung an. |
 | Ein Benutzerobjekt | Verwende `uid` für die Identität und `displayName` oder `email` als Beschriftung. |
 
 Verwende den [aktuellen Benutzer als reaktive Quelle](./realtime-data.md#Switch-subscriptions), um Listener zu starten und zu beenden, wenn sich das Konto ändert.
@@ -122,7 +122,7 @@ export async function signInWithSession(auth, csrfToken, reauthenticate = false)
   return withSessionLock(async () => {
     const provider = new GoogleAuthProvider()
     let user = auth.currentUser
-    if (!user) {
+    if (!user || user.tenantId !== auth.tenantId) {
       user = (await signInWithPopup(auth, provider)).user
     } else if (reauthenticate) {
       await reauthenticateWithPopup(user, provider)
@@ -201,3 +201,33 @@ const authModule = VueFireAuthWithDependencies({
 ```
 
 Für andere Umgebungen sieh dir die [Abhängigkeiten von Firebase Auth](https://firebase.google.com/docs/auth/web/custom-dependencies) an.
+
+## Auth-Mandanten auswählen %{#Choose-an-Auth-tenant}%
+
+Mit VueFire 3.4 setzt du im Browser vor der Anmeldung `auth.tenantId = 'tenant-a'`, auch nach jedem Neuladen. Wenn du `tenantId` änderst, bleibt `auth.currentUser` angemeldet. Verwende pro Mandant eine [eigene Firebase-App mit eindeutigem Namen](https://docs.cloud.google.com/identity-platform/docs/multi-tenancy-authentication) und pro Auth-Instanz einen festen Mandanten. So bleiben gespeicherte Sitzungen getrennt.
+
+Lies für SSR die `tenantId` aus der Serverkonfiguration. Verwende `const tenantAuth = getAuth(admin).tenantManager().authForTenant(tenantId)` zum Prüfen der ID-Tokens, zum Erstellen und Prüfen der Sitzungs-Cookies und für `getUser(uid)`. Greife nie auf ein Projektkonto mit derselben UID zurück. Trenne die `__session`-Cookies der Mandanten, etwa mit einem eigenen Host pro Mandant.
+
+Ersetze in VueFire 3.4 in `installServerAuth()` den projektweiten Aufruf von `decodeSessionCookie()` durch `tenantAuth.verifySessionCookie(cookie, true)`. Fehlt das Cookie oder schlägt die Prüfung fehl, bleibt der Besucher Gast.
+
+<!-- next -->
+Auf `main` (noch nicht veröffentlicht, für VueFire 3.5 geplant) kannst du den Mandanten beim Registrieren von VueFire im Browser festlegen.
+
+```js
+app.use(VueFire, {
+  firebaseApp,
+  modules: [VueFireAuth({ tenantId: 'tenant-a' })],
+})
+```
+
+`VueFireAuth(initialUser)` funktioniert weiterhin. Bei `VueFireAuthWithDependencies()` übergibst du `tenantId` neben `dependencies`. Gehört ein anfänglicher oder wiederhergestellter Benutzer zu einem anderen oder zu keinem Mandanten, liefert `useCurrentUser().value` den Wert `null`. VueFire lässt die SDK-Sitzung bestehen. Prüfe deshalb `auth.currentUser?.tenantId`, bevor du einen bereits angemeldeten SDK-Benutzer verwendest.
+
+Auf `main` lehnt `decodeSessionCookie()` Mandanten-Cookies ab, wenn du die erwartete Mandanten-ID nicht übergibst. Ersetze im obigen Beispiel in `installServerAuth()` die Deklarationen von `claims` und `user` durch diese Zeilen.
+
+```js
+const tenantId = 'tenant-a'
+const tenantAuth = getAuth(admin).tenantManager().authForTenant(tenantId)
+const claims = await decodeSessionCookie(cookies[AUTH_COOKIE_NAME], admin, true, tenantId)
+const user = claims ? createServerUser(await tenantAuth.getUser(claims.uid)) : null
+```
+<!-- end -->
