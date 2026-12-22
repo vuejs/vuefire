@@ -111,9 +111,9 @@ it('uses the owner at the first live document when starting without a source', a
 })
 
 it('withholds an already denied document across rebinds until a server confirmation', async () => {
-  const selected = shallowRef<DocumentReference | null>(
-    doc(firestore, 'notes/reopen')
-  )
+  // Confirm the last denied read on this instance regardless of test order.
+  const db = getFirestore(firebaseApp, 'reopen')
+  const selected = shallowRef<DocumentReference | null>(doc(db, 'notes/reopen'))
   const data = bind(() => useDocument(selected))
   listeners[0].next(snapshot(false))
   await data.promise.value
@@ -121,7 +121,7 @@ it('withholds an already denied document across rebinds until a server confirmat
   expect(data.value).toBeNull()
   selected.value = null
   await nextTick()
-  selected.value = doc(firestore, 'notes/reopen')
+  selected.value = doc(db, 'notes/reopen')
   await nextTick()
   const seen: unknown[] = []
   watch(data, (v) => seen.push(v), { flush: 'sync' })
@@ -135,7 +135,7 @@ it('withholds an already denied document across rebinds until a server confirmat
   await data.promise.value
   expect(data.value).toEqual(note)
   expect(seen).toHaveLength(1)
-  const later = bind(() => useDocument(doc(firestore, 'notes/reopen')))
+  const later = bind(() => useDocument(doc(db, 'notes/reopen')))
   expect(listeners[2].options).toBeUndefined()
   listeners[2].next(snapshot(true))
   await later.promise.value
