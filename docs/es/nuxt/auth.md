@@ -135,6 +135,8 @@ export default defineNuxtConfig({
 El módulo envía un ID token reciente a `/api/__session` y guarda la sesión resultante en la cookie `__session`. En la siguiente solicitud de página, el servidor verifica la cookie antes de renderizar. Cierra la sesión para borrarla.
 
 <!-- next -->
+**Inquilinos de Auth en `main` (sin publicar, previsto para VueFire 3.5).** Nuxt VueFire 1.3 verifica las cookies de sesión a nivel de proyecto. Con esta versión de Core, el servidor puede mostrar la página como invitado si recibe una cookie de inquilino que antes aceptaba, incluso si el inicio de sesión en el navegador tuvo éxito. Las cuentas del proyecto no se ven afectadas. Si tu aplicación necesita sesiones de inquilino para SSR, espera a que Nuxt VueFire las admita antes de actualizar Core.
+
 Si un proxy inverso reserva `/api`, en `main` (aún sin publicar) puedes configurar `auth: { sessionCookie: { endpoint: '/mint' } }`. La ruta debe empezar por `/` y es relativa a `app.baseURL` de Nuxt. Usa solo letras ASCII, dígitos, guiones bajos y guiones en cada segmento. Dirige la ruta resultante a Nuxt en el mismo origen. El nombre y la ruta de la cookie no cambian.
 
 Al desplegar o revertir un cambio de ruta, dirige las solicitudes `POST` de la ruta anterior y de la nueva al controlador de sesión hasta que se hayan recargado todas las pestañas abiertas. Los clientes antiguos pueden interpretar una página HTML de respaldo con estado `200` como un cierre de sesión correcto, aunque la cookie de sesión siga presente.

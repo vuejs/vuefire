@@ -135,6 +135,8 @@ export default defineNuxtConfig({
 Le module envoie un nouveau jeton d’ID à `/api/__session` par une requête POST et stocke la session obtenue dans le cookie `__session`. À la requête de page suivante, le serveur vérifie le cookie avant le rendu. Déconnectez-vous pour l’effacer.
 
 <!-- next -->
+**Locataires Auth sur `main` (fonctionnalité non publiée, prévue pour VueFire 3.5).** Nuxt VueFire 1.3 vérifie les cookies de session au niveau du projet. Avec cette version de Core, le serveur peut afficher la page en mode invité pour un cookie de locataire auparavant accepté, même si la connexion a réussi dans le navigateur. Les comptes du projet ne sont pas concernés. Si votre application utilise des sessions de locataire pour le SSR, attendez leur prise en charge par Nuxt VueFire avant de mettre à jour Core.
+
 Si un proxy inverse réserve `/api`, vous pouvez définir `auth: { sessionCookie: { endpoint: '/mint' } }` sur `main` (version non publiée). Le chemin doit commencer par `/` et est relatif à `app.baseURL` de Nuxt. Dans chaque segment, utilisez uniquement des lettres ASCII, des chiffres, des tirets bas et des traits d’union. Transmettez les requêtes sur ce chemin à Nuxt sur la même origine. Le nom et le chemin du cookie restent inchangés.
 
 Lors du déploiement ou de l’annulation d’un changement de chemin, acheminez les requêtes `POST` des deux chemins vers le gestionnaire de session jusqu’au rechargement de tous les onglets ouverts. Les anciens clients peuvent interpréter une page HTML de secours avec le statut `200` comme une déconnexion réussie alors que le cookie de session reste en place.
