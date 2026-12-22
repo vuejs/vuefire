@@ -3,6 +3,8 @@ import type { Firestore } from 'firebase/firestore'
 import type { App } from 'vue-demi'
 import type { VueFireModule } from '../index'
 import { _getCurrentVueApp } from '../app'
+import { isClient } from '../shared'
+import { configureFirestoreSSR } from '../ssr/initialState'
 
 interface FirestoreContext {
   firebaseApp: FirebaseApp
@@ -22,12 +24,15 @@ export function _VueFireFirestore(
   return (firebaseApp, app) => {
     contexts ??= new WeakMap()
     contexts.set(app, { firebaseApp, databaseId, connect })
+    if (!isClient && databaseId !== '(default)') {
+      configureFirestoreSSR(app, firebaseApp.options.projectId!, databaseId)
+    }
   }
 }
 
-export function getFirestoreContext(firebaseApp: FirebaseApp, app?: App) {
+export function getFirestoreContext(firebaseApp: FirebaseApp) {
   if (!contexts) return
-  app ||= _getCurrentVueApp(undefined, firebaseApp)
+  const app = _getCurrentVueApp(undefined, firebaseApp)
   const context = app && contexts.get(app)
   if (context?.firebaseApp === firebaseApp) return context
 }

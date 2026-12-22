@@ -128,6 +128,43 @@ describe('Firestore database hydration', () => {
     }
   })
 
+  it('applies the Nuxt selection to a store created before installation', async () => {
+    const firebaseApp = initializeApp(app.options, 'early')
+    onTestFinished(() => deleteApp(firebaseApp))
+    const vueApp = createSSRApp({})
+    const state = useSSRInitialState(undefined, firebaseApp, vueApp)
+    const primary = doc(getFirestore(firebaseApp), document.path)
+    addPendingPromise(
+      Promise.resolve('default'),
+      primary,
+      'profile',
+      firebaseApp,
+      vueApp
+    )
+    vueApp.use(VueFire, {
+      firebaseApp,
+      modules: [_VueFireFirestore('archive')],
+    })
+    const selected = vueApp.runWithContext(() =>
+      doc(useFirestore(), document.path)
+    )
+    addPendingPromise(
+      Promise.resolve('private'),
+      selected,
+      'profile',
+      firebaseApp,
+      vueApp
+    )
+    await usePendingPromises(firebaseApp, vueApp)
+    expect(useSSRInitialState(undefined, firebaseApp, vueApp)).toBe(state)
+    expect(state.f.profile).toBe('private')
+    delete state.f.profile
+    expect(stringify(state)).not.toContain('private')
+    expect(getInitialValue(primary, 'profile', null, firebaseApp, vueApp)).toBe(
+      'default'
+    )
+  })
+
   it('filters the configured Nuxt database before serializing the SSR payload', async () => {
     const firebaseApp = initializeApp(app.options, 'configured')
     onTestFinished(() => deleteApp(firebaseApp))
@@ -159,6 +196,7 @@ describe('Firestore database hydration', () => {
 
     useSSRInitialState(state, firebaseApp, vueApp)
     expect(state.f).toBe(cache)
+    expect(state.f[document.path]).toBe('private-archive')
     delete state.f[document.path]
     for (const payload of mixedPayloads(state)) {
       expect(JSON.stringify(payload)).not.toContain('private-archive')
@@ -175,6 +213,53 @@ describe('Firestore database hydration', () => {
         'public-reports'
       )
     }
+  })
+
+  it.each([
+    ['default', true],
+    ['all', true],
+    ['default', false],
+    ['all', false],
+  ] as const)(
+    'keeps filtered caches isolated (removed: %s, re-register: %s)',
+    (removed, register) => {
+      const firebaseApp = initializeApp(app.options, 'filtered')
+      onTestFinished(() => deleteApp(firebaseApp))
+      const vueApp = createSSRApp({}).use(VueFire, {
+        firebaseApp,
+        modules: [_VueFireFirestore('archive')],
+      })
+      const state = useSSRInitialState(undefined, firebaseApp, vueApp)
+      state.f.profile = 'private'
+      if (removed === 'all') delete state.databases
+      else delete state.databases!['(default)']
+      if (register) useSSRInitialState(state, firebaseApp, vueApp)
+      const primary = doc(getFirestore(firebaseApp), document.path)
+      expect(
+        getInitialValue(primary, 'profile', null, firebaseApp, vueApp)
+      ).toBeNull()
+      if (removed === 'all') {
+        expect(stringify(state)).not.toContain('private')
+        expect(state.f).toEqual({})
+      } else {
+        expect(state.f.profile).toBe('private')
+      }
+      state.f.profile = 'updated'
+      expect(
+        getInitialValue(primary, 'profile', null, firebaseApp, vueApp)
+      ).toBeNull()
+    }
+  )
+
+  it('restores a writable default cache when a filtered payload omits it', async () => {
+    const state = useSSRInitialState(
+      { f: { seed: 'kept' }, databases: {}, r: {}, s: {}, u: {} },
+      app
+    )
+    addPendingPromise(Promise.resolve('loaded'), document, 'fresh', app)
+    await usePendingPromises(app)
+    expect(state.f).toEqual({ seed: 'kept', fresh: 'loaded' })
+    expect(state.databases?.['(default)']).toBe(state.f)
   })
 
   it('enumerates the live default cache for redaction before serialization', async () => {

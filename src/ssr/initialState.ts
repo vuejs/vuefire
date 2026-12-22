@@ -2,7 +2,6 @@ import type { FirebaseApp } from 'firebase/app'
 import { DatabaseReference, Query as DatabaseQuery } from 'firebase/database'
 import { StorageReference } from 'firebase/storage'
 import type { App } from 'vue-demi'
-import { getFirestoreContext } from '../firestore/context'
 import { getDatabaseId } from '../firestore/databaseId'
 import { getSSRScope } from './scope'
 import {
@@ -31,7 +30,10 @@ export interface SSRStore {
 }
 
 // @internal
-export const _initialStatesMap = new WeakMap<App | FirebaseApp, SSRStore>()
+export const _initialStatesMap = new WeakMap<
+  App | FirebaseApp,
+  { store: SSRStore; scope?: string }
+>()
 
 function databaseScope(
   projectId: string,
@@ -41,19 +43,26 @@ function databaseScope(
   return JSON.stringify([projectId, database, appName])
 }
 
-function bindDefaultCache(
-  store: SSRStore,
-  databases: NonNullable<SSRStore['databases']>,
-  scope = '(default)'
-) {
+function getDatabases(store: SSRStore) {
+  store.databases ??= {}
+  return store.databases
+}
+
+function bindFirestoreCache(store: SSRStore, scope = '(default)') {
+  const databases = getDatabases(store)
+  // Preserve pending writes to a flat cache. Never copy a live alias back
+  // into the default database after a filter removed its data.
+  databases['(default)'] ??=
+    Object.getOwnPropertyDescriptor(store, 'f')?.value ?? {}
+  databases[scope] ??= {}
   // Server filters see the app's selected database through state.f. Hide the
   // alias on the enclosing store so devalue only sends the scoped data.
   Object.defineProperty(store, 'f', {
     enumerable: isClient,
     configurable: true,
-    get: () => databases[scope],
+    get: () => (getDatabases(store)[scope] ??= {}),
     set(value: SSRStore['f']) {
-      databases[scope] = value
+      getDatabases(store)[scope] = value
     },
   })
 
@@ -64,6 +73,31 @@ function bindDefaultCache(
       value: () => ({ ...store, f: {} }),
     })
   }
+  return databases
+}
+
+function registerState(
+  key: App | FirebaseApp,
+  store: SSRStore = { f: {}, r: {}, s: {}, u: {} },
+  scope?: string
+) {
+  if (scope || store.databases) bindFirestoreCache(store, scope)
+  else store.f ??= {}
+  _initialStatesMap.set(key, { store, scope })
+  return store
+}
+
+// An earlier plugin may have already registered the store for this request.
+export function configureFirestoreSSR(
+  app: App,
+  projectId: string,
+  database: string
+) {
+  registerState(
+    app,
+    _initialStatesMap.get(app)?.store,
+    databaseScope(projectId, database, null)
+  )
 }
 
 /**
@@ -81,25 +115,12 @@ export function useSSRInitialState(
 ): SSRStore {
   const key = getSSRScope(firebaseApp, app)
   const current = _initialStatesMap.get(key)
-  if (current && !initialState) return current
-
-  const store: SSRStore = initialState ?? { f: {}, r: {}, s: {}, u: {} }
-  // A server filter can capture state.f before the first binding. Bind it
-  // on every registration, keeping the SDK default in its own bucket.
-  const database =
-    !isClient && 'provide' in key
-      ? getFirestoreContext(firebaseApp, key)?.databaseId
-      : undefined
-  if (database && database !== '(default)') {
-    const scope = databaseScope(firebaseApp.options.projectId!, database, null)
-    store.databases ??= { '(default)': store.f }
-    store.databases[scope] ??= {}
-    bindDefaultCache(store, store.databases, scope)
-  } else if (store.databases?.['(default)']) {
-    bindDefaultCache(store, store.databases)
+  if (current && !initialState) {
+    // A filter may have removed the entire map since the last binding.
+    if (current.scope) getDatabases(current.store)
+    return current.store
   }
-  _initialStatesMap.set(key, store)
-  return store
+  return registerState(key, initialState, current?.scope)
 }
 
 export function getInitialValue(
@@ -136,11 +157,7 @@ export function getInitialValueTarget(
   if (!key || isUnsafeKey(key)) return
 
   if (databaseId && databaseId.database !== '(default)') {
-    if (!store.databases) {
-      // Pending reads may already hold a reference to the default cache.
-      store.databases = { '(default)': store.f }
-      bindDefaultCache(store, store.databases)
-    }
+    const databases = store.databases ?? bindFirestoreCache(store)
     // Nuxt can give the installed app a request-specific name on the server.
     // Other apps in the same project can have different signed-in users.
     const { projectId, database, appName } = databaseId
@@ -152,7 +169,7 @@ export function getInitialValueTarget(
     return {
       id: `named:${scope}:${key}`,
       key,
-      initialState: (store.databases[scope] ??= {}),
+      initialState: (databases[scope] ??= {}),
     }
   }
   return {
@@ -160,7 +177,7 @@ export function getInitialValueTarget(
     key,
     initialState:
       sourceType === 'f' && store.databases
-        ? store.databases['(default)']
+        ? (store.databases['(default)'] ??= {})
         : store[sourceType],
   }
 }
