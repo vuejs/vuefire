@@ -67,6 +67,7 @@ describe('ssr', async () => {
   it('renders the configured Firebase app on the server', async () => {
     const html = await $fetch<string>('/')
     expect(html).toContain('<div>demo-vuefire</div>')
+    expect(html).toContain('>server:archive,archive,reports,(default)</div>')
     expect(html).toContain('FirestoreValue')
     expect(html).toContain('AQID')
   })
@@ -395,6 +396,9 @@ describe('ssr', async () => {
         )
       })
       expect(await timestamp.textContent()).toBe('1234')
+      expect(await page.locator('[data-databases]').textContent()).toBe(
+        'client:archive,archive,reports,(default)'
+      )
       // getRedirectResult() needs a working browser resolver even with no pending sign-in.
       await page
         .locator('[data-no-redirect]')

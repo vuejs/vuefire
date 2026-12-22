@@ -332,11 +332,36 @@ describe('module setup', () => {
 })
 
 describe('plugin templates', () => {
+  it.each(['', '   ', null, 42])(
+    'rejects invalid firestore.databaseId %j',
+    async (id) => {
+      await expect(
+        run({ firestore: { databaseId: id as string } })
+      ).rejects.toThrow(/firestore\.databaseId/)
+    }
+  )
+
+  it.each([true, false])(
+    'installs the Firestore selection with ssr=%s',
+    async (ssr) => {
+      await run(
+        { firestore: { databaseId: 'archive' }, firestorePayload: false },
+        { ssr }
+      )
+      const contents = renderTemplate('vuefire-plugin.mjs')()
+      expect(contents).toContain(
+        '_VueFireFirestore("archive", nuxtApp._vuefireConnectFirestore)'
+      )
+      expect(contents).not.toContain('firebase/firestore')
+    }
+  )
+
   it.each([true, false])(
     'renders the VueFire plugin with ssr=%s',
     async (ssr) => {
       await run({}, { ssr })
       const contents = renderTemplate('vuefire-plugin.mjs')()
+      expect(contents).not.toContain('_VueFireFirestore')
       expect(contents).toContain(
         'nuxtApp.vueApp.use(VueFire, { firebaseApp, _getAppContext: nuxtApp._vuefireGetAppContext })'
       )

@@ -57,6 +57,16 @@ export default defineNuxtModule<VueFireNuxtModuleOptions>({
       )
     }
 
+    const databaseId = _options.firestore?.databaseId
+    if (
+      databaseId !== undefined &&
+      (typeof databaseId !== 'string' || !databaseId.trim())
+    ) {
+      throw new TypeError(
+        '[nuxt-vuefire]: firestore.databaseId must be a non-empty string.'
+      )
+    }
+
     // resolve options
     const isAuthEnabled =
       typeof _options.auth === 'object'
@@ -168,11 +178,12 @@ export default defineNuxtModule<VueFireNuxtModuleOptions>({
     // this adds the VueFire plugin and handle SSR state serialization and hydration
     addPluginTemplate({
       getContents({ options }) {
-        return renderVueFirePluginTemplate(options.ssr)
+        return renderVueFirePluginTemplate(options.ssr, options.databaseId)
       },
       filename: 'vuefire-plugin.mjs',
       options: {
         ssr: nuxt.options.ssr,
+        databaseId,
       },
     })
 
@@ -440,7 +451,11 @@ function addVueFireImports(
   return addImports(imports)
 }
 
-function renderVueFirePluginTemplate(ssr: boolean) {
+function renderVueFirePluginTemplate(ssr: boolean, databaseId?: string) {
+  // Older Core versions still work when the new option is omitted.
+  const modules = databaseId
+    ? `, modules: [_VueFireFirestore(${JSON.stringify(databaseId)}, nuxtApp._vuefireConnectFirestore)]`
+    : ''
   const ssrBlock = ssr
     ? `
   if (import.meta.server) {
@@ -460,7 +475,7 @@ function renderVueFirePluginTemplate(ssr: boolean) {
     : ''
 
   return `import {
-  VueFire,
+  VueFire,${databaseId ? '\n  _VueFireFirestore,' : ''}
   useSSRInitialState,
 } from 'vuefire'
 import { defineNuxtPlugin } from '#imports'
@@ -468,7 +483,7 @@ import { defineNuxtPlugin } from '#imports'
 export default defineNuxtPlugin((nuxtApp) => {
   const firebaseApp = nuxtApp.$firebaseApp
 
-  nuxtApp.vueApp.use(VueFire, { firebaseApp, _getAppContext: nuxtApp._vuefireGetAppContext })
+  nuxtApp.vueApp.use(VueFire, { firebaseApp, _getAppContext: nuxtApp._vuefireGetAppContext${modules} })
 ${ssrBlock}
 })
 `

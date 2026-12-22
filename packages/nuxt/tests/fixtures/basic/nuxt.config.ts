@@ -23,6 +23,7 @@ export default defineNuxtConfig({
       appId: '1:123:web:demo',
     },
     emulators: { enabled: true, host: '127.0.0.1' },
+    firestore: { databaseId: 'archive' },
     useRole: true,
     auth: { sessionCookie: true },
   },
