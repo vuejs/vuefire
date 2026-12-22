@@ -38,7 +38,10 @@ interface AuthListener {
 const authListeners = new WeakMap<FirebaseApp, AuthListener[]>()
 
 // A supplied Auth can belong to a different Firebase app than the plugin.
-const authBindings = new WeakMap<Auth, { tenantId?: string; count: number }>()
+const authBindings = new WeakMap<
+  Auth,
+  { tenantId?: string; previousTenantId: string | null; count: number }
+>()
 
 export function configureAuthTenant(auth: Auth, tenantId?: string) {
   const active = authBindings.get(auth)
@@ -52,13 +55,26 @@ export function configureAuthTenant(auth: Auth, tenantId?: string) {
       '[VueFire] Use a separate Firebase app for each Auth tenant.'
     )
   }
-  if (tenantId !== undefined) auth.tenantId = tenantId
-
-  const binding = active ?? { tenantId, count: 0 }
+  const binding = active ?? {
+    tenantId,
+    previousTenantId: auth.tenantId,
+    count: 0,
+  }
+  if (tenantId !== undefined && auth.tenantId !== tenantId) {
+    auth.tenantId = tenantId
+  }
   binding.count++
   authBindings.set(auth, binding)
   onScopeDispose(() => {
-    if (--binding.count === 0) authBindings.delete(auth)
+    if (--binding.count > 0) return
+    authBindings.delete(auth)
+    if (
+      tenantId !== undefined &&
+      binding.previousTenantId !== tenantId &&
+      auth.tenantId === tenantId
+    ) {
+      auth.tenantId = binding.previousTenantId
+    }
   })
 }
 

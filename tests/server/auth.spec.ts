@@ -15,6 +15,7 @@ it('protects shared Auth until the last SSR request releases it', async () => {
   const first = createSSRApp({})
   const second = createSSRApp({})
   const tenant = createSSRApp({})
+  const nextRequest = createSSRApp({})
   const bindTenant = () =>
     _VueFireAuthInit(firebaseApp, tenant, null, undefined, auth, 'tenant-a')
 
@@ -29,10 +30,14 @@ it('protects shared Auth until the last SSR request releases it', async () => {
     _stopGlobalScope(second)
     bindTenant()
     expect(auth.tenantId).toBe('tenant-a')
+    _stopGlobalScope(tenant)
+    _VueFireAuthInit(firebaseApp, nextRequest, null, undefined, auth)
+    expect(auth.tenantId).toBeNull()
   } finally {
     _stopGlobalScope(first)
     _stopGlobalScope(second)
     _stopGlobalScope(tenant)
+    _stopGlobalScope(nextRequest)
     await deleteApp(firebaseApp)
   }
 })

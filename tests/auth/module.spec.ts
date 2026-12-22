@@ -166,7 +166,7 @@ it.each([true, false])(
     expect(auth.onIdTokenChanged).toHaveBeenCalledOnce()
     first.unmount()
     second(firebaseApp, createApp({}))
-    expect(auth.tenantId).toBe('a')
+    expect(auth.tenantId).toBe(fixedFirst ? null : 'a')
   }
 )
 
@@ -217,10 +217,28 @@ it('keeps a fixed Auth binding until its last owner unmounts', () => {
   const other = { name: 'other', options: {} } as FirebaseApp
   const supplied = VueFireAuthOptionsFromAuth({ auth: auth as unknown as Auth })
   owners[0].unmount()
+  expect(auth.tenantId).toBe('a')
   expect(() => supplied(other, createApp({}))).toThrow(/tenant/i)
   owners[1].unmount()
+  expect(auth.tenantId).toBeNull()
   expect(() => supplied(other, createApp({}))).not.toThrow()
 })
+
+it.each([
+  { initial: 'a', changed: undefined, expected: 'a' },
+  { initial: null, changed: 'b', expected: 'b' },
+])(
+  'preserves an app-managed tenant on unmount ($expected)',
+  ({ initial, changed, expected }) => {
+    const { auth, firebaseApp } = mockAuth(initial)
+    const app = createApp({ render: () => null })
+    VueFireAuth({ tenantId: 'a' })(firebaseApp, app)
+    app.mount(document.createElement('div'))
+    if (changed !== undefined) auth.tenantId = changed
+    app.unmount()
+    expect(auth.tenantId).toBe(expected)
+  }
+)
 
 it.each(['', '   ', null, 42])(
   'rejects an invalid tenant ID (%j)',
