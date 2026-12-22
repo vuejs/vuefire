@@ -24,9 +24,10 @@ import {
   shallowRef,
   watch,
 } from 'vue-demi'
-import { useFirebaseApp, _getCurrentVueApp } from '../app'
+import { useFirebaseApp } from '../app'
 import { noop, _Nullable, MaybeRefOrGetter, toValue } from '../shared'
 import { getInitialValue, getInitialValueTarget } from '../ssr/initialState'
+import { getBindingScope } from '../ssr/scope'
 import { createStorageRead } from '../ssr/plugin'
 
 /**
@@ -70,14 +71,14 @@ function bindFileUrl(
 ) {
   const initialSourceValue = toValue(storageRef)
   const firebaseApp = useFirebaseApp()
-  const vueApp = _getCurrentVueApp()
+  const ssrScope = getBindingScope(firebaseApp)
   const url = ref<string | null>()
   url.value = getInitialValue(
     initialSourceValue,
     undefined,
     url.value,
     firebaseApp,
-    vueApp
+    ssrScope
   ) as string
   const promise = shallowRef<Promise<string | null>>(Promise.resolve(null))
   let disposed = false
@@ -111,7 +112,7 @@ function bindFileUrl(
       removePendingPromise()
       activePending = {
         sourceKey,
-        ...createStorageRead(source, undefined, firebaseApp, vueApp),
+        ...createStorageRead(source, undefined, firebaseApp, ssrScope),
       }
       removePendingPromise = activePending.remove
     }
@@ -129,7 +130,12 @@ function bindFileUrl(
   function clear(source: StorageReference, action: ClearAction = 'delete') {
     // A discarded read can still reject after another binding has reloaded.
     const removed = action === 'evict' || releasePending('denied')
-    const target = getInitialValueTarget(source, undefined, firebaseApp, vueApp)
+    const target = getInitialValueTarget(
+      source,
+      undefined,
+      firebaseApp,
+      ssrScope
+    )
     if (target && (action === 'delete' || removed !== false))
       delete target.initialState[target.key]
     if (action === 'evict') return
@@ -196,7 +202,7 @@ function bindFileMetadata(
 ) {
   const initialSourceValue = toValue(storageRef)
   const firebaseApp = useFirebaseApp()
-  const vueApp = _getCurrentVueApp()
+  const ssrScope = getBindingScope(firebaseApp)
   const metadata = shallowRef<FullMetadata | null>()
   // The URL and metadata share a storage reference but hydrate separately.
   const ssrKey = initialSourceValue
@@ -208,7 +214,7 @@ function bindFileMetadata(
       ssrKey,
       metadata.value,
       firebaseApp,
-      vueApp
+      ssrScope
     ) as FullMetadata
   }
   const promise = shallowRef<Promise<FullMetadata | null>>(
@@ -252,7 +258,7 @@ function bindFileMetadata(
         removePendingPromise = noop
       }
       activePending = {
-        ...createStorageRead(source, 'm ' + sourceKey, firebaseApp, vueApp),
+        ...createStorageRead(source, 'm ' + sourceKey, firebaseApp, ssrScope),
         sourceKey,
         createdByUpdate: fromUpdate,
       }
@@ -286,7 +292,7 @@ function bindFileMetadata(
       source,
       'm ' + source.toString(),
       firebaseApp,
-      vueApp
+      ssrScope
     )
     if (target && (action === 'delete' || removed !== false))
       delete target.initialState[target.key]

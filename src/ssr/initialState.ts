@@ -182,7 +182,10 @@ export function useSSRInitialState(
   firebaseApp: FirebaseApp,
   app?: App
 ): SSRStore {
-  const key = getSSRScope(firebaseApp, app)
+  return getState(getSSRScope(firebaseApp, app), initialState)
+}
+
+function getState(key: App | FirebaseApp, initialState?: SSRStore) {
   const current = _initialStatesMap.get(key)
   if (
     current &&
@@ -202,9 +205,9 @@ export function getInitialValue(
   ssrKey: string | undefined,
   fallbackValue: unknown,
   firebaseApp: FirebaseApp,
-  app?: App
+  scope?: App | FirebaseApp
 ) {
-  const target = getInitialValueTarget(dataSource, ssrKey, firebaseApp, app)
+  const target = getInitialValueTarget(dataSource, ssrKey, firebaseApp, scope)
   return target?.initialState &&
     Object.prototype.hasOwnProperty.call(target.initialState, target.key)
     ? target.initialState[target.key]
@@ -217,14 +220,14 @@ export function getInitialValueTarget(
   >,
   ssrKey: string | undefined | null,
   firebaseApp: FirebaseApp,
-  app?: App
+  scope?: App | FirebaseApp
 ) {
   if (!dataSource) return
 
   const [sourceType, path, databaseId] = getDataSourceInfo(dataSource)
   if (!sourceType) return
 
-  const store = useSSRInitialState(undefined, firebaseApp, app)
+  const store = getState(scope ?? getSSRScope(firebaseApp))
   const key = ssrKey || path
   if (!key || isUnsafeKey(key)) return
 

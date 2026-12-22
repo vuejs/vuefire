@@ -63,8 +63,11 @@ export function clearPendingPromises(app: App | FirebaseApp) {
 
 // Live bindings register only their initial read. After a source switch,
 // invalidate the denied key without touching the original registration.
-export function denyLiveRead(id: string, app: FirebaseApp, vueApp?: App) {
-  const scope = getSSRScope(app, vueApp)
+export function denyLiveRead(
+  id: string,
+  app: FirebaseApp,
+  scope = getSSRScope(app)
+) {
   const state = appKeyStates.get(scope)?.get(id)
   if (state) {
     state.denials++
@@ -89,7 +92,7 @@ export function addPendingPromise(
   dataSource: DataSource,
   ssrKey?: string | null,
   app = useFirebaseApp(),
-  vueApp?: App,
+  scope?: App | FirebaseApp,
   matchesSSRSource?: MatchesSSRSource
 ): RemovePendingRead {
   const { remove, record } = registerPendingRead(
@@ -97,7 +100,7 @@ export function addPendingPromise(
     dataSource,
     ssrKey,
     app,
-    vueApp,
+    scope,
     matchesSSRSource
   )
   promise.then(record).catch(noop)
@@ -110,7 +113,7 @@ export function createStorageRead(
   source: StorageReference,
   ssrKey: string | undefined,
   app: FirebaseApp,
-  vueApp?: App
+  scope?: App | FirebaseApp
 ) {
   let resolve!: (value: unknown) => void
   const promise = new Promise<unknown>((r) => {
@@ -121,7 +124,7 @@ export function createStorageRead(
     source,
     ssrKey,
     app,
-    vueApp
+    scope
   )
   return {
     remove,
@@ -141,11 +144,11 @@ function registerPendingRead(
   dataSource: DataSource,
   ssrKey: string | null | undefined,
   app: FirebaseApp,
-  vueApp?: App,
+  scopeKey = getSSRScope(app),
   matchesSSRSource?: MatchesSSRSource
 ) {
   // Client callers can also consume registered reads with usePendingPromises().
-  const registration = getInitialValueTarget(dataSource, ssrKey, app, vueApp)
+  const registration = getInitialValueTarget(dataSource, ssrKey, app, scopeKey)
   if (!registration) {
     if (process.env.NODE_ENV !== 'production' && matchesSSRSource) {
       console.warn(
@@ -155,7 +158,6 @@ function registerPendingRead(
     return { remove: noop, record: noop }
   }
 
-  const scopeKey = getSSRScope(app, vueApp)
   if (!appPendingPromises.has(scopeKey)) {
     appPendingPromises.set(scopeKey, new Map())
   }

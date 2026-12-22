@@ -26,6 +26,7 @@ import {
   ResetOption,
 } from '../shared'
 import { getInitialValue, getInitialValueTarget } from '../ssr/initialState'
+import { getBindingScope } from '../ssr/scope'
 import { addPendingPromise, denyLiveRead } from '../ssr/plugin'
 import {
   bindAsArray,
@@ -76,6 +77,7 @@ export function _useDatabaseRef(
 
   // During SSR, we should only get data once
   const isSSR = useIsSSR(vueApp)
+  const ssrScope = getBindingScope(firebaseApp, vueApp)
   if (isSSR) {
     options.once = true
   }
@@ -86,7 +88,7 @@ export function _useDatabaseRef(
     options.ssrKey,
     data.value,
     firebaseApp,
-    vueApp
+    ssrScope
   )
   data.value = initialValue
 
@@ -134,11 +136,11 @@ export function _useDatabaseRef(
           referenceValue,
           options.ssrKey,
           firebaseApp,
-          vueApp
+          ssrScope
         )
         if (target) {
           if (register) removePendingPromise('denied')
-          else denyLiveRead(target.id, firebaseApp, vueApp)
+          else denyLiveRead(target.id, firebaseApp, ssrScope)
           delete target.initialState[target.key]
         }
         data.value = isList ? [] : null
@@ -186,7 +188,7 @@ export function _useDatabaseRef(
         referenceValue,
         options.ssrKey,
         firebaseApp,
-        vueApp,
+        ssrScope,
         process.env.NODE_ENV !== 'production' && isSSR
           ? (other) =>
               isDatabaseReference(other) &&

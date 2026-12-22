@@ -18,6 +18,37 @@ vi.mock('firebase/database', async (importOriginal) => ({
   onValue: vi.fn(),
 }))
 
+it('keeps a late denial in the cache of the failed installation', async () => {
+  const source = databaseRef(database, 'failed-install')
+  const app = createApp({}).use(VueFire, { firebaseApp })
+  const state = useSSRInitialState(undefined, firebaseApp, app)
+  state.r[source.toString()] = 'owner'
+  let cancel!: (error: Error) => void
+  vi.mocked(onValue).mockImplementationOnce((_source, next, onCancel) => {
+    if (typeof onCancel !== 'function') throw new Error('Missing cancel')
+    cancel = onCancel
+    next({ exists: () => true, val: () => 'other' } as DataSnapshot)
+    return vi.fn()
+  })
+  const scope = effectScope()
+  const install = () => {
+    scope.run(() => useDatabaseObject(source))
+    throw new Error('module failed')
+  }
+  try {
+    expect(() =>
+      createApp({}).runWithContext(() =>
+        createApp({}).use(VueFire, { firebaseApp, modules: [install] })
+      )
+    ).toThrow('module failed')
+    await nextTick()
+    cancel(new Error('Permission denied'))
+    expect(state.r[source.toString()]).toBe('owner')
+  } finally {
+    scope.stop()
+  }
+})
+
 it('clears a live read and unsubscribes when access is lost after loading', async () => {
   const unsubscribe = vi.fn()
   let cancel!: (error: Error) => void

@@ -64,6 +64,54 @@ describe.each([
   }
   const settle = () => new Promise((resolve) => setTimeout(resolve))
 
+  it('keeps a refresh of a surviving binding with its original collector', async () => {
+    const { state } = setup()
+    const scope = effectScope()
+    try {
+      read.mockResolvedValueOnce('original')
+      const binding = scope.run(use)!
+      await usePendingPromises(firebaseApp)
+      const request = Promise.withResolvers<string>()
+      read.mockReturnValueOnce(request.promise)
+      const refresh = () => {
+        void binding.refresh()
+        throw new Error('module failed')
+      }
+      expect(() =>
+        createApp({}).use(VueFire, { firebaseApp, modules: [refresh] })
+      ).toThrow('module failed')
+      const pending = usePendingPromises(firebaseApp)
+      request.resolve('fresh')
+      await expect(pending).resolves.toEqual([[key, 'fresh']])
+      expect(state[key]).toBe('fresh')
+      expect(binding.value.value).toBe('fresh')
+    } finally {
+      scope.stop()
+    }
+  })
+
+  it('keeps a late denial from a failed install out of the restored cache', async () => {
+    const { state } = setup()
+    state[key] = 'owner'
+    const scope = effectScope()
+    const request = Promise.withResolvers<string>()
+    read.mockReturnValueOnce(request.promise)
+    try {
+      const install = () => {
+        scope.run(use)
+        throw new Error('module failed')
+      }
+      expect(() =>
+        createApp({}).use(VueFire, { firebaseApp, modules: [install] })
+      ).toThrow('module failed')
+      request.reject(denied)
+      await settle()
+      expect(state[key]).toBe('owner')
+    } finally {
+      scope.stop()
+    }
+  })
+
   it.each(['before', 'after'])(
     'handles a denial %s another binding loads the same file',
     async (order) => {

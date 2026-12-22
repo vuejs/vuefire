@@ -57,3 +57,12 @@ export function getSSRScope(firebaseApp?: FirebaseApp, app?: App) {
     '[VueFire] Cannot infer the Vue app for SSR. Pass the Vue app explicitly or use app.runWithContext().'
   )
 }
+
+// A browser binding keeps its original cache and collector across installs.
+// On the server, keep checking for ambiguous requests without an explicit app.
+export function getBindingScope(
+  firebaseApp: FirebaseApp,
+  app = _getCurrentVueApp()
+) {
+  return app ?? (isClient ? getSSRScope(firebaseApp) : undefined)
+}

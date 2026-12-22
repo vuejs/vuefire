@@ -68,6 +68,26 @@ afterEach(() => {
   vi.clearAllMocks()
 })
 
+it('keeps a late denial in the cache of the failed installation', async () => {
+  const source = doc(firestore, 'notes/failed-install')
+  const state = useSSRInitialState(undefined, firebaseApp, app)
+  state.f[source.path] = note
+  const install = () => {
+    scope.run(() => useDocument(source))
+    throw new Error('module failed')
+  }
+  expect(() =>
+    createApp({}).runWithContext(() =>
+      createApp({}).use(VueFire, { firebaseApp, modules: [install] })
+    )
+  ).toThrow('module failed')
+  listeners[0].next(snapshot(false))
+  await nextTick()
+  listeners[0].error(denied)
+  await nextTick()
+  expect(state.f[source.path]).toEqual(note)
+})
+
 it('withholds an already denied document across rebinds until a server confirmation', async () => {
   const selected = shallowRef<DocumentReference | null>(
     doc(firestore, 'notes/reopen')
