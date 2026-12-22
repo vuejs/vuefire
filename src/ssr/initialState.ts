@@ -29,10 +29,12 @@ export interface SSRStore {
   u: Record<string, unknown>
 }
 
+type ServerFilter = (store: SSRStore) => void
+
 // @internal
 export const _initialStatesMap = new WeakMap<
   App | FirebaseApp,
-  { store: SSRStore; scope?: string }
+  { store: SSRStore; filter?: ServerFilter }
 >()
 
 function databaseScope(
@@ -48,22 +50,87 @@ function getDatabases(store: SSRStore) {
   return store.databases
 }
 
-function bindFirestoreCache(store: SSRStore, scope = '(default)') {
+// Before Nuxt selected a database, filters only knew about state.f. Show
+// both defaults there, but keep the underlying caches separate for bindings.
+function createFilterView(store: SSRStore, scope: string) {
+  const selected = () => (getDatabases(store)[scope] ??= {})
+  const primary = () => (getDatabases(store)['(default)'] ??= {})
+  const isPrimaryOnly = (key: PropertyKey) =>
+    !Object.prototype.hasOwnProperty.call(selected(), key) &&
+    Object.prototype.hasOwnProperty.call(primary(), key)
+  const owner = (key: PropertyKey) =>
+    isPrimaryOnly(key) ? primary() : selected()
+
+  const view = new Proxy<SSRStore['f']>(
+    {},
+    {
+      get: (_, key) => Reflect.get(owner(key), key),
+      has: (_, key) => Reflect.has(owner(key), key),
+      ownKeys: () => [
+        ...new Set([
+          ...Reflect.ownKeys(primary()),
+          ...Reflect.ownKeys(selected()),
+        ]),
+      ],
+      getOwnPropertyDescriptor(_, key) {
+        const descriptor = Reflect.getOwnPropertyDescriptor(owner(key), key)
+        return descriptor && { ...descriptor, configurable: true }
+      },
+      set(_, key, value) {
+        if (isPrimaryOnly(key)) return Reflect.set(primary(), key, value)
+        return (
+          Reflect.set(selected(), key, value) &&
+          Reflect.deleteProperty(primary(), key)
+        )
+      },
+      deleteProperty(_, key) {
+        return (
+          Reflect.deleteProperty(selected(), key) &&
+          Reflect.deleteProperty(primary(), key)
+        )
+      },
+    }
+  )
+  return {
+    get: () => view,
+    set(value: SSRStore['f']) {
+      if (value === view) return
+      // Replacing the flat view is an allowlist. Keep each visible key in
+      // its original database and discard any shadowed or omitted values.
+      const nextPrimary: SSRStore['f'] = Object.create(null)
+      const nextSelected: SSRStore['f'] = Object.create(null)
+      for (const [key, entry] of Object.entries(value)) {
+        const target = isPrimaryOnly(key) ? nextPrimary : nextSelected
+        target[key] = entry
+      }
+      const databases = getDatabases(store)
+      databases['(default)'] = nextPrimary
+      databases[scope] = nextSelected
+    },
+  }
+}
+
+function bindFirestoreCache(
+  store: SSRStore,
+  scope = '(default)',
+  view?: PropertyDescriptor
+) {
   const databases = getDatabases(store)
   // Preserve pending writes to a flat cache. Never copy a live alias back
   // into the default database after a filter removed its data.
   databases['(default)'] ??=
     Object.getOwnPropertyDescriptor(store, 'f')?.value ?? {}
   databases[scope] ??= {}
-  // Server filters see the app's selected database through state.f. Hide the
-  // alias on the enclosing store so devalue only sends the scoped data.
+  // Keep the server-only view out of devalue and structuredClone.
   Object.defineProperty(store, 'f', {
     enumerable: isClient,
     configurable: true,
-    get: () => (getDatabases(store)[scope] ??= {}),
-    set(value: SSRStore['f']) {
-      getDatabases(store)[scope] = value
-    },
+    ...(view ?? {
+      get: () => (getDatabases(store)[scope] ??= {}),
+      set(value: SSRStore['f']) {
+        getDatabases(store)[scope] = value
+      },
+    }),
   })
 
   // JSON allowlists can explicitly include non-enumerable properties.
@@ -79,11 +146,12 @@ function bindFirestoreCache(store: SSRStore, scope = '(default)') {
 function registerState(
   key: App | FirebaseApp,
   store: SSRStore = { f: {}, r: {}, s: {}, u: {} },
-  scope?: string
+  filter?: ServerFilter
 ) {
-  if (scope || store.databases) bindFirestoreCache(store, scope)
+  if (filter) filter(store)
+  else if (store.databases) bindFirestoreCache(store)
   else store.f ??= {}
-  _initialStatesMap.set(key, { store, scope })
+  _initialStatesMap.set(key, { store, filter })
   return store
 }
 
@@ -93,11 +161,10 @@ export function configureFirestoreSSR(
   projectId: string,
   database: string
 ) {
-  registerState(
-    app,
-    _initialStatesMap.get(app)?.store,
-    databaseScope(projectId, database, null)
-  )
+  const scope = databaseScope(projectId, database, null)
+  registerState(app, _initialStatesMap.get(app)?.store, (store) => {
+    bindFirestoreCache(store, scope, createFilterView(store, scope))
+  })
 }
 
 /**
@@ -115,12 +182,15 @@ export function useSSRInitialState(
 ): SSRStore {
   const key = getSSRScope(firebaseApp, app)
   const current = _initialStatesMap.get(key)
-  if (current && !initialState) {
+  if (
+    current &&
+    (!initialState || (current.filter && current.store === initialState))
+  ) {
     // A filter may have removed the entire map since the last binding.
-    if (current.scope) getDatabases(current.store)
+    if (current.filter) getDatabases(current.store)['(default)'] ??= {}
     return current.store
   }
-  return registerState(key, initialState, current?.scope)
+  return registerState(key, initialState, current?.filter)
 }
 
 export function getInitialValue(

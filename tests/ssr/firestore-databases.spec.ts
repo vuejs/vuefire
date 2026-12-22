@@ -160,9 +160,9 @@ describe('Firestore database hydration', () => {
     expect(state.f.profile).toBe('private')
     delete state.f.profile
     expect(stringify(state)).not.toContain('private')
-    expect(getInitialValue(primary, 'profile', null, firebaseApp, vueApp)).toBe(
-      'default'
-    )
+    expect(
+      getInitialValue(primary, 'profile', null, firebaseApp, vueApp)
+    ).toBeNull()
   })
 
   it('filters the configured Nuxt database before serializing the SSR payload', async () => {
@@ -180,7 +180,7 @@ describe('Firestore database hydration', () => {
     const primary = doc(getFirestore(firebaseApp), document.path)
     const other = doc(getFirestore(firebaseApp, 'reports'), document.path)
     for (const [source, value] of [
-      [primary, 'public-default'],
+      [primary, 'private-default'],
       [selected, 'private-archive'],
       [other, 'public-reports'],
     ] as const) {
@@ -197,9 +197,13 @@ describe('Firestore database hydration', () => {
     useSSRInitialState(state, firebaseApp, vueApp)
     expect(state.f).toBe(cache)
     expect(state.f[document.path]).toBe('private-archive')
+    expect(state.databases?.['(default)'][document.path]).toBe(
+      'private-default'
+    )
     delete state.f[document.path]
     for (const payload of mixedPayloads(state)) {
       expect(JSON.stringify(payload)).not.toContain('private-archive')
+      expect(JSON.stringify(payload)).not.toContain('private-default')
       const restored = useSSRInitialState(payload, firebaseApp, vueApp)
       expect(restored.f).toEqual({})
       restored.f = { [document.path]: 'redacted' }
@@ -208,10 +212,67 @@ describe('Firestore database hydration', () => {
       ).toBe('redacted')
       expect(
         getInitialValue(primary, undefined, null, firebaseApp, vueApp)
-      ).toBe('public-default')
+      ).toBeNull()
       expect(getInitialValue(other, undefined, null, firebaseApp, vueApp)).toBe(
         'public-reports'
       )
+    }
+  })
+
+  it('lets a legacy filter enumerate SDK defaults and a scoped filter edit only one database', () => {
+    const firebaseApp = initializeApp(app.options, 'legacy-filter')
+    onTestFinished(() => deleteApp(firebaseApp))
+    const vueApp = createSSRApp({}).use(VueFire, {
+      firebaseApp,
+      modules: [_VueFireFirestore('archive')],
+    })
+    const state = useSSRInitialState(undefined, firebaseApp, vueApp)
+    const primary = state.databases!['(default)']
+    primary.secret = 'private'
+    state.f.shared = 'archive'
+    primary.shared = 'primary'
+    expect({ ...state.f }).toEqual({ secret: 'private', shared: 'archive' })
+    expect('secret' in state.f).toBe(true)
+    state.f.secret = 'updated'
+    expect(primary.secret).toBe('updated')
+    const view = state.f
+    state.f = view
+    for (const key of Object.keys(state.f)) {
+      if (key !== 'shared') delete state.f[key]
+    }
+    expect(stringify(state)).not.toContain('updated')
+    expect(primary.shared).toBe('primary')
+    delete primary.shared
+    expect(state.f.shared).toBe('archive')
+  })
+
+  it('keeps a flat allowlist in the original databases and drops shadowed values', () => {
+    const firebaseApp = initializeApp(app.options, 'replace-filter')
+    onTestFinished(() => deleteApp(firebaseApp))
+    const vueApp = createSSRApp({}).use(VueFire, {
+      firebaseApp,
+      modules: [_VueFireFirestore('archive')],
+    })
+    const state = useSSRInitialState(undefined, firebaseApp, vueApp)
+    const selected = doc(getFirestore(firebaseApp, 'archive'), document.path)
+    const primary = state.databases!['(default)']
+    state.f.shared = 'archive'
+    primary.shared = 'private'
+    primary.profile = 'primary'
+    state.f.shared = 'redacted'
+    expect(primary).not.toHaveProperty('shared')
+    primary.shared = 'private'
+    state.f = { ...state.f }
+    expect(state.databases!['(default)']).toEqual({ profile: 'primary' })
+    expect(
+      getInitialValue(selected, 'profile', null, firebaseApp, vueApp)
+    ).toBeNull()
+    expect(getInitialValue(selected, 'shared', null, firebaseApp, vueApp)).toBe(
+      'redacted'
+    )
+    state.f = {}
+    for (const payload of mixedPayloads(state)) {
+      expect(Object.values(payload.databases)).toEqual([{}, {}])
     }
   })
 
