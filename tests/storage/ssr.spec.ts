@@ -41,6 +41,26 @@ function setup<T>(use: () => T) {
   }
 }
 
+it('collects the first file selected after VueFire is installed', async () => {
+  const selected = shallowRef<typeof source | null>(null)
+  const scope = effectScope()
+  const binding = scope.run(() => useStorageFileUrl(selected))!
+  const app = createApp({ render: () => null }).use(VueFire, { firebaseApp })
+  app.mount(document.createElement('div'))
+  try {
+    url.mockResolvedValueOnce('first')
+    selected.value = source
+    await nextTick()
+    await expect(usePendingPromises(firebaseApp)).resolves.toEqual([
+      [source.toString(), 'first'],
+    ])
+    expect(binding.url.value).toBe('first')
+  } finally {
+    scope.stop()
+    app.unmount()
+  }
+})
+
 it('does not restore a deleted file from an earlier refresh', async () => {
   let finish!: () => void
   const read = new Promise<void>((resolve) => {

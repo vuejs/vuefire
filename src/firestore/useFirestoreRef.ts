@@ -39,7 +39,7 @@ import {
   _Simplify,
 } from '../shared'
 import { getInitialValue, getInitialValueTarget } from '../ssr/initialState'
-import { getBindingScope } from '../ssr/scope'
+import { createScopeResolver } from '../ssr/scope'
 import { addPendingPromise, denyLiveRead } from '../ssr/plugin'
 import { pendingConfirmation } from './denied'
 import {
@@ -92,7 +92,7 @@ export function _useFirestoreRef(
   }
 
   const isSSR = useIsSSR(vueApp)
-  const ssrScope = getBindingScope(firebaseApp, vueApp)
+  const getScope = createScopeResolver(firebaseApp, vueApp)
   options.isSSR = isSSR
   if (isSSR) {
     options.once = true
@@ -104,7 +104,7 @@ export function _useFirestoreRef(
     options.ssrKey,
     NO_INITIAL_VALUE,
     firebaseApp,
-    ssrScope
+    initialSourceValue ? getScope() : undefined
   )
 
   const hasInitialValue =
@@ -164,11 +164,11 @@ export function _useFirestoreRef(
             docRefValue,
             options.ssrKey,
             firebaseApp,
-            ssrScope
+            getScope()
           )
           if (target) {
             if (register) removePendingPromise('denied')
-            else denyLiveRead(target.id, firebaseApp, ssrScope)
+            else denyLiveRead(target.id, firebaseApp, getScope())
             delete target.initialState[target.key]
           }
         }
@@ -212,7 +212,7 @@ export function _useFirestoreRef(
         source,
         options.ssrKey,
         firebaseApp,
-        ssrScope,
+        getScope(),
         process.env.NODE_ENV !== 'production' && isSSR
           ? (other) =>
               source.type === 'document'

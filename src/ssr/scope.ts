@@ -42,6 +42,16 @@ export function registerSSRApp(firebaseApp: FirebaseApp, app: App) {
   }
 }
 
+// A binding may start without a source before VueFire is installed. Resolve
+// the owner on the first read and keep it for refreshes and late denials.
+export function createScopeResolver(
+  firebaseApp: FirebaseApp,
+  app = _getCurrentVueApp()
+) {
+  let scope: App | FirebaseApp | undefined = app
+  return () => (scope ??= getSSRScope(firebaseApp))
+}
+
 export function getSSRScope(firebaseApp?: FirebaseApp, app?: App) {
   const vueApp = _getCurrentVueApp(app, firebaseApp)
   if (vueApp) return vueApp
@@ -56,13 +66,4 @@ export function getSSRScope(firebaseApp?: FirebaseApp, app?: App) {
   throw new Error(
     '[VueFire] Cannot infer the Vue app for SSR. Pass the Vue app explicitly or use app.runWithContext().'
   )
-}
-
-// A browser binding keeps its original cache and collector across installs.
-// On the server, keep checking for ambiguous requests without an explicit app.
-export function getBindingScope(
-  firebaseApp: FirebaseApp,
-  app = _getCurrentVueApp()
-) {
-  return app ?? (isClient ? getSSRScope(firebaseApp) : undefined)
 }

@@ -27,7 +27,7 @@ import {
 import { useFirebaseApp } from '../app'
 import { noop, _Nullable, MaybeRefOrGetter, toValue } from '../shared'
 import { getInitialValue, getInitialValueTarget } from '../ssr/initialState'
-import { getBindingScope } from '../ssr/scope'
+import { createScopeResolver } from '../ssr/scope'
 import { createStorageRead } from '../ssr/plugin'
 
 /**
@@ -71,14 +71,14 @@ function bindFileUrl(
 ) {
   const initialSourceValue = toValue(storageRef)
   const firebaseApp = useFirebaseApp()
-  const ssrScope = getBindingScope(firebaseApp)
+  const getScope = createScopeResolver(firebaseApp)
   const url = ref<string | null>()
   url.value = getInitialValue(
     initialSourceValue,
     undefined,
     url.value,
     firebaseApp,
-    ssrScope
+    initialSourceValue ? getScope() : undefined
   ) as string
   const promise = shallowRef<Promise<string | null>>(Promise.resolve(null))
   let disposed = false
@@ -112,7 +112,7 @@ function bindFileUrl(
       removePendingPromise()
       activePending = {
         sourceKey,
-        ...createStorageRead(source, undefined, firebaseApp, ssrScope),
+        ...createStorageRead(source, undefined, firebaseApp, getScope()),
       }
       removePendingPromise = activePending.remove
     }
@@ -134,7 +134,7 @@ function bindFileUrl(
       source,
       undefined,
       firebaseApp,
-      ssrScope
+      getScope()
     )
     if (target && (action === 'delete' || removed !== false))
       delete target.initialState[target.key]
@@ -202,7 +202,7 @@ function bindFileMetadata(
 ) {
   const initialSourceValue = toValue(storageRef)
   const firebaseApp = useFirebaseApp()
-  const ssrScope = getBindingScope(firebaseApp)
+  const getScope = createScopeResolver(firebaseApp)
   const metadata = shallowRef<FullMetadata | null>()
   // The URL and metadata share a storage reference but hydrate separately.
   const ssrKey = initialSourceValue
@@ -214,7 +214,7 @@ function bindFileMetadata(
       ssrKey,
       metadata.value,
       firebaseApp,
-      ssrScope
+      getScope()
     ) as FullMetadata
   }
   const promise = shallowRef<Promise<FullMetadata | null>>(
@@ -258,7 +258,7 @@ function bindFileMetadata(
         removePendingPromise = noop
       }
       activePending = {
-        ...createStorageRead(source, 'm ' + sourceKey, firebaseApp, ssrScope),
+        ...createStorageRead(source, 'm ' + sourceKey, firebaseApp, getScope()),
         sourceKey,
         createdByUpdate: fromUpdate,
       }
@@ -292,7 +292,7 @@ function bindFileMetadata(
       source,
       'm ' + source.toString(),
       firebaseApp,
-      ssrScope
+      getScope()
     )
     if (target && (action === 'delete' || removed !== false))
       delete target.initialState[target.key]
