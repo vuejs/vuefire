@@ -39,6 +39,36 @@ export default defineNuxtConfig({
 
 完整的类型签名请参阅[模块选项类型](/api/nuxt-vuefire/interfaces/VueFireNuxtModuleOptions.md)。修改模块选项后，请重启 Nuxt。
 
+### 选择 Firestore 数据库 %{#Choose-a-Firestore-database}%
+
+在 Nuxt VueFire 1.3 中，`useFirestore()` 返回 `(default)` 数据库。要使用命名数据库，请使用 `firebase@9.23.0` 或更高版本，从 `firebase/firestore` 导入 `getFirestore`，然后调用 `getFirestore(useFirebaseApp(), 'archive')`。如果使用模拟器，请在读写数据之前连接该实例。
+
+<!-- next -->
+在 `main` 分支（尚未发布，计划随 Nuxt VueFire 1.4 和 VueFire 3.5 发布）上，你可以在 `nuxt.config.ts` 中设置 `vuefire.firestore.databaseId`，让服务端和浏览器都使用 `archive`。
+
+```ts
+export default defineNuxtConfig({
+  modules: ['nuxt-vuefire'],
+  vuefire: {
+    config: { apiKey: '...', projectId: '...', appId: '...' },
+    firestore: { databaseId: 'archive' },
+  },
+})
+```
+
+在组件的 setup 中，无论是通过 Nuxt 自动导入还是从 `vuefire` 直接导入，`useFirestore()` 现在都会返回 `archive`。传入 `databaseId` 即可为单次调用选择其他数据库。
+
+```ts
+const archive = useFirestore()
+const reports = useFirestore({ databaseId: 'reports' })
+const primary = useFirestore({ databaseId: '(default)' })
+```
+
+此设置仅适用于 Nuxt VueFire 初始化的 Firebase 应用。`useFirestore('shop')` 仍然选择名为 `shop` 的应用。直接调用 Firebase SDK 时，默认行为保持不变。
+
+如果配置了 `databaseId` 并启用了 [Firestore 模拟器](./emulators.md)，Nuxt 会连接 `(default)`、配置的数据库以及通过 `useFirestore()` 为此应用选择的其他数据库。请手动连接其他应用和额外的 SDK 实例。
+<!-- end -->
+
 ### Nuxt 载荷中的 Firestore 数据 %{#Firestore-payloads}%
 
 **从 `nuxt-vuefire` 1.3 开始**，如果应用只使用 Auth，可以在 `vuefire` 下设置 `firestorePayload: false`，避免 Firestore 载荷处理程序将 Firestore 引入客户端构建产物。

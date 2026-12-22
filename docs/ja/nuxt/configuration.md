@@ -39,6 +39,36 @@ export default defineNuxtConfig({
 
 完全なシグネチャについては、[モジュールオプションの型](/api/nuxt-vuefire/interfaces/VueFireNuxtModuleOptions.md)を参照してください。モジュールのオプションを変更したら、Nuxt を再起動してください。
 
+### Firestore データベースの選択 %{#Choose-a-Firestore-database}%
+
+Nuxt VueFire 1.3 では、`useFirestore()` は `(default)` データベースを返します。名前付きデータベースを使うには、`firebase@9.23.0` 以降で `firebase/firestore` から `getFirestore` をインポートし、`getFirestore(useFirebaseApp(), 'archive')` を呼び出します。エミュレーターを使う場合は、読み書きする前にこのインスタンスを接続してください。
+
+<!-- next -->
+`main`（未リリース、Nuxt VueFire 1.4 と VueFire 3.5 で提供予定）では、`nuxt.config.ts` の `vuefire.firestore.databaseId` で、サーバーとブラウザの両方で使うデータベースに `archive` を指定できます。
+
+```ts
+export default defineNuxtConfig({
+  modules: ['nuxt-vuefire'],
+  vuefire: {
+    config: { apiKey: '...', projectId: '...', appId: '...' },
+    firestore: { databaseId: 'archive' },
+  },
+})
+```
+
+コンポーネントのセットアップ内で `useFirestore()` を呼び出すと、Nuxt の自動インポートでも `vuefire` からの直接インポートでも `archive` が返ります。呼び出しごとに別のデータベースを選ぶには `databaseId` を渡します。
+
+```ts
+const archive = useFirestore()
+const reports = useFirestore({ databaseId: 'reports' })
+const primary = useFirestore({ databaseId: '(default)' })
+```
+
+この設定は Nuxt VueFire が初期化した Firebase アプリにのみ適用されます。`useFirestore('shop')` は引き続き `shop` という名前のアプリを選択します。Firebase SDK を直接呼び出す場合のデフォルトは変わりません。
+
+`databaseId` を設定し、[Firestore エミュレーター](./emulators.md)を有効にすると、Nuxt は `(default)` と設定したデータベースに加え、このアプリで `useFirestore()` を使って選択した他のデータベースも接続します。他のアプリや追加の SDK インスタンスは手動で接続してください。
+<!-- end -->
+
 ### Nuxt ペイロードの Firestore 値 %{#Firestore-payloads}%
 
 **`nuxt-vuefire` 1.3 以降**、Auth のみを使用するアプリでは、`vuefire` に `firestorePayload: false` を設定すると、Firestore ペイロードのハンドラーが Firestore をクライアントバンドルに取り込むのを防げます。

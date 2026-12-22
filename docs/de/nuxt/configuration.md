@@ -39,6 +39,36 @@ Kopiere die Werte aus deiner Firebase-Web-App. Lass `databaseURL` und `storageBu
 
 Die vollständigen Signaturen findest du in den [Typen der Moduloptionen](/api/nuxt-vuefire/interfaces/VueFireNuxtModuleOptions.md). Starte Nuxt neu, nachdem du Moduloptionen geändert hast.
 
+### Firestore-Datenbank auswählen %{#Choose-a-Firestore-database}%
+
+In Nuxt VueFire 1.3 gibt `useFirestore()` die Datenbank `(default)` zurück. Für eine benannte Datenbank benötigst du `firebase@9.23.0` oder höher. Importiere `getFirestore` aus `firebase/firestore` und rufe `getFirestore(useFirebaseApp(), 'archive')` auf. Wenn du den Emulator verwendest, verbinde diese Instanz vor dem ersten Lese- oder Schreibzugriff.
+
+<!-- next -->
+Auf `main` (noch nicht veröffentlicht, für Nuxt VueFire 1.4 und VueFire 3.5 geplant) kannst du in `nuxt.config.ts` mit `vuefire.firestore.databaseId` die Datenbank `archive` für Server und Browser festlegen.
+
+```ts
+export default defineNuxtConfig({
+  modules: ['nuxt-vuefire'],
+  vuefire: {
+    config: { apiKey: '...', projectId: '...', appId: '...' },
+    firestore: { databaseId: 'archive' },
+  },
+})
+```
+
+Im Setup einer Komponente gibt `useFirestore()` jetzt `archive` zurück. Das gilt für den automatischen Import durch Nuxt und den direkten Import aus `vuefire`. Mit `databaseId` überschreibst du die Einstellung für einen Aufruf.
+
+```ts
+const archive = useFirestore()
+const reports = useFirestore({ databaseId: 'reports' })
+const primary = useFirestore({ databaseId: '(default)' })
+```
+
+Die Einstellung gilt nur für die Firebase-App, die Nuxt VueFire initialisiert. `useFirestore('shop')` wählt weiterhin die App `shop` aus. Direkte Aufrufe des Firebase SDK behalten ihre Standardwerte.
+
+Wenn du `databaseId` konfigurierst und der [Firestore-Emulator](./emulators.md) aktiv ist, verbindet Nuxt `(default)`, die konfigurierte Datenbank und weitere Datenbanken, die du für diese App über `useFirestore()` auswählst. Verbinde andere Apps und zusätzliche SDK-Instanzen manuell.
+<!-- end -->
+
 ### Firestore im Nuxt-Payload %{#Firestore-payloads}%
 
 **Ab `nuxt-vuefire` 1.3** kannst du in einer reinen Auth-App unter `vuefire` die Option `firestorePayload: false` setzen. So ziehen die Firestore-Payload-Handler Firestore nicht mehr ins Client-Bundle.
