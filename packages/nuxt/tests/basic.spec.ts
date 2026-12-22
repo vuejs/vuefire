@@ -72,6 +72,25 @@ describe('ssr', async () => {
     expect(html).toContain('AQID')
   })
 
+  it('applies app:rendered filters to unqualified Firestore bindings', async () => {
+    const id = randomUUID()
+    const endpoint = `http://127.0.0.1:8080/v1/projects/demo-vuefire/databases/archive/documents/__tests/${id}`
+    const result = await fetch(endpoint, {
+      method: 'PATCH',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({
+        fields: { name: { stringValue: 'private-profile' } },
+      }),
+    })
+    expect(result.ok).toBe(true)
+    try {
+      const html = await $fetch<string>(`/?filter=${id}`)
+      expect(html).not.toContain('private-profile')
+    } finally {
+      await fetch(endpoint, { method: 'DELETE' })
+    }
+  })
+
   it('isolates anonymous SSR payloads across requests', async () => {
     const first = await $fetch<string>('/?leak=visitor-a-only-token')
     expect(first).toContain('visitor-a-only-token')

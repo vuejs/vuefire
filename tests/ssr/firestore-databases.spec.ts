@@ -10,7 +10,13 @@ import {
   it,
   onTestFinished,
 } from 'vitest'
-import { useFirestore, useSSRInitialState } from '../../src'
+import { createSSRApp } from 'vue'
+import {
+  VueFire,
+  _VueFireFirestore,
+  useFirestore,
+  useSSRInitialState,
+} from '../../src'
 import { getInitialValue, type SSRStore } from '../../src/ssr/initialState'
 import { addPendingPromise, usePendingPromises } from '../../src/ssr/plugin'
 
@@ -119,6 +125,55 @@ describe('Firestore database hydration', () => {
       expect(getInitialValue(document, 'seed', null, app)).toBe('added')
       expect(getInitialValue(document, 'removed', null, app)).toBeNull()
       expect(getInitialValue(archive, 'shared', null, app)).toBe('archive')
+    }
+  })
+
+  it('filters the configured Nuxt database before serializing the SSR payload', async () => {
+    const firebaseApp = initializeApp(app.options, 'configured')
+    onTestFinished(() => deleteApp(firebaseApp))
+    const vueApp = createSSRApp({}).use(VueFire, {
+      firebaseApp,
+      modules: [_VueFireFirestore('archive')],
+    })
+    const state = useSSRInitialState(undefined, firebaseApp, vueApp)
+    const cache = state.f
+    const selected = vueApp.runWithContext(() =>
+      doc(useFirestore(), document.path)
+    )
+    const primary = doc(getFirestore(firebaseApp), document.path)
+    const other = doc(getFirestore(firebaseApp, 'reports'), document.path)
+    for (const [source, value] of [
+      [primary, 'public-default'],
+      [selected, 'private-archive'],
+      [other, 'public-reports'],
+    ] as const) {
+      addPendingPromise(
+        Promise.resolve(value),
+        source,
+        undefined,
+        firebaseApp,
+        vueApp
+      )
+    }
+    await usePendingPromises(firebaseApp, vueApp)
+
+    useSSRInitialState(state, firebaseApp, vueApp)
+    expect(state.f).toBe(cache)
+    delete state.f[document.path]
+    for (const payload of mixedPayloads(state)) {
+      expect(JSON.stringify(payload)).not.toContain('private-archive')
+      const restored = useSSRInitialState(payload, firebaseApp, vueApp)
+      expect(restored.f).toEqual({})
+      restored.f = { [document.path]: 'redacted' }
+      expect(
+        getInitialValue(selected, undefined, null, firebaseApp, vueApp)
+      ).toBe('redacted')
+      expect(
+        getInitialValue(primary, undefined, null, firebaseApp, vueApp)
+      ).toBe('public-default')
+      expect(getInitialValue(other, undefined, null, firebaseApp, vueApp)).toBe(
+        'public-reports'
+      )
     }
   })
 

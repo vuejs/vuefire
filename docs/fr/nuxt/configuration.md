@@ -66,6 +66,18 @@ const primary = useFirestore({ databaseId: '(default)' })
 
 Ce réglage s’applique uniquement à l’application Firebase initialisée par Nuxt VueFire. `useFirestore('shop')` sélectionne toujours l’application `shop`. Les appels directs au SDK Firebase conservent leurs valeurs par défaut.
 
+Sur le serveur, `state.f` désigne désormais `archive`. Si vous filtrez les données SSR dans `app:rendered`, vérifiez chaque base utilisée, y compris `(default)` si vous la sélectionnez explicitement. Ce code dans un plugin serveur supprime une clé de toutes les bases avant l’envoi de la page.
+
+```js
+export default defineNuxtPlugin((nuxtApp) => {
+  nuxtApp.hook('app:rendered', () => {
+    const state = nuxtApp.payload.vuefire
+    const caches = state.databases ? Object.values(state.databases) : [state.f]
+    for (const cache of caches) delete cache.profile
+  })
+})
+```
+
 Si vous configurez `databaseId` et activez l’[émulateur Firestore](./emulators.md), Nuxt connecte `(default)`, la base configurée et les autres bases sélectionnées avec `useFirestore()` pour cette application. Connectez manuellement les autres applications et les instances supplémentaires du SDK.
 <!-- end -->
 

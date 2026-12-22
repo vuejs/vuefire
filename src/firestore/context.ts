@@ -25,9 +25,9 @@ export function _VueFireFirestore(
   }
 }
 
-export function getFirestoreContext(firebaseApp: FirebaseApp) {
+export function getFirestoreContext(firebaseApp: FirebaseApp, app?: App) {
   if (!contexts) return
-  const app = _getCurrentVueApp(undefined, firebaseApp)
+  app ||= _getCurrentVueApp(undefined, firebaseApp)
   const context = app && contexts.get(app)
   if (context?.firebaseApp === firebaseApp) return context
 }

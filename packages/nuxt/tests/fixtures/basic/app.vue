@@ -1,5 +1,5 @@
 <script setup>
-import { Bytes, Timestamp } from 'firebase/firestore'
+import { Bytes, Timestamp, doc } from 'firebase/firestore'
 import {
   getRedirectResult,
   reload,
@@ -61,6 +61,17 @@ if (import.meta.server && route.query.reload) {
 
 if (import.meta.server && typeof route.query.leak === 'string') {
   useSSRInitialState(undefined, firebaseApp).f.secret = route.query.leak
+}
+
+if (import.meta.server && typeof route.query.filter === 'string') {
+  const state = useSSRInitialState(undefined, firebaseApp)
+  useDocument(doc(useFirestore(), '__tests', route.query.filter), {
+    ssrKey: 'profile',
+  })
+  useNuxtApp().hook('app:rendered', () => {
+    if (!state.f.profile) throw new Error('Missing profile in the SSR cache')
+    delete state.f.profile
+  })
 }
 
 useState('binary', () => Bytes.fromBase64String('AQID'))
