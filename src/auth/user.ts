@@ -12,6 +12,7 @@ import { type App, computed, onScopeDispose, Ref } from 'vue-demi'
 import { useFirebaseApp, _getCurrentVueApp } from '../app'
 import { getGlobalScope } from '../globals'
 import { isClient, type _Nullable } from '../shared'
+import { userForTenant } from './tenant'
 
 /**
  * Maps an application to a user
@@ -35,6 +36,32 @@ interface AuthListener {
 
 // Listeners of the mounted Vue apps that share a Firebase app, oldest first. Only filled on the client.
 const authListeners = new WeakMap<FirebaseApp, AuthListener[]>()
+
+// A supplied Auth can belong to a different Firebase app than the plugin.
+const authBindings = new WeakMap<Auth, { tenantId?: string; count: number }>()
+
+export function configureAuthTenant(auth: Auth, tenantId?: string) {
+  const active = authBindings.get(auth)
+  if (
+    (active && active.tenantId !== tenantId) ||
+    (tenantId !== undefined &&
+      auth.tenantId != null &&
+      auth.tenantId !== tenantId)
+  ) {
+    throw new Error(
+      '[VueFire] Use a separate Firebase app for each Auth tenant.'
+    )
+  }
+  if (tenantId !== undefined) auth.tenantId = tenantId
+  if (isClient) {
+    const binding = active ?? { tenantId, count: 0 }
+    binding.count++
+    authBindings.set(auth, binding)
+    onScopeDispose(() => {
+      if (--binding.count === 0) authBindings.delete(auth)
+    })
+  }
+}
 
 function _resolveAuthKey(
   name: string | undefined,
@@ -205,7 +232,8 @@ export function getCurrentUser(
 export function setupOnAuthStateChanged(
   user: Ref<_Nullable<User>>,
   auth: Auth,
-  app: App
+  app: App,
+  tenantId?: string
 ) {
   const firebaseApp = authFirebaseAppMap.get(app)
   const listener: AuthListener = { user, loaded: false }
@@ -213,7 +241,7 @@ export function setupOnAuthStateChanged(
   // data is updated
   // https://github.com/firebase/firebase-js-sdk/issues/4227
   const unsubscribe = onIdTokenChanged(auth, (userData) => {
-    user.value = userData
+    user.value = userForTenant(userData, tenantId)
     listener.loaded = true
     _setInitialUser(app, user)
     // Only the client registers a FirebaseApp alias for context-free callers.
@@ -227,6 +255,7 @@ export function setupOnAuthStateChanged(
   if (isClient && firebaseApp) {
     listeners.push(listener)
     authListeners.set(firebaseApp, listeners)
+    _moveAuthAlias(firebaseApp, listener)
   }
 
   getGlobalScope(auth.app, app).run(() => {

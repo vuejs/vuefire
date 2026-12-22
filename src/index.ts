@@ -105,6 +105,7 @@ export {
   useCurrentUser,
   useIsCurrentUserLoaded,
   type VueFireAuthOptions,
+  type VueFireAuthTenantOptions,
   VueFireAuth,
   VueFireAuthWithDependencies,
   VueFireAuthOptionsFromAuth,
