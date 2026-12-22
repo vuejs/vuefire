@@ -39,6 +39,54 @@ export default defineNuxtConfig({
 
 完全なシグネチャについては、[モジュールオプションの型](/api/nuxt-vuefire/interfaces/VueFireNuxtModuleOptions.md)を参照してください。モジュールのオプションを変更したら、Nuxt を再起動してください。
 
+### Firestore データベースの選択 %{#Choose-a-Firestore-database}%
+
+Nuxt VueFire 1.3 では、`useFirestore()` は `(default)` データベースを返します。名前付きデータベースを使うには、`firebase@9.23.0` 以降で `firebase/firestore` から `getFirestore` をインポートし、`getFirestore(useFirebaseApp(), 'archive')` を呼び出します。エミュレーターを使う場合は、読み書きする前にこのインスタンスを接続してください。
+
+<!-- next -->
+`main`（未リリース、Nuxt VueFire 1.4 と VueFire 3.5 で提供予定）では、`nuxt.config.ts` の `vuefire.firestore.databaseId` で、サーバーとブラウザの両方で使うデータベースに `archive` を指定できます。
+
+```ts
+export default defineNuxtConfig({
+  modules: ['nuxt-vuefire'],
+  vuefire: {
+    config: { apiKey: '...', projectId: '...', appId: '...' },
+    firestore: { databaseId: 'archive' },
+  },
+})
+```
+
+コンポーネントのセットアップ内で `useFirestore()` を呼び出すと、Nuxt の自動インポートでも `vuefire` からの直接インポートでも `archive` が返ります。呼び出しごとに別のデータベースを選ぶには `databaseId` を渡します。
+
+```ts
+const archive = useFirestore()
+const reports = useFirestore({ databaseId: 'reports' })
+const primary = useFirestore({ databaseId: '(default)' })
+```
+
+この設定は Nuxt VueFire が初期化した Firebase アプリにのみ適用されます。`useFirestore('shop')` は引き続き `shop` という名前のアプリを選択します。Firebase SDK を直接呼び出す場合のデフォルトは変わりません。
+
+サーバー側の `app:rendered` フックでは、`state.f` に `archive` と `(default)` のキーが含まれます。同じキーが両方にある場合は `archive` の値が返ります。`delete state.f.profile` は両方のキャッシュからキーを削除します。
+
+両方のキャッシュに `profile` がある場合、`delete state.f.profile.secret` で変更されるのは `archive` のオブジェクトだけです。ネストしたフィールドは `state.databases` 内の該当するキャッシュごとに削除してください。サーバー側の `state.f` は `Object.defineProperty` と `Object.freeze` をサポートしていません。
+
+登録済みのストアで `delete state.f` を実行すると、`reports` を含む VueFire のすべての Firestore キャッシュが `payload.vuefire` から削除されます。アプリが `useState` などに保存したコピーは、別途フィルタリングしてください。単なるコピーから `f` を削除しても、この効果はありません。ストアを置き換える場合は、まず `nuxtApp.payload.vuefire = useSSRInitialState(replacement, firebaseApp, nuxtApp.vueApp)` で登録し、次に `nuxtApp.payload.vuefire.f` を削除してください。
+
+特定のデータベースだけを対象にするには、`state.databases` 内の該当するキャッシュを編集します。すべてのキャッシュからキーを削除するには、次のサーバープラグインを使用します。
+
+```js
+export default defineNuxtPlugin((nuxtApp) => {
+  nuxtApp.hook('app:rendered', () => {
+    const state = nuxtApp.payload.vuefire
+    const caches = state.databases ? Object.values(state.databases) : [state.f]
+    for (const cache of caches) delete cache.profile
+  })
+})
+```
+
+`databaseId` を設定し、[Firestore エミュレーター](./emulators.md)を有効にすると、Nuxt は起動時に `(default)` を接続します。`archive` を含む名前付きデータベースは、それぞれ `useFirestore()` で初めて選択したときに接続されます。先に `getFirestore(app, 'archive')` を使う場合は、読み書きする前に、そのインスタンスに対して `connectFirestoreEmulator()` を呼び出してください。他の Firebase アプリは手動で接続してください。
+<!-- end -->
+
 ### Nuxt ペイロードの Firestore 値 %{#Firestore-payloads}%
 
 **`nuxt-vuefire` 1.3 以降**、Auth のみを使用するアプリでは、`vuefire` に `firestorePayload: false` を設定すると、Firestore ペイロードのハンドラーが Firestore をクライアントバンドルに取り込むのを防げます。

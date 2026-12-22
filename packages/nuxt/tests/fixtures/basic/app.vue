@@ -1,15 +1,29 @@
 <script setup>
-import { Bytes, Timestamp } from 'firebase/firestore'
+import { Bytes, Timestamp, doc } from 'firebase/firestore'
 import {
   getRedirectResult,
   reload,
   signInAnonymously,
   signOut,
 } from 'firebase/auth'
-import { useSSRInitialState } from 'vuefire'
+import { useFirestore as directFirestore, useSSRInitialState } from 'vuefire'
 
 const firebaseApp = useFirebaseApp()
 const projectId = firebaseApp.options.projectId
+const databases = [
+  useFirestore(),
+  directFirestore(),
+  useFirestore({ databaseId: 'reports' }),
+  useFirestore({ databaseId: '(default)' }),
+]
+  .map((db) => {
+    const { databaseId, settings } = db.toJSON()
+    if (settings.host !== '127.0.0.1:8080' || settings.ssl) {
+      throw new Error('Expected a local Firestore emulator connection')
+    }
+    return databaseId.database
+  })
+  .join(',')
 const user = useCurrentUser()
 const auth = useFirebaseAuth()
 const ready = ref(false)
@@ -49,12 +63,33 @@ if (import.meta.server && typeof route.query.leak === 'string') {
   useSSRInitialState(undefined, firebaseApp).f.secret = route.query.leak
 }
 
+if (import.meta.server && typeof route.query.filter === 'string') {
+  const nuxtApp = useNuxtApp()
+  const state = useSSRInitialState(undefined, firebaseApp)
+  const db = route.query.primary
+    ? useFirestore({ databaseId: '(default)' })
+    : useFirestore()
+  useDocument(doc(db, '__tests', route.query.filter), {
+    ssrKey: 'profile',
+  })
+  nuxtApp.hook('app:rendered', () => {
+    const current = route.query.replace
+      ? useSSRInitialState({ ...state }, firebaseApp, nuxtApp.vueApp)
+      : state
+    if (route.query.replace) nuxtApp.payload.vuefire = current
+    if (!current.f.profile) throw new Error('Missing profile in the SSR cache')
+    if (route.query.clear) Reflect.deleteProperty(current, 'f')
+    else delete current.f.profile
+  })
+}
+
 useState('binary', () => Bytes.fromBase64String('AQID'))
 const timestamp = useState('timestamp', () => Timestamp.fromMillis(1234))
 </script>
 
 <template>
   <div>{{ projectId }}</div>
+  <div data-databases>{{ ready ? 'client' : 'server' }}:{{ databases }}</div>
   <LayerAuth />
   <div data-uid>{{ user?.uid ?? 'anon' }}</div>
   <div data-anonymous>{{ user?.isAnonymous ?? 'signed out' }}</div>

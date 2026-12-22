@@ -23,6 +23,11 @@ export interface VueFireNuxtAuthDependencies {
 }
 
 export interface VueFireNuxtModuleOptions {
+  firestore?: {
+    /** Database used by `useFirestore()` for the Nuxt app. Defaults to `(default)`. */
+    databaseId?: string
+  }
+
   /**
    * Preserve Firestore types such as Timestamp and GeoPoint in Nuxt payloads.
    * Set to false only if your app never sends Firestore values to the client.

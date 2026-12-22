@@ -62,6 +62,23 @@ describe('Firestore access loss', () => {
     }
   }
 
+  it('handles a denied read after a filter removes the default database', async () => {
+    const { app, scope, state, binding } = bind(() => useDocument(source))
+    const archive = { [source.path]: 'archive' }
+    state.databases = { archive }
+    useSSRInitialState(state, firebaseApp, app)
+    try {
+      const data = binding()
+      listeners.get(source.path)!.deny()
+      await expect(data.promise.value).rejects.toBe(denied)
+      expect(data.error.value).toBe(denied)
+      expect(state.f).not.toHaveProperty(source.path)
+      expect(archive[source.path]).toBe('archive')
+    } finally {
+      scope.stop()
+    }
+  })
+
   it('clears a live document and its nested refs', async () => {
     const { scope, state, binding } = bind(() => useDocument(source))
     const data = binding()

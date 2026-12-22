@@ -57,6 +57,16 @@ export default defineNuxtModule<VueFireNuxtModuleOptions>({
       )
     }
 
+    const databaseId = _options.firestore?.databaseId
+    if (
+      databaseId !== undefined &&
+      (typeof databaseId !== 'string' || !databaseId.trim())
+    ) {
+      throw new TypeError(
+        '[nuxt-vuefire]: firestore.databaseId must be a non-empty string.'
+      )
+    }
+
     // resolve options
     const isAuthEnabled =
       typeof _options.auth === 'object'
@@ -168,11 +178,12 @@ export default defineNuxtModule<VueFireNuxtModuleOptions>({
     // this adds the VueFire plugin and handle SSR state serialization and hydration
     addPluginTemplate({
       getContents({ options }) {
-        return renderVueFirePluginTemplate(options.ssr)
+        return renderVueFirePluginTemplate(options.ssr, options.databaseId)
       },
       filename: 'vuefire-plugin.mjs',
       options: {
         ssr: nuxt.options.ssr,
+        databaseId,
       },
     })
 
@@ -440,7 +451,11 @@ function addVueFireImports(
   return addImports(imports)
 }
 
-function renderVueFirePluginTemplate(ssr: boolean) {
+function renderVueFirePluginTemplate(ssr: boolean, databaseId?: string) {
+  // Older Core versions still work when the new option is omitted.
+  const modules = databaseId
+    ? `, modules: [_VueFireFirestore(${JSON.stringify(databaseId)}, nuxtApp._vuefireConnectFirestore)]`
+    : ''
   const ssrBlock = ssr
     ? `
   if (import.meta.server) {
@@ -450,8 +465,15 @@ function renderVueFirePluginTemplate(ssr: boolean) {
     nuxtApp.hooks.afterEach(({ name }) => {
       if (name !== 'app:rendered') return
       const state = nuxtApp.payload.vuefire
-      // devalue skips the live default alias. Older clients still write to f.
-      if (state?.databases) nuxtApp.payload.vuefire = { ...state, f: {} }
+      if (state?.databases) {
+        // A legacy filter can remove all Firestore data by deleting f.
+        // Keep an empty slot for older clients without restoring the data.
+        const payload = { ...state, f: {} }
+        // A shallow copy also omits the alias. Check the currently registered store.
+        const current = useSSRInitialState(undefined, firebaseApp, nuxtApp.vueApp)
+        if (!Object.prototype.hasOwnProperty.call(current, 'f')) delete payload.databases
+        nuxtApp.payload.vuefire = payload
+      }
     })
   } else if (nuxtApp.payload?.vuefire) {
     // hydrate the plugin state from nuxtApp.payload.vuefire
@@ -460,7 +482,7 @@ function renderVueFirePluginTemplate(ssr: boolean) {
     : ''
 
   return `import {
-  VueFire,
+  VueFire,${databaseId ? '\n  _VueFireFirestore,' : ''}
   useSSRInitialState,
 } from 'vuefire'
 import { defineNuxtPlugin } from '#imports'
@@ -468,7 +490,7 @@ import { defineNuxtPlugin } from '#imports'
 export default defineNuxtPlugin((nuxtApp) => {
   const firebaseApp = nuxtApp.$firebaseApp
 
-  nuxtApp.vueApp.use(VueFire, { firebaseApp, _getAppContext: nuxtApp._vuefireGetAppContext })
+  nuxtApp.vueApp.use(VueFire, { firebaseApp, _getAppContext: nuxtApp._vuefireGetAppContext${modules} })
 ${ssrBlock}
 })
 `

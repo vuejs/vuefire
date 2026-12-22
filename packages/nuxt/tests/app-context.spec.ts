@@ -1,8 +1,44 @@
 import { deleteApp, initializeApp } from 'firebase/app'
 import { expect, it } from 'vitest'
 import { createSSRApp } from 'vue'
-import { VueFire, useFirebaseApp } from 'vuefire'
+import { getFirestore } from 'firebase/firestore'
+import {
+  VueFire,
+  useFirebaseApp,
+  useFirestore,
+  _VueFireFirestore,
+} from 'vuefire'
 import { installAppContext } from '../src/runtime/app/context.server'
+
+it('preserves the database after an await across requests sharing a Firebase app', async () => {
+  const firebaseApp = initializeApp({ projectId: 'demo-vuefire' }, 'shared')
+  function request(databaseId?: string) {
+    const nuxtApp = {
+      vueApp: createSSRApp({}),
+      runWithContext: <T>(fn: () => T) => fn(),
+    }
+    nuxtApp.vueApp.use(VueFire, {
+      firebaseApp,
+      _getAppContext: installAppContext(nuxtApp, firebaseApp),
+      modules: databaseId ? [_VueFireFirestore(databaseId)] : [],
+    })
+    return nuxtApp.runWithContext(async () => {
+      await Promise.resolve()
+      return useFirestore()
+    })
+  }
+  try {
+    expect(
+      await Promise.all([request('archive'), request('reports'), request()])
+    ).toEqual([
+      getFirestore(firebaseApp, 'archive'),
+      getFirestore(firebaseApp, 'reports'),
+      getFirestore(firebaseApp),
+    ])
+  } finally {
+    await deleteApp(firebaseApp)
+  }
+})
 
 it.each(['return', 'throw'])(
   'clears the app after a synchronous %s, including for detached work',

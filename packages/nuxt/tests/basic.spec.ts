@@ -67,8 +67,34 @@ describe('ssr', async () => {
   it('renders the configured Firebase app on the server', async () => {
     const html = await $fetch<string>('/')
     expect(html).toContain('<div>demo-vuefire</div>')
+    expect(html).toContain('>server:archive,archive,reports,(default)</div>')
     expect(html).toContain('FirestoreValue')
     expect(html).toContain('AQID')
+  })
+
+  it.each([
+    ['archive', ''],
+    ['archive', '&clear=1'],
+    ['archive', '&clear=1&replace=1'],
+    ['(default)', '&primary=1'],
+  ])('applies app:rendered filters to %s with %s', async (database, query) => {
+    const id = randomUUID()
+    const endpoint = `http://127.0.0.1:8080/v1/projects/demo-vuefire/databases/${database}/documents/__tests/${id}`
+    const result = await fetch(endpoint, {
+      method: 'PATCH',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({
+        fields: { name: { stringValue: 'private-profile' } },
+      }),
+    })
+    expect(result.ok).toBe(true)
+    try {
+      const html = await $fetch<string>(`/?filter=${id}${query}`)
+      expect(html).not.toContain('private-profile')
+      expect(html).toContain('AQID')
+    } finally {
+      await fetch(endpoint, { method: 'DELETE' })
+    }
   })
 
   it('isolates anonymous SSR payloads across requests', async () => {
@@ -395,6 +421,9 @@ describe('ssr', async () => {
         )
       })
       expect(await timestamp.textContent()).toBe('1234')
+      expect(await page.locator('[data-databases]').textContent()).toBe(
+        'client:archive,archive,reports,(default)'
+      )
       // getRedirectResult() needs a working browser resolver even with no pending sign-in.
       await page
         .locator('[data-no-redirect]')

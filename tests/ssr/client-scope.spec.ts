@@ -1,4 +1,5 @@
 import { deleteApp, initializeApp } from 'firebase/app'
+import { parse, stringify } from 'devalue'
 import { doc, getFirestore } from 'firebase/firestore'
 import { afterEach, beforeEach, expect, it, vi } from 'vitest'
 import { createApp } from 'vue'
@@ -43,6 +44,14 @@ it('keeps the default cache writable after hydrating a multi-database payload', 
   expect(getInitialValue(source, 'shared', null, firebaseApp)).toBe(
     'replacement'
   )
+})
+
+it('restores a writable cache when devalue omits all Firestore data', () => {
+  const payload = parse(stringify({ r: {}, s: {}, u: {} }))
+  const state = useSSRInitialState(payload, firebaseApp)
+  state.f.profile = 'client'
+  const source = doc(getFirestore(firebaseApp), 'users/a')
+  expect(getInitialValue(source, 'profile', null, firebaseApp)).toBe('client')
 })
 
 it('uses the latest app outside of components after a remount', async () => {

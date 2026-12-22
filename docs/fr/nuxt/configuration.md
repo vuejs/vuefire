@@ -39,6 +39,54 @@ Copiez les valeurs depuis votre application web Firebase. Omettez `databaseURL` 
 
 Consultez les [types des options du module](/api/nuxt-vuefire/interfaces/VueFireNuxtModuleOptions.md) pour les signatures complètes. Redémarrez Nuxt après avoir modifié les options du module.
 
+### Choisir une base de données Firestore %{#Choose-a-Firestore-database}%
+
+Avec Nuxt VueFire 1.3, `useFirestore()` renvoie la base de données `(default)`. Pour utiliser une base de données nommée, installez `firebase@9.23.0` ou une version ultérieure, importez `getFirestore` depuis `firebase/firestore` et appelez `getFirestore(useFirebaseApp(), 'archive')`. Si vous utilisez l’émulateur, connectez cette instance avant toute lecture ou écriture.
+
+<!-- next -->
+Sur `main` (fonctionnalité prévue pour Nuxt VueFire 1.4 et VueFire 3.5, pas encore publiée), définissez `vuefire.firestore.databaseId` dans `nuxt.config.ts` pour utiliser `archive` sur le serveur et dans le navigateur.
+
+```ts
+export default defineNuxtConfig({
+  modules: ['nuxt-vuefire'],
+  vuefire: {
+    config: { apiKey: '...', projectId: '...', appId: '...' },
+    firestore: { databaseId: 'archive' },
+  },
+})
+```
+
+Dans le setup d’un composant, `useFirestore()` renvoie désormais `archive`, que Nuxt l’importe automatiquement ou que vous l’importiez depuis `vuefire`. Passez `databaseId` pour choisir une autre base de données le temps d’un appel.
+
+```ts
+const archive = useFirestore()
+const reports = useFirestore({ databaseId: 'reports' })
+const primary = useFirestore({ databaseId: '(default)' })
+```
+
+Ce réglage s’applique uniquement à l’application Firebase initialisée par Nuxt VueFire. `useFirestore('shop')` sélectionne toujours l’application `shop`. Les appels directs au SDK Firebase conservent leurs valeurs par défaut.
+
+Dans le hook `app:rendered` côté serveur, `state.f` contient les clés de `archive` et de `(default)`. Si une clé existe dans les deux bases, la lecture renvoie la valeur de `archive`. `delete state.f.profile` supprime la clé des deux caches.
+
+Si les deux caches contiennent `profile`, `delete state.f.profile.secret` modifie uniquement l’objet de `archive`. Supprimez les champs imbriqués dans chaque cache concerné de `state.databases`. La vue serveur `state.f` ne prend en charge ni `Object.defineProperty` ni `Object.freeze`.
+
+Sur l’état enregistré, `delete state.f` supprime de `payload.vuefire` tous les caches Firestore de VueFire, y compris celui de `reports`. Filtrez séparément les copies que votre application conserve ailleurs, par exemple dans `useState`. Supprimer `f` sur une simple copie ne suffit pas. Si vous remplacez cet état, enregistrez-le d’abord avec `nuxtApp.payload.vuefire = useSSRInitialState(replacement, firebaseApp, nuxtApp.vueApp)`, puis supprimez `nuxtApp.payload.vuefire.f`.
+
+Pour filtrer une seule base, modifiez son cache dans `state.databases`. Ce plugin serveur supprime une clé de tous les caches.
+
+```js
+export default defineNuxtPlugin((nuxtApp) => {
+  nuxtApp.hook('app:rendered', () => {
+    const state = nuxtApp.payload.vuefire
+    const caches = state.databases ? Object.values(state.databases) : [state.f]
+    for (const cache of caches) delete cache.profile
+  })
+})
+```
+
+Si vous configurez `databaseId` et activez l’[émulateur Firestore](./emulators.md), Nuxt connecte `(default)` au démarrage. Chaque base nommée, y compris `archive`, est connectée la première fois que vous la sélectionnez avec `useFirestore()`. Si vous utilisez d’abord `getFirestore(app, 'archive')`, appelez `connectFirestoreEmulator()` sur cette instance avant toute lecture ou écriture. Connectez les autres applications Firebase manuellement.
+<!-- end -->
+
 ### Firestore dans le payload Nuxt %{#Firestore-payloads}%
 
 **À partir de `nuxt-vuefire` 1.3**, si votre application utilise uniquement Auth, ajoutez `firestorePayload: false` sous `vuefire` pour éviter que les gestionnaires de payload Firestore chargent Firestore dans le bundle client.

@@ -11,7 +11,12 @@ import {
 } from 'firebase/firestore'
 import { expect, expectTypeOf, it, onTestFinished, vi } from 'vitest'
 import { createApp } from 'vue'
-import { useFirestore, VueFire, type UseFirestoreOptions } from '../../src'
+import {
+  useFirestore,
+  VueFire,
+  _VueFireFirestore,
+  type UseFirestoreOptions,
+} from '../../src'
 import { firebaseApp, firestore, tds } from '../utils'
 
 vi.mock('firebase/firestore', async (load) => {
@@ -37,6 +42,34 @@ it('selects a database on the injected app or an explicit app', () => {
       getFirestore(firebaseApp, 'archive')
     )
   })
+})
+
+it('keeps the configured database and emulator scoped to the installed app', () => {
+  const other = initializeApp(firebaseApp.options, 'other')
+  onTestFinished(() => deleteApp(other))
+  const connect = vi.fn()
+  const app = createApp({}).use(VueFire, {
+    firebaseApp,
+    modules: [_VueFireFirestore('archive', connect)],
+  })
+  const archive = getFirestore(firebaseApp, 'archive')
+  const reports = getFirestore(firebaseApp, 'reports')
+  app.runWithContext(() => {
+    expect(useFirestore()).toBe(archive)
+    expect(useFirestore({})).toBe(archive)
+    expect(useFirestore({ databaseId: 'reports' })).toBe(reports)
+    expect(useFirestore({ databaseId: '(default)' })).toBe(firestore)
+    expect(useFirestore(firebaseApp.name)).toBe(firestore)
+    expect(useFirestore(other.name)).toBe(getFirestore(other))
+    expect(useFirestore({ appName: other.name, databaseId: 'reports' })).toBe(
+      getFirestore(other, 'reports')
+    )
+    expect(() => useFirestore({ databaseId: '' })).toThrow(/databaseId/)
+    expect(connect.mock.calls).toEqual([[archive], [archive], [reports]])
+    vi.mocked(getFirestore).mockReturnValueOnce(firestore)
+    expect(() => useFirestore()).toThrow(/databaseId/)
+  })
+  expect(useFirestore()).toBe(firestore)
 })
 
 it('rejects an empty database ID instead of using the default database', () => {

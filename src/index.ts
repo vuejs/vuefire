@@ -39,6 +39,7 @@ export type {
  * Firestore
  */
 export { useCollection, useDocument, useFirestore } from './firestore'
+export { _VueFireFirestore } from './firestore/context'
 export { firestoreOptionsDefaults as globalFirestoreOptions } from './firestore/bind'
 export {
   firestoreDefaultConverter,
