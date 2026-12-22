@@ -9,6 +9,7 @@ import {
   _setAppContextResolver,
   _VueAppInjectionKey,
 } from './app'
+import { _stopGlobalScope } from './globals'
 import { registerSSRApp } from './ssr/scope'
 
 /**
@@ -187,10 +188,14 @@ export function VueFire(app: App, options?: VueFireOptions) {
   app.provide(_VueAppInjectionKey, app)
   registerSSRApp(firebaseApp, app)
 
-  for (const firebaseModule of modules) {
-    firebaseModule(firebaseApp, app)
-    // NOTE: we cannot use the following because it doesn't work on Vue 2
-    // the version above works since we are just using app.provide and vue-demi adds it
-    // app.use(firebaseModule.bind(null, firebaseApp))
+  try {
+    for (const firebaseModule of modules) {
+      // Vue 2 requires calling modules directly instead of using app.use().
+      firebaseModule(firebaseApp, app)
+    }
+  } catch (error) {
+    // An app that failed to install may never mount or unmount.
+    _stopGlobalScope(app)
+    throw error
   }
 }

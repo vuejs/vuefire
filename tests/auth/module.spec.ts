@@ -203,6 +203,32 @@ it('checks a supplied Auth independently of the plugin Firebase app', async ({
   first.unmount()
 })
 
+it('releases only the failed installation when apps share Auth', () => {
+  const { auth, firebaseApp } = mockAuth()
+  const fixed = VueFireAuth({ tenantId: 'a' })
+  const owner = createApp({ render: () => null }).use(VueFire, {
+    firebaseApp,
+    modules: [fixed],
+  })
+  owner.mount(document.createElement('div'))
+  const unsubscribe = vi.fn()
+  auth.onIdTokenChanged.mockReturnValueOnce(unsubscribe)
+  const failure = new Error('module failed')
+  const fail = () => {
+    throw failure
+  }
+  expect(() =>
+    createApp({}).use(VueFire, { firebaseApp, modules: [fixed, fail] })
+  ).toThrow(failure)
+  expect(unsubscribe).toHaveBeenCalledOnce()
+  expect(auth.tenantId).toBe('a')
+  const [[notify]] = auth.onIdTokenChanged.mock.calls
+  notify(alice)
+  expect(useCurrentUser(undefined, owner).value).toEqual(alice)
+  owner.unmount()
+  expect(auth.tenantId).toBeNull()
+})
+
 it('keeps a fixed Auth binding until its last owner unmounts', () => {
   const { auth, firebaseApp } = mockAuth()
   const fixed = VueFireAuth({ tenantId: 'a' })
