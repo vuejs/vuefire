@@ -66,7 +66,7 @@ const primary = useFirestore({ databaseId: '(default)' })
 
 この設定は Nuxt VueFire が初期化した Firebase アプリにのみ適用されます。`useFirestore('shop')` は引き続き `shop` という名前のアプリを選択します。Firebase SDK を直接呼び出す場合のデフォルトは変わりません。
 
-サーバーでは `state.f` が `archive` を参照するようになります。`app:rendered` で SSR ペイロードを絞り込む場合は、明示的に選択した `(default)` を含め、使用するすべてのデータベースを確認してください。サーバープラグインに次のコードを追加すると、ページの送信前にすべてのデータベースから指定したキーを削除できます。
+サーバー側の `app:rendered` フックでは、`state.f` に `archive` と `(default)` のキーが含まれます。同じキーが両方にある場合は `archive` の値が返ります。`delete state.f.profile` は両方のキャッシュからキーを削除します。`delete state.f` を実行すると、Nuxt は `reports` を含むすべての Firestore データをペイロードから除外します。特定のデータベースだけを対象にするには、`state.databases` 内の該当するキャッシュを編集します。すべてのキャッシュからキーを削除するには、次のサーバープラグインを使用します。
 
 ```js
 export default defineNuxtPlugin((nuxtApp) => {

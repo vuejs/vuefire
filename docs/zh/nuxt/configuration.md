@@ -66,7 +66,7 @@ const primary = useFirestore({ databaseId: '(default)' })
 
 此设置仅适用于 Nuxt VueFire 初始化的 Firebase 应用。`useFirestore('shop')` 仍然选择名为 `shop` 的应用。直接调用 Firebase SDK 时，默认行为保持不变。
 
-在服务器上，`state.f` 现在指向 `archive`。如果在 `app:rendered` 中过滤 SSR 数据，请检查使用的每个数据库，包括显式选择的 `(default)`。在服务器插件中使用以下代码，即可在发送页面之前从所有数据库中删除指定的键。
+在服务端的 `app:rendered` 钩子中，`state.f` 包含 `archive` 和 `(default)` 的键。如果两者存在同名键，读取时会返回 `archive` 的值。`delete state.f.profile` 会从两个缓存中删除该键。执行 `delete state.f` 后，Nuxt 会从响应中排除所有 Firestore 数据，包括 `reports` 的数据。要单独过滤某个数据库，请修改 `state.databases` 中对应的缓存。以下服务端插件会从所有缓存中删除指定的键。
 
 ```js
 export default defineNuxtPlugin((nuxtApp) => {

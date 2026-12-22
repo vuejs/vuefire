@@ -66,7 +66,7 @@ const primary = useFirestore({ databaseId: '(default)' })
 
 Ce réglage s’applique uniquement à l’application Firebase initialisée par Nuxt VueFire. `useFirestore('shop')` sélectionne toujours l’application `shop`. Les appels directs au SDK Firebase conservent leurs valeurs par défaut.
 
-Sur le serveur, `state.f` désigne désormais `archive`. Si vous filtrez les données SSR dans `app:rendered`, vérifiez chaque base utilisée, y compris `(default)` si vous la sélectionnez explicitement. Ce code dans un plugin serveur supprime une clé de toutes les bases avant l’envoi de la page.
+Dans le hook `app:rendered` côté serveur, `state.f` contient les clés de `archive` et de `(default)`. Si une clé existe dans les deux bases, la lecture renvoie la valeur de `archive`. `delete state.f.profile` supprime la clé des deux caches. Avec `delete state.f`, Nuxt exclut de la réponse toutes les données Firestore, y compris celles de `reports`. Pour filtrer une seule base, modifiez son cache dans `state.databases`. Ce plugin serveur supprime une clé de tous les caches.
 
 ```js
 export default defineNuxtPlugin((nuxtApp) => {
