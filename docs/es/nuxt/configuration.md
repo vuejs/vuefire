@@ -70,7 +70,7 @@ En el hook `app:rendered` del servidor, `state.f` incluye las claves de `archive
 
 Si ambas cachés contienen `profile`, `delete state.f.profile.secret` solo modifica el objeto de `archive`. Elimina los campos anidados en cada caché afectada de `state.databases`. La vista del servidor `state.f` no admite `Object.defineProperty` ni `Object.freeze`.
 
-Al ejecutar `delete state.f` en el estado registrado, Nuxt omite todos los datos de Firestore en la respuesta, incluidos los de `reports`. Eliminar `f` en una copia simple no tiene ese efecto. Si sustituyes el estado, regístralo primero con `nuxtApp.payload.vuefire = useSSRInitialState(replacement, firebaseApp, nuxtApp.vueApp)` y luego elimina `nuxtApp.payload.vuefire.f`.
+Al ejecutar `delete state.f` en el estado registrado, eliminas de `payload.vuefire` todas las cachés de Firestore de VueFire, incluida la de `reports`. Filtra por separado las copias que tu aplicación guarde en otros lugares, por ejemplo en `useState`. Eliminar `f` en una copia simple no tiene ese efecto. Si sustituyes el estado, regístralo primero con `nuxtApp.payload.vuefire = useSSRInitialState(replacement, firebaseApp, nuxtApp.vueApp)` y luego elimina `nuxtApp.payload.vuefire.f`.
 
 Para filtrar una sola base, edita su caché en `state.databases`. Este plugin del servidor elimina una clave de todas las cachés.
 
