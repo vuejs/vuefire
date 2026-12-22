@@ -4,7 +4,7 @@ import {
   ref as storageRef,
 } from 'firebase/storage'
 import { createApp, effectScope, watch, type Ref } from 'vue'
-import { describe, expect, it, vi } from 'vitest'
+import { describe, expect, it, onTestFinished, vi } from 'vitest'
 import {
   VueFire,
   usePendingPromises,
@@ -64,16 +64,19 @@ describe.each([
   }
   const settle = () => new Promise((resolve) => setTimeout(resolve))
 
+  function initialCache(origin: string) {
+    // Unmount the last installation to start without a browser owner.
+    const app = createApp({ render: () => null }).use(VueFire, { firebaseApp })
+    app.mount(document.createElement('div'))
+    if (origin === 'fallback') app.unmount()
+    else onTestFinished(() => app.unmount())
+    return useSSRInitialState(undefined, firebaseApp).s
+  }
+
   it.each(['app', 'fallback'])(
     'collects a fresh read after replacing the previous %s',
     async (origin) => {
-      // Unmount the last installation to start without a browser owner.
-      const app = createApp({ render: () => null }).use(VueFire, {
-        firebaseApp,
-      })
-      app.mount(document.createElement('div'))
-      if (origin === 'fallback') app.unmount()
-      const original = useSSRInitialState(undefined, firebaseApp).s
+      const original = initialCache(origin)
       const scope = effectScope()
       try {
         read.mockResolvedValueOnce('original')
@@ -89,7 +92,6 @@ describe.each([
         expect(original[key]).toBe('original')
       } finally {
         scope.stop()
-        if (origin === 'app') app.unmount()
       }
     }
   )
@@ -158,31 +160,34 @@ describe.each([
     }
   })
 
-  it('keeps a refresh of a surviving binding with its original collector', async () => {
-    const { state } = setup()
-    const scope = effectScope()
-    try {
-      read.mockResolvedValueOnce('original')
-      const binding = scope.run(use)!
-      await usePendingPromises(firebaseApp)
-      const request = Promise.withResolvers<string>()
-      read.mockReturnValueOnce(request.promise)
-      const refresh = () => {
-        void binding.refresh()
-        throw new Error('module failed')
+  it.each(['app', 'fallback'])(
+    'keeps a refresh with the previous %s if installation fails',
+    async (origin) => {
+      const state = initialCache(origin)
+      const scope = effectScope()
+      try {
+        read.mockResolvedValueOnce('original')
+        const binding = scope.run(use)!
+        await usePendingPromises(firebaseApp)
+        const request = Promise.withResolvers<string>()
+        read.mockReturnValueOnce(request.promise)
+        const refresh = () => {
+          void binding.refresh()
+          throw new Error('module failed')
+        }
+        expect(() =>
+          createApp({}).use(VueFire, { firebaseApp, modules: [refresh] })
+        ).toThrow('module failed')
+        const pending = usePendingPromises(firebaseApp)
+        request.resolve('fresh')
+        await expect(pending).resolves.toEqual([[key, 'fresh']])
+        expect(state[key]).toBe('fresh')
+        expect(binding.value.value).toBe('fresh')
+      } finally {
+        scope.stop()
       }
-      expect(() =>
-        createApp({}).use(VueFire, { firebaseApp, modules: [refresh] })
-      ).toThrow('module failed')
-      const pending = usePendingPromises(firebaseApp)
-      request.resolve('fresh')
-      await expect(pending).resolves.toEqual([[key, 'fresh']])
-      expect(state[key]).toBe('fresh')
-      expect(binding.value.value).toBe('fresh')
-    } finally {
-      scope.stop()
     }
-  })
+  )
 
   it('keeps a late denial from a failed install out of the restored cache', async () => {
     const { state } = setup()
