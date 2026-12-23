@@ -138,7 +138,7 @@ Dès que Firebase confirme la suppression, VueFire réinitialise l’URL, les m�
 
 Sur `main` (version non publiée), `useStorageFile()` suit les chemins actuels de l’URL et des métadonnées. Si les deux passent à un autre fichier et que vous supprimez le fichier précédent depuis une autre application Vue, son URL et ses métadonnées peuvent rester dans le cache d’hydratation de la première application. Lorsque vous sélectionnez à nouveau le fichier, son URL et ses métadonnées se rechargent automatiquement. Pour mettre à jour le cache de la première application, sélectionnez le fichier dans une liaison créée dans le contexte de cette application. Si le fichier y est déjà sélectionné, appelez `refresh()`.
 
-Si un autre client recrée le fichier au même chemin avant la fin de `deleteObject()`, la suppression peut vider le cache du nouveau fichier. Celui-ci reste dans Storage. Appelez `refresh()` après la suppression pour le recharger.
+Coordonnez les envois entre les clients. Attendez que `deleteObject()` réussisse avant de remplacer un fichier au même chemin. Si un autre client envoie le nouveau fichier avant que Firebase traite la suppression, Firebase risque de le supprimer. Si cet envoi a lieu après la suppression du fichier initial par Firebase, mais avant la fin de `deleteObject()`, VueFire peut retirer du cache l’URL et les métadonnées du nouveau fichier. Vider le cache ne supprime pas le fichier. Pour le recharger, appelez `refresh()` lorsque ce fichier est sélectionné.
 
 <!-- end -->
 
