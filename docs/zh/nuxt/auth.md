@@ -135,6 +135,8 @@ export default defineNuxtConfig({
 该模块会把一个新的 ID 令牌 POST 到 `/api/__session`，并将生成的会话存储在 `__session` cookie 中。在下一次页面请求时，服务器会在渲染之前验证这个 cookie。退出登录即可清除它。
 
 <!-- next -->
+**`main` 分支上的 Auth 租户支持（尚未发布，计划在 VueFire 3.5 中提供）。** Nuxt VueFire 1.3 在项目级别验证会话 Cookie。使用此版本的 Core 时，即使浏览器已成功登录，服务器收到以前能通过验证的租户 Cookie 后，也可能按访客身份渲染页面。项目级用户不受影响。如果你的应用需要在 SSR 中使用租户会话，请等到 Nuxt VueFire 支持租户后再升级 Core。
+
 如果反向代理占用了 `/api`，可以在 `main`（尚未发布）中设置 `auth: { sessionCookie: { endpoint: '/mint' } }`。路径必须以 `/` 开头，并且相对于 Nuxt 的 `app.baseURL`。每个路径段只能包含 ASCII 字母、数字、下划线和连字符。请将最终路径的请求转发给同源的 Nuxt 服务。Cookie 的名称和路径保持不变。
 
 部署或回滚路径变更时，请将新旧两个路径上的 `POST` 请求都转发给会话处理程序，直到所有打开的标签页都已重新加载。旧版客户端可能会将状态码为 `200` 的 HTML 回退页面误判为退出登录成功，此时会话 cookie 仍然存在。

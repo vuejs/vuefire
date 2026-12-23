@@ -134,7 +134,17 @@ Sobald Firebase das Löschen bestätigt, setzt VueFire die URL, die Metadaten un
 
 **VueFire 3.3.0** stellt `deleteObject` nicht über die Bindung bereit. Importiere `deleteObject` aus `firebase/storage` und rufe `await deleteObject(banner)` mit der Storage-Referenz auf. Verhindere gleichzeitige Uploads und entferne die Datei nach erfolgreichem Löschen aus der Anzeige.
 
+<!-- next -->
+
+Auf `main` (noch nicht veröffentlicht) merkt sich `useStorageFile()` die aktuellen Pfade für URL und Metadaten. Wechseln beide zu einer anderen Datei und löschst du die vorherige Datei in einer anderen Vue-App, können deren URL und Metadaten im Hydrationscache der ersten App verbleiben. Wenn du die Datei erneut auswählst, werden URL und Metadaten automatisch neu geladen. Um den Cache der ersten App zu aktualisieren, wähle die Datei in einer Bindung aus, die im Kontext dieser App erstellt wurde. Ist die Datei dort schon ausgewählt, rufe `refresh()` auf.
+
+Stimme Uploads zwischen den Clients ab. Warte, bis `deleteObject()` erfolgreich abgeschlossen ist, bevor du die Datei am selben Pfad ersetzt. Lädt ein anderer Client die neue Datei hoch, bevor Firebase die Löschung verarbeitet, kann Firebase auch die neue Datei löschen. Erfolgt der Upload nach der Löschung bei Firebase, aber noch vor Abschluss von `deleteObject()`, kann VueFire die URL und Metadaten der neuen Datei aus dem Cache entfernen. Das Leeren des Caches löscht die Datei selbst nicht. Wähle die neue Datei aus und rufe bei Bedarf `refresh()` auf.
+
+<!-- end -->
+
 ## Dateimetadaten %{#File-metadata}%
+
+Bei `useStorageFile()` solltest du auf `updateMetadata()` warten, bevor du die Datei wechselst oder löschst. Wenn ein neuer Vorgang das Update ablöst, kann das Promise `null` zurückgeben, obwohl Firebase die Änderung gespeichert hat. Wähle die betroffene Datei aus und prüfe ihre Metadaten mit `refresh()`.
 
 Mit `useStorageFileMetadata()` liest du Grösse, Content-Type und weitere Metadaten. Für gezielte Änderungen stellt es `refresh()` und `update()` bereit. Das vollständige Composable `useStorageFile()` stellt ausserdem `metadata` bereit.
 

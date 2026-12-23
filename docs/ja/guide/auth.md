@@ -71,7 +71,7 @@ async function toggleSession() {
 | 値 | 表示する内容 |
 | --- | --- |
 | `undefined` | Firebase が初期セッションをまだ解決中です。 |
-| `null` | ユーザーはサインアウトしています。サインインを促します。 |
+| `null` | このアプリで利用できるユーザーがいません。サインインを促します。 |
 | ユーザーオブジェクト | ID には `uid` を、表示名には `displayName` または `email` を使います。 |
 
 アカウントが変わったときにリスナーを開始・停止するには、[現在のユーザーをリアクティブなソースとして](./realtime-data.md#Switch-subscriptions)使います。
@@ -122,7 +122,7 @@ export async function signInWithSession(auth, csrfToken, reauthenticate = false)
   return withSessionLock(async () => {
     const provider = new GoogleAuthProvider()
     let user = auth.currentUser
-    if (!user) {
+    if (!user || user.tenantId !== auth.tenantId) {
       user = (await signInWithPopup(auth, provider)).user
     } else if (reauthenticate) {
       await reauthenticateWithPopup(user, provider)
@@ -201,3 +201,33 @@ const authModule = VueFireAuthWithDependencies({
 ```
 
 その他の環境については、[Firebase Auth の依存関係](https://firebase.google.com/docs/auth/web/custom-dependencies)を参照してください。
+
+## Auth のテナントを選択する %{#Choose-an-Auth-tenant}%
+
+VueFire 3.4 では、サインインする前にブラウザーで `auth.tenantId = 'tenant-a'` を設定します。ページを再読み込みするたびに設定し直してください。`tenantId` を変更しても `auth.currentUser` はサインインしたままです。保存したセッションを分けるには、テナントごとに[異なる名前の Firebase アプリ](https://docs.cloud.google.com/identity-platform/docs/multi-tenancy-authentication)を使い、Auth インスタンスごとにテナントを固定します。
+
+SSR ではサーバーの設定から `tenantId` を読み取ります。ID トークンの検証、セッション Cookie の作成と検証、`getUser(uid)` の呼び出しには、すべて `const tenantAuth = getAuth(admin).tenantManager().authForTenant(tenantId)` を使います。同じ UID のプロジェクト アカウントで代用しないでください。テナントごとにホストを分けるなどして、`__session` Cookie を分離します。
+
+VueFire 3.4 では、`installServerAuth()` 内の `claims` と `user` の宣言を両方変更します。`tenantAuth.verifySessionCookie(cookie, true)` で Cookie を検証し、`tenantAuth.getUser(claims.uid)` でユーザーを取得します。Cookie がない場合や検証に失敗した場合は、ユーザーを取得せずに `user` を `null` に設定します。
+
+<!-- next -->
+`main`（未リリース、VueFire 3.5 で提供予定）では、ブラウザーで VueFire を登録するときにテナントを指定できます。
+
+```js
+app.use(VueFire, {
+  firebaseApp,
+  modules: [VueFireAuth({ tenantId: 'tenant-a' })],
+})
+```
+
+引き続き `VueFireAuth(initialUser)` も使えます。`VueFireAuthWithDependencies()` では、`tenantId` を `dependencies` と同じ階層に指定します。初期ユーザーや復元されたユーザーが別のテナントに属している場合や、どのテナントにも属していない場合、`useCurrentUser().value` は `null` になります。VueFire は SDK のセッションを維持するため、SDK でサインイン済みのユーザーを使う前に `auth.currentUser?.tenantId` を確認してください。
+
+`main` の `decodeSessionCookie()` は、対象のテナント ID を渡さないとテナントの Cookie を拒否します。上の `installServerAuth()` で、`claims` と `user` の宣言を次のように置き換えてください。
+
+```js
+const tenantId = 'tenant-a'
+const tenantAuth = getAuth(admin).tenantManager().authForTenant(tenantId)
+const claims = await decodeSessionCookie(cookies[AUTH_COOKIE_NAME], admin, true, tenantId)
+const user = claims ? createServerUser(await tenantAuth.getUser(claims.uid)) : null
+```
+<!-- end -->

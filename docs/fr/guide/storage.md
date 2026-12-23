@@ -134,7 +134,17 @@ Dès que Firebase confirme la suppression, VueFire réinitialise l’URL, les m�
 
 **VueFire 3.3.0** n’expose pas `deleteObject` sur la liaison. Importez `deleteObject` depuis `firebase/storage` et appelez `await deleteObject(banner)` avec la référence Storage. Bloquez les envois simultanés et retirez le fichier de l’interface une fois la suppression confirmée.
 
+<!-- next -->
+
+Sur `main` (version non publiée), `useStorageFile()` suit les chemins actuels de l’URL et des métadonnées. Si les deux passent à un autre fichier et que vous supprimez le fichier précédent depuis une autre application Vue, son URL et ses métadonnées peuvent rester dans le cache d’hydratation de la première application. Lorsque vous sélectionnez à nouveau le fichier, son URL et ses métadonnées se rechargent automatiquement. Pour mettre à jour le cache de la première application, sélectionnez le fichier dans une liaison créée dans le contexte de cette application. Si le fichier y est déjà sélectionné, appelez `refresh()`.
+
+Coordonnez les envois entre les clients. Attendez que `deleteObject()` réussisse avant de remplacer un fichier au même chemin. Si un autre client envoie le nouveau fichier avant que Firebase traite la suppression, Firebase risque de le supprimer. Si cet envoi a lieu après la suppression du fichier initial par Firebase, mais avant la fin de `deleteObject()`, VueFire peut retirer du cache l’URL et les métadonnées du nouveau fichier. Vider le cache ne supprime pas le fichier. Pour le recharger, appelez `refresh()` lorsque ce fichier est sélectionné.
+
+<!-- end -->
+
 ## Métadonnées des fichiers %{#File-metadata}%
+
+Avec `useStorageFile()`, attendez la fin de `updateMetadata()` avant de changer de fichier ou de le supprimer. Si une autre opération remplace la mise à jour, la promesse peut renvoyer `null` même si Firebase a enregistré la modification. Sélectionnez le fichier concerné et utilisez `refresh()` pour vérifier ses métadonnées.
 
 Utilisez `useStorageFileMetadata()` pour lire la taille, le type de contenu et les autres métadonnées. Il expose `refresh()` et `update()` pour les modifications explicites. Le composable complet `useStorageFile()` expose aussi `metadata`.
 

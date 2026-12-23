@@ -41,6 +41,26 @@ function setup<T>(use: () => T) {
   }
 }
 
+it('collects the first file selected after VueFire is installed', async () => {
+  const selected = shallowRef<typeof source | null>(null)
+  const scope = effectScope()
+  const binding = scope.run(() => useStorageFileUrl(selected))!
+  const app = createApp({ render: () => null }).use(VueFire, { firebaseApp })
+  app.mount(document.createElement('div'))
+  try {
+    url.mockResolvedValueOnce('first')
+    selected.value = source
+    await nextTick()
+    await expect(usePendingPromises(firebaseApp)).resolves.toEqual([
+      [source.toString(), 'first'],
+    ])
+    expect(binding.url.value).toBe('first')
+  } finally {
+    scope.stop()
+    app.unmount()
+  }
+})
+
 it('does not restore a deleted file from an earlier refresh', async () => {
   let finish!: () => void
   const read = new Promise<void>((resolve) => {
@@ -134,6 +154,245 @@ it.each(['switch', 'dispose'])(
         expect(binding.metadata.value).toEqual({ name: 'next' })
         expect(state[next.toString()]).toBe('next')
         expect(state['m ' + next.toString()]).toEqual({ name: 'next' })
+      }
+    } finally {
+      scope.stop()
+    }
+  }
+)
+
+it('deletes a newly selected file in the replacement app without a watcher notification', async () => {
+  let selected = source
+  const next = storageRef(storage, 'ssr/next.png')
+  const key = next.toString()
+  url.mockResolvedValueOnce('first')
+  metadata.mockResolvedValueOnce({ name: 'first' })
+  vi.mocked(deleteObject).mockResolvedValueOnce(undefined)
+  const scope = effectScope()
+  try {
+    const first = createApp({}).use(VueFire, { firebaseApp })
+    const original = useSSRInitialState(undefined, firebaseApp, first).s
+    original[key] = 'original'
+    original['m ' + key] = 'original metadata'
+    const binding = scope.run(() => useStorageFile(() => selected))!
+    await usePendingPromises(firebaseApp)
+    const second = createApp({}).use(VueFire, { firebaseApp })
+    const replacement = useSSRInitialState(undefined, firebaseApp, second).s
+    replacement[key] = 'next'
+    replacement['m ' + key] = 'next metadata'
+    selected = next
+    await binding.deleteObject()
+    await usePendingPromises(firebaseApp)
+    expect(original[key]).toBe('original')
+    expect(original['m ' + key]).toBe('original metadata')
+    expect(replacement).toEqual({})
+  } finally {
+    scope.stop()
+  }
+})
+
+it.each(['context-free', 'refreshed', 'without WeakRef', 'explicit', 'failed'])(
+  'invalidates only the caches belonging to a %s deletion after app replacement',
+  async (mode) => {
+    const scope = effectScope()
+    const first = createApp({}).use(VueFire, { firebaseApp })
+    const original = useSSRInitialState(undefined, firebaseApp, first).s
+    const bind = () => scope.run(() => useStorageFile(source))!
+    url.mockResolvedValueOnce('original').mockResolvedValueOnce('fresh')
+    metadata
+      .mockResolvedValueOnce({ name: 'original' })
+      .mockResolvedValueOnce({ name: 'fresh' })
+    try {
+      if (mode === 'without WeakRef') vi.stubGlobal('WeakRef', undefined)
+      const binding = mode === 'explicit' ? first.runWithContext(bind) : bind()
+      await usePendingPromises(firebaseApp)
+      const second = createApp({}).use(VueFire, { firebaseApp })
+      const replacement = useSSRInitialState(undefined, firebaseApp, second).s
+      if (mode === 'refreshed' || mode === 'without WeakRef')
+        await binding.refresh()
+      else bind()
+      await usePendingPromises(firebaseApp)
+      if (mode === 'failed') {
+        vi.mocked(deleteObject).mockRejectedValueOnce(new Error('offline'))
+        await expect(binding.deleteObject()).rejects.toThrow('offline')
+        expect(original[source.toString()]).toBe('original')
+      } else {
+        vi.mocked(deleteObject).mockResolvedValueOnce(undefined)
+        await binding.deleteObject()
+        expect(original).toEqual({})
+      }
+      if (mode === 'explicit' || mode === 'failed') {
+        expect(replacement[source.toString()]).toBe('fresh')
+        expect(replacement['m ' + source.toString()]).toEqual({ name: 'fresh' })
+      } else expect(replacement).toEqual({})
+    } finally {
+      scope.stop()
+      if (mode === 'without WeakRef') vi.unstubAllGlobals()
+    }
+  }
+)
+
+it('keeps the URL cache owner when a metadata update targets another file', async () => {
+  const scope = effectScope()
+  let selected = source
+  url.mockResolvedValueOnce('original')
+  metadata.mockResolvedValueOnce({ name: 'original' })
+  updated.mockResolvedValueOnce({ name: 'other' })
+  vi.mocked(deleteObject).mockResolvedValueOnce(undefined)
+  try {
+    const first = createApp({}).use(VueFire, { firebaseApp })
+    const binding = scope.run(() => useStorageFile(() => selected))!
+    await usePendingPromises(firebaseApp)
+    const second = createApp({}).use(VueFire, { firebaseApp })
+    const other = storageRef(storage, 'ssr/other.png')
+    selected = other
+    await binding.updateMetadata({ contentType: 'image/png' })
+    await usePendingPromises(firebaseApp)
+    selected = source
+    await binding.deleteObject()
+    expect(useSSRInitialState(undefined, firebaseApp, first).s).toEqual({})
+    expect(useSSRInitialState(undefined, firebaseApp, second).s).toEqual({
+      ['m ' + other.toString()]: { name: 'other' },
+    })
+  } finally {
+    scope.stop()
+  }
+})
+
+it.each(['getter', 'watcher', 'dispose', 'late refresh'])(
+  'evicts a refresh in the replacement app after a %s during deletion',
+  async (mode) => {
+    const next = storageRef(storage, 'ssr/other.png')
+    let selected = source
+    const watched = shallowRef(source)
+    const scope = effectScope()
+    const deletion = Promise.withResolvers<void>()
+    const read = Promise.withResolvers<void>()
+    vi.mocked(deleteObject).mockReturnValueOnce(deletion.promise)
+    url
+      .mockResolvedValueOnce('first')
+      .mockReturnValueOnce(read.promise.then(() => 'fresh'))
+    metadata
+      .mockResolvedValueOnce({ name: 'first' })
+      .mockReturnValueOnce(read.promise.then(() => ({ name: 'fresh' })))
+    try {
+      const first = createApp({}).use(VueFire, { firebaseApp })
+      const binding = scope.run(() =>
+        useStorageFile(mode === 'watcher' ? watched : () => selected)
+      )!
+      await usePendingPromises(firebaseApp)
+      const pending = binding.deleteObject()
+      const second = createApp({}).use(VueFire, { firebaseApp })
+      const replacement = useSSRInitialState(undefined, firebaseApp, second).s
+      const refresh = binding.refresh()
+      const collecting = usePendingPromises(firebaseApp)
+      if (mode !== 'late refresh') {
+        read.resolve()
+        await collecting
+        expect(replacement[source.toString()]).toBe('fresh')
+      }
+      if (mode === 'watcher') {
+        url.mockResolvedValueOnce('other')
+        metadata.mockResolvedValueOnce({ name: 'other' })
+        watched.value = next
+        await nextTick()
+        await usePendingPromises(firebaseApp)
+      } else if (mode === 'dispose') scope.stop()
+      else selected = next
+
+      deletion.resolve()
+      await pending
+      read.resolve()
+      await refresh
+      await collecting
+      expect(useSSRInitialState(undefined, firebaseApp, first).s).toEqual({})
+      expect(replacement).not.toHaveProperty([source.toString()])
+      expect(replacement).not.toHaveProperty(['m ' + source.toString()])
+      if (mode === 'watcher') {
+        expect(replacement[next.toString()]).toBe('other')
+        expect(binding.url.value).toBe('other')
+        expect(binding.metadata.value).toEqual({ name: 'other' })
+      }
+    } finally {
+      scope.stop()
+    }
+  }
+)
+
+it('keeps both new reads when clearing a deleted URL triggers a synchronous refresh', async () => {
+  let selected = source
+  url.mockResolvedValueOnce('first').mockResolvedValueOnce('next')
+  metadata
+    .mockResolvedValueOnce({ name: 'first' })
+    .mockResolvedValueOnce({ name: 'next' })
+  vi.mocked(deleteObject).mockResolvedValueOnce(undefined)
+  const { binding, pending, scope } = setup(() =>
+    useStorageFile(() => selected)
+  )
+  try {
+    await pending()
+    scope.run(() =>
+      watch(
+        binding.url,
+        (value) => {
+          if (value !== null) return
+          selected = storageRef(storage, 'ssr/next.png')
+          void binding.refresh()
+        },
+        { flush: 'sync' }
+      )
+    )
+    await binding.deleteObject()
+    await pending()
+    expect(binding.url.value).toBe('next')
+    expect(binding.metadata.value).toEqual({ name: 'next' })
+  } finally {
+    scope.stop()
+  }
+})
+
+it.each(['same', 'different'])(
+  'evicts the original file when a replacement app reads a %s file during deletion',
+  async (file) => {
+    const selected = shallowRef(source)
+    const key = source.toString()
+    const install = () => {
+      const app = createApp({}).use(VueFire, { firebaseApp })
+      return useSSRInitialState(undefined, firebaseApp, app).s
+    }
+    const original = install()
+    const scope = effectScope()
+    const deletion = Promise.withResolvers<void>()
+    vi.mocked(deleteObject).mockReturnValueOnce(deletion.promise)
+    url.mockResolvedValueOnce('original').mockResolvedValueOnce('fresh')
+    metadata
+      .mockResolvedValueOnce({ name: 'original' })
+      .mockResolvedValueOnce({ name: 'fresh' })
+    try {
+      const binding = scope.run(() => useStorageFile(selected))!
+      await usePendingPromises(firebaseApp)
+      const pending = binding.deleteObject()
+      const replacement = install()
+      replacement[key] = 'another'
+      replacement['m ' + key] = 'another metadata entry'
+      if (file === 'same') await binding.refresh()
+      else {
+        selected.value = storageRef(storage, 'ssr/other.png')
+        await nextTick()
+      }
+      await usePendingPromises(firebaseApp)
+      deletion.resolve()
+      await pending
+      expect(original).toEqual({})
+      if (file === 'same') {
+        expect(replacement).toEqual({})
+        expect(binding.url.value).toBeNull()
+        expect(binding.metadata.value).toBeNull()
+      } else {
+        expect(replacement[key]).toBe('another')
+        expect(replacement['m ' + key]).toBe('another metadata entry')
+        expect(binding.url.value).toBe('fresh')
+        expect(binding.metadata.value).toEqual({ name: 'fresh' })
       }
     } finally {
       scope.stop()

@@ -18,6 +18,115 @@ vi.mock('firebase/database', async (importOriginal) => ({
   onValue: vi.fn(),
 }))
 
+it('keeps a late denial in the cache of the failed installation', async () => {
+  const source = databaseRef(database, 'failed-install')
+  const app = createApp({}).use(VueFire, { firebaseApp })
+  const state = useSSRInitialState(undefined, firebaseApp, app)
+  state.r[source.toString()] = 'owner'
+  let cancel!: (error: Error) => void
+  vi.mocked(onValue).mockImplementationOnce((_source, next, onCancel) => {
+    if (typeof onCancel !== 'function') throw new Error('Missing cancel')
+    cancel = onCancel
+    next({ exists: () => true, val: () => 'other' } as DataSnapshot)
+    return vi.fn()
+  })
+  const scope = effectScope()
+  const install = () => {
+    scope.run(() => useDatabaseObject(source))
+    throw new Error('module failed')
+  }
+  try {
+    expect(() =>
+      createApp({}).runWithContext(() =>
+        createApp({}).use(VueFire, { firebaseApp, modules: [install] })
+      )
+    ).toThrow('module failed')
+    await nextTick()
+    cancel(new Error('Permission denied'))
+    expect(state.r[source.toString()]).toBe('owner')
+  } finally {
+    scope.stop()
+  }
+})
+
+it('uses the owner at the first live path when starting without a source', async () => {
+  const source = databaseRef(database, 'late-source')
+  const selected = shallowRef<typeof source | null>(null)
+  let cancel!: (error: Error) => void
+  vi.mocked(onValue).mockImplementationOnce((_source, next, onCancel) => {
+    if (typeof onCancel !== 'function') throw new Error('Missing cancel')
+    cancel = onCancel
+    next({ exists: () => true, val: () => 'loaded' } as DataSnapshot)
+    return vi.fn()
+  })
+  const scope = effectScope()
+  try {
+    const binding = createApp({}).runWithContext(
+      () => scope.run(() => useDatabaseObject(selected))!
+    )
+    const first = createApp({}).use(VueFire, { firebaseApp })
+    const original = useSSRInitialState(undefined, firebaseApp, first)
+    original.r[source.toString()] = 'first'
+    selected.value = source
+    await nextTick()
+    await binding.promise.value
+
+    const second = createApp({}).use(VueFire, { firebaseApp })
+    const other = useSSRInitialState(undefined, firebaseApp, second)
+    other.r[source.toString()] = 'second'
+    cancel(new Error('Permission denied'))
+    expect(other.r[source.toString()]).toBe('second')
+    expect(original.r).not.toHaveProperty([source.toString()])
+  } finally {
+    scope.stop()
+  }
+})
+
+it.each(['context-free', 'scoped'])(
+  'evicts only the app that started the new %s Database subscription',
+  async (kind) => {
+    const selected = shallowRef(databaseRef(database, 'original'))
+    const next = databaseRef(database, 'replacement')
+    const key = next.toString()
+    const first = createApp({}).use(VueFire, { firebaseApp })
+    const context = kind === 'scoped' ? first : createApp({})
+    const scope = effectScope()
+    let cancel!: (error: Error) => void
+    vi.mocked(onValue)
+      .mockImplementationOnce((_source, notify) => {
+        notify({ exists: () => true, val: () => 'loaded' } as DataSnapshot)
+        return vi.fn()
+      })
+      .mockImplementationOnce((_source, _notify, onCancel) => {
+        if (typeof onCancel !== 'function') throw new Error('Missing cancel')
+        cancel = onCancel
+        return vi.fn()
+      })
+    try {
+      const bind = () => scope.run(() => useDatabaseObject(selected))!
+      const binding = context.runWithContext(bind)
+      await binding.promise.value
+      const second = createApp({}).use(VueFire, { firebaseApp })
+      const owner = kind === 'scoped' ? first : second
+      const other = owner === first ? second : first
+      const cache = useSSRInitialState(undefined, firebaseApp, owner).r
+      const unrelated = useSSRInitialState(undefined, firebaseApp, other).r
+      cache[key] = 'stale'
+      unrelated[key] = 'unrelated'
+      selected.value = next
+      await nextTick()
+      cancel(new Error('Permission denied'))
+      await expect(binding.promise.value).rejects.toThrow('Permission denied')
+      expect(cache).not.toHaveProperty([key])
+      expect(unrelated[key]).toBe('unrelated')
+      vi.mocked(onValue).mockReturnValueOnce(vi.fn())
+      expect(context.runWithContext(bind).value).toBeUndefined()
+    } finally {
+      scope.stop()
+    }
+  }
+)
+
 it('clears a live read and unsubscribes when access is lost after loading', async () => {
   const unsubscribe = vi.fn()
   let cancel!: (error: Error) => void

@@ -25,7 +25,13 @@ let getAppContext: _AppContextResolver | undefined
 export function _setAppContextResolver(
   resolve: _AppContextResolver | undefined
 ) {
-  getAppContext = resolve
+  const previous = getAppContext
+  // Nested installations can supply the very same lookup function.
+  const current = resolve && (() => resolve())
+  getAppContext = current
+  return () => {
+    if (getAppContext === current) getAppContext = previous
+  }
 }
 
 // @internal

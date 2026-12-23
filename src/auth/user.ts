@@ -8,10 +8,11 @@ import {
   type AuthCredential,
   type Auth,
 } from 'firebase/auth'
-import { type App, computed, onScopeDispose, Ref } from 'vue-demi'
+import { type App, computed, onScopeDispose, Ref, toRaw } from 'vue-demi'
 import { useFirebaseApp, _getCurrentVueApp } from '../app'
 import { getGlobalScope } from '../globals'
 import { isClient, type _Nullable } from '../shared'
+import { userForTenant } from './tenant'
 
 /**
  * Maps an application to a user
@@ -35,6 +36,55 @@ interface AuthListener {
 
 // Listeners of the mounted Vue apps that share a Firebase app, oldest first. Only filled on the client.
 const authListeners = new WeakMap<FirebaseApp, AuthListener[]>()
+
+// A supplied Auth can belong to a different Firebase app than the plugin.
+const authBindings = new WeakMap<
+  Auth,
+  { tenantId?: string; previousTenantId: string | null; count: number }
+>()
+
+export function configureAuthTenant(
+  firebaseApp: FirebaseApp,
+  auth: Auth,
+  tenantId?: string
+) {
+  // Supplied Auth instances can come from reactive state.
+  const key = toRaw(auth)
+  const active = authBindings.get(key)
+  if (
+    (active && active.tenantId !== tenantId) ||
+    (tenantId !== undefined &&
+      auth.tenantId != null &&
+      auth.tenantId !== tenantId)
+  ) {
+    // No listener will be installed to settle a guard started before setup.
+    if (isClient && !authUserMap.has(firebaseApp)) clearInitialUser(firebaseApp)
+    throw new Error(
+      '[VueFire] Use a separate Firebase app for each Auth tenant.'
+    )
+  }
+  const binding = active ?? {
+    tenantId,
+    previousTenantId: auth.tenantId,
+    count: 0,
+  }
+  if (tenantId !== undefined && auth.tenantId !== tenantId) {
+    auth.tenantId = tenantId
+  }
+  binding.count++
+  authBindings.set(key, binding)
+  onScopeDispose(() => {
+    if (--binding.count > 0) return
+    authBindings.delete(key)
+    if (
+      tenantId !== undefined &&
+      binding.previousTenantId !== tenantId &&
+      auth.tenantId === tenantId
+    ) {
+      auth.tenantId = binding.previousTenantId
+    }
+  })
+}
 
 function _resolveAuthKey(
   name: string | undefined,
@@ -124,7 +174,7 @@ export async function updateCurrentUserEmail(
 // @internal
 type _UserState =
   // state 1 waiting for the initial load: [Promise, resolveFn]
-  | [Promise<_Nullable<User>>, (user: Ref<_Nullable<User>>) => void]
+  | [Promise<_Nullable<User>>, (user: _Nullable<User>) => void]
   // state 2 loaded
   | Ref<_Nullable<User>>
 
@@ -149,8 +199,15 @@ export function _setInitialUser(
   user: Ref<_Nullable<User>>
 ) {
   const pending = initialUserMap.get(key)
-  if (Array.isArray(pending)) pending[1](user)
-  else initialUserMap.set(key, user)
+  initialUserMap.set(key, user)
+  if (Array.isArray(pending)) pending[1](user.value)
+}
+
+function clearInitialUser(key: App | FirebaseApp) {
+  const pending = initialUserMap.get(key)
+  initialUserMap.delete(key)
+  // The last listener can disappear before its first SDK notification.
+  if (Array.isArray(pending)) pending[1](null)
 }
 
 /**
@@ -164,25 +221,16 @@ function _getCurrentUserState(name?: string, app?: App) {
     app,
     (vueApp) => initialUserMap.has(vueApp) || authUserMap.has(vueApp)
   )
-  if (!initialUserMap.has(key)) {
-    let resolve!: (resolvedUser: _Nullable<User>) => void
-    const promise = new Promise<_Nullable<User>>((_resolve) => {
-      resolve = _resolve
-    })
+  const current = initialUserMap.get(key)
+  if (current) return current
 
-    const userState: _UserState = [
-      promise,
-      (user: Ref<_Nullable<User>>) => {
-        initialUserMap.set(key, user)
-        // resolve the actual promise
-        resolve(user.value)
-      },
-    ]
-
-    initialUserMap.set(key, userState)
-  }
-
-  return initialUserMap.get(key)!
+  let resolve!: (value: _Nullable<User>) => void
+  const promise = new Promise<_Nullable<User>>((done) => {
+    resolve = done
+  })
+  const pending: _UserState = [promise, resolve]
+  initialUserMap.set(key, pending)
+  return pending
 }
 
 /**
@@ -205,7 +253,8 @@ export function getCurrentUser(
 export function setupOnAuthStateChanged(
   user: Ref<_Nullable<User>>,
   auth: Auth,
-  app: App
+  app: App,
+  tenantId?: string
 ) {
   const firebaseApp = authFirebaseAppMap.get(app)
   const listener: AuthListener = { user, loaded: false }
@@ -213,7 +262,7 @@ export function setupOnAuthStateChanged(
   // data is updated
   // https://github.com/firebase/firebase-js-sdk/issues/4227
   const unsubscribe = onIdTokenChanged(auth, (userData) => {
-    user.value = userData
+    user.value = userForTenant(userData, tenantId)
     listener.loaded = true
     _setInitialUser(app, user)
     // Only the client registers a FirebaseApp alias for context-free callers.
@@ -227,11 +276,13 @@ export function setupOnAuthStateChanged(
   if (isClient && firebaseApp) {
     listeners.push(listener)
     authListeners.set(firebaseApp, listeners)
+    _moveAuthAlias(firebaseApp, listener)
   }
 
   getGlobalScope(auth.app, app).run(() => {
     onScopeDispose(() => {
       unsubscribe()
+      if (authUserMap.get(app) === user) clearInitialUser(app)
       const index = listeners.indexOf(listener)
       if (index >= 0) listeners.splice(index, 1)
       if (firebaseApp && authUserMap.get(firebaseApp) === user) {
@@ -248,7 +299,7 @@ export function setupOnAuthStateChanged(
 function _moveAuthAlias(firebaseApp: FirebaseApp, next?: AuthListener) {
   if (!next) {
     authUserMap.delete(firebaseApp)
-    initialUserMap.delete(firebaseApp)
+    clearInitialUser(firebaseApp)
     return
   }
   authUserMap.set(firebaseApp, next.user)

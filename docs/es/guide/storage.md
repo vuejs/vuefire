@@ -134,7 +134,17 @@ Cuando Firebase confirma la eliminación, VueFire restablece la URL, los metadat
 
 **VueFire 3.3.0** no expone `deleteObject` en la vinculación. Importa `deleteObject` de `firebase/storage` y llama a `await deleteObject(banner)` con la referencia de Storage. Evita las subidas simultáneas y retira el archivo de la interfaz cuando se confirme la eliminación.
 
+<!-- next -->
+
+En `main` (aún sin publicar), `useStorageFile()` registra las rutas actuales de la URL y los metadatos. Si ambas pasan a otro archivo y eliminas el anterior desde otra aplicación Vue, su URL y sus metadatos pueden quedar en la caché de hidratación de la primera aplicación. Al volver a seleccionar el archivo, se recargan automáticamente la URL y los metadatos. Para actualizar la caché de la primera aplicación, selecciona el archivo en una vinculación creada en su contexto. Si ya está seleccionado allí, llama a `refresh()`.
+
+Coordina las subidas entre clientes. Espera a que `deleteObject()` termine correctamente antes de reemplazar un archivo en la misma ruta. Si otro cliente sube el archivo nuevo antes de que Firebase procese la eliminación, Firebase puede eliminarlo. Si lo sube después de que Firebase elimine el original, pero antes de que termine `deleteObject()`, VueFire puede borrar de la caché la URL y los metadatos del archivo nuevo. Vaciar la caché no elimina el archivo. Con ese archivo seleccionado, llama a `refresh()` para volver a cargarlo.
+
+<!-- end -->
+
 ## Metadatos de archivos %{#File-metadata}%
+
+Con `useStorageFile()`, espera a que termine `updateMetadata()` antes de cambiar de archivo o eliminarlo. Si otra operación sustituye a la actualización, la promesa puede resolverse con `null` aunque Firebase haya guardado el cambio. Selecciona el archivo afectado y usa `refresh()` para comprobar sus metadatos.
 
 Usa `useStorageFileMetadata()` para leer el tamaño, el tipo de contenido y otros metadatos. Expone `refresh()` y `update()` para hacer cambios explícitos. El composable completo `useStorageFile()` también expone `metadata`.
 

@@ -12,9 +12,11 @@ import {
 import { type App, ref, inject } from 'vue-demi'
 import { getGlobalScope } from '../globals'
 import { isClient, _Nullable } from '../shared'
+import { assertTenantId, userForTenant } from './tenant'
 import {
   authFirebaseAppMap,
   authUserMap,
+  configureAuthTenant,
   setupOnAuthStateChanged,
 } from './user'
 import { type VueFireModule } from '..'
@@ -31,6 +33,9 @@ export {
  * Options for VueFire Auth module.
  */
 export interface VueFireAuthOptions {
+  /** Fixed Identity Platform tenant for this Auth instance. */
+  tenantId?: string
+
   /**
    * Initial value of the user. Used during SSR.
    */
@@ -40,6 +45,14 @@ export interface VueFireAuthOptions {
    * Options to pass to `initializeAuth()`.
    */
   dependencies: AuthDependencies
+}
+
+/** Select a fixed tenant while keeping the default Auth dependencies. */
+export interface VueFireAuthTenantOptions {
+  tenantId: string
+  initialUser?: _Nullable<User>
+  /** A Firebase User also has a tenantId, but always has a uid. */
+  uid?: never
 }
 
 /**
@@ -72,11 +85,20 @@ export interface VueFireAuthOptionsFromAuth
  *})
  *```
  *
- * @param initialUser - initial value of the user. used for SSR
+ * @param userOrOptions - initial user for SSR or options for a fixed tenant
  */
-export function VueFireAuth(initialUser?: _Nullable<User>): VueFireModule {
+export function VueFireAuth(
+  userOrOptions?: _Nullable<User> | VueFireAuthTenantOptions
+): VueFireModule {
+  const options =
+    userOrOptions == null || userOrOptions.uid !== undefined
+      ? { initialUser: userOrOptions }
+      : {
+          tenantId: userOrOptions.tenantId ?? '',
+          initialUser: userOrOptions.initialUser,
+        }
   return VueFireAuthWithDependencies({
-    initialUser,
+    ...options,
     dependencies: {
       // The Node SDK exports an unsupported-operation error instead of a resolver class.
       ...(typeof browserPopupRedirectResolver === 'function'
@@ -130,15 +152,19 @@ export function VueFireAuthOptionsFromAuth({
 export function VueFireAuthWithDependencies({
   dependencies,
   initialUser,
+  tenantId,
 }: VueFireAuthOptions): VueFireModule {
+  if (tenantId !== undefined) assertTenantId(tenantId)
   return (firebaseApp: FirebaseApp, app: App) => {
     const [user, auth] = _VueFireAuthInit(
       firebaseApp,
       app,
       initialUser,
-      dependencies
+      dependencies,
+      undefined,
+      tenantId
     )
-    setupOnAuthStateChanged(user, auth, app)
+    setupOnAuthStateChanged(user, auth, app, tenantId)
   }
 }
 
@@ -151,11 +177,13 @@ export function _VueFireAuthInit(
   app: App,
   initialUser: _Nullable<User>,
   dependencies?: AuthDependencies,
-  auth = initializeAuth(firebaseApp, dependencies)
+  auth = initializeAuth(firebaseApp, dependencies),
+  tenantId?: string
 ) {
-  const user = getGlobalScope(firebaseApp, app).run(() =>
-    ref<_Nullable<User>>(initialUser)
-  )!
+  const user = getGlobalScope(firebaseApp, app).run(() => {
+    configureAuthTenant(firebaseApp, auth, tenantId)
+    return ref<_Nullable<User>>(userForTenant(initialUser, tenantId))
+  })!
   authUserMap.set(app, user)
   authFirebaseAppMap.set(app, firebaseApp)
   if (isClient) {

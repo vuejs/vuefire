@@ -9,6 +9,7 @@ import { deleteApp, initializeApp } from 'firebase/app'
 import { createApp, createSSRApp, nextTick, ref, shallowRef, watch } from 'vue'
 import { renderToString } from 'vue/server-renderer'
 import { afterAll, beforeEach, describe, expect, it, vi } from 'vitest'
+import { VueFire } from '../../src'
 import { useDocument, useCollection } from '../../src/firestore'
 import { clearPendingPromises, usePendingPromises } from '../../src/ssr/plugin'
 import {
@@ -165,6 +166,35 @@ describe('one-time Firestore bindings', () => {
     expect(useSSRInitialState(undefined, firebase).f).not.toHaveProperty(
       replacement.path
     )
+  })
+
+  it('collects a new context-free document read in the replacement app', async () => {
+    const snapshot = { exists: () => false } as unknown as Awaited<
+      ReturnType<typeof getDoc>
+    >
+    vi.mocked(getDoc)
+      .mockResolvedValueOnce(snapshot)
+      .mockResolvedValueOnce(snapshot)
+    const previous = createApp({}).use(VueFire, { firebaseApp: firebase })
+    const source = shallowRef(document)
+    const binding = app.runWithContext(() => useDocument(source, options))
+    await expect(usePendingPromises(firebase)).resolves.toHaveLength(1)
+
+    const current = createApp({ render: () => null }).use(VueFire, {
+      firebaseApp: firebase,
+    })
+    current.mount(window.document.createElement('div'))
+    try {
+      source.value = { ...document, path: 'users/two' } as DocumentReference
+      await nextTick()
+      await expect(usePendingPromises(firebase)).resolves.toEqual([
+        ['users/two', null],
+      ])
+      await expect(usePendingPromises(firebase, previous)).resolves.toEqual([])
+    } finally {
+      binding.stop()
+      current.unmount()
+    }
   })
 
   it('tracks the replacement read and ignores the old result', async () => {

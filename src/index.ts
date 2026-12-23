@@ -9,6 +9,7 @@ import {
   _setAppContextResolver,
   _VueAppInjectionKey,
 } from './app'
+import { _stopGlobalScope } from './globals'
 import { registerSSRApp } from './ssr/scope'
 
 /**
@@ -105,6 +106,7 @@ export {
   useCurrentUser,
   useIsCurrentUserLoaded,
   type VueFireAuthOptions,
+  type VueFireAuthTenantOptions,
   VueFireAuth,
   VueFireAuthWithDependencies,
   VueFireAuthOptionsFromAuth,
@@ -181,15 +183,23 @@ export function VueFire(app: App, options: VueFireOptions): void
 export function VueFire(app: App, options?: VueFireOptions) {
   if (!options) throw new TypeError('[VueFire] Missing plugin options.')
   const { firebaseApp, modules = [] } = options
-  if (options._getAppContext) _setAppContextResolver(options._getAppContext)
   app.provide(_FirebaseAppInjectionKey, firebaseApp)
   app.provide(_VueAppInjectionKey, app)
-  registerSSRApp(firebaseApp, app)
+  const registration = registerSSRApp(firebaseApp, app)
+  const restoreContext =
+    options._getAppContext && _setAppContextResolver(options._getAppContext)
 
-  for (const firebaseModule of modules) {
-    firebaseModule(firebaseApp, app)
-    // NOTE: we cannot use the following because it doesn't work on Vue 2
-    // the version above works since we are just using app.provide and vue-demi adds it
-    // app.use(firebaseModule.bind(null, firebaseApp))
+  try {
+    for (const firebaseModule of modules) {
+      // Vue 2 requires calling modules directly instead of using app.use().
+      firebaseModule(firebaseApp, app)
+    }
+  } catch (error) {
+    // An app that failed to install may never mount or unmount.
+    restoreContext?.()
+    registration.rollback()
+    _stopGlobalScope(app)
+    throw error
   }
+  registration.commit()
 }

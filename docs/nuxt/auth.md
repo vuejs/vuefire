@@ -137,6 +137,8 @@ export default defineNuxtConfig({
 The module posts a fresh ID token to `/api/__session` and stores the resulting session in the `__session` cookie. On the next page request the server verifies the cookie before rendering. Sign out to clear it.
 
 <!-- next -->
+**Auth tenants on `main` (unreleased, planned for VueFire 3.5).** Nuxt VueFire 1.3 verifies session cookies at the project level. After upgrading Core, the server may render a guest page for a tenant cookie it previously accepted, even after a successful sign-in in the browser. Project users are unaffected. If your app needs tenant sessions for SSR, wait for tenant support in Nuxt VueFire before upgrading Core.
+
 On `main` (unreleased), if a reverse proxy reserves `/api`, set `auth: { sessionCookie: { endpoint: '/mint' } }`. Start the path with `/`. Nuxt resolves it relative to `app.baseURL`. Use only ASCII letters, digits, underscores and hyphens in each segment. Route the resulting path to Nuxt on the same origin. The cookie name and path stay the same.
 
 When deploying or rolling back a path change, route `POST` requests on both the old and new paths to the session handler until all open tabs have reloaded. Older clients can mistake a fallback HTML page with status `200` for a successful sign-out, leaving the session cookie in place.

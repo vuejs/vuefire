@@ -2,6 +2,7 @@ import type { FirebaseApp } from 'firebase/app'
 import { type User } from 'firebase/auth'
 import type { DecodedIdToken, UserRecord } from 'firebase-admin/auth'
 import { App, ref } from 'vue'
+import { assertTenantId } from '../auth/tenant'
 import { authFirebaseAppMap, authUserMap, _setInitialUser } from '../auth/user'
 import { getGlobalScope } from '../globals'
 import { type _Nullable } from '../shared'
@@ -100,32 +101,39 @@ function warnInvalidServerGetter<T>(name: string, value: T) {
 }
 
 /**
- * Verifies a cookie token and returns the corresponding decoded token or null if the token is invalid or inexistent.
- * This token contains the user's uid.
+ * Returns verified session claims or null for a missing, invalid or mismatched cookie.
+ * Use the same tenant when looking up the user by UID.
  *
  * @param sessionCookie - token parsed from the cookie
  * @param adminApp - Firebase Admin App
  * @param checkRevoked - whether to check if the session cookie was revoked or the user was disabled
+ * @param tenantId - tenant from trusted server configuration. Omit for project users only.
+ * @throws TypeError if the configured tenant ID is invalid.
  */
 export async function decodeSessionCookie(
   sessionCookie: string | undefined,
   adminApp: AdminApp,
-  checkRevoked = true
+  checkRevoked = true,
+  tenantId?: string
 ): Promise<DecodedIdToken | null> {
-  if (sessionCookie) {
-    const adminAuth = getAdminAuth(adminApp)
+  if (tenantId !== undefined) assertTenantId(tenantId)
+  if (!sessionCookie) return null
 
-    try {
-      // we await to try/catch
-      logger.debug('Verifying session cookie')
-      return await adminAuth.verifySessionCookie(sessionCookie, checkRevoked)
-    } catch {
-      // Verification errors may contain a response body. Never log the token.
-      logger.warn('Session verification failed. Rendering without a user.')
-    }
+  const adminAuth = getAdminAuth(adminApp)
+  const auth =
+    tenantId === undefined
+      ? adminAuth
+      : adminAuth.tenantManager().authForTenant(tenantId)
+  try {
+    logger.debug('Verifying session cookie')
+    const claims = await auth.verifySessionCookie(sessionCookie, checkRevoked)
+    // Project Auth can also verify a tenant cookie for a user with the same UID.
+    return claims.firebase?.tenant === tenantId ? claims : null
+  } catch {
+    // Verification errors may contain a response body. Never log the token.
+    logger.warn('Session verification failed. Rendering without a user.')
+    return null
   }
-
-  return null
 }
 
 /**

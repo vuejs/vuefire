@@ -39,6 +39,7 @@ import {
   _Simplify,
 } from '../shared'
 import { getInitialValue, getInitialValueTarget } from '../ssr/initialState'
+import { createReadScopeResolver } from '../ssr/scope'
 import { addPendingPromise, denyLiveRead } from '../ssr/plugin'
 import { pendingConfirmation } from './denied'
 import {
@@ -91,6 +92,7 @@ export function _useFirestoreRef(
   }
 
   const isSSR = useIsSSR(vueApp)
+  const getScope = createReadScopeResolver(firebaseApp, vueApp)
   options.isSSR = isSSR
   if (isSSR) {
     options.once = true
@@ -102,7 +104,7 @@ export function _useFirestoreRef(
     options.ssrKey,
     NO_INITIAL_VALUE,
     firebaseApp,
-    vueApp
+    initialSourceValue ? getScope() : undefined
   )
 
   const hasInitialValue =
@@ -125,6 +127,7 @@ export function _useFirestoreRef(
   function bindFirestoreRef() {
     // Applying a converter to a proxy would retain the proxied Firestore instance.
     let docRefValue = toRaw(toValue(docOrCollectionRef))
+    const scope = docRefValue ? getScope() : undefined
     const register = options.once || !promise.value
     if (options.once) removePendingPromise()
     error.value = undefined
@@ -162,11 +165,11 @@ export function _useFirestoreRef(
             docRefValue,
             options.ssrKey,
             firebaseApp,
-            vueApp
+            scope
           )
           if (target) {
             if (register) removePendingPromise('denied')
-            else denyLiveRead(target.id, firebaseApp, vueApp)
+            else denyLiveRead(target.id, firebaseApp, scope)
             delete target.initialState[target.key]
           }
         }
@@ -210,7 +213,7 @@ export function _useFirestoreRef(
         source,
         options.ssrKey,
         firebaseApp,
-        vueApp,
+        scope,
         process.env.NODE_ENV !== 'production' && isSSR
           ? (other) =>
               source.type === 'document'

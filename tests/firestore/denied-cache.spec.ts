@@ -68,10 +68,80 @@ afterEach(() => {
   vi.clearAllMocks()
 })
 
-it('withholds an already denied document across rebinds until a server confirmation', async () => {
-  const selected = shallowRef<DocumentReference | null>(
-    doc(firestore, 'notes/reopen')
+it('keeps a late denial in the cache of the failed installation', async () => {
+  const source = doc(firestore, 'notes/failed-install')
+  const state = useSSRInitialState(undefined, firebaseApp, app)
+  state.f[source.path] = note
+  const install = () => {
+    scope.run(() => useDocument(source))
+    throw new Error('module failed')
+  }
+  expect(() =>
+    createApp({}).runWithContext(() =>
+      createApp({}).use(VueFire, { firebaseApp, modules: [install] })
+    )
+  ).toThrow('module failed')
+  listeners[0].next(snapshot(false))
+  await nextTick()
+  listeners[0].error(denied)
+  await nextTick()
+  expect(state.f[source.path]).toEqual(note)
+})
+
+it('uses the owner at the first live document when starting without a source', async () => {
+  const source = doc(firestore, 'notes/late-source')
+  const selected = shallowRef<DocumentReference | null>(null)
+  const binding = createApp({}).runWithContext(
+    () => scope.run(() => useDocument(selected))!
   )
+  const first = createApp({}).use(VueFire, { firebaseApp })
+  const original = useSSRInitialState(undefined, firebaseApp, first)
+  original.f[source.path] = note
+  selected.value = source
+  await nextTick()
+  listeners[0].next(snapshot(false))
+  await binding.promise.value
+
+  const second = createApp({}).use(VueFire, { firebaseApp })
+  const other = useSSRInitialState(undefined, firebaseApp, second)
+  other.f[source.path] = note
+  listeners[0].error(denied)
+  expect(other.f[source.path]).toEqual(note)
+  expect(original.f).not.toHaveProperty([source.path])
+})
+
+it.each(['context-free', 'scoped'])(
+  'evicts only the app that started the new %s Firestore subscription',
+  async (kind) => {
+    const selected = shallowRef(doc(firestore, 'notes/original'))
+    const next = doc(firestore, 'notes/' + kind)
+    const first = createApp({}).use(VueFire, { firebaseApp })
+    const context = kind === 'scoped' ? first : createApp({})
+    const binding = context.runWithContext(
+      () => scope.run(() => useDocument(selected))!
+    )
+    listeners[0].next(snapshot(false))
+    await binding.promise.value
+    const second = createApp({}).use(VueFire, { firebaseApp })
+    const owner = kind === 'scoped' ? first : second
+    const other = owner === first ? second : first
+    const cache = useSSRInitialState(undefined, firebaseApp, owner).f
+    const unrelated = useSSRInitialState(undefined, firebaseApp, other).f
+    cache[next.path] = note
+    unrelated[next.path] = note
+    selected.value = next
+    await nextTick()
+    listeners[1].error(denied)
+    await expect(binding.promise.value).rejects.toBe(denied)
+    expect(cache).not.toHaveProperty([next.path])
+    expect(unrelated[next.path]).toEqual(note)
+  }
+)
+
+it('withholds an already denied document across rebinds until a server confirmation', async () => {
+  // Confirm the last denied read on this instance regardless of test order.
+  const db = getFirestore(firebaseApp, 'reopen')
+  const selected = shallowRef<DocumentReference | null>(doc(db, 'notes/reopen'))
   const data = bind(() => useDocument(selected))
   listeners[0].next(snapshot(false))
   await data.promise.value
@@ -79,7 +149,7 @@ it('withholds an already denied document across rebinds until a server confirmat
   expect(data.value).toBeNull()
   selected.value = null
   await nextTick()
-  selected.value = doc(firestore, 'notes/reopen')
+  selected.value = doc(db, 'notes/reopen')
   await nextTick()
   const seen: unknown[] = []
   watch(data, (v) => seen.push(v), { flush: 'sync' })
@@ -93,7 +163,7 @@ it('withholds an already denied document across rebinds until a server confirmat
   await data.promise.value
   expect(data.value).toEqual(note)
   expect(seen).toHaveLength(1)
-  const later = bind(() => useDocument(doc(firestore, 'notes/reopen')))
+  const later = bind(() => useDocument(doc(db, 'notes/reopen')))
   expect(listeners[2].options).toBeUndefined()
   listeners[2].next(snapshot(true))
   await later.promise.value

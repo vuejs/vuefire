@@ -42,6 +42,32 @@ describe('one-time Database bindings', () => {
     await flushPromises()
   }
 
+  it.each(['context-free', 'scoped'])(
+    'collects a new %s Database read in the correct app after replacement',
+    async (kind) => {
+      const previous = createApp({}).use(VueFire, { firebaseApp })
+      const context = kind === 'scoped' ? previous : createApp({})
+      const source = shallowRef(first)
+      const binding = context.runWithContext(() =>
+        useDatabaseObject(source, options)
+      )
+      await finish('first')
+      await expect(usePendingPromises(firebaseApp)).resolves.toHaveLength(1)
+
+      const current = createApp({}).use(VueFire, { firebaseApp })
+      source.value = second
+      await nextTick()
+      await finish('second')
+      const owner = kind === 'scoped' ? previous : current
+      const other = owner === previous ? current : previous
+      await expect(usePendingPromises(firebaseApp, owner)).resolves.toEqual([
+        [second.toString(), { owner: 'second' }],
+      ])
+      await expect(usePendingPromises(firebaseApp, other)).resolves.toEqual([])
+      binding.stop()
+    }
+  )
+
   it('discards earlier SSR results if a replacement read loses access', async () => {
     const app = createApp({}).use(VueFire, { firebaseApp })
     const source = shallowRef<typeof first | null>(null)
