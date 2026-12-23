@@ -154,6 +154,8 @@ Omettez `sessionCookie` si la connexion se fait uniquement dans le navigateur. S
 
 Si vous supprimez `tenantId` sur le même hôte, `useCurrentUser()` peut encore renvoyer l’utilisateur de l’ancien locataire dans le navigateur alors que le serveur le traite comme un visiteur. Vérifiez aussi le locataire dans le middleware. Préservez l’accès aux comptes anonymes avant d’appeler `signOut(auth)` et de vous reconnecter.
 
+Si les cookies de session sont activés, appelez `await signOut(auth)` avant de changer de locataire ou de passer d’un compte de locataire à un compte de projet ou inversement. VueFire bloque le changement direct avec `auth/login-blocked`. Firebase peut renvoyer l’utilisateur anonyme actuel sans tenter de nouvelle connexion.
+
 Si un proxy inverse réserve `/api`, vous pouvez définir `auth: { sessionCookie: { endpoint: '/mint' } }` sur `main` (version non publiée). Le chemin doit commencer par `/` et est relatif à `app.baseURL` de Nuxt. Dans chaque segment, utilisez uniquement des lettres ASCII, des chiffres, des tirets bas et des traits d’union. Transmettez les requêtes sur ce chemin à Nuxt sur la même origine. Le nom et le chemin du cookie restent inchangés.
 
 Lors du déploiement ou de l’annulation d’un changement de chemin, acheminez les requêtes `POST` des deux chemins vers le gestionnaire de session jusqu’au rechargement de tous les onglets ouverts. Les anciens clients peuvent interpréter une page HTML de secours avec le statut `200` comme une déconnexion réussie alors que le cookie de session reste en place.

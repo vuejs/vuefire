@@ -53,6 +53,9 @@ export default defineEventHandler(async (event) => {
   }
 
   const tenantId = runtimeConfig.public.vuefire?.auth?.tenantId
+  // During redirect restoration the client must check the session endpoint
+  // before Firebase installs a user, without changing another tab's cookie.
+  const verifyOnly = getHeader(event, 'x-vuefire-verify-only') === '1'
   let auth
   let verifiedIdToken
   try {
@@ -76,6 +79,7 @@ export default defineEventHandler(async (event) => {
     // An older tab can still refresh a previous tenant after a deployment.
     // Its response must not expire the current tenant's cookie.
     if (
+      !verifyOnly &&
       error.code !== 'auth/mismatching-tenant-id' &&
       !(ACCOUNT_ERRORS.has(error.code) && claimsAnotherTenant(token, tenantId))
     ) {
@@ -91,7 +95,7 @@ export default defineEventHandler(async (event) => {
     return ''
   }
   if (Date.now() / 1_000 - verifiedIdToken.iat > ID_TOKEN_MAX_AGE) {
-    deleteCookie(event, AUTH_COOKIE_NAME, deleteCookieOptions)
+    if (!verifyOnly) deleteCookie(event, AUTH_COOKIE_NAME, deleteCookieOptions)
     setResponseStatus(event, 401)
     return ''
   }
@@ -105,10 +109,12 @@ export default defineEventHandler(async (event) => {
     setResponseStatus(event, 500)
     return ''
   }
-  setCookie(event, AUTH_COOKIE_NAME, cookie, {
-    maxAge: maxAge ?? AUTH_COOKIE_MAX_AGE,
-    ...deleteCookieOptions,
-  })
+  if (!verifyOnly) {
+    setCookie(event, AUTH_COOKIE_NAME, cookie, {
+      maxAge: maxAge ?? AUTH_COOKIE_MAX_AGE,
+      ...deleteCookieOptions,
+    })
+  }
   setResponseStatus(event, 201)
   return ''
 })

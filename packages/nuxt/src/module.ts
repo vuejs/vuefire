@@ -151,6 +151,7 @@ export default defineNuxtModule<VueFireNuxtModuleOptions>({
     // NOTE: the order of the plugins is reversed, so we end by adding the app plugin which is used by all other
     // plugins
 
+    let appCheckClient: string | undefined
     if (options.appCheck) {
       // App Hosting's runtime role cannot sign App Check tokens locally.
       if (!credentials && emulatorsConfig) {
@@ -170,7 +171,7 @@ export default defineNuxtModule<VueFireNuxtModuleOptions>({
           options.appCheck.debug ??= true
         }
 
-        addPlugin(resolve(runtimeDir, 'app-check/plugin.client'))
+        appCheckClient = resolve(runtimeDir, 'app-check/plugin.client')
         // Emulator-only setups without credentials were excluded above.
         if (hasServiceAccount) {
           addPlugin(resolve(runtimeDir, 'app-check/plugin.server'))
@@ -304,6 +305,9 @@ export default defineNuxtModule<VueFireNuxtModuleOptions>({
         },
       ])
     }
+
+    // Auth restoration can need attestation before the first token event.
+    if (appCheckClient) addPlugin(appCheckClient)
 
     // adds the firebase app to each application
     addPlugin(resolve(runtimeDir, 'app/plugin.client'))

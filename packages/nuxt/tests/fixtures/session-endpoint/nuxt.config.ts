@@ -14,6 +14,9 @@ export default defineNuxtConfig({
     },
     emulators: { enabled: true, host: '127.0.0.1' },
     admin: { options: { projectId: 'demo-vuefire' } },
-    auth: { tenantId: 'tenant-a', sessionCookie: { endpoint: '/login/' } },
+    auth: {
+      tenantId: 'tenant-a',
+      sessionCookie: { endpoint: '/login/', path: '/account' },
+    },
   },
 })

@@ -21,6 +21,7 @@ const user = (uid: string, getIdToken = async () => uid + '-token') =>
 
 let mintCookie: (user: User | null) => Promise<void>
 let refresh: (user: User | null) => void | Promise<void>
+let ready: Promise<void>
 const auth = { currentUser: null as User | null }
 const app = (baseURL: string, tenantId?: string) =>
   ({
@@ -36,15 +37,23 @@ beforeEach(async () => {
     status: body.token ? 201 : 204,
   }))
   vi.stubGlobal('$fetch', { raw: post })
+  await setup()
+})
+afterEach(() => vi.unstubAllGlobals())
+
+async function setup(restored = true, base = '/', endpoint = '/api/__session') {
   const { setupMintCookie } = await import(
     '../src/runtime/auth/plugin-mint-cookie.client'
   )
-  setupMintCookie(app('/'), '/api/__session')
+  ready = setupMintCookie(app(base), endpoint)
   mintCookie = vi.mocked(beforeAuthStateChanged).mock
     .lastCall![1] as typeof mintCookie
   refresh = vi.mocked(onIdTokenChanged).mock.lastCall![1] as typeof refresh
-})
-afterEach(() => vi.unstubAllGlobals())
+  if (restored) {
+    await refresh(null)
+    post.mockClear()
+  }
+}
 
 it.each([
   ['tenant-a', 'tenant-b'],
@@ -71,14 +80,128 @@ it.each([
     expect(getIdToken).not.toHaveBeenCalled()
     expect(auth.currentUser).toBe(foreign)
 
-    auth.currentUser = Object.assign(user('same'), {
+    const next = Object.assign(user('same'), {
       tenantId: tenantId ?? null,
     })
+    await expect(prepare(next)).rejects.toThrow('Sign out')
+    expect(post).not.toHaveBeenCalled()
+    auth.currentUser = next
     await changed(auth.currentUser)
     expect(tokens()).toEqual(['same-token'])
     auth.currentUser = null
     await changed(null)
     expect(tokens()).toEqual(['same-token', undefined])
+  }
+)
+
+it('keeps later Nuxt plugins behind restoration and blocks their failed session POST', async () => {
+  await setup(false)
+  const signIn = vi.fn(() => mintCookie(user('next')))
+  const login = ready.then(signIn)
+  await flush()
+  expect(signIn).not.toHaveBeenCalled()
+  post
+    .mockResolvedValueOnce({ status: 204 })
+    .mockResolvedValueOnce({ status: 200 })
+  await refresh(null)
+  await expect(login).rejects.toThrow('Unexpected session endpoint response')
+  expect(tokens()).toEqual([undefined, 'next-token'])
+})
+
+it('blocks a redirect if the session endpoint rejects it before restoration', async () => {
+  await setup(false)
+  post.mockResolvedValueOnce({ status: 200 })
+  await expect(mintCookie(user('next'))).rejects.toThrow(
+    'Unexpected session endpoint response'
+  )
+  expect(post.mock.calls[0]?.[1].headers['x-vuefire-verify-only']).toBe('1')
+  auth.currentUser = Object.assign(user('old'), { tenantId: 'previous' })
+  await refresh(auth.currentUser)
+  await ready
+  expect(post).toHaveBeenCalledTimes(1)
+})
+
+it('finishes a redirect session POST before running later plugins', async () => {
+  await setup(false)
+  const next = user('next')
+  await mintCookie(next)
+  const response = Promise.withResolvers<{ status: number }>()
+  post.mockReturnValueOnce(response.promise)
+  auth.currentUser = next
+  const sync = refresh(next)
+  const mounted = vi.fn()
+  const start = ready.then(mounted)
+  await flush()
+  expect(mounted).not.toHaveBeenCalled()
+  response.resolve({ status: 201 })
+  await Promise.all([start, sync])
+  expect(mounted).toHaveBeenCalledTimes(1)
+})
+
+it.each(['rejection', 'timeout'])(
+  'stops Nuxt startup on redirect commit %s',
+  async (failure) => {
+    vi.useFakeTimers()
+    try {
+      await setup(false)
+      const next = user('redirect')
+      await mintCookie(next)
+      const response = Promise.withResolvers<{ status: number }>()
+      post.mockReturnValueOnce(response.promise)
+      auth.currentUser = next
+      const failed = expect(ready).rejects.toThrow(
+        'Failed to establish the redirect session'
+      )
+      void refresh(next)
+      await vi.advanceTimersByTimeAsync(0)
+      expect(tokens()).toEqual(['redirect-token', 'redirect-token'])
+      if (failure === 'timeout') await vi.advanceTimersByTimeAsync(30_000)
+      response.reject(new Error('network failure'))
+      await failed
+    } finally {
+      vi.useRealTimers()
+    }
+  }
+)
+
+it('releases Nuxt after silent restoration failure without bypassing the blocking POST', async () => {
+  vi.useFakeTimers()
+  try {
+    await setup(false)
+    await mintCookie(user('redirect'))
+    await vi.advanceTimersByTimeAsync(30_000)
+    await ready
+    await expect(mintCookie(user('early'))).rejects.toThrow('timed out')
+    expect(tokens()).toEqual(['redirect-token'])
+    await refresh(null)
+    await mintCookie(user('later'))
+    expect(tokens()).toEqual(['redirect-token', undefined, 'later-token'])
+  } finally {
+    vi.useRealTimers()
+  }
+})
+
+it.each(['abort', 'success'])(
+  'waits for the first installed user after redirect middleware (%s)',
+  async (result) => {
+    await setup(false)
+    const next = user('next')
+    await mintCookie(next)
+    expect(post.mock.calls[0]?.[1].headers['x-vuefire-verify-only']).toBe('1')
+    if (result === 'abort') {
+      vi.mocked(beforeAuthStateChanged).mock.lastCall![2]!()
+      auth.currentUser = Object.assign(user('old'), { tenantId: 'previous' })
+      await refresh(auth.currentUser)
+    } else {
+      auth.currentUser = next
+      await refresh(next)
+    }
+    expect(tokens()).toEqual(
+      result === 'success' ? ['next-token', 'next-token'] : ['next-token']
+    )
+    expect(
+      post.mock.calls[1]?.[1].headers['x-vuefire-verify-only']
+    ).toBeUndefined()
   }
 )
 
@@ -88,12 +211,7 @@ it.each([
   ['/store', '/store/mint', '/store/store/mint'],
   ['/api/', '/api/__session', '/api/api/__session'],
 ])('posts within base %s to endpoint %s', async (base, endpoint, path) => {
-  const { setupMintCookie } = await import(
-    '../src/runtime/auth/plugin-mint-cookie.client'
-  )
-  setupMintCookie(app(base), endpoint)
-  mintCookie = vi.mocked(beforeAuthStateChanged).mock
-    .lastCall![1] as typeof mintCookie
+  await setup(true, base, endpoint)
   await mintCookie(user('a'))
   expect(post).toHaveBeenCalledWith(
     path,
@@ -170,6 +288,7 @@ it.each([
 )
 
 it('does not mistake the initial signed-out notification for a logout', async () => {
+  await setup(false)
   const token = Promise.withResolvers<string>()
   const attempt = mintCookie(user('a', () => token.promise))
   await refresh(null)
@@ -216,6 +335,7 @@ it('discards a delayed token from an earlier sign-in with the same uid', async (
 })
 
 it('ignores an old user refresh until Firebase installs the new user', async () => {
+  await setup(false)
   const previous = user('a')
   auth.currentUser = previous
   const next = user('b', async () => {
@@ -230,6 +350,7 @@ it('ignores an old user refresh until Firebase installs the new user', async () 
 })
 
 it('replays a deferred refresh if the new sign-in cannot get its token', async () => {
+  await setup(false)
   const current = user('a')
   auth.currentUser = current
   const token = Promise.withResolvers<string>()

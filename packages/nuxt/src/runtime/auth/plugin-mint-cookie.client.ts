@@ -26,6 +26,24 @@ export function setupMintCookie(nuxtApp: NuxtApp, endpoint: string) {
   const interrupted = new WeakSet<User>()
   let installing: { user: User | null; finish: () => void } | undefined
   let lastRequest: Promise<unknown> = Promise.resolve()
+  // Wait for Firebase restoration before later Nuxt plugins can sign in.
+  // A redirect can itself run middleware during that restoration.
+  let redirect: User | undefined
+  let setupTimedOut = false
+  let finishSetup!: (failed?: boolean) => void
+  const ready = new Promise<void>((resolve, reject) => {
+    // A failed persistence operation can leave the initial listener silent.
+    const timer = setTimeout(() => {
+      setupTimedOut = true
+      finishSetup(!!redirect && previousUser === redirect)
+    }, REQUEST_TIMEOUT)
+    finishSetup = (failed = false) => {
+      clearTimeout(timer)
+      redirect = undefined
+      if (failed) reject(new Error('Failed to establish the redirect session'))
+      else resolve()
+    }
+  })
 
   beforeAuthStateChanged(
     auth,
@@ -72,7 +90,19 @@ export function setupMintCookie(nuxtApp: NuxtApp, endpoint: string) {
       deferred = undefined
       interruptInstallation()
     }
+    const initial = previousUser === undefined
     previousUser = user
+    if (initial) {
+      if (user && user === redirect) {
+        // A failed first write must stop startup. A background refresh can
+        // tolerate failure because a session has already been established.
+        return mintCookie(user, false).then(
+          () => finishSetup(),
+          () => finishSetup(true)
+        )
+      }
+      finishSetup()
+    }
     if (preparing) {
       deferred = user
       return
@@ -80,6 +110,7 @@ export function setupMintCookie(nuxtApp: NuxtApp, endpoint: string) {
     if (installing) return
     return refresh(user)
   })
+  return ready
 
   // Firebase identifies neither the user nor the attempt in onAbort. Let
   // only one successful POST at a time await installation or rollback.
@@ -130,6 +161,22 @@ export function setupMintCookie(nuxtApp: NuxtApp, endpoint: string) {
     const token = await user?.getIdToken(true)
     if (blocking && id !== change)
       throw new Error('Superseded by a newer auth change')
+    const verifyOnly =
+      blocking && user && previousUser === undefined && !auth.currentUser
+    if (blocking && user) {
+      // Redirect middleware can run before Firebase restores the previous
+      // user. Let the initial token notification sync the installed user.
+      if (verifyOnly && setupTimedOut)
+        throw new Error('Auth restoration timed out')
+      // We cannot restore a foreign session if a later middleware rejects
+      // this sign-in. Only explicit sign-out may clear the shared cookie.
+      if (
+        auth.currentUser &&
+        (auth.currentUser.tenantId ?? undefined) !== tenantId
+      ) {
+        throw new Error('Sign out before changing Auth tenants')
+      }
+    }
     // POSTs must finish in order because the last response sets the cookie.
     const request = lastRequest.then(async () => {
       // A newer attempt can fail before it gets a token. Only an actual
@@ -141,7 +188,10 @@ export function setupMintCookie(nuxtApp: NuxtApp, endpoint: string) {
         baseURL: '',
         method: 'POST',
         timeout: REQUEST_TIMEOUT,
-        headers: { 'x-requested-with': 'XMLHttpRequest' },
+        headers: {
+          'x-requested-with': 'XMLHttpRequest',
+          ...(verifyOnly && { 'x-vuefire-verify-only': '1' }),
+        },
         body: { token },
       })
       // After a deployment an old tab can hit Nuxt's HTML fallback (200).
@@ -151,10 +201,14 @@ export function setupMintCookie(nuxtApp: NuxtApp, endpoint: string) {
       // An external change can finish even during the POST.
       if (blocking && id < externalChange)
         throw new Error('Superseded by an external auth change')
+      if (verifyOnly && user) {
+        if (setupTimedOut) throw new Error('Auth restoration timed out')
+        redirect = user
+      }
     })
     lastRequest = request.then(
       () => {
-        if (blocking) return waitForInstallation(user)
+        if (blocking && !verifyOnly) return waitForInstallation(user)
       },
       () => {}
     )

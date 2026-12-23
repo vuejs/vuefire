@@ -77,7 +77,7 @@ describe('custom session endpoint', async () => {
       const cookie = await issuer.createSessionCookie(token, {
         expiresIn: 3600_000,
       })
-      const page = await fetch(url('/login'), {
+      const page = await fetch(url('/account'), {
         headers: { cookie: '__session=' + cookie },
       })
       expect(page.status).toBe(200)
@@ -91,6 +91,80 @@ describe('custom session endpoint', async () => {
       }
     }
   })
+
+  it('preserves a shared session until explicit sign-out after a tenant change', async () => {
+    const projectId = 'demo-vuefire'
+    const admin = initializeAdminApp({ projectId }, 'nuxt-rollback')
+    onTestFinished(() => deleteAdminApp(admin))
+    const app = initializeApp({ apiKey: 'demo-key', projectId }, 'rollback')
+    onTestFinished(() => deleteApp(app))
+    const auth = getAuth(app)
+    connectAuthEmulator(auth, 'http://127.0.0.1:9099', {
+      disableWarnings: true,
+    })
+
+    const issuer = getAdminAuth(admin).tenantManager().authForTenant('tenant-b')
+    const oldUid = crypto.randomUUID()
+    auth.tenantId = 'tenant-b'
+    const { user: old } = await signInWithCustomToken(
+      auth,
+      await issuer.createCustomToken(oldUid)
+    )
+    onTestFinished(() => issuer.deleteUser(oldUid))
+    const browser = await chromium.launch({ channel: 'chrome' })
+    onTestFinished(() => browser.close())
+    const page = await browser.newPage()
+    page.setDefaultTimeout(8000)
+    // Restore the previous deployment's user before the module initializes.
+    await page.addInitScript((value) => {
+      localStorage.setItem('firebase:authUser:demo-key:[DEFAULT]', value)
+    }, JSON.stringify(old.toJSON()))
+    const initial = await page.goto(url('/account'))
+    expect(initial?.status()).toBe(200)
+    await expect
+      .poll(() => page.locator('[data-restored]').textContent())
+      .toBe('tenant-b')
+
+    const other = getAdminAuth(admin).tenantManager().authForTenant('tenant-a')
+    const otherUid = crypto.randomUUID()
+    auth.tenantId = 'tenant-a'
+    const { user } = await signInWithCustomToken(
+      auth,
+      await other.createCustomToken(otherUid)
+    )
+    onTestFinished(() => other.deleteUser(otherUid))
+    const response = await page.request.post(url('/login/'), {
+      data: { token: await user.getIdToken() },
+    })
+    expect(response.status()).toBe(201)
+    const posts: string[] = []
+    page.on('request', (request) => {
+      if (request.url() === url('/login/') && request.method() === 'POST')
+        posts.push(request.url())
+    })
+    await page.getByRole('button', { name: 'Sign in' }).click()
+    await expect
+      .poll(() => page.locator('[data-error]').textContent())
+      .toBe('auth/login-blocked')
+    const ssr = await page.request.get(url('/account'))
+    expect(await ssr.text()).toContain('>' + otherUid + '</div>')
+    expect(posts).toEqual([])
+
+    await Promise.all([
+      page.waitForResponse(
+        (response) =>
+          response.url() === url('/login/') && response.status() === 204
+      ),
+      page.getByRole('button', { name: 'Sign out' }).click(),
+    ])
+    await expect.poll(() => page.locator('[data-error]').count()).toBe(0)
+    await page.getByRole('button', { name: 'Sign in' }).click()
+    const identity = page.locator('[data-uid]')
+    await expect.poll(() => identity.textContent()).not.toBe('anon')
+    const uid = await identity.textContent()
+    const immediate = await page.request.get(url('/account'))
+    expect(await immediate.text()).toContain('>' + uid + '</div>')
+  }, 30000)
 
   it('serves the page on GET and uses POST for sign-in and sign-out', async () => {
     const initial = await fetch(url('/login'))
@@ -110,7 +184,7 @@ describe('custom session endpoint', async () => {
             response.status() === status
         )
       const [response] = await Promise.all([
-        page.goto(url('/login')),
+        page.goto(url('/account')),
         session(204),
       ])
       expect(response?.status()).toBe(200)

@@ -87,17 +87,31 @@ describe('session verification', () => {
       })
   )
 
-  async function post(token?: unknown, tenantId?: string) {
+  async function post(token?: unknown, tenantId?: string, verifyOnly = false) {
     const address = server.address()
     if (!address || typeof address === 'string') throw new Error('Missing port')
     const response = await fetch(`http://127.0.0.1:${address.port}/`, {
       method: 'POST',
-      headers: { 'content-type': 'application/json' },
+      headers: {
+        'content-type': 'application/json',
+        ...(verifyOnly && { 'x-vuefire-verify-only': '1' }),
+      },
       body: JSON.stringify({ token, tenantId }),
     })
     await response.text()
     return response
   }
+
+  it('validates a pending redirect without setting or expiring the shared cookie', async () => {
+    const valid = await post('token', undefined, true)
+    expect(valid.status).toBe(201)
+    expect(valid.headers.has('set-cookie')).toBe(false)
+    expect(mint).toHaveBeenCalledTimes(1)
+    verify.mockRejectedValueOnce({ code: 'auth/invalid-id-token' })
+    const invalid = await post('invalid', undefined, true)
+    expect(invalid.status).toBe(401)
+    expect(invalid.headers.has('set-cookie')).toBe(false)
+  })
 
   it('separates the session verifier by project before selecting a tenant', () => {
     sessionAdminApp('demo-one', undefined)

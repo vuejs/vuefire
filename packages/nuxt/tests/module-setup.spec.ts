@@ -325,6 +325,30 @@ describe('module setup', () => {
     expect(requireReturnsDefault('other-module')).toBe('auto')
   })
 
+  it('starts App Check before Auth restoration with session cookies', async () => {
+    const { plugins } = await run({
+      useRole: true,
+      appCheck: { provider: 'ReCaptchaV3', key: 'demo' },
+      auth: { sessionCookie: true },
+    })
+    const client = plugins.findIndex((p) =>
+      p.endsWith('/app-check/plugin.client')
+    )
+    const auth = vi
+      .mocked(addPluginTemplate)
+      .mock.calls.findIndex(
+        ([template]) =>
+          typeof template === 'object' &&
+          template.filename === 'vuefire-auth-plugin.client.mjs'
+      )
+    // Nuxt prepends each plugin, so later registration runs first.
+    expect(
+      vi.mocked(addPlugin).mock.invocationCallOrder[client]
+    ).toBeGreaterThan(
+      vi.mocked(addPluginTemplate).mock.invocationCallOrder[auth]!
+    )
+  })
+
   it('skips both App Check plugins with emulators and no credentials', async () => {
     vi.stubGlobal(
       'fetch',
