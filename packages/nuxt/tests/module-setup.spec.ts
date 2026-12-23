@@ -427,42 +427,69 @@ describe('plugin templates', () => {
     expect(contents).toMatch(/errorMap: (debug|prod)ErrorMap,/)
   })
 
-  it('initializes the generated client plugin with the Node Auth SDK', async () => {
-    await run({ auth: true })
-    // VueFire's public entry also imports SDKs the Auth plugin never uses.
-    const unusedSDKs = ['firestore', 'database', 'storage', 'app-check']
-    onTestFinished(() => {
-      for (const sdk of unusedSDKs) vi.doUnmock(`firebase/${sdk}`)
-      // The cached VueFire entry still holds references to the mocks.
-      vi.resetModules()
+  it.each(['', ' ', 'a/b', 'a.', '__proto__', 42, null])(
+    'rejects invalid auth.tenantId %j before registering plugins',
+    async (tenantId) => {
+      await expect(
+        run({ auth: { tenantId: tenantId as string } })
+      ).rejects.toThrow(/auth\.tenantId/)
+      expect(addPlugin).not.toHaveBeenCalled()
+    }
+  )
+
+  it('shares only the configured tenant with the browser', async () => {
+    const { nuxt } = await run({
+      auth: { tenantId: 'tenant-a', sessionCookie: { checkRevoked: false } },
     })
-    for (const sdk of unusedSDKs) {
-      vi.doMock(`firebase/${sdk}`, () => ({}))
-    }
-    const filename = 'vuefire-auth-plugin.client.mjs'
-    const dir = mkdtempSync(join(import.meta.dirname, 'auth-'))
-    const firebaseApp = initializeApp(
-      { apiKey: 'demo-key', projectId: 'demo-vuefire' },
-      'nuxt-client'
-    )
-    try {
-      const path = join(dir, filename)
-      writeFileSync(path, renderTemplate(filename)())
-      const { default: plugin } = await import(path)
-      const { provide } = plugin({
-        $firebaseApp: firebaseApp,
-        vueApp: createApp({}),
-        payload: {},
-      })
-      const auth = provide.firebaseAuth
-      expect(auth.app).toBe(firebaseApp)
-      await auth.authStateReady()
-      expect(auth.currentUser).toBeNull()
-    } finally {
-      rmSync(dir, { recursive: true, force: true })
-      await deleteApp(firebaseApp)
-    }
+    expect(nuxt.options.runtimeConfig.public.vuefire?.auth).toEqual({
+      tenantId: 'tenant-a',
+    })
+    expect(nuxt.options.runtimeConfig.vuefire?.auth?.sessionCookie).toEqual({
+      checkRevoked: false,
+    })
   })
+
+  it.each([undefined, 'tenant-a'])(
+    'initializes the generated client plugin with the Node Auth SDK (tenant: %s)',
+    async (tenantId) => {
+      const { nuxt } = await run({ auth: tenantId ? { tenantId } : true })
+      // VueFire's public entry also imports SDKs the Auth plugin never uses.
+      const unusedSDKs = ['firestore', 'database', 'storage', 'app-check']
+      onTestFinished(() => {
+        for (const sdk of unusedSDKs) vi.doUnmock(`firebase/${sdk}`)
+        // The cached VueFire entry still holds references to the mocks.
+        vi.resetModules()
+      })
+      for (const sdk of unusedSDKs) {
+        vi.doMock(`firebase/${sdk}`, () => ({}))
+      }
+      const filename = 'vuefire-auth-plugin.client.mjs'
+      const dir = mkdtempSync(join(import.meta.dirname, 'auth-'))
+      const firebaseApp = initializeApp(
+        { apiKey: 'demo-key', projectId: 'demo-vuefire' },
+        'nuxt-client'
+      )
+      try {
+        const path = join(dir, filename)
+        writeFileSync(path, renderTemplate(filename)())
+        const { default: plugin } = await import(path)
+        const { provide } = plugin({
+          $firebaseApp: firebaseApp,
+          $config: nuxt.options.runtimeConfig,
+          vueApp: createApp({}),
+          payload: {},
+        })
+        const auth = provide.firebaseAuth
+        expect(auth.app).toBe(firebaseApp)
+        expect(auth.tenantId).toBe(tenantId ?? null)
+        await auth.authStateReady()
+        expect(auth.currentUser).toBeNull()
+      } finally {
+        rmSync(dir, { recursive: true, force: true })
+        await deleteApp(firebaseApp)
+      }
+    }
+  )
 
   it('omits the disabled resolver while keeping the other Auth dependencies', async () => {
     await run({ auth: { popupRedirectResolver: false } })

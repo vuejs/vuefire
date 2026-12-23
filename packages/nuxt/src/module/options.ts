@@ -83,6 +83,9 @@ export interface VueFireNuxtModuleOptions {
          */
         enabled?: boolean
 
+        /** Fixed Firebase Auth tenant for sign-in and server sessions. Requires VueFire 3.5 or later. */
+        tenantId?: string
+
         /**
          * Enables the session endpoint to mint cookies and verify the user during SSR. This requires you to
          * configure a [valid Service

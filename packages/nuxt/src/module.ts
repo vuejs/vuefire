@@ -31,6 +31,7 @@ import {
   firebaseAdminExternalsPlugin,
 } from './module/firebase-admin-cjs'
 import { firebaseDatabasePlugin } from './module/firebase-database'
+import { assertTenantId } from './runtime/auth/tenant'
 
 const logger = consola.withTag('nuxt-vuefire module')
 
@@ -106,13 +107,19 @@ export default defineNuxtModule<VueFireNuxtModuleOptions>({
       options.appCheck.debug = false
     }
     nuxt.options.runtimeConfig.public.vuefire.appCheck = options.appCheck
+    // Both SDKs must use the same tenant. Cookie settings stay server-only.
+    const { tenantId, ...auth } = options.auth
+    if (auth.enabled && tenantId !== undefined) {
+      assertTenantId(tenantId)
+      nuxt.options.runtimeConfig.public.vuefire.auth = { tenantId }
+    }
 
     // server only options
     nuxt.options.runtimeConfig.vuefire ??= {}
     markRaw(nuxt.options.runtimeConfig.vuefire)
     nuxt.options.runtimeConfig.vuefire.admin ??= options.admin
     // allows getting the session cookie options
-    nuxt.options.runtimeConfig.vuefire.auth ??= options.auth
+    nuxt.options.runtimeConfig.vuefire.auth ??= auth
 
     // configure transpilation
     const { resolve } = createResolver(import.meta.url)
@@ -564,19 +571,21 @@ ${firebaseImportBlock}
  */
 export default defineNuxtPlugin((nuxtApp) => {
   const firebaseApp = nuxtApp.$firebaseApp
+  const tenantId = nuxtApp.$config.public.vuefire.auth?.tenantId
 
   VueFireAuthWithDependencies({
     initialUser: nuxtApp.payload.vuefireUser,
+    tenantId,
     dependencies: {
       ${dependencyLines.join('\n      ')}
     },
   })(firebaseApp, nuxtApp.vueApp)
 
-  return {
-    provide: {
-      firebaseAuth: nuxtApp.vueApp.runWithContext(() => inject(_VueFireAuthKey))
-    },
+  const firebaseAuth = nuxtApp.vueApp.runWithContext(() => inject(_VueFireAuthKey))
+  if (tenantId !== undefined && firebaseAuth.tenantId !== tenantId) {
+    throw new Error('[nuxt-vuefire] Auth tenants require VueFire 3.5 or later.')
   }
+  return { provide: { firebaseAuth } }
 })
 `
 }
@@ -611,7 +620,7 @@ interface VueFireRuntimeConfig {
      * Authentication options.
      * @internal
      */
-    auth?: VueFireNuxtModuleOptionsResolved['auth']
+    auth?: Omit<VueFireNuxtModuleOptionsResolved['auth'], 'tenantId'>
   }
 }
 
@@ -620,6 +629,9 @@ interface VueFirePublicRuntimeConfig {
    * Public Runtime config for the VueFire module.
    */
   vuefire?: {
+    /** @internal */
+    auth?: Pick<VueFireNuxtModuleOptionsResolved['auth'], 'tenantId'>
+
     /**
      * Emulators to enable.
      *

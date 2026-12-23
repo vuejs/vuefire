@@ -22,8 +22,11 @@ const user = (uid: string, getIdToken = async () => uid + '-token') =>
 let mintCookie: (user: User | null) => Promise<void>
 let refresh: (user: User | null) => void | Promise<void>
 const auth = { currentUser: null as User | null }
-const app = (baseURL: string) =>
-  ({ $firebaseAuth: auth, $config: { app: { baseURL } } }) as unknown as NuxtApp
+const app = (baseURL: string, tenantId?: string) =>
+  ({
+    $firebaseAuth: auth,
+    $config: { app: { baseURL }, public: { vuefire: { auth: { tenantId } } } },
+  }) as unknown as NuxtApp
 
 beforeEach(async () => {
   vi.resetModules()
@@ -42,6 +45,39 @@ beforeEach(async () => {
   refresh = vi.mocked(onIdTokenChanged).mock.lastCall![1] as typeof refresh
 })
 afterEach(() => vi.unstubAllGlobals())
+
+it.each([
+  ['tenant-a', 'tenant-b'],
+  ['tenant-a', null],
+  [undefined, 'tenant-b'],
+])(
+  'never sends a token from a different tenant (%s, %s)',
+  async (tenantId, other) => {
+    const { setupMintCookie } = await import(
+      '../src/runtime/auth/plugin-mint-cookie.client'
+    )
+    setupMintCookie(app('/', tenantId ?? undefined), '/api/__session')
+    const prepare = vi.mocked(beforeAuthStateChanged).mock
+      .lastCall![1] as typeof mintCookie
+    const changed = vi.mocked(onIdTokenChanged).mock
+      .lastCall![1] as typeof refresh
+    const getIdToken = vi.fn(async () => 'foreign-token')
+    const foreign = Object.assign(user('same', getIdToken), { tenantId: other })
+    await expect(prepare(foreign)).rejects.toThrow('Unexpected Auth tenant')
+    expect(post).not.toHaveBeenCalled()
+    auth.currentUser = foreign
+    await changed(foreign)
+    expect(tokens()).toEqual([undefined])
+    expect(getIdToken).not.toHaveBeenCalled()
+    expect(auth.currentUser).toBe(foreign)
+
+    auth.currentUser = Object.assign(user('same'), {
+      tenantId: tenantId ?? null,
+    })
+    await changed(auth.currentUser)
+    expect(tokens()).toEqual([undefined, 'same-token'])
+  }
+)
 
 it.each([
   ['/', '/mint', '/mint'],
