@@ -136,7 +136,7 @@ Sobald Firebase das Löschen bestätigt, setzt VueFire die URL, die Metadaten un
 
 <!-- next -->
 
-Auf `main` (noch nicht veröffentlicht) merkt sich `useStorageFile()` die aktuellen Pfade für URL und Metadaten. Wechseln beide zu einer anderen Datei und löschst du die vorherige Datei in einer anderen Vue-App, können deren URL und Metadaten im Hydrationscache der ersten App verbleiben. Aktualisiere die Bindung dort mit `refresh()`, bevor du die Datei wieder anzeigst.
+Auf `main` (noch nicht veröffentlicht) merkt sich `useStorageFile()` die aktuellen Pfade für URL und Metadaten. Wechseln beide zu einer anderen Datei und löschst du die vorherige Datei in einer anderen Vue-App, können deren URL und Metadaten im Hydrationscache der ersten App verbleiben. Wenn du die Datei erneut auswählst, werden URL und Metadaten automatisch neu geladen. Um den Cache der ersten App zu aktualisieren, wähle die Datei in einer Bindung aus, die im Kontext dieser App erstellt wurde. Ist die Datei dort schon ausgewählt, rufe `refresh()` auf.
 
 Legt ein anderer Client die Datei am selben Pfad neu an, bevor `deleteObject()` abgeschlossen ist, kann das Löschen den Cache der neuen Datei leeren. Die neue Datei bleibt in Storage erhalten. Lade sie danach mit `refresh()` neu.
 

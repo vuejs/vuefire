@@ -136,7 +136,7 @@ Cuando Firebase confirma la eliminación, VueFire restablece la URL, los metadat
 
 <!-- next -->
 
-En `main` (aún sin publicar), `useStorageFile()` registra las rutas actuales de la URL y los metadatos. Si ambas pasan a otro archivo y eliminas el anterior desde otra aplicación Vue, su URL y sus metadatos pueden quedar en la caché de hidratación de la primera aplicación. Llama a `refresh()` en esa vinculación antes de volver a mostrar el archivo.
+En `main` (aún sin publicar), `useStorageFile()` registra las rutas actuales de la URL y los metadatos. Si ambas pasan a otro archivo y eliminas el anterior desde otra aplicación Vue, su URL y sus metadatos pueden quedar en la caché de hidratación de la primera aplicación. Al volver a seleccionar el archivo, se recargan automáticamente la URL y los metadatos. Para actualizar la caché de la primera aplicación, selecciona el archivo en una vinculación creada en su contexto. Si ya está seleccionado allí, llama a `refresh()`.
 
 Si otro cliente vuelve a crear el archivo en la misma ruta antes de que termine `deleteObject()`, la eliminación puede vaciar la caché del archivo nuevo. El archivo nuevo permanece en Storage. Llama a `refresh()` cuando termine la eliminación para volver a cargarlo.
 

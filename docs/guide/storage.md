@@ -136,7 +136,7 @@ After Firebase confirms deletion, VueFire clears the URL, metadata and upload st
 
 <!-- next -->
 
-On `main` (unreleased), `useStorageFile()` tracks the paths currently used for the URL and metadata. If both move to another file, deleting the previous file from a different Vue app can leave its old URL and metadata in the first app’s hydration cache. Refresh that binding before displaying the file again.
+On `main` (unreleased), `useStorageFile()` tracks the paths currently used for the URL and metadata. If both move to another file, deleting the previous file from a different Vue app can leave its old URL and metadata in the first app’s hydration cache. Reselecting the file automatically reloads its URL and metadata. To update the first app’s cache, select the file in a binding created in that app’s context. If the file is already selected there, call `refresh()`.
 
 If another client recreates a file at the same path before `deleteObject()` resolves, the deletion can clear the replacement’s cache. The new file remains in Storage. Call `refresh()` after deletion settles to reload it.
 
