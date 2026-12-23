@@ -53,8 +53,10 @@ export function registerSSRApp(firebaseApp: FirebaseApp, app: App) {
 
 // Only context-free browser reads follow successful app replacements. During
 // installation, a new binding belongs to that app, but existing ones stay put.
-export function createStorageScopeResolver(firebaseApp: FirebaseApp) {
-  const app = _getCurrentVueApp()
+export function createReadScopeResolver(
+  firebaseApp: FirebaseApp,
+  app = _getCurrentVueApp()
+) {
   if (app || !isClient) return createScopeResolver(firebaseApp, app)
 
   const origin = owners.get(firebaseApp)

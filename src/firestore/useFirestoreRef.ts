@@ -39,7 +39,7 @@ import {
   _Simplify,
 } from '../shared'
 import { getInitialValue, getInitialValueTarget } from '../ssr/initialState'
-import { createScopeResolver } from '../ssr/scope'
+import { createReadScopeResolver, createScopeResolver } from '../ssr/scope'
 import { addPendingPromise, denyLiveRead } from '../ssr/plugin'
 import { pendingConfirmation } from './denied'
 import {
@@ -92,7 +92,9 @@ export function _useFirestoreRef(
   }
 
   const isSSR = useIsSSR(vueApp)
-  const getScope = createScopeResolver(firebaseApp, vueApp)
+  const getScope = options.once
+    ? createReadScopeResolver(firebaseApp, vueApp)
+    : createScopeResolver(firebaseApp, vueApp)
   options.isSSR = isSSR
   if (isSSR) {
     options.once = true

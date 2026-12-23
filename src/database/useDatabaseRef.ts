@@ -26,7 +26,7 @@ import {
   ResetOption,
 } from '../shared'
 import { getInitialValue, getInitialValueTarget } from '../ssr/initialState'
-import { createScopeResolver } from '../ssr/scope'
+import { createReadScopeResolver, createScopeResolver } from '../ssr/scope'
 import { addPendingPromise, denyLiveRead } from '../ssr/plugin'
 import {
   bindAsArray,
@@ -77,7 +77,9 @@ export function _useDatabaseRef(
 
   // During SSR, we should only get data once
   const isSSR = useIsSSR(vueApp)
-  const getScope = createScopeResolver(firebaseApp, vueApp)
+  const getScope = options.once
+    ? createReadScopeResolver(firebaseApp, vueApp)
+    : createScopeResolver(firebaseApp, vueApp)
   if (isSSR) {
     options.once = true
   }

@@ -27,7 +27,7 @@ import {
 import { useFirebaseApp } from '../app'
 import { noop, _Nullable, MaybeRefOrGetter, toValue } from '../shared'
 import { getInitialValue, getInitialValueTarget } from '../ssr/initialState'
-import { createStorageScopeResolver } from '../ssr/scope'
+import { createReadScopeResolver } from '../ssr/scope'
 import { createStorageRead } from '../ssr/plugin'
 
 /**
@@ -71,7 +71,7 @@ function bindFileUrl(
 ) {
   const initialSourceValue = toValue(storageRef)
   const firebaseApp = useFirebaseApp()
-  const getScope = createStorageScopeResolver(firebaseApp)
+  const getScope = createReadScopeResolver(firebaseApp)
   let scope = initialSourceValue ? getScope() : undefined
   let readKey: string | undefined
   const url = ref<string | null>()
@@ -213,7 +213,7 @@ function bindFileMetadata(
 ) {
   const initialSourceValue = toValue(storageRef)
   const firebaseApp = useFirebaseApp()
-  const getScope = createStorageScopeResolver(firebaseApp)
+  const getScope = createReadScopeResolver(firebaseApp)
   let scope = initialSourceValue ? getScope() : undefined
   let readKey: string | undefined
   const metadata = shallowRef<FullMetadata | null>()
