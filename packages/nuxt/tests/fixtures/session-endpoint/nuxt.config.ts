@@ -9,10 +9,11 @@ export default defineNuxtConfig({
   vuefire: {
     config: {
       apiKey: 'demo-key',
-      projectId: 'demo-vuefire',
+      projectId: 'demo-build-default',
       appId: '1:123:web:demo',
     },
     emulators: { enabled: true, host: '127.0.0.1' },
+    admin: { options: { projectId: 'demo-vuefire' } },
     auth: { tenantId: 'tenant-a', sessionCookie: { endpoint: '/login/' } },
   },
 })

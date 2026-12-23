@@ -285,16 +285,23 @@ describe('module setup', () => {
   )
 
   it.each([undefined, 'tenant-a'])(
-    'rejects conflicting session projects during setup (tenant: %s)',
+    'allows deployment-time project overrides for sessions (tenant: %s)',
     async (tenantId) => {
-      await expect(
-        run({
-          auth: { tenantId, sessionCookie: true },
-          admin: { options: { projectId: 'another-project' } },
-          useRole: true,
-        })
-      ).rejects.toThrow(/matching Firebase projects/)
-      expect(addServerHandler).not.toHaveBeenCalled()
+      const { nuxt, plugins } = await run({
+        auth: { tenantId, sessionCookie: true },
+        admin: { options: { projectId: 'another-project' } },
+        useRole: true,
+      })
+      expect(nuxt.options.runtimeConfig.public.vuefire?.config?.projectId).toBe(
+        'demo-vuefire'
+      )
+      expect(
+        nuxt.options.runtimeConfig.vuefire?.admin?.options?.projectId
+      ).toBe('another-project')
+      expect(
+        plugins.some((p) => p.endsWith('auth/plugin-user-token.server'))
+      ).toBe(true)
+      expect(addServerHandler).toHaveBeenCalledTimes(1)
     }
   )
 

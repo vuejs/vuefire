@@ -28,6 +28,7 @@ describe('custom session endpoint', async () => {
     ),
     browser: false,
     env: {
+      NUXT_PUBLIC_VUEFIRE_CONFIG_PROJECT_ID: 'demo-vuefire',
       VUEFIRE_EMULATORS: 'true',
       GOOGLE_APPLICATION_CREDENTIALS: '',
       FIREBASE_PRIVATE_KEY: '',

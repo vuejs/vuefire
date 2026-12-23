@@ -31,7 +31,6 @@ import {
   firebaseAdminExternalsPlugin,
 } from './module/firebase-admin-cjs'
 import { firebaseDatabasePlugin } from './module/firebase-database'
-import { assertSessionProject } from './runtime/admin/project'
 import { assertTenantId } from './runtime/auth/tenant'
 
 const logger = consola.withTag('nuxt-vuefire module')
@@ -207,10 +206,6 @@ export default defineNuxtModule<VueFireNuxtModuleOptions>({
         (hasServiceAccount || emulatorsConfig) &&
         options.auth.sessionCookie
       ) {
-        assertSessionProject(
-          options.config.projectId,
-          nuxt.options.runtimeConfig.vuefire.admin?.options?.projectId
-        )
         logger.debug('Enabling session cookie verification endpoint')
         const endpoint =
           typeof options.auth.sessionCookie === 'object'

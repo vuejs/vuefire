@@ -139,7 +139,7 @@ Das Modul sendet ein frisches ID-Token per POST an `/api/__session` und speicher
 
 Lege pro Deployment eine feste `tenantId` in `nuxt.config.ts` fest. Browser und Server verwenden sie für die Anmeldung und die Sitzungsprüfung. Übernimm die Mandanten-ID nie aus einer Clientanfrage. Verwende pro Mandant einen eigenen Host und beschränke `__session` auf diesen Host.
 
-Für Sitzungs-Cookies müssen die Web-App und das Admin SDK dasselbe Firebase-Projekt verwenden. Gibst du für `config.projectId` und `admin.options.projectId` unterschiedliche Werte an, bricht die Moduleinrichtung ab.
+Für Sitzungs-Cookies müssen die Web-App und das Admin SDK zur Laufzeit dasselbe Firebase-Projekt verwenden. Unterscheiden sich `config.projectId` und `admin.options.projectId` nach Anwendung der Umgebungsvariablen, stellt der Server keine Sitzung aus und rendert die Seite für Gäste.
 
 ```ts
 export default defineNuxtConfig({

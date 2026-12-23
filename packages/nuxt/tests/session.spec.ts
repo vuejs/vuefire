@@ -19,6 +19,7 @@ const tenant = vi.hoisted(() => {
   const mint = vi.fn().mockResolvedValue('tenant-session')
   return {
     config: {} as { tenantId?: string },
+    admin: {} as { projectId?: string },
     authForTenant: vi.fn(() => ({
       verifyIdToken: verify,
       createSessionCookie: mint,
@@ -52,7 +53,7 @@ vi.mock('nitropack/runtime', () => ({
     public: {
       vuefire: { config: { projectId: 'demo-vuefire' }, auth: tenant.config },
     },
-    vuefire: { auth },
+    vuefire: { auth, admin: { options: tenant.admin } },
   }),
 }))
 vi.mock('vuefire/server', () => ({ ensureAdminApp: vi.fn() }))
@@ -68,6 +69,7 @@ describe('session verification', () => {
   beforeEach(() => {
     vi.clearAllMocks()
     delete tenant.config.tenantId
+    delete tenant.admin.projectId
     auth.sessionCookie = true
   })
 
@@ -108,6 +110,18 @@ describe('session verification', () => {
       sessionAdminApp('demo-one', { projectId: 'demo-two' })
     ).toThrow(/matching Firebase projects/)
     expect(ensureAdminApp).toHaveBeenCalledTimes(2)
+  })
+
+  it('refuses inconsistent runtime projects before verification and accepts matching overrides', async () => {
+    tenant.admin.projectId = 'another-project'
+    const response = await post('id-token')
+    expect(response.status).toBe(500)
+    expect(response.headers.has('set-cookie')).toBe(false)
+    expect(ensureAdminApp).not.toHaveBeenCalled()
+    expect(verify).not.toHaveBeenCalled()
+    expect(mint).not.toHaveBeenCalled()
+    tenant.admin.projectId = 'demo-vuefire'
+    expect((await post('id-token')).status).toBe(201)
   })
 
   it('verifies and mints with the configured tenant only', async () => {

@@ -141,7 +141,7 @@ The module posts a fresh ID token to `/api/__session` and stores the resulting s
 
 Set one fixed `tenantId` per deployment in `nuxt.config.ts`. The browser and server use it for sign-in and session verification. Never take the tenant ID from a client request. Use a separate host for each tenant and keep `__session` scoped to that host.
 
-Session cookies require the web app and the Admin SDK to use the same Firebase project. If you set `config.projectId` and `admin.options.projectId` to different values, module setup fails.
+Session cookies require the web app and the Admin SDK to use the same Firebase project at runtime. If `config.projectId` and `admin.options.projectId` differ after Nuxt applies environment overrides, the server refuses to mint a session and renders pages as a guest.
 
 ```ts
 export default defineNuxtConfig({
