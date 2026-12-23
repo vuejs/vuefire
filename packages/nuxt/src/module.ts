@@ -31,6 +31,7 @@ import {
   firebaseAdminExternalsPlugin,
 } from './module/firebase-admin-cjs'
 import { firebaseDatabasePlugin } from './module/firebase-database'
+import { assertSessionProject } from './runtime/admin/project'
 import { assertTenantId } from './runtime/auth/tenant'
 
 const logger = consola.withTag('nuxt-vuefire module')
@@ -206,6 +207,10 @@ export default defineNuxtModule<VueFireNuxtModuleOptions>({
         (hasServiceAccount || emulatorsConfig) &&
         options.auth.sessionCookie
       ) {
+        assertSessionProject(
+          options.config.projectId,
+          nuxt.options.runtimeConfig.vuefire.admin?.options?.projectId
+        )
         logger.debug('Enabling session cookie verification endpoint')
         const endpoint =
           typeof options.auth.sessionCookie === 'object'
@@ -319,11 +324,12 @@ export default defineNuxtModule<VueFireNuxtModuleOptions>({
 
       if (hasServiceAccount || emulatorsConfig) {
         if (options.auth.enabled && options.auth.sessionCookie) {
-          // The session plugin provides the same Admin app used to mint cookies.
+          // decodes user token from cookie if any
           addPlugin(resolve(runtimeDir, 'auth/plugin-user-token.server'))
-        } else {
-          addPlugin(resolve(runtimeDir, 'admin/plugin.server'))
         }
+
+        // injects firebaseAdminApp
+        addPlugin(resolve(runtimeDir, 'admin/plugin.server'))
 
         // We need the projectId to be explicitly set for the admin SDK to work
         // The admin plugin reads its options from the runtime config, which was filled in before emulators were detected

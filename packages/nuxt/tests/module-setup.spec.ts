@@ -265,7 +265,7 @@ describe('module setup', () => {
   })
 
   it.each([true, false])(
-    'selects the Admin plugin at build time with sessionCookie=%s',
+    'keeps the Admin plugin independent of sessionCookie=%s',
     async (sessionCookie) => {
       const { plugins } = await run(
         { auth: { sessionCookie }, useRole: true },
@@ -276,15 +276,37 @@ describe('module setup', () => {
           },
         }
       )
-      expect(plugins.some((p) => p.endsWith('admin/plugin.server'))).toBe(
-        !sessionCookie
-      )
+      expect(plugins.some((p) => p.endsWith('admin/plugin.server'))).toBe(true)
       expect(
         plugins.some((p) => p.endsWith('auth/plugin-user-token.server'))
       ).toBe(sessionCookie)
       expect(addServerHandler).toHaveBeenCalledTimes(sessionCookie ? 1 : 0)
     }
   )
+
+  it.each([undefined, 'tenant-a'])(
+    'rejects conflicting session projects during setup (tenant: %s)',
+    async (tenantId) => {
+      await expect(
+        run({
+          auth: { tenantId, sessionCookie: true },
+          admin: { options: { projectId: 'another-project' } },
+          useRole: true,
+        })
+      ).rejects.toThrow(/matching Firebase projects/)
+      expect(addServerHandler).not.toHaveBeenCalled()
+    }
+  )
+
+  it('allows an independent Admin project without session cookies', async () => {
+    const { plugins } = await run({
+      auth: true,
+      admin: { options: { projectId: 'another-project' } },
+      useRole: true,
+    })
+    expect(plugins.some((p) => p.endsWith('admin/plugin.server'))).toBe(true)
+    expect(addServerHandler).not.toHaveBeenCalled()
+  })
 
   it('prefers the default export of jsonwebtoken without a Nitro config', async () => {
     const { nuxt } = await run({

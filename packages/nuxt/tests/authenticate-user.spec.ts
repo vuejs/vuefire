@@ -37,7 +37,9 @@ const {
 vi.mock('#imports', () => ({
   defineNuxtPlugin: (fn: unknown) => fn,
   useRequestEvent: () => requestEvent,
-  useRuntimeConfig: () => ({ public: { vuefire: { auth: config } } }),
+  useRuntimeConfig: () => ({
+    public: { vuefire: { auth: config, config: { projectId: 'demo-one' } } },
+  }),
 }))
 vi.mock('firebase-admin/auth', () => ({
   getAuth: getAdminAuth,
@@ -49,6 +51,7 @@ vi.mock('h3', () => ({
   setResponseHeader,
 }))
 vi.mock('vuefire/server', () => ({
+  ensureAdminApp: vi.fn((_options, name) => ({ name })),
   VueFireAuthServer: vueFireAuthServer,
 }))
 
@@ -90,6 +93,9 @@ describe('plugin-authenticate-user.server', () => {
       app.$firebaseAuth.currentUser = user
     })
     await (authenticateUserPlugin as (app: unknown) => Promise<void>)(app)
+    expect(getAdminAuth).toHaveBeenCalledWith({
+      name: 'session-verification:demo-one',
+    })
     expect(authForTenant).toHaveBeenCalledWith('alpha')
     expect(tenantCustomToken).toHaveBeenCalledWith('shared')
     expect(createCustomToken).not.toHaveBeenCalled()

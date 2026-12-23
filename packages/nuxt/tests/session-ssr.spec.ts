@@ -1,7 +1,14 @@
 import { beforeEach, expect, it, vi } from 'vitest'
 import { decodeSessionCookie, ensureAdminApp } from 'vuefire/server'
 import { DECODED_ID_TOKEN_SYMBOL } from '../src/runtime/constants'
+import installAdmin from '../src/runtime/admin/plugin.server'
 import readSession from '../src/runtime/auth/plugin-user-token.server'
+
+const runtime = vi.hoisted(() => ({
+  admin: {} as { projectId?: string },
+  event: { context: {} as Record<string, unknown> },
+  cookie: vi.fn<() => string | undefined>(),
+}))
 
 const { auth, adminApp, verify, publicAuth, verifyTenant, authForTenant } =
   vi.hoisted(() => ({
@@ -15,15 +22,15 @@ const { auth, adminApp, verify, publicAuth, verifyTenant, authForTenant } =
 
 vi.mock('#imports', () => ({
   defineNuxtPlugin: (plugin: unknown) => plugin,
-  useRequestEvent: () => ({ context: {} }),
+  useRequestEvent: () => runtime.event,
   useRuntimeConfig: () => ({
-    vuefire: { auth },
+    vuefire: { auth, admin: { options: runtime.admin } },
     public: {
       vuefire: { auth: publicAuth, config: { projectId: 'demo-one' } },
     },
   }),
 }))
-vi.mock('h3', () => ({ getCookie: () => 'existing-session' }))
+vi.mock('h3', () => ({ getCookie: runtime.cookie }))
 vi.mock('firebase-admin/auth', () => ({
   getAuth: () => ({
     verifySessionCookie: verify,
@@ -43,6 +50,10 @@ vi.mock('vuefire/server', async () => {
 })
 
 beforeEach(() => {
+  vi.clearAllMocks()
+  delete runtime.admin.projectId
+  runtime.event.context = {}
+  runtime.cookie.mockReturnValue('existing-session')
   verify.mockReset()
   verifyTenant.mockReset()
   authForTenant
@@ -58,15 +69,35 @@ async function render() {
   return app[DECODED_ID_TOKEN_SYMBOL]
 }
 
-it('uses the endpoint project for verification and custom tokens even with a runtime cookie override', async () => {
+it.each([undefined, 'existing-session'])(
+  'preserves the independent Admin app on a runtime project mismatch (cookie: %s)',
+  async (cookie) => {
+    runtime.admin.projectId = 'another-project'
+    runtime.cookie.mockReturnValue(cookie)
+    const result = (installAdmin as () => unknown)()
+    expect(await render()).toBeNull()
+    expect(result).toEqual({ provide: { firebaseAdminApp: adminApp } })
+    expect(runtime.event.context.firebaseApp).toBe(adminApp)
+    expect(ensureAdminApp).toHaveBeenCalledExactlyOnceWith(runtime.admin)
+    expect(decodeSessionCookie).not.toHaveBeenCalled()
+  }
+)
+
+it('does not initialize a session verifier for a guest', async () => {
+  runtime.cookie.mockReturnValue(undefined)
+  expect(await render()).toBeNull()
+  expect(ensureAdminApp).not.toHaveBeenCalled()
+  expect(decodeSessionCookie).not.toHaveBeenCalled()
+})
+
+it('uses the endpoint project for verification even with a runtime cookie override', async () => {
   auth.sessionCookie = false
   verify.mockResolvedValueOnce({ uid: 'active' })
-  const result = await (readSession as (app: unknown) => Promise<unknown>)({})
+  expect(await render()).toEqual({ uid: 'active' })
   expect(ensureAdminApp).toHaveBeenLastCalledWith(
     { projectId: 'demo-one' },
     'session-verification:demo-one'
   )
-  expect(result).toEqual({ provide: { firebaseAdminApp: adminApp } })
   expect(decodeSessionCookie).toHaveBeenLastCalledWith(
     'existing-session',
     adminApp,

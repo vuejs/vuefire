@@ -4,10 +4,10 @@ import {
   getAuth as getAdminAuth,
 } from 'firebase-admin/auth'
 import type { FirebaseApp } from 'firebase/app'
-import type { App as AdminApp } from 'firebase-admin/app'
 import { setResponseHeader, type H3Event } from 'h3'
 import { markRaw } from 'vue'
 import { VueFireAuthServer } from 'vuefire/server'
+import { sessionAdminApp } from '../admin/session'
 import { DECODED_ID_TOKEN_SYMBOL, UserSymbol } from '../constants'
 import { logger } from '../logging'
 import { defineNuxtPlugin, useRequestEvent, useRuntimeConfig } from '#imports'
@@ -19,7 +19,8 @@ export default defineNuxtPlugin(async (nuxtApp) => {
   const event = useRequestEvent()
   const firebaseApp = nuxtApp.$firebaseApp as FirebaseApp
   const auth = nuxtApp.$firebaseAuth as Auth
-  const tenantId = useRuntimeConfig().public.vuefire?.auth?.tenantId
+  const runtimeConfig = useRuntimeConfig()
+  const tenantId = runtimeConfig.public.vuefire?.auth?.tenantId
 
   const decodedToken = nuxtApp[
     // we cannot use a symbol to index
@@ -36,9 +37,13 @@ export default defineNuxtPlugin(async (nuxtApp) => {
   ) {
     if (!matchesSession(auth.currentUser, uid, tenantId)) {
       try {
-        // A uid only comes from a decoded session cookie, which requires the admin app. Without credentials or
-        // emulators there is no admin app, so it must not be read on anonymous requests.
-        const adminAuth = getAdminAuth(nuxtApp.$firebaseAdminApp as AdminApp)
+        // Issue the custom token in the same project that verified the cookie.
+        const adminAuth = getAdminAuth(
+          sessionAdminApp(
+            runtimeConfig.public.vuefire?.config?.projectId,
+            runtimeConfig.vuefire?.admin?.options
+          )
+        )
         const issuer =
           tenantId === undefined
             ? adminAuth
