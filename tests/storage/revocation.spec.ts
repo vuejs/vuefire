@@ -189,6 +189,35 @@ describe.each([
     }
   )
 
+  it('keeps a surviving binding in the failed app after rollback', async () => {
+    const { state } = setup()
+    state[key] = 'owner'
+    const failed = createApp({})
+    const scope = effectScope()
+    let binding!: Binding
+    try {
+      read.mockResolvedValueOnce('initial')
+      const install = () => {
+        binding = scope.run(use)!
+        throw new Error('module failed')
+      }
+      expect(() =>
+        failed.use(VueFire, { firebaseApp, modules: [install] })
+      ).toThrow('module failed')
+      await usePendingPromises(firebaseApp, failed)
+
+      read.mockResolvedValueOnce('fresh')
+      void binding.refresh()
+      await expect(usePendingPromises(firebaseApp)).resolves.toEqual([])
+      await expect(usePendingPromises(firebaseApp, failed)).resolves.toEqual([
+        [key, 'fresh'],
+      ])
+      expect(state[key]).toBe('owner')
+    } finally {
+      scope.stop()
+    }
+  })
+
   it('keeps a late denial from a failed install out of the restored cache', async () => {
     const { state } = setup()
     state[key] = 'owner'

@@ -11,6 +11,8 @@ interface Owner {
   ref?: Pick<WeakRef<App>, 'deref'>
   // Present only while browser modules are installing. Null means no prior app.
   previous?: Owner | null
+  // Only bindings created during a failed installation keep this owner alive.
+  failedApp?: App
 }
 const owners = new WeakMap<FirebaseApp, Owner>()
 
@@ -42,6 +44,7 @@ export function registerSSRApp(firebaseApp: FirebaseApp, app: App) {
     },
     rollback() {
       delete current.previous
+      if (isClient) current.failedApp = app
       // A module may install another app or unmount the previous one before throwing.
       if (owners.get(firebaseApp) !== current) return
       if (previous && (!isClient || previous.ref))
@@ -66,6 +69,7 @@ export function createReadScopeResolver(
   // During installation, a new binding belongs to that app, but existing ones stay put.
   const origin = owners.get(firebaseApp)
   return () => {
+    if (origin?.failedApp) return origin.failedApp
     let owner = owners.get(firebaseApp)
     while (owner && owner !== origin && owner.previous !== undefined) {
       owner = owner.previous ?? undefined
