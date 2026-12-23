@@ -181,7 +181,7 @@ export function _VueFireAuthInit(
   tenantId?: string
 ) {
   const user = getGlobalScope(firebaseApp, app).run(() => {
-    configureAuthTenant(auth, tenantId)
+    configureAuthTenant(firebaseApp, auth, tenantId)
     return ref<_Nullable<User>>(userForTenant(initialUser, tenantId))
   })!
   authUserMap.set(app, user)

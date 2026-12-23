@@ -178,6 +178,31 @@ it.each([
   }
 )
 
+it('settles a waiting guard on a tenant conflict only if no listener owns it', async ({
+  onTestFinished,
+}) => {
+  const firebaseApp = initializeApp({ projectId: 'demo-vuefire' }, 'conflict')
+  onTestFinished(() => deleteApp(firebaseApp))
+  const { auth } = mockAuth('b')
+  auth.app = firebaseApp
+  const install = (tenantId: string) =>
+    createApp({}).use(VueFire, {
+      firebaseApp,
+      modules: [VueFireAuth({ tenantId })],
+    })
+
+  const guard = getCurrentUser(firebaseApp.name)
+  expect(() => install('a')).toThrow(/tenant/i)
+  await expect(guard).resolves.toBeNull()
+
+  install('b')
+  const next = getCurrentUser(firebaseApp.name)
+  expect(() => install('a')).toThrow(/tenant/i)
+  const [[notify]] = auth.onIdTokenChanged.mock.calls
+  notify(bob)
+  await expect(next).resolves.toEqual(bob)
+})
+
 it('checks a supplied Auth independently of the plugin Firebase app', async ({
   onTestFinished,
 }) => {

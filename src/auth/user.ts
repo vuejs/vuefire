@@ -43,7 +43,11 @@ const authBindings = new WeakMap<
   { tenantId?: string; previousTenantId: string | null; count: number }
 >()
 
-export function configureAuthTenant(auth: Auth, tenantId?: string) {
+export function configureAuthTenant(
+  firebaseApp: FirebaseApp,
+  auth: Auth,
+  tenantId?: string
+) {
   // Supplied Auth instances can come from reactive state.
   const key = toRaw(auth)
   const active = authBindings.get(key)
@@ -53,6 +57,8 @@ export function configureAuthTenant(auth: Auth, tenantId?: string) {
       auth.tenantId != null &&
       auth.tenantId !== tenantId)
   ) {
+    // No listener will be installed to settle a guard started before setup.
+    if (isClient && !authUserMap.has(firebaseApp)) clearInitialUser(firebaseApp)
     throw new Error(
       '[VueFire] Use a separate Firebase app for each Auth tenant.'
     )
