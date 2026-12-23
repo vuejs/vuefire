@@ -77,7 +77,7 @@ export default defineEventHandler(async (event) => {
     // Its response must not expire the current tenant's cookie.
     if (
       error.code !== 'auth/mismatching-tenant-id' &&
-      !claimsAnotherTenant(token, tenantId)
+      !(ACCOUNT_ERRORS.has(error.code) && claimsAnotherTenant(token, tenantId))
     ) {
       deleteCookie(event, AUTH_COOKIE_NAME, deleteCookieOptions)
     }
@@ -152,31 +152,46 @@ function claimsAnotherTenant(token: string, tenantId?: string): boolean {
     const { firebase } = JSON.parse(
       Buffer.from(payload, 'base64url').toString('utf8')
     )
-    return !!firebase && firebase.tenant !== tenantId
+    return (
+      firebase !== null &&
+      typeof firebase === 'object' &&
+      !Array.isArray(firebase) &&
+      (firebase.tenant === undefined || typeof firebase.tenant === 'string') &&
+      firebase.tenant !== tenantId
+    )
   } catch {
     return false
   }
 }
 
 const ID_TOKEN_MAX_AGE = 5 * 60
-const INVALID_TOKEN_CODES = new Set([
-  'auth/invalid-id-token',
-  'auth/id-token-expired',
+const ACCOUNT_ERRORS = new Set([
   'auth/id-token-revoked',
-  'auth/mismatching-tenant-id',
   'auth/user-disabled',
   'auth/user-not-found',
+])
+const INVALID_TOKEN_CODES = new Set([
+  ...ACCOUNT_ERRORS,
+  'auth/invalid-id-token',
+  'auth/id-token-expired',
+  'auth/mismatching-tenant-id',
 ])
 // The Admin SDK uses auth/argument-error for both invalid tokens and key-fetch failures.
 // Only its token validation messages are safe to treat as a rejected token.
 const INVALID_TOKEN_ARGUMENT_MESSAGE =
   /^(?:Decoding Firebase ID token failed\.|Firebase ID token has |verifyIdToken\(\) expects an ID token, but was given )/
 
-function isInvalidIdTokenError(error: unknown): error is { code: unknown } {
-  if (!error || typeof error !== 'object' || !('code' in error)) return false
+function isInvalidIdTokenError(error: unknown): error is { code: string } {
+  if (
+    !error ||
+    typeof error !== 'object' ||
+    !('code' in error) ||
+    typeof error.code !== 'string'
+  )
+    return false
 
   return (
-    INVALID_TOKEN_CODES.has(String(error.code)) ||
+    INVALID_TOKEN_CODES.has(error.code) ||
     (error.code === 'auth/argument-error' &&
       'message' in error &&
       typeof error.message === 'string' &&

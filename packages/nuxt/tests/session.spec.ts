@@ -181,6 +181,13 @@ describe('session verification', () => {
     }
   )
 
+  function tokenWithClaims(firebase: unknown) {
+    const payload = Buffer.from(JSON.stringify({ firebase })).toString(
+      'base64url'
+    )
+    return `header.${payload}.signature`
+  }
+
   it.each([
     ['tenant-a', 'tenant-b', 'auth/user-not-found'],
     ['tenant-a', undefined, 'auth/user-disabled'],
@@ -191,10 +198,7 @@ describe('session verification', () => {
       tenant.config.tenantId = expected
       const verifier = expected ? tenant.verify : verify
       verifier.mockRejectedValueOnce({ code })
-      const payload = Buffer.from(
-        JSON.stringify({ firebase: { tenant: claim } })
-      ).toString('base64url')
-      const response = await post(`header.${payload}.signature`)
+      const response = await post(tokenWithClaims({ tenant: claim }))
       expect(response.status).toBe(401)
       expect(response.headers.has('set-cookie')).toBe(false)
       expect(tenant.mint).not.toHaveBeenCalled()
@@ -203,13 +207,17 @@ describe('session verification', () => {
   )
 
   it.each([
-    'invalid.not-json.signature',
-    `header.${Buffer.from(JSON.stringify({ firebase: { tenant: 'tenant-a' } })).toString('base64url')}.signature`,
+    ['invalid.not-json.signature', 'auth/user-not-found'],
+    [tokenWithClaims({ tenant: 'tenant-a' }), 'auth/user-not-found'],
+    [tokenWithClaims({ tenant: 'tenant-b' }), 'auth/invalid-id-token'],
+    [tokenWithClaims([]), 'auth/user-not-found'],
+    [tokenWithClaims({ tenant: 42 }), 'auth/user-not-found'],
+    [tokenWithClaims('tenant-b'), 'auth/user-not-found'],
   ])(
     'still clears the cookie for a rejected local or malformed token (%#)',
-    async (token) => {
+    async (token, code) => {
       tenant.config.tenantId = 'tenant-a'
-      tenant.verify.mockRejectedValueOnce({ code: 'auth/user-not-found' })
+      tenant.verify.mockRejectedValueOnce({ code })
       const response = await post(token)
       expect(response.status).toBe(401)
       expect(response.headers.get('set-cookie')).toContain('Max-Age=0')
