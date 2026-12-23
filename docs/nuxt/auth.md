@@ -156,7 +156,7 @@ Omit `sessionCookie` for browser-only sign-in. Without `tenantId`, the server ac
 
 If you remove `tenantId` on the same host, `useCurrentUser()` in the browser can still return the previous tenant user while SSR renders a guest. Check the tenant in route middleware too.
 
-Before signing out an anonymous user, [link a sign-in credential](https://firebase.google.com/docs/auth/web/anonymous-auth) in the original tenant with `await linkWithCredential(user, credential)`. Only sign out once linking succeeds. The user can then sign back in to the original account. Their data stays in that tenant.
+Before signing out an anonymous user, [link a sign-in credential](https://firebase.google.com/docs/auth/web/anonymous-auth) in the original tenant with `await linkWithCredential(user, credential)`. Only sign out once linking succeeds. To sign back in, use a deployment configured with the original `tenantId`. If you removed it, restore it before signing in. Linking does not move data to another tenant.
 
 With session cookies enabled, run `await signOut(auth)` before replacing a restored user from another tenant or switching between tenant and project accounts. VueFire blocks a direct replacement with `auth/login-blocked`. Firebase can return an existing anonymous user without attempting a new sign-in.
 

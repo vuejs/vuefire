@@ -154,7 +154,7 @@ Lass `sessionCookie` weg, wenn du die Anmeldung nur im Browser brauchst. Ohne `t
 
 Entfernst du `tenantId` auf demselben Host, kann `useCurrentUser()` im Browser weiterhin den bisherigen Mandantenbenutzer anzeigen, während der Server einen Gast sieht. Prüfe die Mandantenzugehörigkeit auch in der Middleware.
 
-Verknüpfe ein anonymes Konto vor dem Abmelden im ursprünglichen Mandanten mit einer [Anmeldemethode](https://firebase.google.com/docs/auth/web/anonymous-auth). Verwende dazu `await linkWithCredential(user, credential)` und melde den Benutzer erst nach erfolgreicher Verknüpfung ab. So bleibt das ursprüngliche Konto zugänglich. Seine Daten werden nicht in einen anderen Mandanten übertragen.
+Verknüpfe ein anonymes Konto vor dem Abmelden im ursprünglichen Mandanten mit einer [Anmeldemethode](https://firebase.google.com/docs/auth/web/anonymous-auth). Verwende dazu `await linkWithCredential(user, credential)` und melde den Benutzer erst nach erfolgreicher Verknüpfung ab. Für die erneute Anmeldung muss die ursprüngliche `tenantId` konfiguriert sein. Hast du sie entfernt, stelle sie vor der Anmeldung wieder her. Die Verknüpfung überträgt keine Daten in einen anderen Mandanten.
 
 Bei aktiven Sitzungscookies musst du vor einem Wechsel zwischen Mandanten oder zwischen Mandanten- und Projektkonten den wiederhergestellten Benutzer mit `await signOut(auth)` abmelden. VueFire blockiert den direkten Wechsel mit `auth/login-blocked`. Firebase kann einen bereits angemeldeten anonymen Benutzer ohne neuen Anmeldeversuch zurückgeben.
 

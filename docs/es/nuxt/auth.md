@@ -154,7 +154,7 @@ Omite `sessionCookie` si solo necesitas iniciar sesión en el navegador. Sin `te
 
 Si eliminas `tenantId` en el mismo host, `useCurrentUser()` puede seguir mostrando en el navegador al usuario del inquilino anterior mientras el servidor lo trata como invitado. Comprueba también el inquilino en el middleware.
 
-Antes de cerrar la sesión de un usuario anónimo, [vincula una credencial de inicio de sesión](https://firebase.google.com/docs/auth/web/anonymous-auth) en el inquilino original con `await linkWithCredential(user, credential)`. Cierra la sesión solo si la vinculación se completa correctamente. Así, el usuario podrá volver a acceder a su cuenta original. Sus datos no se transfieren a otro inquilino.
+Antes de cerrar la sesión de un usuario anónimo, [vincula una credencial de inicio de sesión](https://firebase.google.com/docs/auth/web/anonymous-auth) en el inquilino original con `await linkWithCredential(user, credential)`. Cierra la sesión solo si la vinculación se completa correctamente. Para volver a iniciar sesión, usa el `tenantId` original. Si lo eliminaste de la configuración, restablécelo antes de iniciar sesión. La vinculación no transfiere los datos a otro inquilino.
 
 Si usas cookies de sesión, ejecuta `await signOut(auth)` antes de cambiar de inquilino o de pasar de una cuenta de inquilino a una del proyecto o viceversa. VueFire bloquea el cambio directo con `auth/login-blocked`. Firebase puede devolver el usuario anónimo actual sin intentar iniciar otra sesión.
 

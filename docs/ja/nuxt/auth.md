@@ -154,7 +154,7 @@ export default defineNuxtConfig({
 
 同じホストで `tenantId` を削除すると、サーバーではゲストとして扱われても、ブラウザの `useCurrentUser()` が以前のテナントのユーザーを返すことがあります。ミドルウェアでもテナントを確認してください。
 
-匿名ユーザーをサインアウトする前に、元のテナントで `await linkWithCredential(user, credential)` を使って[ログイン認証情報をアカウントにリンク](https://firebase.google.com/docs/auth/web/anonymous-auth)してください。リンクに成功してからサインアウトすると、元のアカウントに再度サインインできます。データは別のテナントには移行されません。
+匿名ユーザーをサインアウトする前に、元のテナントで `await linkWithCredential(user, credential)` を使って[ログイン認証情報をアカウントにリンク](https://firebase.google.com/docs/auth/web/anonymous-auth)してください。リンクに成功してからサインアウトしてください。再度サインインするには、元の `tenantId` が設定されている必要があります。削除した場合は、サインインする前に元の値に戻してください。データは別のテナントには移行されません。
 
 セッション Cookie を使用する場合、テナント間、またはテナントとプロジェクトのアカウント間で切り替える前に、`await signOut(auth)` で復元されたユーザーをサインアウトしてください。直接切り替えようとすると、VueFire は `auth/login-blocked` で拒否します。Firebase は新しいサインインを試みず、既存の匿名ユーザーを返すことがあります。
 

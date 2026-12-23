@@ -154,7 +154,7 @@ Omettez `sessionCookie` si la connexion se fait uniquement dans le navigateur. S
 
 Si vous supprimez `tenantId` sur le même hôte, `useCurrentUser()` peut encore renvoyer l’utilisateur de l’ancien locataire dans le navigateur alors que le serveur le traite comme un visiteur. Vérifiez aussi le locataire dans le middleware.
 
-Avant de déconnecter un utilisateur anonyme, [associez un identifiant de connexion](https://firebase.google.com/docs/auth/web/anonymous-auth) à son compte dans le locataire d’origine avec `await linkWithCredential(user, credential)`. Attendez que l’association réussisse avant de le déconnecter. L’utilisateur pourra ainsi retrouver son compte d’origine. Ses données ne sont pas transférées à un autre locataire.
+Avant de déconnecter un utilisateur anonyme, [associez un identifiant de connexion](https://firebase.google.com/docs/auth/web/anonymous-auth) à son compte dans le locataire d’origine avec `await linkWithCredential(user, credential)`. Attendez que l’association réussisse avant de le déconnecter. Pour vous reconnecter, utilisez la valeur d’origine de `tenantId`. Si vous l’avez supprimée de la configuration, rétablissez-la avant la connexion. L’association ne transfère aucune donnée vers un autre locataire.
 
 Si les cookies de session sont activés, appelez `await signOut(auth)` avant de changer de locataire ou de passer d’un compte de locataire à un compte de projet ou inversement. VueFire bloque le changement direct avec `auth/login-blocked`. Firebase peut renvoyer l’utilisateur anonyme actuel sans tenter de nouvelle connexion.
 
