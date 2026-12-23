@@ -191,7 +191,7 @@ it('deletes a newly selected file in the replacement app without a watcher notif
   }
 })
 
-it.each(['context-free', 'refreshed', 'explicit', 'failed'])(
+it.each(['context-free', 'refreshed', 'without WeakRef', 'explicit', 'failed'])(
   'invalidates only the caches belonging to a %s deletion after app replacement',
   async (mode) => {
     const scope = effectScope()
@@ -203,11 +203,13 @@ it.each(['context-free', 'refreshed', 'explicit', 'failed'])(
       .mockResolvedValueOnce({ name: 'original' })
       .mockResolvedValueOnce({ name: 'fresh' })
     try {
+      if (mode === 'without WeakRef') vi.stubGlobal('WeakRef', undefined)
       const binding = mode === 'explicit' ? first.runWithContext(bind) : bind()
       await usePendingPromises(firebaseApp)
       const second = createApp({}).use(VueFire, { firebaseApp })
       const replacement = useSSRInitialState(undefined, firebaseApp, second).s
-      if (mode === 'refreshed') await binding.refresh()
+      if (mode === 'refreshed' || mode === 'without WeakRef')
+        await binding.refresh()
       else bind()
       await usePendingPromises(firebaseApp)
       if (mode === 'failed') {
@@ -219,14 +221,13 @@ it.each(['context-free', 'refreshed', 'explicit', 'failed'])(
         await binding.deleteObject()
         expect(original).toEqual({})
       }
-      if (mode === 'context-free' || mode === 'refreshed')
-        expect(replacement).toEqual({})
-      else {
+      if (mode === 'explicit' || mode === 'failed') {
         expect(replacement[source.toString()]).toBe('fresh')
         expect(replacement['m ' + source.toString()]).toEqual({ name: 'fresh' })
-      }
+      } else expect(replacement).toEqual({})
     } finally {
       scope.stop()
+      if (mode === 'without WeakRef') vi.unstubAllGlobals()
     }
   }
 )
