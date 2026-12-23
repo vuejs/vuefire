@@ -1,3 +1,4 @@
+import { Buffer } from 'node:buffer'
 import { getAuth as getAdminAuth } from 'firebase-admin/auth'
 import {
   readBody,
@@ -74,7 +75,10 @@ export default defineEventHandler(async (event) => {
     }
     // An older tab can still refresh a previous tenant after a deployment.
     // Its response must not expire the current tenant's cookie.
-    if (error.code !== 'auth/mismatching-tenant-id') {
+    if (
+      error.code !== 'auth/mismatching-tenant-id' &&
+      !claimsAnotherTenant(token, tenantId)
+    ) {
       deleteCookie(event, AUTH_COOKIE_NAME, deleteCookieOptions)
     }
     setResponseStatus(event, 401)
@@ -133,6 +137,22 @@ function isSameOriginJsonPost(event: H3Event): boolean {
       getRequestURL(event, { xForwardedHost: true, xForwardedProto: true })
         .origin
     )
+  } catch {
+    return false
+  }
+}
+
+// Admin can reject a disabled, deleted or revoked account before comparing
+// tenants. This untrusted hint can only suppress deletion after rejection.
+// Never use it to select an Auth instance or accept a session.
+function claimsAnotherTenant(token: string, tenantId?: string): boolean {
+  const payload = token.split('.', 2)[1]
+  if (!payload) return false
+  try {
+    const { firebase } = JSON.parse(
+      Buffer.from(payload, 'base64url').toString('utf8')
+    )
+    return !!firebase && firebase.tenant !== tenantId
   } catch {
     return false
   }

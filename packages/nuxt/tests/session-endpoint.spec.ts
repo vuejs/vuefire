@@ -36,13 +36,15 @@ describe('custom session endpoint', async () => {
     },
   })
 
-  it('accepts only the configured tenant when three accounts share a UID', async () => {
-    const uid = crypto.randomUUID()
+  it('accepts only the configured tenant for shared and distinct UIDs', async () => {
+    const sharedUid = crypto.randomUUID()
     const projectId = 'demo-vuefire'
     const admin = initializeAdminApp({ projectId }, 'nuxt-tenants')
     onTestFinished(() => deleteAdminApp(admin))
     const project = getAdminAuth(admin)
-    for (const tenantId of ['tenant-a', 'tenant-b', null]) {
+    for (const tenantId of ['tenant-a', 'tenant-b', null, 'tenant-c']) {
+      // The Admin SDK can report user-not-found before checking the tenant.
+      const uid = tenantId === 'tenant-c' ? crypto.randomUUID() : sharedUid
       const issuer = tenantId
         ? project.tenantManager().authForTenant(tenantId)
         : project

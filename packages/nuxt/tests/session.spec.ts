@@ -181,6 +181,42 @@ describe('session verification', () => {
     }
   )
 
+  it.each([
+    ['tenant-a', 'tenant-b', 'auth/user-not-found'],
+    ['tenant-a', undefined, 'auth/user-disabled'],
+    [undefined, 'tenant-b', 'auth/id-token-revoked'],
+  ])(
+    'keeps a newer cookie when a foreign token fails account lookup (%s, %s, %s)',
+    async (expected, claim, code) => {
+      tenant.config.tenantId = expected
+      const verifier = expected ? tenant.verify : verify
+      verifier.mockRejectedValueOnce({ code })
+      const payload = Buffer.from(
+        JSON.stringify({ firebase: { tenant: claim } })
+      ).toString('base64url')
+      const response = await post(`header.${payload}.signature`)
+      expect(response.status).toBe(401)
+      expect(response.headers.has('set-cookie')).toBe(false)
+      expect(tenant.mint).not.toHaveBeenCalled()
+      expect(mint).not.toHaveBeenCalled()
+    }
+  )
+
+  it.each([
+    'invalid.not-json.signature',
+    `header.${Buffer.from(JSON.stringify({ firebase: { tenant: 'tenant-a' } })).toString('base64url')}.signature`,
+  ])(
+    'still clears the cookie for a rejected local or malformed token (%#)',
+    async (token) => {
+      tenant.config.tenantId = 'tenant-a'
+      tenant.verify.mockRejectedValueOnce({ code: 'auth/user-not-found' })
+      const response = await post(token)
+      expect(response.status).toBe(401)
+      expect(response.headers.get('set-cookie')).toContain('Max-Age=0')
+      expect(tenant.mint).not.toHaveBeenCalled()
+    }
+  )
+
   it('rejects a malformed tenant configuration before accessing the SDK tenant cache', async () => {
     tenant.config.tenantId = 'constructor'
     const response = await post('id-token')
