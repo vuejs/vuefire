@@ -154,7 +154,9 @@ export default defineNuxtConfig({
 
 Omit `sessionCookie` for browser-only sign-in. Without `tenantId`, the server accepts only project sessions. If Firebase restores a user outside the configured tenant, `useCurrentUser().value` is `null` even though the SDK keeps the user signed in. Check `auth.currentUser?.tenantId` before using the SDK user directly.
 
-If you remove `tenantId` on the same host, `useCurrentUser()` in the browser can still return the previous tenant user while SSR renders a guest. Check the tenant in route middleware too. Preserve access to anonymous accounts before calling `signOut(auth)` and signing in again.
+If you remove `tenantId` on the same host, `useCurrentUser()` in the browser can still return the previous tenant user while SSR renders a guest. Check the tenant in route middleware too.
+
+Before signing out an anonymous user, [link a sign-in credential](https://firebase.google.com/docs/auth/web/anonymous-auth) in the original tenant with `await linkWithCredential(user, credential)`. Only sign out once linking succeeds. The user can then sign back in to the original account. Their data stays in that tenant.
 
 With session cookies enabled, run `await signOut(auth)` before replacing a restored user from another tenant or switching between tenant and project accounts. VueFire blocks a direct replacement with `auth/login-blocked`. Firebase can return an existing anonymous user without attempting a new sign-in.
 

@@ -152,7 +152,9 @@ export default defineNuxtConfig({
 
 Omite `sessionCookie` si solo necesitas iniciar sesión en el navegador. Sin `tenantId`, el servidor solo acepta sesiones del proyecto. Si Firebase restaura un usuario que no pertenece al inquilino configurado, `useCurrentUser().value` devuelve `null`, aunque la sesión siga activa en el SDK. Comprueba `auth.currentUser?.tenantId` antes de usar directamente el usuario del SDK.
 
-Si eliminas `tenantId` en el mismo host, `useCurrentUser()` puede seguir mostrando en el navegador al usuario del inquilino anterior mientras el servidor lo trata como invitado. Comprueba también el inquilino en el middleware. Asegúrate de conservar el acceso a las cuentas anónimas antes de llamar a `signOut(auth)` y volver a iniciar sesión.
+Si eliminas `tenantId` en el mismo host, `useCurrentUser()` puede seguir mostrando en el navegador al usuario del inquilino anterior mientras el servidor lo trata como invitado. Comprueba también el inquilino en el middleware.
+
+Antes de cerrar la sesión de un usuario anónimo, [vincula una credencial de inicio de sesión](https://firebase.google.com/docs/auth/web/anonymous-auth) en el inquilino original con `await linkWithCredential(user, credential)`. Cierra la sesión solo si la vinculación se completa correctamente. Así, el usuario podrá volver a acceder a su cuenta original. Sus datos no se transfieren a otro inquilino.
 
 Si usas cookies de sesión, ejecuta `await signOut(auth)` antes de cambiar de inquilino o de pasar de una cuenta de inquilino a una del proyecto o viceversa. VueFire bloquea el cambio directo con `auth/login-blocked`. Firebase puede devolver el usuario anónimo actual sin intentar iniciar otra sesión.
 

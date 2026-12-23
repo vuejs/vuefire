@@ -152,7 +152,9 @@ export default defineNuxtConfig({
 
 Lass `sessionCookie` weg, wenn du die Anmeldung nur im Browser brauchst. Ohne `tenantId` akzeptiert der Server nur Projektsitzungen. Stellt Firebase einen Benutzer ausserhalb des konfigurierten Mandanten wieder her, liefert `useCurrentUser().value` den Wert `null`. Der Benutzer bleibt im SDK angemeldet. Prüfe `auth.currentUser?.tenantId`, bevor du den SDK-Benutzer direkt verwendest.
 
-Entfernst du `tenantId` auf demselben Host, kann `useCurrentUser()` im Browser weiterhin den bisherigen Mandantenbenutzer anzeigen, während der Server einen Gast sieht. Prüfe die Mandantenzugehörigkeit auch in der Middleware. Sichere den Zugriff auf anonyme Konten, bevor du mit `signOut(auth)` die alte Sitzung beendest und dich neu anmeldest.
+Entfernst du `tenantId` auf demselben Host, kann `useCurrentUser()` im Browser weiterhin den bisherigen Mandantenbenutzer anzeigen, während der Server einen Gast sieht. Prüfe die Mandantenzugehörigkeit auch in der Middleware.
+
+Verknüpfe ein anonymes Konto vor dem Abmelden im ursprünglichen Mandanten mit einer [Anmeldemethode](https://firebase.google.com/docs/auth/web/anonymous-auth). Verwende dazu `await linkWithCredential(user, credential)` und melde den Benutzer erst nach erfolgreicher Verknüpfung ab. So bleibt das ursprüngliche Konto zugänglich. Seine Daten werden nicht in einen anderen Mandanten übertragen.
 
 Bei aktiven Sitzungscookies musst du vor einem Wechsel zwischen Mandanten oder zwischen Mandanten- und Projektkonten den wiederhergestellten Benutzer mit `await signOut(auth)` abmelden. VueFire blockiert den direkten Wechsel mit `auth/login-blocked`. Firebase kann einen bereits angemeldeten anonymen Benutzer ohne neuen Anmeldeversuch zurückgeben.
 

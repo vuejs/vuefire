@@ -152,7 +152,9 @@ export default defineNuxtConfig({
 
 如果只需在浏览器中登录，可以省略 `sessionCookie`。省略 `tenantId` 时，服务器只接受项目级会话。如果 Firebase 恢复的用户不属于配置的租户，即使该用户在 SDK 中仍处于登录状态，`useCurrentUser().value` 也会返回 `null`。直接使用 SDK 中的用户之前，请检查 `auth.currentUser?.tenantId`。
 
-如果在同一主机上移除 `tenantId`，浏览器中的 `useCurrentUser()` 仍可能返回原租户的用户，而服务器会将其视为访客。路由中间件也应检查租户。在调用 `signOut(auth)` 并重新登录之前，请确保仍能访问匿名账号。
+如果在同一主机上移除 `tenantId`，浏览器中的 `useCurrentUser()` 仍可能返回原租户的用户，而服务器会将其视为访客。路由中间件也应检查租户。
+
+在匿名用户退出前，请在原租户中调用 `await linkWithCredential(user, credential)`，将[登录凭据关联到匿名账号](https://firebase.google.com/docs/auth/web/anonymous-auth)。关联成功后再退出，用户就能重新登录原账号。账号数据不会转移到其他租户。
 
 启用会话 Cookie 后，在切换租户或在租户账号与项目账号之间切换之前，请先执行 `await signOut(auth)` 退出已恢复的账号。VueFire 会阻止直接切换并返回 `auth/login-blocked`。Firebase 可能会直接返回现有匿名用户，而不会尝试重新登录。
 
