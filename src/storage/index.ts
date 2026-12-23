@@ -1,3 +1,4 @@
+import type { FirebaseApp } from 'firebase/app'
 import {
   getStorage,
   StorageReference,
@@ -14,6 +15,7 @@ import {
   FullMetadata,
 } from 'firebase/storage'
 import {
+  type App,
   computed,
   getCurrentInstance,
   getCurrentScope,
@@ -28,7 +30,7 @@ import { useFirebaseApp } from '../app'
 import { noop, _Nullable, MaybeRefOrGetter, toValue } from '../shared'
 import { getInitialValue, getInitialValueTarget } from '../ssr/initialState'
 import { createReadScopeResolver } from '../ssr/scope'
-import { createStorageRead } from '../ssr/plugin'
+import { createStorageRead, denyLiveRead } from '../ssr/plugin'
 
 /**
  * Retrieves the Storage instance.
@@ -50,7 +52,7 @@ function getReadInvalidation(error: unknown) {
     return 'denied'
 }
 
-type ClearAction = 'denied' | 'missing' | 'evict' | 'delete'
+type PendingDeletes = Map<string, Set<App | FirebaseApp>>
 
 /**
  * Retrieves a reactive download URL of a `StorageReference`. Updates automatically if the `StorageReference` changes.
@@ -67,7 +69,8 @@ export function useStorageFileUrl(
 type StorageRead = ReturnType<typeof createStorageRead>
 
 function bindFileUrl(
-  storageRef: MaybeRefOrGetter<_Nullable<StorageReference>>
+  storageRef: MaybeRefOrGetter<_Nullable<StorageReference>>,
+  pendingDeletes?: PendingDeletes
 ) {
   const initialSourceValue = toValue(storageRef)
   const firebaseApp = useFirebaseApp()
@@ -105,6 +108,7 @@ function bindFileUrl(
     if (disposed || promise.value !== request) return
     const sourceKey = source.toString()
     const nextScope = getScope()
+    pendingDeletes?.get(sourceKey)?.add(nextScope)
     if (
       scope !== nextScope ||
       (activePending &&
@@ -130,19 +134,11 @@ function bindFileUrl(
     request.then(finish)
   }
 
-  function clear(
-    source: StorageReference,
-    action: ClearAction = 'delete',
-    owner = scope
-  ) {
+  function clear(source: StorageReference, action: 'missing' | 'denied') {
     // A discarded read can still reject after another binding has reloaded.
-    const removed =
-      action === 'evict' ||
-      releasePending(readKey === source.toString() ? 'denied' : undefined)
-    const target = getInitialValueTarget(source, undefined, firebaseApp, owner)
-    if (target && (action === 'delete' || removed !== false))
-      delete target.initialState[target.key]
-    if (action === 'evict') return
+    const removed = releasePending('denied')
+    const target = getInitialValueTarget(source, undefined, firebaseApp, scope)
+    if (target && removed !== false) delete target.initialState[target.key]
     // Keep the initial undefined value when the file never loaded.
     if (action !== 'missing' || url.value !== undefined) url.value = null
   }
@@ -189,9 +185,15 @@ function bindFileUrl(
     url,
     refresh,
     promise,
-    clear,
-    readScope: (key: string, fallback?: typeof scope) =>
-      key === readKey ? scope : (fallback ?? getScope()),
+    firebaseApp,
+    getScope,
+    readScope: (key: string) => (key === readKey && scope) || getScope(),
+    cancelDeleted(key: string, current: boolean) {
+      if (!current && key !== readKey) return false
+      promise.value = Promise.resolve(null)
+      releasePending()
+      return true
+    },
   }
 }
 
@@ -209,7 +211,8 @@ export function useStorageFileMetadata(
 }
 
 function bindFileMetadata(
-  storageRef: MaybeRefOrGetter<_Nullable<StorageReference>>
+  storageRef: MaybeRefOrGetter<_Nullable<StorageReference>>,
+  pendingDeletes?: PendingDeletes
 ) {
   const initialSourceValue = toValue(storageRef)
   const firebaseApp = useFirebaseApp()
@@ -258,6 +261,7 @@ function bindFileMetadata(
     if (disposed || promise.value !== request) return
     const sourceKey = source.toString()
     const nextScope = getScope()
+    pendingDeletes?.get(sourceKey)?.add(nextScope)
     if (
       scope !== nextScope ||
       (activePending &&
@@ -300,23 +304,15 @@ function bindFileMetadata(
     request.then(finish, () => finish(null))
   }
 
-  function clear(
-    source: StorageReference,
-    action: ClearAction = 'delete',
-    owner = scope
-  ) {
-    const removed =
-      action === 'evict' ||
-      releasePending(readKey === source.toString() ? 'denied' : undefined)
+  function clear(source: StorageReference, action: 'missing' | 'denied') {
+    const removed = releasePending('denied')
     const target = getInitialValueTarget(
       source,
       'm ' + source.toString(),
       firebaseApp,
-      owner
+      scope
     )
-    if (target && (action === 'delete' || removed !== false))
-      delete target.initialState[target.key]
-    if (action === 'evict') return
+    if (target && removed !== false) delete target.initialState[target.key]
     if (action !== 'missing' || metadata.value !== undefined)
       metadata.value = null
   }
@@ -385,9 +381,13 @@ function bindFileMetadata(
     update,
     refresh,
     promise,
-    clear,
-    readScope: (key: string, fallback?: typeof scope) =>
-      key === readKey ? scope : (fallback ?? getScope()),
+    readScope: (key: string) => (key === readKey && scope) || getScope(),
+    cancelDeleted(key: string, current: boolean) {
+      if (!current && key !== readKey) return false
+      promise.value = Promise.resolve(null)
+      releasePending()
+      return true
+    },
   }
 }
 
@@ -405,21 +405,23 @@ function cancelUpload(task: UploadTask) {
 export function useStorageFile(
   storageRef: MaybeRefOrGetter<_Nullable<StorageReference>>
 ) {
+  // Different references can point to the same bucket and path.
+  const pendingDeletes: PendingDeletes = new Map()
   const {
     url,
     refresh: refreshUrl,
-    promise: urlRequest,
-    clear: clearUrl,
+    firebaseApp,
+    getScope,
+    cancelDeleted: cancelUrl,
     readScope: urlScope,
-  } = bindFileUrl(storageRef)
+  } = bindFileUrl(storageRef, pendingDeletes)
   const {
     metadata,
     update: updateMetadata,
     refresh: refreshMetadata,
-    promise: metadataRequest,
-    clear: clearMetadata,
+    cancelDeleted: cancelMetadata,
     readScope: metadataScope,
-  } = bindFileMetadata(storageRef)
+  } = bindFileMetadata(storageRef, pendingDeletes)
 
   const uploadTask = shallowRef<UploadTask | null>()
   const snapshot = shallowRef<UploadTaskSnapshot | null>()
@@ -432,8 +434,6 @@ export function useStorageFile(
 
   // unsubscribe from the task
   let unsub = noop
-  // Different references can point to the same bucket and path.
-  const pendingDeletes = new Set<string>()
   // Switching files detaches the visible task but does not stop its upload.
   const pendingUploads = new Map<string, Set<UploadTask>>()
   let disposed = false
@@ -514,32 +514,38 @@ export function useStorageFile(
         '[VueFire]: Wait for the deletion to finish before deleting again.'
       )
     }
-    // A refresh can move either read to a new app while the delete is in flight.
-    const urlOwner = urlScope(key)
-    const metadataOwner = metadataScope(key)
-    pendingDeletes.add(key)
+    // Remember the deleting app and each app that read this file through
+    // this binding, even if a watcher moves on before the delete finishes.
+    const owners = new Set([getScope(), urlScope(key), metadataScope(key)])
+    pendingDeletes.set(key, owners)
     try {
       await deleteObject(storageSource)
     } finally {
       pendingDeletes.delete(key)
     }
-    // A queued watcher may still belong to a change made before deletion.
-    const current = !disposed && toValue(storageRef)?.toString() === key
-    // A getter can select a file without starting a new read. In that case
-    // the last registered read still belongs to a different file.
-    const currentUrlOwner = urlScope(key, urlOwner)
-    const currentMetadataOwner = metadataScope(key, metadataOwner)
-    if (!current || urlOwner !== currentUrlOwner)
-      clearUrl(storageSource, 'evict', urlOwner)
-    if (!current || metadataOwner !== currentMetadataOwner)
-      clearMetadata(storageSource, 'evict', metadataOwner)
+    for (const owner of owners) {
+      for (const id of [key, 'm ' + key]) {
+        const target = getInitialValueTarget(
+          storageSource,
+          id,
+          firebaseApp,
+          owner
+        )
+        if (target) {
+          denyLiveRead(target.id, firebaseApp, owner)
+          delete target.initialState[target.key]
+        }
+      }
+    }
+    if (disposed) return
+    // A getter can switch files without starting the next read.
+    const current = toValue(storageRef)?.toString() === key
+    // Cancel both requests before a synchronous watcher can start another.
+    const clearUrl = cancelUrl(key, current)
+    const clearMetadata = cancelMetadata(key, current)
+    if (clearUrl) url.value = null
+    if (clearMetadata) metadata.value = null
     if (!current) return
-
-    // Supersede pending reads so a late response cannot restore a deleted file.
-    urlRequest.value = Promise.resolve(null)
-    metadataRequest.value = Promise.resolve(null)
-    clearUrl(storageSource, 'delete', currentUrlOwner)
-    clearMetadata(storageSource, 'delete', currentMetadataOwner)
     snapshot.value = null
     uploadError.value = null
   }

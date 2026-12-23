@@ -191,6 +191,136 @@ it('deletes a newly selected file in the replacement app without a watcher notif
   }
 })
 
+it.each(['context-free', 'explicit', 'failed'])(
+  'invalidates only the caches belonging to a %s deletion after app replacement',
+  async (mode) => {
+    const scope = effectScope()
+    const first = createApp({}).use(VueFire, { firebaseApp })
+    const original = useSSRInitialState(undefined, firebaseApp, first).s
+    const bind = () => scope.run(() => useStorageFile(source))!
+    url.mockResolvedValueOnce('original').mockResolvedValueOnce('fresh')
+    metadata
+      .mockResolvedValueOnce({ name: 'original' })
+      .mockResolvedValueOnce({ name: 'fresh' })
+    try {
+      const binding = mode === 'explicit' ? first.runWithContext(bind) : bind()
+      await usePendingPromises(firebaseApp)
+      const second = createApp({}).use(VueFire, { firebaseApp })
+      const replacement = useSSRInitialState(undefined, firebaseApp, second).s
+      bind()
+      await usePendingPromises(firebaseApp)
+      if (mode === 'failed') {
+        vi.mocked(deleteObject).mockRejectedValueOnce(new Error('offline'))
+        await expect(binding.deleteObject()).rejects.toThrow('offline')
+        expect(original[source.toString()]).toBe('original')
+      } else {
+        vi.mocked(deleteObject).mockResolvedValueOnce(undefined)
+        await binding.deleteObject()
+        expect(original).toEqual({})
+      }
+      if (mode === 'context-free') expect(replacement).toEqual({})
+      else {
+        expect(replacement[source.toString()]).toBe('fresh')
+        expect(replacement['m ' + source.toString()]).toEqual({ name: 'fresh' })
+      }
+    } finally {
+      scope.stop()
+    }
+  }
+)
+
+it.each(['getter', 'watcher', 'dispose', 'late refresh'])(
+  'evicts a refresh in the replacement app after a %s during deletion',
+  async (mode) => {
+    const next = storageRef(storage, 'ssr/other.png')
+    let selected = source
+    const watched = shallowRef(source)
+    const scope = effectScope()
+    const deletion = Promise.withResolvers<void>()
+    const read = Promise.withResolvers<void>()
+    vi.mocked(deleteObject).mockReturnValueOnce(deletion.promise)
+    url
+      .mockResolvedValueOnce('first')
+      .mockReturnValueOnce(read.promise.then(() => 'fresh'))
+    metadata
+      .mockResolvedValueOnce({ name: 'first' })
+      .mockReturnValueOnce(read.promise.then(() => ({ name: 'fresh' })))
+    try {
+      const first = createApp({}).use(VueFire, { firebaseApp })
+      const binding = scope.run(() =>
+        useStorageFile(mode === 'watcher' ? watched : () => selected)
+      )!
+      await usePendingPromises(firebaseApp)
+      const pending = binding.deleteObject()
+      const second = createApp({}).use(VueFire, { firebaseApp })
+      const replacement = useSSRInitialState(undefined, firebaseApp, second).s
+      const refresh = binding.refresh()
+      const collecting = usePendingPromises(firebaseApp)
+      if (mode !== 'late refresh') {
+        read.resolve()
+        await collecting
+        expect(replacement[source.toString()]).toBe('fresh')
+      }
+      if (mode === 'watcher') {
+        url.mockResolvedValueOnce('other')
+        metadata.mockResolvedValueOnce({ name: 'other' })
+        watched.value = next
+        await nextTick()
+        await usePendingPromises(firebaseApp)
+      } else if (mode === 'dispose') scope.stop()
+      else selected = next
+
+      deletion.resolve()
+      await pending
+      read.resolve()
+      await refresh
+      await collecting
+      expect(useSSRInitialState(undefined, firebaseApp, first).s).toEqual({})
+      expect(replacement).not.toHaveProperty([source.toString()])
+      expect(replacement).not.toHaveProperty(['m ' + source.toString()])
+      if (mode === 'watcher') {
+        expect(replacement[next.toString()]).toBe('other')
+        expect(binding.url.value).toBe('other')
+        expect(binding.metadata.value).toEqual({ name: 'other' })
+      }
+    } finally {
+      scope.stop()
+    }
+  }
+)
+
+it('keeps both new reads when clearing a deleted URL triggers a synchronous refresh', async () => {
+  let selected = source
+  url.mockResolvedValueOnce('first').mockResolvedValueOnce('next')
+  metadata
+    .mockResolvedValueOnce({ name: 'first' })
+    .mockResolvedValueOnce({ name: 'next' })
+  vi.mocked(deleteObject).mockResolvedValueOnce(undefined)
+  const { binding, pending, scope } = setup(() =>
+    useStorageFile(() => selected)
+  )
+  try {
+    await pending()
+    scope.run(() =>
+      watch(
+        binding.url,
+        (value) => {
+          if (value !== null) return
+          selected = storageRef(storage, 'ssr/next.png')
+          void binding.refresh()
+        },
+        { flush: 'sync' }
+      )
+    )
+    await binding.deleteObject()
+    await pending()
+    expect(binding.url.value).toBe('next')
+    expect(binding.metadata.value).toEqual({ name: 'next' })
+  } finally {
+    scope.stop()
+  }
+})
+
 it.each(['same', 'different'])(
   'evicts the original file when a replacement app reads a %s file during deletion',
   async (file) => {
