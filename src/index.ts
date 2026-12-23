@@ -183,10 +183,11 @@ export function VueFire(app: App, options: VueFireOptions): void
 export function VueFire(app: App, options?: VueFireOptions) {
   if (!options) throw new TypeError('[VueFire] Missing plugin options.')
   const { firebaseApp, modules = [] } = options
-  if (options._getAppContext) _setAppContextResolver(options._getAppContext)
   app.provide(_FirebaseAppInjectionKey, firebaseApp)
   app.provide(_VueAppInjectionKey, app)
   const registration = registerSSRApp(firebaseApp, app)
+  const restoreContext =
+    options._getAppContext && _setAppContextResolver(options._getAppContext)
 
   try {
     for (const firebaseModule of modules) {
@@ -195,6 +196,7 @@ export function VueFire(app: App, options?: VueFireOptions) {
     }
   } catch (error) {
     // An app that failed to install may never mount or unmount.
+    restoreContext?.()
     registration.rollback()
     _stopGlobalScope(app)
     throw error

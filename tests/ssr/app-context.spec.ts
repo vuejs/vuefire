@@ -26,6 +26,48 @@ const requests = new AsyncLocalStorage<{
   vueApp: App
 }>()
 
+it.each([false, true])(
+  'rolls back the framework lookup unless a nested installation succeeded (nested: %s)',
+  async (nested) => {
+    const firebaseApp = initializeApp({ projectId: 'demo-vuefire' }, 'rollback')
+    const previous = { firebaseApp, vueApp: createSSRApp({}) }
+    const replacement = { firebaseApp, vueApp: createSSRApp({}) }
+    const lookup = () => requests.getStore()
+    const next = new AsyncLocalStorage<typeof previous>()
+    const resolve = () => next.getStore()
+    try {
+      previous.vueApp.use(VueFire, { firebaseApp, _getAppContext: lookup })
+      expect(() =>
+        createSSRApp({}).use(VueFire, {
+          firebaseApp,
+          _getAppContext: resolve,
+          modules: [
+            () => {
+              if (nested)
+                replacement.vueApp.use(VueFire, {
+                  firebaseApp,
+                  _getAppContext: resolve,
+                })
+              throw new Error('module failed')
+            },
+          ],
+        })
+      ).toThrow('module failed')
+      requests.run(previous, () =>
+        next.run(replacement, () => {
+          const owner = nested ? replacement : previous
+          expect(useSSRInitialState(undefined, firebaseApp)).toBe(
+            useSSRInitialState(undefined, firebaseApp, owner.vueApp)
+          )
+        })
+      )
+    } finally {
+      _setAppContextResolver(undefined)
+      await deleteApp(firebaseApp)
+    }
+  }
+)
+
 it('resolves services and hydration from the active request after await', async () => {
   const options = {
     projectId: 'demo-vuefire',
