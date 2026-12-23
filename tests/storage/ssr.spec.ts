@@ -231,6 +231,33 @@ it.each(['context-free', 'refreshed', 'explicit', 'failed'])(
   }
 )
 
+it('keeps the URL cache owner when a metadata update targets another file', async () => {
+  const scope = effectScope()
+  let selected = source
+  url.mockResolvedValueOnce('original')
+  metadata.mockResolvedValueOnce({ name: 'original' })
+  updated.mockResolvedValueOnce({ name: 'other' })
+  vi.mocked(deleteObject).mockResolvedValueOnce(undefined)
+  try {
+    const first = createApp({}).use(VueFire, { firebaseApp })
+    const binding = scope.run(() => useStorageFile(() => selected))!
+    await usePendingPromises(firebaseApp)
+    const second = createApp({}).use(VueFire, { firebaseApp })
+    const other = storageRef(storage, 'ssr/other.png')
+    selected = other
+    await binding.updateMetadata({ contentType: 'image/png' })
+    await usePendingPromises(firebaseApp)
+    selected = source
+    await binding.deleteObject()
+    expect(useSSRInitialState(undefined, firebaseApp, first).s).toEqual({})
+    expect(useSSRInitialState(undefined, firebaseApp, second).s).toEqual({
+      ['m ' + other.toString()]: { name: 'other' },
+    })
+  } finally {
+    scope.stop()
+  }
+})
+
 it.each(['getter', 'watcher', 'dispose', 'late refresh'])(
   'evicts a refresh in the replacement app after a %s during deletion',
   async (mode) => {

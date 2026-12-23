@@ -53,7 +53,11 @@ function getReadInvalidation(error: unknown) {
 }
 
 type ReadOwner = App | FirebaseApp
-type TrackRead = (key: string, owner: ReadOwner) => void
+type TrackRead = (
+  kind: 'url' | 'metadata',
+  key: string,
+  owner: ReadOwner
+) => void
 
 /**
  * Retrieves a reactive download URL of a `StorageReference`. Updates automatically if the `StorageReference` changes.
@@ -109,7 +113,7 @@ function bindFileUrl(
     if (disposed || promise.value !== request) return
     const sourceKey = source.toString()
     const nextScope = getScope()
-    trackRead?.(sourceKey, nextScope)
+    trackRead?.('url', sourceKey, nextScope)
     if (
       scope !== nextScope ||
       (activePending &&
@@ -261,7 +265,7 @@ function bindFileMetadata(
     if (disposed || promise.value !== request) return
     const sourceKey = source.toString()
     const nextScope = getScope()
-    trackRead?.(sourceKey, nextScope)
+    trackRead?.('metadata', sourceKey, nextScope)
     if (
       scope !== nextScope ||
       (activePending &&
@@ -406,15 +410,20 @@ export function useStorageFile(
 ) {
   // Different references can point to the same bucket and path.
   const pendingDeletes = new Map<string, Set<ReadOwner>>()
-  // A refresh can change the app without changing the file. Remember its
-  // earlier caches without keeping replaced apps alive or tracking old paths.
-  let readKey: string | undefined
-  const readOwners = new Set<Pick<WeakRef<ReadOwner>, 'deref'>>()
-  function trackRead(key: string, owner: ReadOwner) {
+  // Updating metadata can target a different file from the last URL read.
+  // Keep only the two active paths, including earlier apps for the same file.
+  const paths = { url: '', metadata: '' }
+  const caches = new Map<string, Set<Pick<WeakRef<ReadOwner>, 'deref'>>>()
+  const trackRead: TrackRead = (kind, key, owner) => {
     pendingDeletes.get(key)?.add(owner)
-    if (key !== readKey) {
-      readOwners.clear()
-      readKey = key
+    const previousKey = paths[kind]
+    paths[kind] = key
+    if (previousKey !== paths.url && previousKey !== paths.metadata)
+      caches.delete(previousKey)
+    let readOwners = caches.get(key)
+    if (!readOwners) {
+      readOwners = new Set()
+      caches.set(key, readOwners)
     }
     for (const ref of readOwners) {
       const previous = ref.deref()
@@ -535,11 +544,9 @@ export function useStorageFile(
     // Remember the deleting app and each app that read this file through
     // this binding, even if a watcher moves on before the delete finishes.
     const owners = new Set([getScope()])
-    if (readKey === key) {
-      for (const ref of readOwners) {
-        const owner = ref.deref()
-        if (owner) owners.add(owner)
-      }
+    for (const ref of caches.get(key) ?? []) {
+      const owner = ref.deref()
+      if (owner) owners.add(owner)
     }
     pendingDeletes.set(key, owners)
     try {
@@ -547,7 +554,7 @@ export function useStorageFile(
     } finally {
       pendingDeletes.delete(key)
     }
-    if (readKey === key) readOwners.clear()
+    caches.delete(key)
     for (const owner of owners) {
       for (const id of [key, 'm ' + key]) {
         const target = getInitialValueTarget(
