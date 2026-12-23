@@ -1,5 +1,6 @@
 import { createServer } from 'node:http'
 import { createApp, toNodeListener } from 'h3'
+import { ensureAdminApp } from 'vuefire/server'
 import {
   afterAll,
   beforeAll,
@@ -10,10 +11,26 @@ import {
   vi,
 } from 'vitest'
 import handler from '../src/runtime/auth/api.session-verification'
+import { sessionAdminApp } from '../src/runtime/admin/session'
 import { logger } from '../src/runtime/logging'
 
+const tenant = vi.hoisted(() => {
+  const verify = vi.fn()
+  const mint = vi.fn().mockResolvedValue('tenant-session')
+  return {
+    config: {} as { tenantId?: string },
+    authForTenant: vi.fn(() => ({
+      verifyIdToken: verify,
+      createSessionCookie: mint,
+    })),
+    verify,
+    mint,
+  }
+})
 const { mint, auth, verify } = vi.hoisted(() => ({
-  verify: vi.fn(async () => ({ iat: Math.floor(Date.now() / 1000) })),
+  verify: vi.fn().mockImplementation(async () => ({
+    iat: Math.floor(Date.now() / 1000),
+  })),
   mint: vi.fn().mockResolvedValue('test-session'),
   auth: {
     sessionCookie: true as
@@ -32,7 +49,9 @@ const { mint, auth, verify } = vi.hoisted(() => ({
 
 vi.mock('nitropack/runtime', () => ({
   useRuntimeConfig: () => ({
-    public: { vuefire: { config: { projectId: 'demo-vuefire' } } },
+    public: {
+      vuefire: { config: { projectId: 'demo-vuefire' }, auth: tenant.config },
+    },
     vuefire: { auth },
   }),
 }))
@@ -41,11 +60,14 @@ vi.mock('firebase-admin/auth', () => ({
   getAuth: () => ({
     verifyIdToken: verify,
     createSessionCookie: mint,
+    tenantManager: () => ({ authForTenant: tenant.authForTenant }),
   }),
 }))
 
 describe('session verification', () => {
   beforeEach(() => {
+    vi.clearAllMocks()
+    delete tenant.config.tenantId
     auth.sessionCookie = true
   })
 
@@ -63,17 +85,110 @@ describe('session verification', () => {
       })
   )
 
-  async function post(token?: unknown) {
+  async function post(token?: unknown, tenantId?: string) {
     const address = server.address()
     if (!address || typeof address === 'string') throw new Error('Missing port')
     const response = await fetch(`http://127.0.0.1:${address.port}/`, {
       method: 'POST',
       headers: { 'content-type': 'application/json' },
-      body: JSON.stringify({ token }),
+      body: JSON.stringify({ token, tenantId }),
     })
     await response.text()
     return response
   }
+
+  it('separates the session verifier by project before selecting a tenant', () => {
+    sessionAdminApp('demo-one', undefined)
+    sessionAdminApp('demo-two', { projectId: 'demo-two' })
+    expect(vi.mocked(ensureAdminApp).mock.calls).toEqual([
+      [{ projectId: 'demo-one' }, 'session-verification:demo-one'],
+      [{ projectId: 'demo-two' }, 'session-verification:demo-two'],
+    ])
+    expect(() =>
+      sessionAdminApp('demo-one', { projectId: 'demo-two' })
+    ).toThrow(/matching Firebase projects/)
+    expect(ensureAdminApp).toHaveBeenCalledTimes(2)
+  })
+
+  it('verifies and mints with the configured tenant only', async () => {
+    tenant.config.tenantId = 'tenant-a'
+    auth.sessionCookie = { checkRevoked: false }
+    tenant.verify.mockResolvedValueOnce({
+      uid: 'shared',
+      firebase: { tenant: 'tenant-a' },
+      iat: Math.floor(Date.now() / 1000),
+    })
+    const response = await post('id-token', 'tenant-b')
+    expect(response.status).toBe(201)
+    expect(response.headers.get('set-cookie')).toContain(
+      '__session=tenant-session'
+    )
+    expect(tenant.authForTenant).toHaveBeenCalledWith('tenant-a')
+    expect(ensureAdminApp).toHaveBeenCalledWith(
+      { projectId: 'demo-vuefire' },
+      'session-verification:demo-vuefire'
+    )
+    expect(tenant.verify).toHaveBeenCalledWith('id-token', true)
+    expect(tenant.mint).toHaveBeenCalledWith('id-token', {
+      expiresIn: 432000000,
+    })
+    expect(verify).not.toHaveBeenCalled()
+    expect(mint).not.toHaveBeenCalled()
+  })
+
+  it.each([
+    ['tenant-a', 'tenant-b'],
+    ['tenant-a', undefined],
+    [undefined, 'tenant-b'],
+  ])(
+    'rejects a token for the same UID outside the configured scope %s (claim: %s)',
+    async (expected, claim) => {
+      tenant.config.tenantId = expected
+      const verifier = expected ? tenant.verify : verify
+      verifier.mockResolvedValueOnce({
+        uid: 'shared',
+        firebase: { tenant: claim },
+        iat: Math.floor(Date.now() / 1000),
+      })
+      const response = await post('id-token', claim)
+      expect(response.status).toBe(401)
+      expect(response.headers.get('set-cookie')).toContain('Max-Age=0')
+      expect(verifier).toHaveBeenCalledWith('id-token', true)
+      expect(tenant.mint).not.toHaveBeenCalled()
+      expect(mint).not.toHaveBeenCalled()
+    }
+  )
+
+  it.each([
+    ['auth/mismatching-tenant-id', 401],
+    ['auth/id-token-revoked', 401],
+    ['auth/internal-error', 500],
+  ] as const)(
+    'handles tenant verification failure %s',
+    async (code, status) => {
+      tenant.config.tenantId = 'tenant-a'
+      tenant.verify.mockRejectedValueOnce({ code })
+      const response = await post('id-token')
+      expect(response.status).toBe(status)
+      if (status === 401) {
+        expect(response.headers.get('set-cookie')).toContain('Max-Age=0')
+      } else {
+        expect(response.headers.has('set-cookie')).toBe(false)
+      }
+      expect(verify).not.toHaveBeenCalled()
+      expect(mint).not.toHaveBeenCalled()
+      expect(tenant.mint).not.toHaveBeenCalled()
+    }
+  )
+
+  it('rejects a malformed tenant configuration before accessing the SDK tenant cache', async () => {
+    tenant.config.tenantId = 'constructor'
+    const response = await post('id-token')
+    expect(response.status).toBe(500)
+    expect(response.headers.has('set-cookie')).toBe(false)
+    expect(tenant.authForTenant).not.toHaveBeenCalled()
+    expect(verify).not.toHaveBeenCalled()
+  })
 
   it.each([
     [true, 432000],
@@ -228,11 +343,17 @@ describe('session verification', () => {
     }
   )
 
-  it('clears the cookie on sign-out', async () => {
-    const response = await post()
-    expect(response.status).toBe(204)
-    expect(response.headers.get('set-cookie')).toContain('Max-Age=0')
-  })
+  it.each([undefined, 'tenant-a'])(
+    'clears the cookie on sign-out for %s',
+    async (tenantId) => {
+      tenant.config.tenantId = tenantId
+      const response = await post()
+      expect(response.status).toBe(204)
+      expect(response.headers.get('set-cookie')).toContain('Max-Age=0')
+      expect(tenant.authForTenant).not.toHaveBeenCalled()
+      expect(verify).not.toHaveBeenCalled()
+    }
+  )
 
   it.each([
     [

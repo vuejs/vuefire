@@ -10,7 +10,9 @@ import { defineNuxtPlugin, useRequestEvent, useRuntimeConfig } from '#imports'
 export default defineNuxtPlugin(async (nuxtApp) => {
   const event = useRequestEvent()
   const adminApp = nuxtApp.$firebaseAdminApp as AdminApp
-  const sessionCookie = useRuntimeConfig().vuefire?.auth?.sessionCookie
+  const runtimeConfig = useRuntimeConfig()
+  const sessionCookie = runtimeConfig.vuefire?.auth?.sessionCookie
+  const tenantId = runtimeConfig.public.vuefire?.auth?.tenantId
   const checkRevoked =
     !sessionCookie ||
     typeof sessionCookie !== 'object' ||
@@ -20,12 +22,14 @@ export default defineNuxtPlugin(async (nuxtApp) => {
     ? await decodeSessionCookie(
         getCookie(event as H3Event, AUTH_COOKIE_NAME),
         adminApp,
-        checkRevoked
+        checkRevoked,
+        tenantId
       )
     : null
 
+  // Core 3.4 ignores the tenant argument and can return a tenant cookie for project Auth.
   nuxtApp[
     // we cannot use symbol to index
     DECODED_ID_TOKEN_SYMBOL as unknown as string
-  ] = decodedToken
+  ] = decodedToken?.firebase?.tenant === tenantId ? decodedToken : null
 })

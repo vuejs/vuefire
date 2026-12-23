@@ -1,12 +1,16 @@
 import type { App as AdminApp } from 'firebase-admin/app'
 import { ensureAdminApp } from 'vuefire/server'
+import { sessionAdminApp } from './session'
 import { defineNuxtPlugin, useRequestEvent, useRuntimeConfig } from '#imports'
 
 export default defineNuxtPlugin(() => {
   const event = useRequestEvent()
-  const { vuefire } = useRuntimeConfig()
+  const { vuefire, public: publicConfig } = useRuntimeConfig()
 
-  const firebaseAdminApp = ensureAdminApp(vuefire?.admin?.options)
+  const options = vuefire?.admin?.options
+  const firebaseAdminApp = vuefire?.auth?.sessionCookie
+    ? sessionAdminApp(publicConfig.vuefire?.config?.projectId, options)
+    : ensureAdminApp(options)
 
   // This runs while rendering a Nuxt app. Standalone Nitro API routes and
   // earlier server middleware cannot rely on this plugin having run.

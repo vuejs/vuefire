@@ -11,8 +11,9 @@ import {
   type H3Event,
 } from 'h3'
 import { useRuntimeConfig } from 'nitropack/runtime'
-import { ensureAdminApp } from 'vuefire/server'
+import { sessionAdminApp } from '../admin/session'
 import { logger } from '../logging'
+import { assertTenantId } from './tenant'
 
 /**
  * Setups an API endpoint to be used by the client to mint a cookie based auth session.
@@ -44,26 +45,27 @@ export default defineEventHandler(async (event) => {
     path: cookieAttributes.path ?? '/',
   }
 
-  if (token !== undefined && (typeof token !== 'string' || !token)) {
+  if (typeof token !== 'string' || !token) {
     deleteCookie(event, AUTH_COOKIE_NAME, deleteCookieOptions)
-    setResponseStatus(event, 401)
+    setResponseStatus(event, token === undefined ? 204 : 401)
     return ''
   }
 
-  const adminApp = ensureAdminApp(
-    {
-      // NOTE: ensured by the module
-      projectId: runtimeConfig.public.vuefire!.config!.projectId,
-      ...runtimeConfig.vuefire?.admin?.options,
-    },
-    'session-verification'
-  )
-  const adminAuth = getAdminAuth(adminApp)
-
-  logger.debug(token ? 'Verifying the token' : 'Deleting the session cookie')
+  const tenantId = runtimeConfig.public.vuefire?.auth?.tenantId
+  let auth
   let verifiedIdToken
   try {
-    verifiedIdToken = token ? await adminAuth.verifyIdToken(token, true) : null
+    if (tenantId !== undefined) assertTenantId(tenantId)
+    const adminApp = sessionAdminApp(
+      runtimeConfig.public.vuefire?.config?.projectId,
+      runtimeConfig.vuefire?.admin?.options
+    )
+    const adminAuth = getAdminAuth(adminApp)
+    auth =
+      tenantId === undefined
+        ? adminAuth
+        : adminAuth.tenantManager().authForTenant(tenantId)
+    verifiedIdToken = await auth.verifyIdToken(token, true)
   } catch (error) {
     if (!isInvalidIdTokenError(error)) {
       logger.error('ID token verification failed')
@@ -75,37 +77,30 @@ export default defineEventHandler(async (event) => {
     return ''
   }
 
-  if (verifiedIdToken) {
-    if (new Date().getTime() / 1_000 - verifiedIdToken.iat > ID_TOKEN_MAX_AGE) {
-      deleteCookie(event, AUTH_COOKIE_NAME, deleteCookieOptions)
-      setResponseStatus(event, 401)
-      return ''
-    } else {
-      const cookie = await adminAuth
-        .createSessionCookie(token!, { expiresIn: AUTH_COOKIE_MAX_AGE * 1_000 })
-        .catch(() => {
-          logger.error('Error minting the cookie')
-        })
-      if (cookie) {
-        // logger.debug(`minted a session cookie for user ${verifiedIdToken.uid}`)
-        setCookie(event, AUTH_COOKIE_NAME, cookie, {
-          maxAge: maxAge ?? AUTH_COOKIE_MAX_AGE,
-          ...deleteCookieOptions,
-        })
-        setResponseStatus(event, 201)
-        return ''
-      } else {
-        setResponseStatus(event, 500)
-        return ''
-      }
-    }
-  } else {
-    // logger.debug('deleting the session cookie')
+  // Project Auth can verify a tenant token for a user with the same UID.
+  if (
+    verifiedIdToken.firebase?.tenant !== tenantId ||
+    Date.now() / 1_000 - verifiedIdToken.iat > ID_TOKEN_MAX_AGE
+  ) {
     deleteCookie(event, AUTH_COOKIE_NAME, deleteCookieOptions)
-    setResponseStatus(event, 204)
+    setResponseStatus(event, 401)
+    return ''
   }
 
-  // empty response
+  const cookie = await auth
+    .createSessionCookie(token, { expiresIn: AUTH_COOKIE_MAX_AGE * 1_000 })
+    .catch(() => {
+      logger.error('Error minting the cookie')
+    })
+  if (!cookie) {
+    setResponseStatus(event, 500)
+    return ''
+  }
+  setCookie(event, AUTH_COOKIE_NAME, cookie, {
+    maxAge: maxAge ?? AUTH_COOKIE_MAX_AGE,
+    ...deleteCookieOptions,
+  })
+  setResponseStatus(event, 201)
   return ''
 })
 
@@ -143,6 +138,7 @@ const INVALID_TOKEN_CODES = new Set([
   'auth/invalid-id-token',
   'auth/id-token-expired',
   'auth/id-token-revoked',
+  'auth/mismatching-tenant-id',
   'auth/user-disabled',
   'auth/user-not-found',
 ])
