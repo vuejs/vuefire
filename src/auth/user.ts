@@ -8,7 +8,7 @@ import {
   type AuthCredential,
   type Auth,
 } from 'firebase/auth'
-import { type App, computed, onScopeDispose, Ref } from 'vue-demi'
+import { type App, computed, onScopeDispose, Ref, toRaw } from 'vue-demi'
 import { useFirebaseApp, _getCurrentVueApp } from '../app'
 import { getGlobalScope } from '../globals'
 import { isClient, type _Nullable } from '../shared'
@@ -44,7 +44,9 @@ const authBindings = new WeakMap<
 >()
 
 export function configureAuthTenant(auth: Auth, tenantId?: string) {
-  const active = authBindings.get(auth)
+  // Supplied Auth instances can come from reactive state.
+  const key = toRaw(auth)
+  const active = authBindings.get(key)
   if (
     (active && active.tenantId !== tenantId) ||
     (tenantId !== undefined &&
@@ -64,10 +66,10 @@ export function configureAuthTenant(auth: Auth, tenantId?: string) {
     auth.tenantId = tenantId
   }
   binding.count++
-  authBindings.set(auth, binding)
+  authBindings.set(key, binding)
   onScopeDispose(() => {
     if (--binding.count > 0) return
-    authBindings.delete(auth)
+    authBindings.delete(key)
     if (
       tenantId !== undefined &&
       binding.previousTenantId !== tenantId &&

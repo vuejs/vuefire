@@ -1,4 +1,4 @@
-import { createApp } from 'vue'
+import { createApp, reactive } from 'vue'
 import { afterEach, expect, expectTypeOf, it, vi } from 'vitest'
 import { deleteApp, initializeApp, type FirebaseApp } from 'firebase/app'
 import {
@@ -150,12 +150,19 @@ it('does not switch an Auth instance to a different tenant', () => {
   expect(auth.onIdTokenChanged).not.toHaveBeenCalled()
 })
 
-it.each([true, false])(
-  'does not mix fixed and unrestricted listeners on a shared app (fixed first: %s)',
-  (fixedFirst) => {
+it.each([
+  { fixedFirst: true, proxied: false },
+  { fixedFirst: false, proxied: false },
+  { fixedFirst: true, proxied: true },
+  { fixedFirst: false, proxied: true },
+])(
+  'does not mix fixed and unrestricted listeners (fixed first: $fixedFirst, proxied: $proxied)',
+  ({ fixedFirst, proxied }) => {
     const { auth, firebaseApp } = mockAuth()
     const fixed = VueFireAuth({ tenantId: 'a' })
-    const unrestricted = VueFireAuth()
+    const unrestricted = proxied
+      ? VueFireAuthOptionsFromAuth({ auth: reactive(auth) as unknown as Auth })
+      : VueFireAuth()
     const first = createApp({ render: () => null }).use(VueFire, {
       firebaseApp,
       modules: [fixedFirst ? fixed : unrestricted],
