@@ -264,6 +264,28 @@ describe('module setup', () => {
     )
   })
 
+  it.each([true, false])(
+    'selects the Admin plugin at build time with sessionCookie=%s',
+    async (sessionCookie) => {
+      const { plugins } = await run(
+        { auth: { sessionCookie }, useRole: true },
+        {
+          runtimeConfig: {
+            public: {},
+            vuefire: { auth: { sessionCookie: !sessionCookie } },
+          },
+        }
+      )
+      expect(plugins.some((p) => p.endsWith('admin/plugin.server'))).toBe(
+        !sessionCookie
+      )
+      expect(
+        plugins.some((p) => p.endsWith('auth/plugin-user-token.server'))
+      ).toBe(sessionCookie)
+      expect(addServerHandler).toHaveBeenCalledTimes(sessionCookie ? 1 : 0)
+    }
+  )
+
   it('prefers the default export of jsonwebtoken without a Nitro config', async () => {
     const { nuxt } = await run({
       auth: { sessionCookie: true },

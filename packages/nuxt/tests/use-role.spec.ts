@@ -101,7 +101,9 @@ describe('App Hosting credentials', () => {
       expect(
         plugins.some((p) => p.endsWith('emulators/firestore.plugin'))
       ).toBe(true)
-      expect(plugins.some((p) => p.endsWith('admin/plugin.server'))).toBe(true)
+      expect(
+        plugins.some((p) => p.endsWith('auth/plugin-user-token.server'))
+      ).toBe(true)
       for (const side of ['client', 'server']) {
         expect(
           plugins.some((p) => p.endsWith('app-check/plugin.' + side))
@@ -169,7 +171,6 @@ describe('App Hosting credentials', () => {
         .mocked(addPlugin)
         .mock.calls.map(([plugin]) => String(plugin))
       for (const path of [
-        'admin/plugin.server',
         'auth/plugin-user-token.server',
         'app-check/plugin.server',
       ]) {

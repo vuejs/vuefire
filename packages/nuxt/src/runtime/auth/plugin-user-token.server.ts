@@ -1,6 +1,7 @@
-import type { App as AdminApp } from 'firebase-admin/app'
 import { decodeSessionCookie, AUTH_COOKIE_NAME } from 'vuefire/server'
 import { getCookie, type H3Event } from 'h3'
+import { provideAdminApp } from '../admin/provide'
+import { sessionAdminApp } from '../admin/session'
 import { DECODED_ID_TOKEN_SYMBOL } from '../constants'
 import { defineNuxtPlugin, useRequestEvent, useRuntimeConfig } from '#imports'
 
@@ -9,8 +10,11 @@ import { defineNuxtPlugin, useRequestEvent, useRuntimeConfig } from '#imports'
  */
 export default defineNuxtPlugin(async (nuxtApp) => {
   const event = useRequestEvent()
-  const adminApp = nuxtApp.$firebaseAdminApp as AdminApp
   const runtimeConfig = useRuntimeConfig()
+  const adminApp = sessionAdminApp(
+    runtimeConfig.public.vuefire?.config?.projectId,
+    runtimeConfig.vuefire?.admin?.options
+  )
   const sessionCookie = runtimeConfig.vuefire?.auth?.sessionCookie
   const tenantId = runtimeConfig.public.vuefire?.auth?.tenantId
   const checkRevoked =
@@ -32,4 +36,5 @@ export default defineNuxtPlugin(async (nuxtApp) => {
     // we cannot use symbol to index
     DECODED_ID_TOKEN_SYMBOL as unknown as string
   ] = decodedToken?.firebase?.tenant === tenantId ? decodedToken : null
+  return provideAdminApp(event, adminApp)
 })

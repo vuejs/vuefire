@@ -1,24 +1,26 @@
 import { beforeEach, expect, it, vi } from 'vitest'
-import { decodeSessionCookie } from 'vuefire/server'
+import { decodeSessionCookie, ensureAdminApp } from 'vuefire/server'
 import { DECODED_ID_TOKEN_SYMBOL } from '../src/runtime/constants'
 import readSession from '../src/runtime/auth/plugin-user-token.server'
 
-const { auth, verify, publicAuth, verifyTenant, authForTenant } = vi.hoisted(
-  () => ({
+const { auth, adminApp, verify, publicAuth, verifyTenant, authForTenant } =
+  vi.hoisted(() => ({
+    adminApp: { name: 'demo-admin' },
     auth: { sessionCookie: true as boolean | { checkRevoked?: boolean } },
     publicAuth: {} as { tenantId?: string },
     verify: vi.fn(),
     verifyTenant: vi.fn(),
     authForTenant: vi.fn(),
-  })
-)
+  }))
 
 vi.mock('#imports', () => ({
   defineNuxtPlugin: (plugin: unknown) => plugin,
-  useRequestEvent: () => ({}),
+  useRequestEvent: () => ({ context: {} }),
   useRuntimeConfig: () => ({
     vuefire: { auth },
-    public: { vuefire: { auth: publicAuth } },
+    public: {
+      vuefire: { auth: publicAuth, config: { projectId: 'demo-one' } },
+    },
   }),
 }))
 vi.mock('h3', () => ({ getCookie: () => 'existing-session' }))
@@ -33,7 +35,11 @@ vi.mock('../../../src/server/logging', () => ({
 }))
 vi.mock('vuefire/server', async () => {
   const core = await import('../../../src/server/auth')
-  return { ...core, decodeSessionCookie: vi.fn(core.decodeSessionCookie) }
+  return {
+    ...core,
+    decodeSessionCookie: vi.fn(core.decodeSessionCookie),
+    ensureAdminApp: vi.fn(() => adminApp),
+  }
 })
 
 beforeEach(() => {
@@ -47,10 +53,27 @@ beforeEach(() => {
 })
 
 async function render() {
-  const app = { $firebaseAdminApp: {}, [DECODED_ID_TOKEN_SYMBOL]: undefined }
+  const app = { [DECODED_ID_TOKEN_SYMBOL]: undefined }
   await (readSession as (app: unknown) => Promise<void>)(app)
   return app[DECODED_ID_TOKEN_SYMBOL]
 }
+
+it('uses the endpoint project for verification and custom tokens even with a runtime cookie override', async () => {
+  auth.sessionCookie = false
+  verify.mockResolvedValueOnce({ uid: 'active' })
+  const result = await (readSession as (app: unknown) => Promise<unknown>)({})
+  expect(ensureAdminApp).toHaveBeenLastCalledWith(
+    { projectId: 'demo-one' },
+    'session-verification:demo-one'
+  )
+  expect(result).toEqual({ provide: { firebaseAdminApp: adminApp } })
+  expect(decodeSessionCookie).toHaveBeenLastCalledWith(
+    'existing-session',
+    adminApp,
+    true,
+    undefined
+  )
+})
 
 it.each([true, false])(
   'verifies cookies in the configured tenant with checkRevoked=%s',

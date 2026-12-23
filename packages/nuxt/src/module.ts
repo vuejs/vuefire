@@ -319,12 +319,11 @@ export default defineNuxtModule<VueFireNuxtModuleOptions>({
 
       if (hasServiceAccount || emulatorsConfig) {
         if (options.auth.enabled && options.auth.sessionCookie) {
-          // decodes user token from cookie if any
+          // The session plugin provides the same Admin app used to mint cookies.
           addPlugin(resolve(runtimeDir, 'auth/plugin-user-token.server'))
+        } else {
+          addPlugin(resolve(runtimeDir, 'admin/plugin.server'))
         }
-
-        // injects firebaseAdminApp
-        addPlugin(resolve(runtimeDir, 'admin/plugin.server'))
 
         // We need the projectId to be explicitly set for the admin SDK to work
         // The admin plugin reads its options from the runtime config, which was filled in before emulators were detected
