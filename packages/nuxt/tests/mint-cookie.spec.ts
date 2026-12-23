@@ -219,24 +219,75 @@ it.each(['rejection', 'timeout'])(
       if (failure === 'timeout') await vi.advanceTimersByTimeAsync(30_000)
       response.reject(new Error('network failure'))
       await failed
+      await refresh(next)
+      expect(post).toHaveBeenCalledTimes(2)
     } finally {
       vi.useRealTimers()
     }
   }
 )
 
+it('does not release Nuxt when redirect verification succeeds but installation is late', async () => {
+  vi.useFakeTimers()
+  try {
+    await setup(false)
+    const getToken = vi.fn(async () => 'redirect-token')
+    const next = user('redirect', getToken)
+    await mintCookie(next)
+    const mounted = vi.fn()
+    const start = ready.then(mounted).catch((error: Error) => error.message)
+    await vi.advanceTimersByTimeAsync(30_000)
+    expect(mounted).not.toHaveBeenCalled()
+    expect(await start).toBe('Failed to establish the redirect session')
+    auth.currentUser = next
+    await refresh(next)
+    await refresh(next)
+    expect(getToken).toHaveBeenCalledTimes(1)
+    expect(tokens()).toEqual(['redirect-token'])
+    expect(post.mock.calls[0]?.[1].headers['x-vuefire-verify-only']).toBe('1')
+    await mintCookie(user('redirect'))
+    expect(tokens()).toEqual(['redirect-token', 'redirect-token'])
+  } finally {
+    vi.useRealTimers()
+  }
+})
+
+it('skips the queued redirect write when the token arrives after timeout', async () => {
+  vi.useFakeTimers()
+  try {
+    await setup(false)
+    const token = Promise.withResolvers<string>()
+    const getToken = vi.fn(() => token.promise).mockResolvedValueOnce('verify')
+    const next = user('redirect', getToken)
+    await mintCookie(next)
+    auth.currentUser = next
+    const failed = expect(ready).rejects.toThrow(
+      'Failed to establish the redirect session'
+    )
+    const sync = refresh(next)
+    await refresh(next)
+    await vi.advanceTimersByTimeAsync(30_000)
+    await failed
+    token.resolve('late')
+    await sync
+    expect(tokens()).toEqual(['verify'])
+    expect(getToken).toHaveBeenCalledTimes(2)
+  } finally {
+    vi.useRealTimers()
+  }
+})
+
 it('releases Nuxt after silent restoration failure without bypassing the blocking POST', async () => {
   vi.useFakeTimers()
   try {
     await setup(false)
-    await mintCookie(user('redirect'))
     await vi.advanceTimersByTimeAsync(30_000)
     await ready
     await expect(mintCookie(user('early'))).rejects.toThrow('timed out')
-    expect(tokens()).toEqual(['redirect-token'])
+    expect(post).not.toHaveBeenCalled()
     await refresh(null)
     await mintCookie(user('later'))
-    expect(tokens()).toEqual(['redirect-token', undefined, 'later-token'])
+    expect(tokens()).toEqual([undefined, 'later-token'])
   } finally {
     vi.useRealTimers()
   }

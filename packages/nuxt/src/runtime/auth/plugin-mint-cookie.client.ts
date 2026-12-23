@@ -29,16 +29,19 @@ export function setupMintCookie(nuxtApp: NuxtApp, endpoint: string) {
   // Wait for Firebase restoration before later Nuxt plugins can sign in.
   // A redirect can itself run middleware during that restoration.
   let redirect: User | undefined
+  let failedRedirect: User | undefined
   let setupTimedOut = false
   let finishSetup!: (failed?: boolean) => void
   const ready = new Promise<void>((resolve, reject) => {
-    // A failed persistence operation can leave the initial listener silent.
+    // A verified redirect still needs both installation and a cookie write.
+    // Only release a silent listener as a guest if no redirect is pending.
     const timer = setTimeout(() => {
       setupTimedOut = true
-      finishSetup(!!redirect && previousUser === redirect)
+      finishSetup(!!redirect)
     }, REQUEST_TIMEOUT)
     finishSetup = (failed = false) => {
       clearTimeout(timer)
+      if (failed && redirect) failedRedirect = redirect
       redirect = undefined
       if (failed) reject(new Error('Failed to establish the redirect session'))
       else resolve()
@@ -103,6 +106,8 @@ export function setupMintCookie(nuxtApp: NuxtApp, endpoint: string) {
       }
       finishSetup()
     }
+    // The initial write owns the redirect, including token renewals it triggers.
+    if (user && user === redirect) return
     if (preparing) {
       deferred = user
       return
@@ -152,6 +157,8 @@ export function setupMintCookie(nuxtApp: NuxtApp, endpoint: string) {
 
   async function mintCookie(user: User | null, blocking: boolean) {
     const id = change
+    // A late installation or renewal must not revive a failed redirect.
+    if (!blocking && user === failedRedirect) return
     // A restored user from another tenant cannot refresh the session. A
     // tokenless POST would sign out a newer session in another tab.
     if (user && (user.tenantId ?? undefined) !== tenantId) {
@@ -168,7 +175,8 @@ export function setupMintCookie(nuxtApp: NuxtApp, endpoint: string) {
       // user change can invalidate a refresh or a rollback.
       if (blocking && id !== change)
         throw new Error('Superseded by a newer auth change')
-      if (!blocking && user !== auth.currentUser) return
+      if (!blocking && (user !== auth.currentUser || user === failedRedirect))
+        return
       if (blocking && user) {
         if (previousUser === undefined && !auth.currentUser) {
           if (setupTimedOut) throw new Error('Auth restoration timed out')
