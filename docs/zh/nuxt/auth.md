@@ -150,6 +150,8 @@ export default defineNuxtConfig({
 
 如果只需在浏览器中登录，可以省略 `sessionCookie`。省略 `tenantId` 时，服务器只接受项目级会话。如果 Firebase 恢复的用户不属于配置的租户，即使该用户在 SDK 中仍处于登录状态，`useCurrentUser().value` 也会返回 `null`。直接使用 SDK 中的用户之前，请检查 `auth.currentUser?.tenantId`。
 
+如果在同一主机上移除 `tenantId`，浏览器中的 `useCurrentUser()` 仍可能返回原租户的用户，而服务器会将其视为访客。路由中间件也应检查租户。在调用 `signOut(auth)` 并重新登录之前，请确保仍能访问匿名账号。
+
 如果反向代理占用了 `/api`，可以在 `main`（尚未发布）中设置 `auth: { sessionCookie: { endpoint: '/mint' } }`。路径必须以 `/` 开头，并且相对于 Nuxt 的 `app.baseURL`。每个路径段只能包含 ASCII 字母、数字、下划线和连字符。请将最终路径的请求转发给同源的 Nuxt 服务。Cookie 的名称和路径保持不变。
 
 部署或回滚路径变更时，请将新旧两个路径上的 `POST` 请求都转发给会话处理程序，直到所有打开的标签页都已重新加载。旧版客户端可能会将状态码为 `200` 的 HTML 回退页面误判为退出登录成功，此时会话 cookie 仍然存在。

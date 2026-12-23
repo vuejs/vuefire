@@ -150,6 +150,8 @@ export default defineNuxtConfig({
 
 Lass `sessionCookie` weg, wenn du die Anmeldung nur im Browser brauchst. Ohne `tenantId` akzeptiert der Server nur Projektsitzungen. Stellt Firebase einen Benutzer ausserhalb des konfigurierten Mandanten wieder her, liefert `useCurrentUser().value` den Wert `null`. Der Benutzer bleibt im SDK angemeldet. Prüfe `auth.currentUser?.tenantId`, bevor du den SDK-Benutzer direkt verwendest.
 
+Entfernst du `tenantId` auf demselben Host, kann `useCurrentUser()` im Browser weiterhin den bisherigen Mandantenbenutzer anzeigen, während der Server einen Gast sieht. Prüfe die Mandantenzugehörigkeit auch in der Middleware. Sichere den Zugriff auf anonyme Konten, bevor du mit `signOut(auth)` die alte Sitzung beendest und dich neu anmeldest.
+
 Wenn ein Reverse-Proxy `/api` belegt, kannst du auf `main` (noch nicht veröffentlicht) `auth: { sessionCookie: { endpoint: '/mint' } }` setzen. Der Pfad muss mit `/` beginnen und ist relativ zu `app.baseURL` in Nuxt. Verwende in jedem Pfadsegment nur ASCII-Buchstaben, Ziffern, Unterstriche und Bindestriche. Leite den resultierenden Pfad auf demselben Origin an Nuxt weiter. Name und Pfad des Cookies bleiben gleich.
 
 Leite bei einem Pfadwechsel oder Rollback `POST`-Anfragen auf dem alten und dem neuen Pfad an den Session-Handler weiter, bis alle offenen Tabs neu geladen wurden. Ältere Clients können eine HTML-Ersatzseite mit Status `200` als erfolgreiche Abmeldung werten. Das Session-Cookie bleibt dabei bestehen.

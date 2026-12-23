@@ -150,6 +150,8 @@ export default defineNuxtConfig({
 
 Omite `sessionCookie` si solo necesitas iniciar sesión en el navegador. Sin `tenantId`, el servidor solo acepta sesiones del proyecto. Si Firebase restaura un usuario que no pertenece al inquilino configurado, `useCurrentUser().value` devuelve `null`, aunque la sesión siga activa en el SDK. Comprueba `auth.currentUser?.tenantId` antes de usar directamente el usuario del SDK.
 
+Si eliminas `tenantId` en el mismo host, `useCurrentUser()` puede seguir mostrando en el navegador al usuario del inquilino anterior mientras el servidor lo trata como invitado. Comprueba también el inquilino en el middleware. Asegúrate de conservar el acceso a las cuentas anónimas antes de llamar a `signOut(auth)` y volver a iniciar sesión.
+
 Si un proxy inverso reserva `/api`, en `main` (aún sin publicar) puedes configurar `auth: { sessionCookie: { endpoint: '/mint' } }`. La ruta debe empezar por `/` y es relativa a `app.baseURL` de Nuxt. Usa solo letras ASCII, dígitos, guiones bajos y guiones en cada segmento. Dirige la ruta resultante a Nuxt en el mismo origen. El nombre y la ruta de la cookie no cambian.
 
 Al desplegar o revertir un cambio de ruta, dirige las solicitudes `POST` de la ruta anterior y de la nueva al controlador de sesión hasta que se hayan recargado todas las pestañas abiertas. Los clientes antiguos pueden interpretar una página HTML de respaldo con estado `200` como un cierre de sesión correcto, aunque la cookie de sesión siga presente.

@@ -152,6 +152,8 @@ export default defineNuxtConfig({
 
 Omit `sessionCookie` for browser-only sign-in. Without `tenantId`, the server accepts only project sessions. If Firebase restores a user outside the configured tenant, `useCurrentUser().value` is `null` even though the SDK keeps the user signed in. Check `auth.currentUser?.tenantId` before using the SDK user directly.
 
+If you remove `tenantId` on the same host, `useCurrentUser()` in the browser can still return the previous tenant user while SSR renders a guest. Check the tenant in route middleware too. Preserve access to anonymous accounts before calling `signOut(auth)` and signing in again.
+
 On `main` (unreleased), if a reverse proxy reserves `/api`, set `auth: { sessionCookie: { endpoint: '/mint' } }`. Start the path with `/`. Nuxt resolves it relative to `app.baseURL`. Use only ASCII letters, digits, underscores and hyphens in each segment. Route the resulting path to Nuxt on the same origin. The cookie name and path stay the same.
 
 When deploying or rolling back a path change, route `POST` requests on both the old and new paths to the session handler until all open tabs have reloaded. Older clients can mistake a fallback HTML page with status `200` for a successful sign-out, leaving the session cookie in place.
