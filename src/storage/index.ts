@@ -52,7 +52,8 @@ function getReadInvalidation(error: unknown) {
     return 'denied'
 }
 
-type PendingDeletes = Map<string, Set<App | FirebaseApp>>
+type ReadOwner = App | FirebaseApp
+type TrackRead = (key: string, owner: ReadOwner) => void
 
 /**
  * Retrieves a reactive download URL of a `StorageReference`. Updates automatically if the `StorageReference` changes.
@@ -70,7 +71,7 @@ type StorageRead = ReturnType<typeof createStorageRead>
 
 function bindFileUrl(
   storageRef: MaybeRefOrGetter<_Nullable<StorageReference>>,
-  pendingDeletes?: PendingDeletes
+  trackRead?: TrackRead
 ) {
   const initialSourceValue = toValue(storageRef)
   const firebaseApp = useFirebaseApp()
@@ -108,7 +109,7 @@ function bindFileUrl(
     if (disposed || promise.value !== request) return
     const sourceKey = source.toString()
     const nextScope = getScope()
-    pendingDeletes?.get(sourceKey)?.add(nextScope)
+    trackRead?.(sourceKey, nextScope)
     if (
       scope !== nextScope ||
       (activePending &&
@@ -187,7 +188,6 @@ function bindFileUrl(
     promise,
     firebaseApp,
     getScope,
-    readScope: (key: string) => (key === readKey && scope) || getScope(),
     cancelDeleted(key: string, current: boolean) {
       if (!current && key !== readKey) return false
       promise.value = Promise.resolve(null)
@@ -212,7 +212,7 @@ export function useStorageFileMetadata(
 
 function bindFileMetadata(
   storageRef: MaybeRefOrGetter<_Nullable<StorageReference>>,
-  pendingDeletes?: PendingDeletes
+  trackRead?: TrackRead
 ) {
   const initialSourceValue = toValue(storageRef)
   const firebaseApp = useFirebaseApp()
@@ -261,7 +261,7 @@ function bindFileMetadata(
     if (disposed || promise.value !== request) return
     const sourceKey = source.toString()
     const nextScope = getScope()
-    pendingDeletes?.get(sourceKey)?.add(nextScope)
+    trackRead?.(sourceKey, nextScope)
     if (
       scope !== nextScope ||
       (activePending &&
@@ -381,7 +381,6 @@ function bindFileMetadata(
     update,
     refresh,
     promise,
-    readScope: (key: string) => (key === readKey && scope) || getScope(),
     cancelDeleted(key: string, current: boolean) {
       if (!current && key !== readKey) return false
       promise.value = Promise.resolve(null)
@@ -406,22 +405,41 @@ export function useStorageFile(
   storageRef: MaybeRefOrGetter<_Nullable<StorageReference>>
 ) {
   // Different references can point to the same bucket and path.
-  const pendingDeletes: PendingDeletes = new Map()
+  const pendingDeletes = new Map<string, Set<ReadOwner>>()
+  // A refresh can change the app without changing the file. Remember its
+  // earlier caches without keeping replaced apps alive or tracking old paths.
+  let readKey: string | undefined
+  const readOwners = new Set<Pick<WeakRef<ReadOwner>, 'deref'>>()
+  function trackRead(key: string, owner: ReadOwner) {
+    pendingDeletes.get(key)?.add(owner)
+    if (key !== readKey) {
+      readOwners.clear()
+      readKey = key
+    }
+    for (const ref of readOwners) {
+      const previous = ref.deref()
+      if (previous === owner) return
+      if (!previous) readOwners.delete(ref)
+    }
+    readOwners.add(
+      typeof WeakRef === 'undefined'
+        ? { deref: () => owner }
+        : new WeakRef(owner)
+    )
+  }
   const {
     url,
     refresh: refreshUrl,
     firebaseApp,
     getScope,
     cancelDeleted: cancelUrl,
-    readScope: urlScope,
-  } = bindFileUrl(storageRef, pendingDeletes)
+  } = bindFileUrl(storageRef, trackRead)
   const {
     metadata,
     update: updateMetadata,
     refresh: refreshMetadata,
     cancelDeleted: cancelMetadata,
-    readScope: metadataScope,
-  } = bindFileMetadata(storageRef, pendingDeletes)
+  } = bindFileMetadata(storageRef, trackRead)
 
   const uploadTask = shallowRef<UploadTask | null>()
   const snapshot = shallowRef<UploadTaskSnapshot | null>()
@@ -516,13 +534,20 @@ export function useStorageFile(
     }
     // Remember the deleting app and each app that read this file through
     // this binding, even if a watcher moves on before the delete finishes.
-    const owners = new Set([getScope(), urlScope(key), metadataScope(key)])
+    const owners = new Set([getScope()])
+    if (readKey === key) {
+      for (const ref of readOwners) {
+        const owner = ref.deref()
+        if (owner) owners.add(owner)
+      }
+    }
     pendingDeletes.set(key, owners)
     try {
       await deleteObject(storageSource)
     } finally {
       pendingDeletes.delete(key)
     }
+    if (readKey === key) readOwners.clear()
     for (const owner of owners) {
       for (const id of [key, 'm ' + key]) {
         const target = getInitialValueTarget(
