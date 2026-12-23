@@ -121,6 +121,67 @@ it('blocks a redirect if the session endpoint rejects it before restoration', as
   expect(post).toHaveBeenCalledTimes(1)
 })
 
+it.each([201, 200])(
+  'waits for the cookie write when restoration finishes during verification (HTTP %i)',
+  async (status) => {
+    await setup(false)
+    const verify = Promise.withResolvers<{ status: number }>()
+    const write = Promise.withResolvers<{ status: number }>()
+    post.mockReturnValueOnce(verify.promise).mockReturnValueOnce(write.promise)
+    const next = user('next')
+    const installed = vi.fn()
+    const login = mintCookie(next).then(installed)
+    await flush()
+    expect(post.mock.calls[0]?.[1].headers['x-vuefire-verify-only']).toBe('1')
+    await refresh(null)
+    verify.resolve({ status: 201 })
+    await flush()
+    expect(installed).not.toHaveBeenCalled()
+    expect(tokens()).toEqual(['next-token', 'next-token'])
+    expect(
+      post.mock.calls[1]?.[1].headers['x-vuefire-verify-only']
+    ).toBeUndefined()
+    write.resolve({ status })
+    if (status === 200) {
+      await expect(login).rejects.toThrow(
+        'Unexpected session endpoint response'
+      )
+      return
+    }
+    await login
+    vi.mocked(beforeAuthStateChanged).mock.lastCall![2]!()
+    await flush()
+    expect(tokens()).toEqual(['next-token', 'next-token', undefined])
+  }
+)
+
+it('does not overwrite a foreign session restored during verification', async () => {
+  await setup(false)
+  const verify = Promise.withResolvers<{ status: number }>()
+  post.mockReturnValueOnce(verify.promise)
+  const login = mintCookie(user('next'))
+  await flush()
+  auth.currentUser = Object.assign(user('old'), { tenantId: 'previous' })
+  await refresh(auth.currentUser)
+  verify.resolve({ status: 201 })
+  await expect(login).rejects.toThrow('Sign out')
+  expect(tokens()).toEqual(['next-token'])
+})
+
+it('drops a verification superseded by logout during restoration', async () => {
+  await setup(false)
+  const verify = Promise.withResolvers<{ status: number }>()
+  post.mockReturnValueOnce(verify.promise)
+  const login = mintCookie(user('next'))
+  await flush()
+  await refresh(null)
+  const logout = mintCookie(null)
+  verify.resolve({ status: 201 })
+  await expect(login).rejects.toThrow('Superseded')
+  await logout
+  expect(tokens()).toEqual(['next-token', undefined])
+})
+
 it('finishes a redirect session POST before running later plugins', async () => {
   await setup(false)
   const next = user('next')

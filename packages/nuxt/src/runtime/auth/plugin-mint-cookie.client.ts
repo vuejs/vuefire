@@ -161,22 +161,7 @@ export function setupMintCookie(nuxtApp: NuxtApp, endpoint: string) {
     const token = await user?.getIdToken(true)
     if (blocking && id !== change)
       throw new Error('Superseded by a newer auth change')
-    const verifyOnly =
-      blocking && user && previousUser === undefined && !auth.currentUser
-    if (blocking && user) {
-      // Redirect middleware can run before Firebase restores the previous
-      // user. Let the initial token notification sync the installed user.
-      if (verifyOnly && setupTimedOut)
-        throw new Error('Auth restoration timed out')
-      // We cannot restore a foreign session if a later middleware rejects
-      // this sign-in. Only explicit sign-out may clear the shared cookie.
-      if (
-        auth.currentUser &&
-        (auth.currentUser.tenantId ?? undefined) !== tenantId
-      ) {
-        throw new Error('Sign out before changing Auth tenants')
-      }
-    }
+
     // POSTs must finish in order because the last response sets the cookie.
     const request = lastRequest.then(async () => {
       // A newer attempt can fail before it gets a token. Only an actual
@@ -184,6 +169,44 @@ export function setupMintCookie(nuxtApp: NuxtApp, endpoint: string) {
       if (blocking && id !== change)
         throw new Error('Superseded by a newer auth change')
       if (!blocking && user !== auth.currentUser) return
+      if (blocking && user) {
+        if (previousUser === undefined && !auth.currentUser) {
+          if (setupTimedOut) throw new Error('Auth restoration timed out')
+          await post(true)
+          if (setupTimedOut) throw new Error('Auth restoration timed out')
+          if (id !== change)
+            throw new Error('Superseded by a newer auth change')
+          // Only a pending initial notification can commit a redirect.
+          // If it already ran, finish the sign-in with a blocking write.
+          if (previousUser === undefined) {
+            redirect = user
+            return
+          }
+        }
+        // We cannot restore a foreign session if a later middleware rejects
+        // this sign-in. Only explicit sign-out may clear the shared cookie.
+        if (
+          auth.currentUser &&
+          (auth.currentUser.tenantId ?? undefined) !== tenantId
+        ) {
+          throw new Error('Sign out before changing Auth tenants')
+        }
+      }
+      await post(false)
+      // An external change can finish even during the POST.
+      if (blocking && id < externalChange)
+        throw new Error('Superseded by an external auth change')
+      return blocking
+    })
+    lastRequest = request.then(
+      (wroteBlockingCookie) => {
+        if (wroteBlockingCookie) return waitForInstallation(user)
+      },
+      () => {}
+    )
+    await request
+
+    async function post(verifyOnly: boolean) {
       const response = await $fetch.raw(sessionURL, {
         baseURL: '',
         method: 'POST',
@@ -198,20 +221,6 @@ export function setupMintCookie(nuxtApp: NuxtApp, endpoint: string) {
       if (response.status !== (user ? 201 : 204)) {
         throw new Error('Unexpected session endpoint response')
       }
-      // An external change can finish even during the POST.
-      if (blocking && id < externalChange)
-        throw new Error('Superseded by an external auth change')
-      if (verifyOnly && user) {
-        if (setupTimedOut) throw new Error('Auth restoration timed out')
-        redirect = user
-      }
-    })
-    lastRequest = request.then(
-      () => {
-        if (blocking && !verifyOnly) return waitForInstallation(user)
-      },
-      () => {}
-    )
-    await request
+    }
   }
 }
