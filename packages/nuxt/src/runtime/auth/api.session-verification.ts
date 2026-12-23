@@ -72,16 +72,21 @@ export default defineEventHandler(async (event) => {
       setResponseStatus(event, 500)
       return ''
     }
-    deleteCookie(event, AUTH_COOKIE_NAME, deleteCookieOptions)
+    // An older tab can still refresh a previous tenant after a deployment.
+    // Its response must not expire the current tenant's cookie.
+    if (error.code !== 'auth/mismatching-tenant-id') {
+      deleteCookie(event, AUTH_COOKIE_NAME, deleteCookieOptions)
+    }
     setResponseStatus(event, 401)
     return ''
   }
 
   // Project Auth can verify a tenant token for a user with the same UID.
-  if (
-    verifiedIdToken.firebase?.tenant !== tenantId ||
-    Date.now() / 1_000 - verifiedIdToken.iat > ID_TOKEN_MAX_AGE
-  ) {
+  if (verifiedIdToken.firebase?.tenant !== tenantId) {
+    setResponseStatus(event, 401)
+    return ''
+  }
+  if (Date.now() / 1_000 - verifiedIdToken.iat > ID_TOKEN_MAX_AGE) {
     deleteCookie(event, AUTH_COOKIE_NAME, deleteCookieOptions)
     setResponseStatus(event, 401)
     return ''
@@ -147,7 +152,7 @@ const INVALID_TOKEN_CODES = new Set([
 const INVALID_TOKEN_ARGUMENT_MESSAGE =
   /^(?:Decoding Firebase ID token failed\.|Firebase ID token has |verifyIdToken\(\) expects an ID token, but was given )/
 
-function isInvalidIdTokenError(error: unknown): boolean {
+function isInvalidIdTokenError(error: unknown): error is { code: unknown } {
   if (!error || typeof error !== 'object' || !('code' in error)) return false
 
   return (

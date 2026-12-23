@@ -141,7 +141,7 @@ describe('session verification', () => {
     ['tenant-a', undefined],
     [undefined, 'tenant-b'],
   ])(
-    'rejects a token for the same UID outside the configured scope %s (claim: %s)',
+    'rejects a foreign token without clearing the current session (scope: %s, claim: %s)',
     async (expected, claim) => {
       tenant.config.tenantId = expected
       const verifier = expected ? tenant.verify : verify
@@ -152,7 +152,7 @@ describe('session verification', () => {
       })
       const response = await post('id-token', claim)
       expect(response.status).toBe(401)
-      expect(response.headers.get('set-cookie')).toContain('Max-Age=0')
+      expect(response.headers.has('set-cookie')).toBe(false)
       expect(verifier).toHaveBeenCalledWith('id-token', true)
       expect(tenant.mint).not.toHaveBeenCalled()
       expect(mint).not.toHaveBeenCalled()
@@ -170,7 +170,7 @@ describe('session verification', () => {
       tenant.verify.mockRejectedValueOnce({ code })
       const response = await post('id-token')
       expect(response.status).toBe(status)
-      if (status === 401) {
+      if (code === 'auth/id-token-revoked') {
         expect(response.headers.get('set-cookie')).toContain('Max-Age=0')
       } else {
         expect(response.headers.has('set-cookie')).toBe(false)

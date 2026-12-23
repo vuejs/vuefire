@@ -70,6 +70,7 @@ describe('custom session endpoint', async () => {
       })
       const accepted = tenantId === 'tenant-a'
       expect(response.status).toBe(accepted ? 201 : 401)
+      expect(response.headers.has('set-cookie')).toBe(accepted)
       const cookie = await issuer.createSessionCookie(token, {
         expiresIn: 3600_000,
       })
