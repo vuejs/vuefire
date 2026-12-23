@@ -135,7 +135,20 @@ export default defineNuxtConfig({
 Le module envoie un nouveau jeton d’ID à `/api/__session` par une requête POST et stocke la session obtenue dans le cookie `__session`. À la requête de page suivante, le serveur vérifie le cookie avant le rendu. Déconnectez-vous pour l’effacer.
 
 <!-- next -->
-**Locataires Auth sur `main` (fonctionnalité non publiée, prévue pour VueFire 3.5).** Nuxt VueFire 1.3 vérifie les cookies de session au niveau du projet. Avec cette version de Core, le serveur peut afficher la page en mode invité pour un cookie de locataire auparavant accepté, même si la connexion a réussi dans le navigateur. Les comptes du projet ne sont pas concernés. Si votre application utilise des sessions de locataire pour le SSR, attendez leur prise en charge par Nuxt VueFire avant de mettre à jour Core.
+**Locataires Auth sur `main` (fonctionnalité non publiée, prévue pour Nuxt VueFire 1.4 et VueFire 3.5).** Nuxt VueFire 1.3 vérifie les cookies au niveau du projet. Si vous utilisez des sessions de locataire avec VueFire 3.4, mettez à jour les deux paquets ensemble. Si vous mettez à jour uniquement Core, le serveur peut afficher la page en mode invité lors du SSR même si l’utilisateur est connecté.
+
+Définissez un `tenantId` fixe par déploiement dans `nuxt.config.ts`. Le navigateur et le serveur l’utilisent pour la connexion et la vérification des sessions. Ne tirez jamais l’identifiant du locataire d’une requête du client. Utilisez un hôte distinct par locataire et limitez `__session` à cet hôte.
+
+```ts
+export default defineNuxtConfig({
+  vuefire: {
+    // Gardez ici la configuration de votre application web et les paramètres de l'Admin SDK.
+    auth: { tenantId: 'tenant-a', sessionCookie: true },
+  },
+})
+```
+
+Omettez `sessionCookie` si la connexion se fait uniquement dans le navigateur. Sans `tenantId`, le serveur accepte uniquement les sessions du projet. Si Firebase restaure un utilisateur qui ne relève pas du locataire configuré, `useCurrentUser().value` vaut `null`, même si le SDK maintient la session ouverte. Vérifiez `auth.currentUser?.tenantId` avant d’utiliser directement l’utilisateur du SDK.
 
 Si un proxy inverse réserve `/api`, vous pouvez définir `auth: { sessionCookie: { endpoint: '/mint' } }` sur `main` (version non publiée). Le chemin doit commencer par `/` et est relatif à `app.baseURL` de Nuxt. Dans chaque segment, utilisez uniquement des lettres ASCII, des chiffres, des tirets bas et des traits d’union. Transmettez les requêtes sur ce chemin à Nuxt sur la même origine. Le nom et le chemin du cookie restent inchangés.
 

@@ -135,7 +135,20 @@ export default defineNuxtConfig({
 该模块会把一个新的 ID 令牌 POST 到 `/api/__session`，并将生成的会话存储在 `__session` cookie 中。在下一次页面请求时，服务器会在渲染之前验证这个 cookie。退出登录即可清除它。
 
 <!-- next -->
-**`main` 分支上的 Auth 租户支持（尚未发布，计划在 VueFire 3.5 中提供）。** Nuxt VueFire 1.3 在项目级别验证会话 Cookie。使用此版本的 Core 时，即使浏览器已成功登录，服务器收到以前能通过验证的租户 Cookie 后，也可能按访客身份渲染页面。项目级用户不受影响。如果你的应用需要在 SSR 中使用租户会话，请等到 Nuxt VueFire 支持租户后再升级 Core。
+**`main` 分支上的 Auth 租户支持（尚未发布，计划在 Nuxt VueFire 1.4 和 VueFire 3.5 中提供）。** Nuxt VueFire 1.3 在项目级别验证 Cookie。如果你在 VueFire 3.4 中使用租户会话，请同时升级这两个包。只升级 Core 可能导致服务器在 SSR 时向已登录的用户显示访客页面。
+
+在 `nuxt.config.ts` 中为每个部署设置一个固定的 `tenantId`。浏览器和服务器使用该 ID 登录和验证会话。切勿从客户端请求中获取租户 ID。为每个租户使用独立的主机，并将 `__session` 的作用域限制在该主机上。
+
+```ts
+export default defineNuxtConfig({
+  vuefire: {
+    // 在这里保留你的 Web 应用配置和 Admin SDK 设置。
+    auth: { tenantId: 'tenant-a', sessionCookie: true },
+  },
+})
+```
+
+如果只需在浏览器中登录，可以省略 `sessionCookie`。省略 `tenantId` 时，服务器只接受项目级会话。如果 Firebase 恢复的用户不属于配置的租户，即使该用户在 SDK 中仍处于登录状态，`useCurrentUser().value` 也会返回 `null`。直接使用 SDK 中的用户之前，请检查 `auth.currentUser?.tenantId`。
 
 如果反向代理占用了 `/api`，可以在 `main`（尚未发布）中设置 `auth: { sessionCookie: { endpoint: '/mint' } }`。路径必须以 `/` 开头，并且相对于 Nuxt 的 `app.baseURL`。每个路径段只能包含 ASCII 字母、数字、下划线和连字符。请将最终路径的请求转发给同源的 Nuxt 服务。Cookie 的名称和路径保持不变。
 

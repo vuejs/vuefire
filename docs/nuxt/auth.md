@@ -137,7 +137,20 @@ export default defineNuxtConfig({
 The module posts a fresh ID token to `/api/__session` and stores the resulting session in the `__session` cookie. On the next page request the server verifies the cookie before rendering. Sign out to clear it.
 
 <!-- next -->
-**Auth tenants on `main` (unreleased, planned for VueFire 3.5).** Nuxt VueFire 1.3 verifies session cookies at the project level. After upgrading Core, the server may render a guest page for a tenant cookie it previously accepted, even after a successful sign-in in the browser. Project users are unaffected. If your app needs tenant sessions for SSR, wait for tenant support in Nuxt VueFire before upgrading Core.
+**Auth tenants on `main` (unreleased, planned for Nuxt VueFire 1.4 and VueFire 3.5).** Nuxt VueFire 1.3 checks cookies at the project level. If you use tenant sessions with VueFire 3.4, upgrade both packages together. Upgrading Core alone can leave signed-in users seeing a guest page during SSR.
+
+Set one fixed `tenantId` per deployment in `nuxt.config.ts`. The browser and server use it for sign-in and session verification. Never take the tenant ID from a client request. Use a separate host for each tenant and keep `__session` scoped to that host.
+
+```ts
+export default defineNuxtConfig({
+  vuefire: {
+    // Keep your web app config and Admin SDK settings here.
+    auth: { tenantId: 'tenant-a', sessionCookie: true },
+  },
+})
+```
+
+Omit `sessionCookie` for browser-only sign-in. Without `tenantId`, the server accepts only project sessions. If Firebase restores a user outside the configured tenant, `useCurrentUser().value` is `null` even though the SDK keeps the user signed in. Check `auth.currentUser?.tenantId` before using the SDK user directly.
 
 On `main` (unreleased), if a reverse proxy reserves `/api`, set `auth: { sessionCookie: { endpoint: '/mint' } }`. Start the path with `/`. Nuxt resolves it relative to `app.baseURL`. Use only ASCII letters, digits, underscores and hyphens in each segment. Route the resulting path to Nuxt on the same origin. The cookie name and path stay the same.
 

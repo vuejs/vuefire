@@ -135,7 +135,20 @@ export default defineNuxtConfig({
 Das Modul sendet ein frisches ID-Token per POST an `/api/__session` und speichert die daraus entstehende Sitzung im Cookie `__session`. Beim nächsten Seiten-Request prüft der Server das Cookie vor dem Rendern. Durch Abmelden wird es gelöscht.
 
 <!-- next -->
-**Auth-Mandanten auf `main` (unveröffentlicht, für VueFire 3.5 geplant).** Nuxt VueFire 1.3 prüft Sitzungs-Cookies auf Projektebene. Mit dieser Core-Version kann der Server die Seite trotz erfolgreicher Anmeldung im Browser als Gastansicht ausliefern, wenn das Cookie zu einem Mandanten gehört und bisher akzeptiert wurde. Projektkonten sind davon nicht betroffen. Benötigt deine App Mandantensitzungen für SSR, warte mit dem Core-Update, bis Nuxt VueFire Mandanten unterstützt.
+**Auth-Mandanten auf `main` (unveröffentlicht, für Nuxt VueFire 1.4 und VueFire 3.5 geplant).** Nuxt VueFire 1.3 prüft Cookies auf Projektebene. Wenn du mit VueFire 3.4 Mandantensitzungen verwendest, aktualisiere beide Pakete zusammen. Aktualisierst du nur Core, kann der Server angemeldeten Benutzern beim SSR eine Gastansicht anzeigen.
+
+Lege pro Deployment eine feste `tenantId` in `nuxt.config.ts` fest. Browser und Server verwenden sie für die Anmeldung und die Sitzungsprüfung. Übernimm die Mandanten-ID nie aus einer Clientanfrage. Verwende pro Mandant einen eigenen Host und beschränke `__session` auf diesen Host.
+
+```ts
+export default defineNuxtConfig({
+  vuefire: {
+    // Behalte hier die Konfiguration deiner Web-App und die Einstellungen für das Admin SDK.
+    auth: { tenantId: 'tenant-a', sessionCookie: true },
+  },
+})
+```
+
+Lass `sessionCookie` weg, wenn du die Anmeldung nur im Browser brauchst. Ohne `tenantId` akzeptiert der Server nur Projektsitzungen. Stellt Firebase einen Benutzer ausserhalb des konfigurierten Mandanten wieder her, liefert `useCurrentUser().value` den Wert `null`. Der Benutzer bleibt im SDK angemeldet. Prüfe `auth.currentUser?.tenantId`, bevor du den SDK-Benutzer direkt verwendest.
 
 Wenn ein Reverse-Proxy `/api` belegt, kannst du auf `main` (noch nicht veröffentlicht) `auth: { sessionCookie: { endpoint: '/mint' } }` setzen. Der Pfad muss mit `/` beginnen und ist relativ zu `app.baseURL` in Nuxt. Verwende in jedem Pfadsegment nur ASCII-Buchstaben, Ziffern, Unterstriche und Bindestriche. Leite den resultierenden Pfad auf demselben Origin an Nuxt weiter. Name und Pfad des Cookies bleiben gleich.
 

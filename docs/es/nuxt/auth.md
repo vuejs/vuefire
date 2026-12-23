@@ -135,7 +135,20 @@ export default defineNuxtConfig({
 El módulo envía un ID token reciente a `/api/__session` y guarda la sesión resultante en la cookie `__session`. En la siguiente solicitud de página, el servidor verifica la cookie antes de renderizar. Cierra la sesión para borrarla.
 
 <!-- next -->
-**Inquilinos de Auth en `main` (sin publicar, previsto para VueFire 3.5).** Nuxt VueFire 1.3 verifica las cookies de sesión a nivel de proyecto. Con esta versión de Core, el servidor puede mostrar la página como invitado si recibe una cookie de inquilino que antes aceptaba, incluso si el inicio de sesión en el navegador tuvo éxito. Las cuentas del proyecto no se ven afectadas. Si tu aplicación necesita sesiones de inquilino para SSR, espera a que Nuxt VueFire las admita antes de actualizar Core.
+**Inquilinos de Auth en `main` (sin publicar, previsto para Nuxt VueFire 1.4 y VueFire 3.5).** Nuxt VueFire 1.3 verifica las cookies a nivel de proyecto. Si usas sesiones de inquilino con VueFire 3.4, actualiza ambos paquetes a la vez. Si solo actualizas Core, el servidor puede mostrar la página de invitado durante el SSR aunque el usuario haya iniciado sesión.
+
+Define un `tenantId` fijo por despliegue en `nuxt.config.ts`. El navegador y el servidor lo usan para iniciar sesión y verificar las sesiones. Nunca tomes el ID del inquilino de una petición del cliente. Usa un host distinto para cada inquilino y limita `__session` a ese host.
+
+```ts
+export default defineNuxtConfig({
+  vuefire: {
+    // Mantén aquí la configuración de tu app web y los ajustes del Admin SDK.
+    auth: { tenantId: 'tenant-a', sessionCookie: true },
+  },
+})
+```
+
+Omite `sessionCookie` si solo necesitas iniciar sesión en el navegador. Sin `tenantId`, el servidor solo acepta sesiones del proyecto. Si Firebase restaura un usuario que no pertenece al inquilino configurado, `useCurrentUser().value` devuelve `null`, aunque la sesión siga activa en el SDK. Comprueba `auth.currentUser?.tenantId` antes de usar directamente el usuario del SDK.
 
 Si un proxy inverso reserva `/api`, en `main` (aún sin publicar) puedes configurar `auth: { sessionCookie: { endpoint: '/mint' } }`. La ruta debe empezar por `/` y es relativa a `app.baseURL` de Nuxt. Usa solo letras ASCII, dígitos, guiones bajos y guiones en cada segmento. Dirige la ruta resultante a Nuxt en el mismo origen. El nombre y la ruta de la cookie no cambian.
 
