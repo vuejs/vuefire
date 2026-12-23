@@ -121,11 +121,13 @@ export function setupMintCookie(nuxtApp: NuxtApp, endpoint: string) {
 
   async function mintCookie(user: User | null, blocking: boolean) {
     const id = change
-    // Firebase can restore a persisted user from a different tenant. Clear
-    // the cookie in that case without forwarding the user's token or signing out.
-    const mismatch = user && (user.tenantId ?? undefined) !== tenantId
-    if (blocking && mismatch) throw new Error('Unexpected Auth tenant')
-    const token = mismatch ? undefined : await user?.getIdToken(true)
+    // A restored user from another tenant cannot refresh the session. A
+    // tokenless POST would sign out a newer session in another tab.
+    if (user && (user.tenantId ?? undefined) !== tenantId) {
+      if (blocking) throw new Error('Unexpected Auth tenant')
+      return
+    }
+    const token = await user?.getIdToken(true)
     if (blocking && id !== change)
       throw new Error('Superseded by a newer auth change')
     // POSTs must finish in order because the last response sets the cookie.
@@ -143,7 +145,7 @@ export function setupMintCookie(nuxtApp: NuxtApp, endpoint: string) {
         body: { token },
       })
       // After a deployment an old tab can hit Nuxt's HTML fallback (200).
-      if (response.status !== (user && !mismatch ? 201 : 204)) {
+      if (response.status !== (user ? 201 : 204)) {
         throw new Error('Unexpected session endpoint response')
       }
       // An external change can finish even during the POST.

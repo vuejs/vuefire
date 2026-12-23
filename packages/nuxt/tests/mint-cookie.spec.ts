@@ -51,7 +51,7 @@ it.each([
   ['tenant-a', null],
   [undefined, 'tenant-b'],
 ])(
-  'never sends a token from a different tenant (%s, %s)',
+  'leaves the shared cookie untouched for a restored foreign user (%s, %s)',
   async (tenantId, other) => {
     const { setupMintCookie } = await import(
       '../src/runtime/auth/plugin-mint-cookie.client'
@@ -67,7 +67,7 @@ it.each([
     expect(post).not.toHaveBeenCalled()
     auth.currentUser = foreign
     await changed(foreign)
-    expect(tokens()).toEqual([undefined])
+    expect(post).not.toHaveBeenCalled()
     expect(getIdToken).not.toHaveBeenCalled()
     expect(auth.currentUser).toBe(foreign)
 
@@ -75,7 +75,10 @@ it.each([
       tenantId: tenantId ?? null,
     })
     await changed(auth.currentUser)
-    expect(tokens()).toEqual([undefined, 'same-token'])
+    expect(tokens()).toEqual(['same-token'])
+    auth.currentUser = null
+    await changed(null)
+    expect(tokens()).toEqual(['same-token', undefined])
   }
 )
 
