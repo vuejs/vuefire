@@ -86,7 +86,7 @@
     "firebase-admin": "^14.6.0",
     "firebase-functions": "^7.4.0",
     "nuxt": "^4.7.1",
-    "playwright-core": "1.65.2",
+    "playwright-core": "1.66.0",
     "vue": "^3.5.47",
     "vuefire": "workspace:*"
   }
