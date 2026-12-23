@@ -134,7 +134,17 @@ Dès que Firebase confirme la suppression, VueFire réinitialise l’URL, les m�
 
 **VueFire 3.3.0** n’expose pas `deleteObject` sur la liaison. Importez `deleteObject` depuis `firebase/storage` et appelez `await deleteObject(banner)` avec la référence Storage. Bloquez les envois simultanés et retirez le fichier de l’interface une fois la suppression confirmée.
 
+<!-- next -->
+
+Sur `main` (version non publiée), `useStorageFile()` suit les chemins actuels de l’URL et des métadonnées. Si les deux passent à un autre fichier et que vous supprimez le fichier précédent depuis une autre application Vue, son URL et ses métadonnées peuvent rester dans le cache d’hydratation de la première application. Appelez `refresh()` sur cette liaison avant de réafficher le fichier.
+
+Si un autre client recrée le fichier au même chemin avant la fin de `deleteObject()`, la suppression peut vider le cache du nouveau fichier. Celui-ci reste dans Storage. Appelez `refresh()` après la suppression pour le recharger.
+
+<!-- end -->
+
 ## Métadonnées des fichiers %{#File-metadata}%
+
+Avec `useStorageFile()`, attendez la fin de `updateMetadata()` avant de changer de fichier ou de le supprimer. Si une autre opération remplace la mise à jour, la promesse peut renvoyer `null` même si Firebase a enregistré la modification. Sélectionnez le fichier concerné et utilisez `refresh()` pour vérifier ses métadonnées.
 
 Utilisez `useStorageFileMetadata()` pour lire la taille, le type de contenu et les autres métadonnées. Il expose `refresh()` et `update()` pour les modifications explicites. Le composable complet `useStorageFile()` expose aussi `metadata`.
 

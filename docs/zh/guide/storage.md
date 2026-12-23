@@ -134,7 +134,17 @@ Firebase 确认删除后，VueFire 会清除该文件的 URL、元数据和上�
 
 **VueFire 3.3.0** 的绑定不提供 `deleteObject`。请从 `firebase/storage` 导入 `deleteObject`，将 Storage 引用传给 `await deleteObject(banner)`。删除期间禁止并发上传，删除成功后从界面中移除该文件。
 
+<!-- next -->
+
+在 `main` 分支（尚未发布）中，`useStorageFile()` 会跟踪 URL 和元数据当前指向的路径。如果两者都已切换到其他文件，随后你在另一个 Vue 应用中删除原文件，第一个应用的水合缓存中可能仍保留原文件的 URL 和元数据。再次显示该文件前，请在第一个应用的绑定上调用 `refresh()`。
+
+如果另一个客户端在 `deleteObject()` 完成前在同一路径重新创建了文件，删除操作可能会清空新文件的缓存。新文件仍保存在 Storage 中。删除完成后，调用 `refresh()` 重新加载新文件。
+
+<!-- end -->
+
 ## 文件元数据 %{#File-metadata}%
+
+使用 `useStorageFile()` 时，切换或删除文件前请等待 `updateMetadata()` 完成。如果后续操作取代了此次更新，即使 Firebase 已保存更改，Promise 也可能解析为 `null`。请选择相关文件并调用 `refresh()` 来检查元数据。
 
 使用 `useStorageFileMetadata()` 读取文件大小、内容类型及其他元数据。它提供了 `refresh()` 和 `update()`，用于显式地进行更改。完整的 `useStorageFile()` 组合式函数同样暴露了 `metadata`。
 

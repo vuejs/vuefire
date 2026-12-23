@@ -134,7 +134,17 @@ Sobald Firebase das Löschen bestätigt, setzt VueFire die URL, die Metadaten un
 
 **VueFire 3.3.0** stellt `deleteObject` nicht über die Bindung bereit. Importiere `deleteObject` aus `firebase/storage` und rufe `await deleteObject(banner)` mit der Storage-Referenz auf. Verhindere gleichzeitige Uploads und entferne die Datei nach erfolgreichem Löschen aus der Anzeige.
 
+<!-- next -->
+
+Auf `main` (noch nicht veröffentlicht) merkt sich `useStorageFile()` die aktuellen Pfade für URL und Metadaten. Wechseln beide zu einer anderen Datei und löschst du die vorherige Datei in einer anderen Vue-App, können deren URL und Metadaten im Hydrationscache der ersten App verbleiben. Aktualisiere die Bindung dort mit `refresh()`, bevor du die Datei wieder anzeigst.
+
+Legt ein anderer Client die Datei am selben Pfad neu an, bevor `deleteObject()` abgeschlossen ist, kann das Löschen den Cache der neuen Datei leeren. Die neue Datei bleibt in Storage erhalten. Lade sie danach mit `refresh()` neu.
+
+<!-- end -->
+
 ## Dateimetadaten %{#File-metadata}%
+
+Bei `useStorageFile()` solltest du auf `updateMetadata()` warten, bevor du die Datei wechselst oder löschst. Wenn ein neuer Vorgang das Update ablöst, kann das Promise `null` zurückgeben, obwohl Firebase die Änderung gespeichert hat. Wähle die betroffene Datei aus und prüfe ihre Metadaten mit `refresh()`.
 
 Mit `useStorageFileMetadata()` liest du Grösse, Content-Type und weitere Metadaten. Für gezielte Änderungen stellt es `refresh()` und `update()` bereit. Das vollständige Composable `useStorageFile()` stellt ausserdem `metadata` bereit.
 

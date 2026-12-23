@@ -134,7 +134,17 @@ Cuando Firebase confirma la eliminación, VueFire restablece la URL, los metadat
 
 **VueFire 3.3.0** no expone `deleteObject` en la vinculación. Importa `deleteObject` de `firebase/storage` y llama a `await deleteObject(banner)` con la referencia de Storage. Evita las subidas simultáneas y retira el archivo de la interfaz cuando se confirme la eliminación.
 
+<!-- next -->
+
+En `main` (aún sin publicar), `useStorageFile()` registra las rutas actuales de la URL y los metadatos. Si ambas pasan a otro archivo y eliminas el anterior desde otra aplicación Vue, su URL y sus metadatos pueden quedar en la caché de hidratación de la primera aplicación. Llama a `refresh()` en esa vinculación antes de volver a mostrar el archivo.
+
+Si otro cliente vuelve a crear el archivo en la misma ruta antes de que termine `deleteObject()`, la eliminación puede vaciar la caché del archivo nuevo. El archivo nuevo permanece en Storage. Llama a `refresh()` cuando termine la eliminación para volver a cargarlo.
+
+<!-- end -->
+
 ## Metadatos de archivos %{#File-metadata}%
+
+Con `useStorageFile()`, espera a que termine `updateMetadata()` antes de cambiar de archivo o eliminarlo. Si otra operación sustituye a la actualización, la promesa puede resolverse con `null` aunque Firebase haya guardado el cambio. Selecciona el archivo afectado y usa `refresh()` para comprobar sus metadatos.
 
 Usa `useStorageFileMetadata()` para leer el tamaño, el tipo de contenido y otros metadatos. Expone `refresh()` y `update()` para hacer cambios explícitos. El composable completo `useStorageFile()` también expone `metadata`.
 
