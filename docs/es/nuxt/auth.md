@@ -139,6 +139,8 @@ El módulo envía un ID token reciente a `/api/__session` y guarda la sesión re
 
 Define un `tenantId` fijo por despliegue en `nuxt.config.ts`. El navegador y el servidor lo usan para iniciar sesión y verificar las sesiones. Nunca tomes el ID del inquilino de una petición del cliente. Usa un host distinto para cada inquilino y limita `__session` a ese host.
 
+Para usar cookies de sesión, la aplicación web y el SDK de Admin deben usar el mismo proyecto de Firebase. Si especificas valores distintos para `config.projectId` y `admin.options.projectId`, el módulo no se inicializa.
+
 ```ts
 export default defineNuxtConfig({
   vuefire: {

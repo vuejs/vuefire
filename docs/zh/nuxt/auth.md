@@ -139,6 +139,8 @@ export default defineNuxtConfig({
 
 在 `nuxt.config.ts` 中为每个部署设置一个固定的 `tenantId`。浏览器和服务器使用该 ID 登录和验证会话。切勿从客户端请求中获取租户 ID。为每个租户使用独立的主机，并将 `__session` 的作用域限制在该主机上。
 
+使用会话 Cookie 时，Web 应用和 Admin SDK 必须使用同一个 Firebase 项目。如果为 `config.projectId` 和 `admin.options.projectId` 设置不同的值，模块将无法初始化。
+
 ```ts
 export default defineNuxtConfig({
   vuefire: {

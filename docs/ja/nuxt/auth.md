@@ -139,6 +139,8 @@ export default defineNuxtConfig({
 
 デプロイごとに `nuxt.config.ts` で固定の `tenantId` を指定します。ブラウザとサーバーはこの ID を使ってサインインとセッションの検証を行います。テナント ID はクライアントのリクエストから取得しないでください。テナントごとにホストを分け、`__session` の有効範囲をそのホストに限定してください。
 
+セッション Cookie を使用する場合、ウェブアプリと Admin SDK で同じ Firebase プロジェクトを使用してください。`config.projectId` と `admin.options.projectId` に異なる値を指定すると、モジュールの初期化に失敗します。
+
 ```ts
 export default defineNuxtConfig({
   vuefire: {

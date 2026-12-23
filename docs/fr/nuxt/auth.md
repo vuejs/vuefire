@@ -139,6 +139,8 @@ Le module envoie un nouveau jeton d’ID à `/api/__session` par une requête PO
 
 Définissez un `tenantId` fixe par déploiement dans `nuxt.config.ts`. Le navigateur et le serveur l’utilisent pour la connexion et la vérification des sessions. Ne tirez jamais l’identifiant du locataire d’une requête du client. Utilisez un hôte distinct par locataire et limitez `__session` à cet hôte.
 
+Pour utiliser les cookies de session, l’application Web et le SDK Admin doivent utiliser le même projet Firebase. Si vous indiquez des valeurs différentes pour `config.projectId` et `admin.options.projectId`, l’initialisation du module échoue.
+
 ```ts
 export default defineNuxtConfig({
   vuefire: {

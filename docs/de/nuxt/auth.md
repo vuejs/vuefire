@@ -139,6 +139,8 @@ Das Modul sendet ein frisches ID-Token per POST an `/api/__session` und speicher
 
 Lege pro Deployment eine feste `tenantId` in `nuxt.config.ts` fest. Browser und Server verwenden sie für die Anmeldung und die Sitzungsprüfung. Übernimm die Mandanten-ID nie aus einer Clientanfrage. Verwende pro Mandant einen eigenen Host und beschränke `__session` auf diesen Host.
 
+Für Sitzungs-Cookies müssen die Web-App und das Admin SDK dasselbe Firebase-Projekt verwenden. Gibst du für `config.projectId` und `admin.options.projectId` unterschiedliche Werte an, bricht die Moduleinrichtung ab.
+
 ```ts
 export default defineNuxtConfig({
   vuefire: {
