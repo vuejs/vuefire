@@ -44,7 +44,7 @@ export function registerSSRApp(firebaseApp: FirebaseApp, app: App) {
     },
     rollback() {
       delete current.previous
-      if (isClient) current.failedApp = app
+      current.failedApp = app
       // A module may install another app or unmount the previous one before throwing.
       if (owners.get(firebaseApp) !== current) return
       if (previous && (!isClient || previous.ref))
@@ -60,16 +60,18 @@ export function createReadScopeResolver(
   firebaseApp: FirebaseApp,
   app = _getCurrentVueApp()
 ) {
-  if (app || !isClient) {
+  if (app) return () => app
+
+  const origin = owners.get(firebaseApp)
+  if (!isClient) {
     // A binding can start without a source before VueFire is installed.
-    let scope: App | FirebaseApp | undefined = app
-    return () => (scope ??= getSSRScope(firebaseApp))
+    let scope: App | FirebaseApp | undefined
+    return () => (scope ??= origin?.failedApp ?? getSSRScope(firebaseApp))
   }
 
-  // During installation, a new binding belongs to that app, but existing ones stay put.
-  const origin = owners.get(firebaseApp)
   return () => {
     if (origin?.failedApp) return origin.failedApp
+    // Existing browser bindings skip installations still in progress.
     let owner = owners.get(firebaseApp)
     while (owner && owner !== origin && owner.previous !== undefined) {
       owner = owner.previous ?? undefined
