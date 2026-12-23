@@ -28,7 +28,7 @@ export function setupMintCookie(nuxtApp: NuxtApp, endpoint: string) {
   let lastRequest: Promise<unknown> = Promise.resolve()
   // Wait for Firebase restoration before later Nuxt plugins can sign in.
   // A redirect can itself run middleware during that restoration.
-  let redirect: User | undefined
+  let redirect: { user: User; controller: AbortController } | undefined
   let failedRedirect: User | undefined
   let setupTimedOut = false
   let finishSetup!: (failed?: boolean) => void
@@ -37,11 +37,12 @@ export function setupMintCookie(nuxtApp: NuxtApp, endpoint: string) {
     // Only release a silent listener as a guest if no redirect is pending.
     const timer = setTimeout(() => {
       setupTimedOut = true
+      redirect?.controller.abort()
       finishSetup(!!redirect)
     }, REQUEST_TIMEOUT)
     finishSetup = (failed = false) => {
       clearTimeout(timer)
-      if (failed && redirect) failedRedirect = redirect
+      if (failed && redirect) failedRedirect = redirect.user
       redirect = undefined
       if (failed) reject(new Error('Failed to establish the redirect session'))
       else resolve()
@@ -96,10 +97,10 @@ export function setupMintCookie(nuxtApp: NuxtApp, endpoint: string) {
     const initial = previousUser === undefined
     previousUser = user
     if (initial) {
-      if (user && user === redirect) {
+      if (redirect && user === redirect.user) {
         // A failed first write must stop startup. A background refresh can
         // tolerate failure because a session has already been established.
-        return mintCookie(user, false).then(
+        return mintCookie(user, false, redirect.controller.signal).then(
           () => finishSetup(),
           () => finishSetup(true)
         )
@@ -107,7 +108,7 @@ export function setupMintCookie(nuxtApp: NuxtApp, endpoint: string) {
       finishSetup()
     }
     // The initial write owns the redirect, including token renewals it triggers.
-    if (user && user === redirect) return
+    if (user === redirect?.user) return
     if (preparing) {
       deferred = user
       return
@@ -155,7 +156,11 @@ export function setupMintCookie(nuxtApp: NuxtApp, endpoint: string) {
     })
   }
 
-  async function mintCookie(user: User | null, blocking: boolean) {
+  async function mintCookie(
+    user: User | null,
+    blocking: boolean,
+    signal?: AbortSignal
+  ) {
     const id = change
     // A late installation or renewal must not revive a failed redirect.
     if (!blocking && user === failedRedirect) return
@@ -187,7 +192,7 @@ export function setupMintCookie(nuxtApp: NuxtApp, endpoint: string) {
           // Only a pending initial notification can commit a redirect.
           // If it already ran, finish the sign-in with a blocking write.
           if (previousUser === undefined) {
-            redirect = user
+            redirect = { user, controller: new AbortController() }
             return
           }
         }
@@ -218,7 +223,8 @@ export function setupMintCookie(nuxtApp: NuxtApp, endpoint: string) {
       const response = await $fetch.raw(sessionURL, {
         baseURL: '',
         method: 'POST',
-        timeout: REQUEST_TIMEOUT,
+        // The redirect write shares the startup deadline, even after a slow verification.
+        ...(signal ? { signal } : { timeout: REQUEST_TIMEOUT }),
         headers: {
           'x-requested-with': 'XMLHttpRequest',
           ...(verifyOnly && { 'x-vuefire-verify-only': '1' }),

@@ -216,7 +216,12 @@ it.each(['rejection', 'timeout'])(
       void refresh(next)
       await vi.advanceTimersByTimeAsync(0)
       expect(tokens()).toEqual(['redirect-token', 'redirect-token'])
-      if (failure === 'timeout') await vi.advanceTimersByTimeAsync(30_000)
+      const signal = post.mock.calls[1]![1].signal as AbortSignal
+      expect(signal.aborted).toBe(false)
+      if (failure === 'timeout') {
+        await vi.advanceTimersByTimeAsync(30_000)
+        expect(signal.aborted).toBe(true)
+      }
       response.reject(new Error('network failure'))
       await failed
       await refresh(next)
