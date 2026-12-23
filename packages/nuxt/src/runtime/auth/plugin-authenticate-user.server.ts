@@ -10,7 +10,7 @@ import { markRaw } from 'vue'
 import { VueFireAuthServer } from 'vuefire/server'
 import { DECODED_ID_TOKEN_SYMBOL, UserSymbol } from '../constants'
 import { logger } from '../logging'
-import { defineNuxtPlugin, useRequestEvent } from '#imports'
+import { defineNuxtPlugin, useRequestEvent, useRuntimeConfig } from '#imports'
 
 /**
  * Setups the auth state based on the cookie.
@@ -19,6 +19,7 @@ export default defineNuxtPlugin(async (nuxtApp) => {
   const event = useRequestEvent()
   const firebaseApp = nuxtApp.$firebaseApp as FirebaseApp
   const auth = nuxtApp.$firebaseAuth as Auth
+  const tenantId = useRuntimeConfig().public.vuefire?.auth?.tenantId
 
   const decodedToken = nuxtApp[
     // we cannot use a symbol to index
@@ -28,15 +29,21 @@ export default defineNuxtPlugin(async (nuxtApp) => {
   const uid = decodedToken?.uid
   let user: User | null = null
 
-  // this is also undefined if the user hasn't enabled the session cookie option
-  if (uid) {
-    // reauthenticate if the user is not the same (e.g. invalidated)
-    if (auth.currentUser?.uid !== uid) {
+  if (
+    uid &&
+    decodedToken.firebase?.tenant === tenantId &&
+    (auth.tenantId ?? undefined) === tenantId
+  ) {
+    if (!matchesSession(auth.currentUser, uid, tenantId)) {
       try {
         // A uid only comes from a decoded session cookie, which requires the admin app. Without credentials or
         // emulators there is no admin app, so it must not be read on anonymous requests.
         const adminAuth = getAdminAuth(nuxtApp.$firebaseAdminApp as AdminApp)
-        const customToken = await adminAuth.createCustomToken(uid)
+        const issuer =
+          tenantId === undefined
+            ? adminAuth
+            : adminAuth.tenantManager().authForTenant(tenantId)
+        const customToken = await issuer.createCustomToken(uid)
         await signInWithCustomToken(auth, customToken)
       } catch {
         logger.error('Server authentication failed')
@@ -45,10 +52,14 @@ export default defineNuxtPlugin(async (nuxtApp) => {
       }
     }
 
-    user = auth.currentUser
+    // Signing in is asynchronous and the SDK app can be shared by requests.
+    if (matchesSession(auth.currentUser, uid, tenantId)) user = auth.currentUser
+  }
+
+  if (user) {
     // Custom-token sign-in loses the anonymous flag. Restore it from the
     // verified session without changing the SDK user cached for this UID.
-    if (user && decodedToken.firebase?.sign_in_provider === 'anonymous') {
+    if (decodedToken?.firebase?.sign_in_provider === 'anonymous') {
       user = anonymousSessionUser(user)
     }
 
@@ -68,11 +79,12 @@ export default defineNuxtPlugin(async (nuxtApp) => {
     }
   }
 
-  // logger.debug('setting up user for app', firebaseApp.name, user?.uid)
-
-  // provide the user data to the app during ssr
   VueFireAuthServer(firebaseApp, nuxtApp.vueApp, user)
 })
+
+function matchesSession(user: User | null, uid: string, tenantId?: string) {
+  return user?.uid === uid && (user.tenantId ?? undefined) === tenantId
+}
 
 function anonymousSessionUser(user: User): User {
   // Modular helpers such as reload(user) unwrap _delegate. Keep Vue from

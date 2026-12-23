@@ -1,7 +1,18 @@
 import { fileURLToPath } from 'node:url'
 import { setup, url } from '@nuxt/test-utils/e2e'
+import { deleteApp, initializeApp } from 'firebase/app'
+import {
+  connectAuthEmulator,
+  getAuth,
+  signInWithCustomToken,
+} from 'firebase/auth'
+import {
+  deleteApp as deleteAdminApp,
+  initializeApp as initializeAdminApp,
+} from 'firebase-admin/app'
+import { getAuth as getAdminAuth } from 'firebase-admin/auth'
 import { chromium } from 'playwright-core'
-import { afterAll, describe, expect, it, vi } from 'vitest'
+import { afterAll, describe, expect, it, onTestFinished, vi } from 'vitest'
 
 describe('custom session endpoint', async () => {
   // Emulator discovery also runs when test-utils builds the fixture.
@@ -23,6 +34,58 @@ describe('custom session endpoint', async () => {
       FIREBASE_AUTH_EMULATOR_HOST: '127.0.0.1:9099',
       FIREBASE_CONFIG: JSON.stringify({ projectId: 'demo-vuefire' }),
     },
+  })
+
+  it('accepts only the configured tenant when three accounts share a UID', async () => {
+    const uid = crypto.randomUUID()
+    const projectId = 'demo-vuefire'
+    const admin = initializeAdminApp({ projectId }, 'nuxt-tenants')
+    onTestFinished(() => deleteAdminApp(admin))
+    const project = getAdminAuth(admin)
+    for (const tenantId of ['tenant-a', 'tenant-b', null]) {
+      const issuer = tenantId
+        ? project.tenantManager().authForTenant(tenantId)
+        : project
+      await issuer.createUser({ uid })
+      onTestFinished(() => issuer.deleteUser(uid))
+      const app = initializeApp(
+        { apiKey: 'demo-key', projectId },
+        'nuxt-' + tenantId
+      )
+      onTestFinished(() => deleteApp(app))
+      const auth = getAuth(app)
+      connectAuthEmulator(auth, 'http://127.0.0.1:9099', {
+        disableWarnings: true,
+      })
+      auth.tenantId = tenantId
+      const { user } = await signInWithCustomToken(
+        auth,
+        await issuer.createCustomToken(uid)
+      )
+      const token = await user.getIdToken()
+      const response = await fetch(url('/login/'), {
+        method: 'POST',
+        headers: { 'content-type': 'application/json' },
+        body: JSON.stringify({ token, tenantId }),
+      })
+      const accepted = tenantId === 'tenant-a'
+      expect(response.status).toBe(accepted ? 201 : 401)
+      const cookie = await issuer.createSessionCookie(token, {
+        expiresIn: 3600_000,
+      })
+      const page = await fetch(url('/login'), {
+        headers: { cookie: '__session=' + cookie },
+      })
+      expect(page.status).toBe(200)
+      const html = await page.text()
+      if (accepted) {
+        expect(html).toContain('>' + uid + '</div>')
+        expect(html).toContain('>tenant-a</div>')
+      } else {
+        expect(html).toContain('>anon</div>')
+        expect(html).not.toContain(uid)
+      }
+    }
   })
 
   it('serves the page on GET and uses POST for sign-in and sign-out', async () => {
@@ -56,6 +119,7 @@ describe('custom session endpoint', async () => {
       await expect.poll(() => identity.textContent()).not.toBe('anon')
       const uid = await identity.textContent()
       expect(uid).toBeTruthy()
+      expect(await page.locator('[data-tenant]').textContent()).toBe('tenant-a')
       expect(
         (await page.context().cookies()).some((c) => c.name === '__session')
       ).toBe(true)
@@ -63,6 +127,7 @@ describe('custom session endpoint', async () => {
       const [reload] = await Promise.all([page.reload(), session(201)])
       expect(reload?.status()).toBe(200)
       expect(await reload?.text()).toContain('>' + uid + '</div>')
+      expect(await reload?.text()).toContain('>tenant-a</div>')
 
       // An open tab can outlive the server route during a rollback.
       await page.route(endpoint, (route) =>
