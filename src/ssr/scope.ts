@@ -51,14 +51,19 @@ export function registerSSRApp(firebaseApp: FirebaseApp, app: App) {
   }
 }
 
-// Only context-free browser reads follow successful app replacements. During
-// installation, a new binding belongs to that app, but existing ones stay put.
+// Resolve once per read or subscription, so a late denial still targets the
+// app that started it. Only context-free browser reads follow app replacements.
 export function createReadScopeResolver(
   firebaseApp: FirebaseApp,
   app = _getCurrentVueApp()
 ) {
-  if (app || !isClient) return createScopeResolver(firebaseApp, app)
+  if (app || !isClient) {
+    // A binding can start without a source before VueFire is installed.
+    let scope: App | FirebaseApp | undefined = app
+    return () => (scope ??= getSSRScope(firebaseApp))
+  }
 
+  // During installation, a new binding belongs to that app, but existing ones stay put.
   const origin = owners.get(firebaseApp)
   return () => {
     let owner = owners.get(firebaseApp)
@@ -67,16 +72,6 @@ export function createReadScopeResolver(
     }
     return owner?.ref?.deref() ?? firebaseApp
   }
-}
-
-// A binding may start without a source before VueFire is installed. Resolve
-// the owner on the first read and keep it for refreshes and late denials.
-export function createScopeResolver(
-  firebaseApp: FirebaseApp,
-  app = _getCurrentVueApp()
-) {
-  let scope: App | FirebaseApp | undefined = app
-  return () => (scope ??= getSSRScope(firebaseApp))
 }
 
 export function getSSRScope(firebaseApp?: FirebaseApp, app?: App) {
