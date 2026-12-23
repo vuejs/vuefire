@@ -156,7 +156,7 @@ export default defineNuxtConfig({
 
 在匿名用户退出前，请在原租户中调用 `await linkWithCredential(user, credential)`，将[登录凭据关联到匿名账号](https://firebase.google.com/docs/auth/web/anonymous-auth)。关联成功后再退出。重新登录原账号时，必须配置原来的 `tenantId`。如果已移除该配置，请先恢复原值再登录。关联操作不会将数据转移到其他租户。
 
-启用会话 Cookie 后，在切换租户或在租户账号与项目账号之间切换之前，请先执行 `await signOut(auth)` 退出已恢复的账号。VueFire 会阻止直接切换并返回 `auth/login-blocked`。Firebase 可能会直接返回现有匿名用户，而不会尝试重新登录。
+启用会话 Cookie 后，在切换租户或在租户账号与项目账号之间切换之前，请先执行 `await signOut(auth)` 退出已恢复的账号。Firebase 将用户恢复到 `auth.currentUser` 后，VueFire 会阻止直接切换并返回 `auth/login-blocked`。由于 Firebase 可能在恢复用户之前处理重定向，请在调用 `signInWithRedirect` 之前退出登录。Firebase 可能会直接返回现有匿名用户，而不会尝试重新登录。
 
 如果反向代理占用了 `/api`，可以在 `main`（尚未发布）中设置 `auth: { sessionCookie: { endpoint: '/mint' } }`。路径必须以 `/` 开头，并且相对于 Nuxt 的 `app.baseURL`。每个路径段只能包含 ASCII 字母、数字、下划线和连字符。请将最终路径的请求转发给同源的 Nuxt 服务。Cookie 的名称和路径保持不变。
 

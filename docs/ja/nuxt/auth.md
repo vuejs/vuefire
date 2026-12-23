@@ -156,7 +156,7 @@ export default defineNuxtConfig({
 
 匿名ユーザーをサインアウトする前に、元のテナントで `await linkWithCredential(user, credential)` を使って[ログイン認証情報をアカウントにリンク](https://firebase.google.com/docs/auth/web/anonymous-auth)してください。リンクに成功してからサインアウトしてください。再度サインインするには、元の `tenantId` が設定されている必要があります。削除した場合は、サインインする前に元の値に戻してください。データは別のテナントには移行されません。
 
-セッション Cookie を使用する場合、テナント間、またはテナントとプロジェクトのアカウント間で切り替える前に、`await signOut(auth)` で復元されたユーザーをサインアウトしてください。直接切り替えようとすると、VueFire は `auth/login-blocked` で拒否します。Firebase は新しいサインインを試みず、既存の匿名ユーザーを返すことがあります。
+セッション Cookie を使用する場合、テナント間、またはテナントとプロジェクトのアカウント間で切り替える前に、`await signOut(auth)` で復元されたユーザーをサインアウトしてください。Firebase が `auth.currentUser` にユーザーを復元した後は、VueFire が直接の切り替えを `auth/login-blocked` で拒否します。Firebase はユーザーの復元前にリダイレクトを処理することがあるため、`signInWithRedirect` を呼び出す前にサインアウトしてください。Firebase は新しいサインインを試みず、既存の匿名ユーザーを返すことがあります。
 
 リバースプロキシが `/api` を使用している場合、`main`（未リリース）では `auth: { sessionCookie: { endpoint: '/mint' } }` を設定できます。パスは `/` で始めてください。Nuxt の `app.baseURL` が基準になります。各セグメントには ASCII 英字、数字、アンダースコア、ハイフンのみを使用してください。設定したパスへのリクエストを同一オリジンの Nuxt に転送してください。Cookie の名前とパスは変わりません。
 

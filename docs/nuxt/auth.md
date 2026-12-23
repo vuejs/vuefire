@@ -158,7 +158,7 @@ If you remove `tenantId` on the same host, `useCurrentUser()` in the browser can
 
 Before signing out an anonymous user, [link a sign-in credential](https://firebase.google.com/docs/auth/web/anonymous-auth) in the original tenant with `await linkWithCredential(user, credential)`. Only sign out once linking succeeds. To sign back in, use a deployment configured with the original `tenantId`. If you removed it, restore it before signing in. Linking does not move data to another tenant.
 
-With session cookies enabled, run `await signOut(auth)` before replacing a restored user from another tenant or switching between tenant and project accounts. VueFire blocks a direct replacement with `auth/login-blocked`. Firebase can return an existing anonymous user without attempting a new sign-in.
+With session cookies enabled, run `await signOut(auth)` before replacing a restored user from another tenant or switching between tenant and project accounts. Once Firebase restores the user in `auth.currentUser`, VueFire blocks a direct replacement with `auth/login-blocked`. Sign out before calling `signInWithRedirect` because Firebase can process the redirect before restoring that user. Firebase can return an existing anonymous user without attempting a new sign-in.
 
 On `main` (unreleased), if a reverse proxy reserves `/api`, set `auth: { sessionCookie: { endpoint: '/mint' } }`. Start the path with `/`. Nuxt resolves it relative to `app.baseURL`. Use only ASCII letters, digits, underscores and hyphens in each segment. Route the resulting path to Nuxt on the same origin. The cookie name and path stay the same.
 

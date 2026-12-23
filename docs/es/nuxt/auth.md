@@ -156,7 +156,7 @@ Si eliminas `tenantId` en el mismo host, `useCurrentUser()` puede seguir mostran
 
 Antes de cerrar la sesión de un usuario anónimo, [vincula una credencial de inicio de sesión](https://firebase.google.com/docs/auth/web/anonymous-auth) en el inquilino original con `await linkWithCredential(user, credential)`. Cierra la sesión solo si la vinculación se completa correctamente. Para volver a iniciar sesión, usa el `tenantId` original. Si lo eliminaste de la configuración, restablécelo antes de iniciar sesión. La vinculación no transfiere los datos a otro inquilino.
 
-Si usas cookies de sesión, ejecuta `await signOut(auth)` antes de cambiar de inquilino o de pasar de una cuenta de inquilino a una del proyecto o viceversa. VueFire bloquea el cambio directo con `auth/login-blocked`. Firebase puede devolver el usuario anónimo actual sin intentar iniciar otra sesión.
+Si usas cookies de sesión, ejecuta `await signOut(auth)` antes de cambiar de inquilino o de pasar de una cuenta de inquilino a una del proyecto o viceversa. Una vez que Firebase restaura al usuario en `auth.currentUser`, VueFire bloquea el cambio directo con `auth/login-blocked`. Cierra la sesión antes de llamar a `signInWithRedirect`, ya que Firebase puede procesar la redirección antes de restaurar al usuario. Firebase puede devolver el usuario anónimo actual sin intentar iniciar otra sesión.
 
 Si un proxy inverso reserva `/api`, en `main` (aún sin publicar) puedes configurar `auth: { sessionCookie: { endpoint: '/mint' } }`. La ruta debe empezar por `/` y es relativa a `app.baseURL` de Nuxt. Usa solo letras ASCII, dígitos, guiones bajos y guiones en cada segmento. Dirige la ruta resultante a Nuxt en el mismo origen. El nombre y la ruta de la cookie no cambian.
 
