@@ -153,6 +153,19 @@ it('blocks a redirect if the session endpoint rejects it before restoration', as
   expect(post).toHaveBeenCalledTimes(1)
 })
 
+it('keeps the session if refreshing a redirect token fails before the POST', async () => {
+  await setup(false)
+  const next = user('next', async () => {
+    throw new Error('Token refresh failed')
+  })
+  await expect(mintCookie(next)).rejects.toThrow('Token refresh failed')
+  await refresh(null)
+  await ready
+  expect(post).not.toHaveBeenCalled()
+  await refresh(null)
+  expect(tokens()).toEqual([undefined])
+})
+
 it.each(['rejected', 'aborted', 'pending'])(
   'keeps the shared cookie when a redirect falls back to a guest (%s)',
   async (state) => {
