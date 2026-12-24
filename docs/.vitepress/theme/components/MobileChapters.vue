@@ -5,7 +5,9 @@ import { VPLink } from 'vitepress/theme'
 
 const props = defineProps<{ screenMenu?: boolean }>()
 
-const { page, theme } = useData<DefaultTheme.Config>()
+const { page, theme } = useData<
+  DefaultTheme.Config & { localeBase: string; ui: { play: string } }
+>()
 const current = computed(
   () =>
     '/' + page.value.relativePath.replace(/\.md$/, '').replace(/\/index$/, '/')
@@ -20,7 +22,7 @@ const sections = computed(() => {
     )
     if (!entry || !('text' in entry) || !Array.isArray(groups) || !groups[0])
       return []
-    return [{ path, label: entry.text, group: groups[0] }]
+    return [{ path, label: entry.text, groups }]
   })
 })
 // VitePress mounts a fresh screen on each open. Only chapter links navigate.
@@ -60,21 +62,27 @@ onUnmounted(() => window.removeEventListener('keydown', onEscape))
       >
         {{ item.label }}
       </button>
+      <VPLink :href="theme.localeBase + 'playground/'" @click="closeScreen">{{
+        theme.ui.play
+      }}</VPLink>
     </div>
     <section
       id="mobile-chapters"
       class="mobile-chapters"
-      :aria-label="section.group.text"
+      :aria-label="section.label"
     >
-      <VPLink
-        v-for="chapter in section.group.items"
-        :key="chapter.link"
-        :href="chapter.link"
-        :aria-current="chapter.link === current ? 'page' : undefined"
-        @click="closeScreen"
-      >
-        {{ chapter.text }}
-      </VPLink>
+      <template v-for="group in section.groups" :key="group.text">
+        <strong v-if="section.groups.length > 1">{{ group.text }}</strong>
+        <VPLink
+          v-for="chapter in group.items"
+          :key="chapter.link"
+          :href="chapter.link"
+          :aria-current="chapter.link === current ? 'page' : undefined"
+          @click="closeScreen"
+        >
+          {{ chapter.text }}
+        </VPLink>
+      </template>
     </section>
   </template>
 </template>

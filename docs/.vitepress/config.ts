@@ -237,6 +237,10 @@ function localeThemeConfig(locale: LocaleKey) {
     link: localize(locale, link),
   })
 
+  const group = (text: string, links: readonly PageLink[]) => ({
+    text,
+    items: links.map(item),
+  })
   return {
     localeBase: base,
     ui: s.ui,
@@ -257,6 +261,11 @@ function localeThemeConfig(locale: LocaleKey) {
         activeMatch: `^${base}cookbook/`,
       },
       { text: s.nav.api, link: '/api/', activeMatch: '^/api/' },
+      {
+        text: s.ui.play,
+        link: base + 'playground/',
+        activeMatch: '^' + base + 'playground/',
+      },
       { component: 'MobileChapters' },
       ...(versions
         ? []
@@ -274,10 +283,17 @@ function localeThemeConfig(locale: LocaleKey) {
 
     sidebar: {
       [`${base}guide/`]: [
-        { text: s.groups.guide, collapsed: false, items: guidePages.map(item) },
+        group(s.ui.start, guidePages.slice(0, 2)),
+        group(s.ui.data, guidePages.slice(2, 5)),
+        group(s.ui.services, guidePages.slice(5, 9)),
+        group(s.ui.advanced, guidePages.slice(9, 12)),
+        group(s.ui.resources, guidePages.slice(12)),
       ],
       [`${base}nuxt/`]: [
-        { text: 'Nuxt', collapsed: false, items: nuxtPages.map(item) },
+        group(s.ui.setup, nuxtPages.slice(0, 2)),
+        group(s.ui.services, nuxtPages.slice(2, 6)),
+        group(s.ui.advanced, nuxtPages.slice(6, 9)),
+        group(s.ui.deploy, nuxtPages.slice(9)),
       ],
       [`${base}cookbook/`]: [
         {

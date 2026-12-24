@@ -184,7 +184,7 @@ for (const file of readdirSync(dist, { recursive: true })) {
       )
   }
   const home = english === 'index.html'
-  if (home || /^(guide|nuxt|cookbook|api)\//.test(english)) {
+  if (home || /^(guide|nuxt|cookbook|api|playground)\//.test(english)) {
     const nav = body.match(/<nav\b[^>]*\bVPNavBarMenu\b[^>]*>[\s\S]*?<\/nav>/)
     assert.ok(nav, path)
     if (home) {
@@ -212,6 +212,7 @@ for (const file of readdirSync(dist, { recursive: true })) {
         landing('nuxt/getting-started.html'),
         landing('cookbook/'),
         '/api/',
+        base + 'playground/',
       ],
       path
     )
@@ -220,16 +221,25 @@ for (const file of readdirSync(dist, { recursive: true })) {
       links.flatMap((link, i) =>
         link.classList.contains('active') ? [i] : []
       ),
-      home ? [] : [['guide', 'nuxt', 'cookbook', 'api'].indexOf(section)],
+      home
+        ? []
+        : [['guide', 'nuxt', 'cookbook', 'api', 'playground'].indexOf(section)],
       path
     )
-    if (!home) {
+    if (!home && section !== 'playground') {
       const sidebar = body.match(
         /<nav\b[^>]*id="VPSidebarNav"[^>]*>[\s\S]*?<\/nav>/
       )
       assert.ok(sidebar, path)
       document.body.innerHTML = sidebar[0]
-      assert.equal(document.querySelectorAll('.group').length, 1, path)
+      const groupCount = document.querySelectorAll('.group').length
+      if (section === 'api') assert.equal(groupCount, 1, path)
+      else
+        assert.equal(
+          groupCount,
+          section === 'guide' ? 5 : section === 'nuxt' ? 4 : 1,
+          path
+        )
       const chapters = [...document.querySelectorAll('a')]
       assert.ok(chapters.length, path)
       for (const chapter of chapters) {
