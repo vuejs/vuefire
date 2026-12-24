@@ -13,7 +13,9 @@ export default defineNuxtPlugin(async (nuxtApp) => {
   const runtimeConfig = useRuntimeConfig()
   const { authTenantId, config } = runtimeConfig.public.vuefire!
   const sessionCookie = runtimeConfig.vuefire?.auth?.sessionCookie
+  // Verify tenant sessions before selecting a cached app by UID.
   const checkRevoked =
+    authTenantId !== undefined ||
     !sessionCookie ||
     typeof sessionCookie !== 'object' ||
     sessionCookie.checkRevoked !== false

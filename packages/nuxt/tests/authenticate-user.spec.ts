@@ -62,16 +62,15 @@ describe('plugin-authenticate-user.server', () => {
     tenantCustomToken.mockClear()
     getAdminAuth.mockClear()
     createCustomToken.mockClear()
-    signInWithCustomToken.mockClear()
+    signInWithCustomToken.mockReset()
     setResponseHeader.mockClear()
     vueFireAuthServer.mockClear()
     requestEvent.context = {}
   })
 
-  it('signs in an existing tenant user when revocation checks are off', async () => {
+  it('signs in a verified tenant user without a second lookup', async () => {
     const user = { uid: 'active', tenantId: 'alpha' }
     const auth = { tenantId: 'alpha', currentUser: null as typeof user | null }
-    getTenantUser.mockResolvedValueOnce({ uid: user.uid })
     signInWithCustomToken.mockImplementationOnce(async () => {
       auth.currentUser = user
     })
@@ -91,31 +90,10 @@ describe('plugin-authenticate-user.server', () => {
     }
     await (authenticateUserPlugin as (app: unknown) => Promise<void>)(app)
     expect(authForTenant).toHaveBeenCalledWith('alpha')
-    expect(getTenantUser).toHaveBeenCalledWith('active')
+    expect(getTenantUser).not.toHaveBeenCalled()
     expect(tenantCustomToken).toHaveBeenCalledWith('active')
     expect(signInWithCustomToken).toHaveBeenCalledWith(auth, 'tenant-active')
     expect(requestEvent.context.user).toBe(user)
-  })
-
-  it('does not recreate a deleted tenant user when revocation checks are off', async () => {
-    getTenantUser.mockRejectedValueOnce({ code: 'auth/user-not-found' })
-    const app = {
-      $config: {
-        vuefire: { auth: { sessionCookie: { checkRevoked: false } } },
-      },
-      $firebaseApp: {},
-      $firebaseAdminApp: {},
-      $firebaseAuth: { tenantId: 'alpha', currentUser: null },
-      vueApp: {},
-      payload: {},
-      [DECODED_ID_TOKEN_SYMBOL]: { uid: 'gone', firebase: { tenant: 'alpha' } },
-    }
-    await (authenticateUserPlugin as (app: unknown) => Promise<void>)(app)
-    expect(getTenantUser).toHaveBeenCalledWith('gone')
-    expect(tenantCustomToken).not.toHaveBeenCalled()
-    expect(signInWithCustomToken).not.toHaveBeenCalled()
-    expect(requestEvent.context.user).toBeUndefined()
-    expect(app.payload).toEqual({})
   })
 
   it.each(['alpha', 'beta'])(

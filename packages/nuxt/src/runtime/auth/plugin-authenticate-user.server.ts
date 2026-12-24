@@ -40,13 +40,6 @@ export default defineNuxtPlugin(async (nuxtApp) => {
           nuxtApp.$firebaseAdminApp as AdminApp,
           tenantId
         )
-        // Custom-token sign-in can recreate a deleted tenant account.
-        if (tenantId) {
-          const cookie = nuxtApp.$config.vuefire?.auth?.sessionCookie
-          if (typeof cookie === 'object' && cookie.checkRevoked === false) {
-            await adminAuth.getUser(uid)
-          }
-        }
         const customToken = await adminAuth.createCustomToken(uid)
         await signInWithCustomToken(auth, customToken)
         if (!matchesSession(auth.currentUser)) {

@@ -46,7 +46,7 @@ async function render() {
 }
 
 it.each([true, false])(
-  'verifies tenant sessions with checkRevoked=%s',
+  'checks tenant session revocation even with checkRevoked=%s',
   async (checkRevoked) => {
     publicConfig.authTenantId = 'alpha'
     publicConfig.config = { projectId: 'demo-vuefire' }
@@ -61,10 +61,23 @@ it.each([true, false])(
       .mockResolvedValueOnce({ ...claims, aud: 'other' })
       .mockResolvedValueOnce({ ...claims, firebase: { tenant: 'beta' } })
     expect(await render()).toEqual(claims)
-    expect(verifyTenant).toHaveBeenCalledWith('existing-session', checkRevoked)
+    expect(verifyTenant).toHaveBeenCalledWith('existing-session', true)
     expect(await render()).toBeNull()
     expect(await render()).toBeNull()
     expect(verify).not.toHaveBeenCalled()
+  }
+)
+
+it.each(['auth/session-cookie-revoked', 'auth/user-not-found'])(
+  'discards a previously valid tenant session after %s',
+  async (code) => {
+    publicConfig.authTenantId = 'alpha'
+    auth.sessionCookie = { checkRevoked: false }
+    const claims = { uid: 'shared', firebase: { tenant: 'alpha' } }
+    verifyTenant.mockResolvedValueOnce(claims).mockRejectedValueOnce({ code })
+    expect(await render()).toEqual(claims)
+    expect(await render()).toBeNull()
+    expect(verifyTenant).toHaveBeenLastCalledWith('existing-session', true)
   }
 )
 
