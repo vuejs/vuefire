@@ -1,4 +1,4 @@
-<p align="center">
+<h1 align="center">
   <a href="https://vuefire.vuejs.org/">
     <picture>
       <source media="(max-width: 600px) and (prefers-color-scheme: dark)" srcset="./.github/assets/mobile-dark.png">
@@ -7,7 +7,7 @@
       <img width="900" src="./.github/assets/banner-light.png" alt="VueFire — Official Firebase bindings for Vue and Nuxt">
     </picture>
   </a>
-</p>
+</h1>
 
 <p align="center">
   <a href="https://npmjs.com/package/vuefire"><img height="18" src="https://badgen.net/npm/v/vuefire?label=vuefire" alt="VueFire on npm"></a>
