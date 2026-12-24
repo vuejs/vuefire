@@ -32,7 +32,7 @@ export function setupMintCookie(nuxtApp: NuxtApp, endpoint: string) {
       const id = ++change
       preparing = true
       try {
-        await mintCookie(user, true)
+        await mintCookie(user, 'blocking')
       } catch (error) {
         if (id === change && deferred === auth.currentUser) {
           void refresh(deferred)
@@ -50,7 +50,7 @@ export function setupMintCookie(nuxtApp: NuxtApp, endpoint: string) {
       // callbacks have settled, there is no newer installation to protect.
       if (settle() && installing) {
         installing.finish()
-        void refresh(auth.currentUser)
+        void refresh(auth.currentUser, 'rollback')
       }
     }
   )
@@ -88,7 +88,7 @@ export function setupMintCookie(nuxtApp: NuxtApp, endpoint: string) {
       // A persistence failure after middleware can leave both callbacks silent.
       const timer = setTimeout(() => {
         interruptInstallation()
-        void refresh(auth.currentUser)
+        void refresh(auth.currentUser, 'rollback')
       }, REQUEST_TIMEOUT)
       installing = {
         user,
@@ -112,20 +112,30 @@ export function setupMintCookie(nuxtApp: NuxtApp, endpoint: string) {
     return unconfirmed === 0
   }
 
-  function refresh(user: User | null) {
-    return mintCookie(user, false).catch(() => {
+  function refresh(
+    user: User | null,
+    mode: 'refresh' | 'rollback' = 'refresh'
+  ) {
+    return mintCookie(user, mode).catch(() => {
       logger.warn('Failed to refresh the session cookie')
     })
   }
 
-  async function mintCookie(user: User | null, blocking: boolean) {
+  async function mintCookie(
+    user: User | null,
+    mode: 'blocking' | 'refresh' | 'rollback'
+  ) {
+    const blocking = mode === 'blocking'
     // Firebase can restore a user from another deployment on this origin.
-    if (user && (user.tenantId ?? null) !== (auth.tenantId ?? null)) {
+    const foreign = user && (user.tenantId ?? null) !== (auth.tenantId ?? null)
+    if (foreign) {
       if (blocking) throw new Error('Unexpected Auth tenant')
-      return
+      if (mode === 'refresh') return
     }
+    // Roll back the cookie we just minted, keeping the original user for the stale check.
+    const sessionUser = foreign ? null : user
     const id = change
-    const token = await user?.getIdToken(true)
+    const token = await sessionUser?.getIdToken(true)
     if (blocking && id !== change)
       throw new Error('Superseded by a newer auth change')
     // POSTs must finish in order because the last response sets the cookie.
@@ -143,7 +153,7 @@ export function setupMintCookie(nuxtApp: NuxtApp, endpoint: string) {
         body: { token },
       })
       // After a deployment an old tab can hit Nuxt's HTML fallback (200).
-      if (response.status !== (user ? 201 : 204)) {
+      if (response.status !== (sessionUser ? 201 : 204)) {
         throw new Error('Unexpected session endpoint response')
       }
       // An external change can finish even during the POST.

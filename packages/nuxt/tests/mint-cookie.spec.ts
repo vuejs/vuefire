@@ -276,6 +276,25 @@ it('restores the current session if a later middleware rejects the sign-in', asy
   expect(tokens()).toEqual(['b-token', 'a-token'])
 })
 
+it.each(['abort', 'timeout'])(
+  'clears the new cookie on %s when the previous user belongs to another tenant',
+  async (reason) => {
+    vi.useFakeTimers()
+    try {
+      auth.tenantId = 'alpha'
+      auth.currentUser = Object.assign(user('shared'), { tenantId: 'beta' })
+      await refresh(auth.currentUser)
+      await mintCookie(Object.assign(user('shared'), { tenantId: 'alpha' }))
+      if (reason === 'abort')
+        vi.mocked(beforeAuthStateChanged).mock.lastCall![2]!()
+      await vi.advanceTimersByTimeAsync(reason === 'abort' ? 0 : 30_000)
+      expect(tokens()).toEqual(['shared-token', undefined])
+    } finally {
+      vi.useRealTimers()
+    }
+  }
+)
+
 it('keeps a pending rollback when the next sign-in fails to get a token', async () => {
   const delayed = Promise.withResolvers<string>()
   auth.currentUser = user('a', () => delayed.promise)
