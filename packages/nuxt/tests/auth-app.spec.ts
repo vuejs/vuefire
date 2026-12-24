@@ -127,7 +127,7 @@ it('releases an abandoned stream when Nuxt skips its final hooks', () => {
 // pnpm run build
 // pnpm -C packages/nuxt run build
 // pnpm exec vitest run packages/nuxt/tests/auth-app.spec.ts
-it.skipIf(typeof nodeModule.registerHooks !== 'function')(
+it.skipIf(!('registerHooks' in nodeModule))(
   'allows an abandoned render to be collected while another stays active',
   () => {
     const fixture = new URL('./fixtures/ssr-app-gc.mjs', import.meta.url)
