@@ -178,7 +178,17 @@ describe('App Hosting credentials', () => {
       ]) {
         expect(plugins.some((plugin) => plugin.endsWith(path))).toBe(enabled)
       }
-      expect(addServerHandler).toHaveBeenCalledTimes(enabled ? 1 : 0)
+      if (enabled) {
+        expect(addServerHandler).toHaveBeenCalledWith(
+          expect.objectContaining({ route: '/api/__session', method: 'post' })
+        )
+        expect(addServerHandler).toHaveBeenCalledWith({
+          middleware: true,
+          handler: expect.stringContaining('auth/scoped-logout'),
+        })
+      } else {
+        expect(addServerHandler).not.toHaveBeenCalled()
+      }
       const resolve = nitro.commonJS.requireReturnsDefault
       expect(resolve('jsonwebtoken')).toBe(enabled ? 'preferred' : 'namespace')
       expect(resolve('other-module')).toBe('namespace')
