@@ -1,3 +1,4 @@
+import { hash } from 'node:crypto'
 import { fileURLToPath } from 'node:url'
 import { setup, url } from '@nuxt/test-utils/e2e'
 import { deleteApp, initializeApp } from 'firebase/app'
@@ -85,6 +86,23 @@ describe('custom session endpoint', async () => {
       if (accepted) {
         expect(html).toContain('>' + uid + '</div>')
         expect(html).toContain('>tenant-a</div>')
+        const sessionHash = hash('sha256', cookie)
+        expect(html).toContain(sessionHash)
+        expect(html).not.toContain(cookie)
+        for (const expected of [sessionHash, 'replaced']) {
+          const check = await fetch(url('/account'), {
+            method: 'HEAD',
+            headers: {
+              cookie: '__session=' + cookie,
+              'x-vuefire-check-session': expected,
+            },
+          })
+          expect(check.headers.get('x-vuefire-session-match')).toBe(
+            expected === sessionHash ? '1' : '0'
+          )
+          expect(check.headers.get('cache-control')).toContain('no-store')
+          expect(check.headers.has('set-cookie')).toBe(false)
+        }
       } else {
         expect(html).toContain('>anon</div>')
         expect(html).not.toContain(uid)

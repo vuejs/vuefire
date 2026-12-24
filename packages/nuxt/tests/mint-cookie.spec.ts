@@ -44,6 +44,7 @@ const auth = {
 const app = (baseURL: string, tenantId?: string) =>
   ({
     $firebaseAuth: auth,
+    payload: {},
     $config: { app: { baseURL }, public: { vuefire: { auth: { tenantId } } } },
   }) as unknown as NuxtApp
 
@@ -77,7 +78,8 @@ async function setup(
     })
     captureRedirect(auth.app as Auth['app'])
   }
-  ready = setupMintCookie(app(base), endpoint)
+  const nuxtApp = app(base)
+  ready = setupMintCookie(nuxtApp, endpoint)
   mintCookie = vi.mocked(beforeAuthStateChanged).mock
     .lastCall![1] as typeof mintCookie
   refresh = vi.mocked(onIdTokenChanged).mock.lastCall![1] as typeof refresh
@@ -85,6 +87,7 @@ async function setup(
     await refresh(null)
     post.mockClear()
   }
+  return nuxtApp
 }
 
 it.each([
@@ -165,6 +168,82 @@ it('keeps the session if refreshing a redirect token fails before the POST', asy
   await refresh(null)
   expect(tokens()).toEqual([undefined])
 })
+
+it('waits for conditional sign-out of the SSR account after a failed redirect', async () => {
+  const nuxtApp = await setup(false)
+  nuxtApp.payload.vuefireSessionHash = 'rendered-session'
+  const next = user('next', async () => {
+    throw new Error('Token refresh failed')
+  })
+  await expect(mintCookie(next)).rejects.toThrow('Token refresh failed')
+  const logout = Promise.withResolvers<{ status: number }>()
+  post.mockReturnValueOnce(logout.promise)
+  const started = vi.fn()
+  const startup = ready.then(started)
+  const guest = refresh(null)
+  await flush()
+  expect(started).not.toHaveBeenCalled()
+  expect(post.mock.lastCall?.[1].body).toEqual({
+    sessionToClear: 'rendered-session',
+  })
+  logout.resolve({ status: 204 })
+  await guest
+  await startup
+  expect(started).toHaveBeenCalledOnce()
+  await refresh(null)
+  expect(post.mock.lastCall?.[1].body).not.toHaveProperty('sessionToClear')
+})
+
+it('stops startup if a failed redirect cannot clear the rendered session', async () => {
+  const nuxtApp = await setup(false)
+  nuxtApp.payload.vuefireSessionHash = 'rendered-session'
+  post.mockRejectedValueOnce(new Error('Unauthorized'))
+  await expect(mintCookie(user('next'))).rejects.toThrow('Unauthorized')
+  post.mockRejectedValueOnce(new Error('Unavailable'))
+  const startup = expect(ready).rejects.toThrow(
+    'Failed to establish the redirect session'
+  )
+  await refresh(null)
+  await startup
+})
+
+it.each(['1', '0', null])(
+  'checks a path-scoped cookie on the SSR page before logout (match: %s)',
+  async (match) => {
+    const nuxtApp = await setup(false, '/', '/accounting')
+    nuxtApp.payload.vuefireSessionHash = 'rendered-session'
+    nuxtApp.payload.vuefireSessionPath = '/account'
+    const href = 'https://app.example.com/account'
+    vi.stubGlobal('window', { location: { href } })
+    const check = vi.fn().mockResolvedValue(
+      new Response(null, {
+        headers: match ? { 'x-vuefire-session-match': match } : {},
+      })
+    )
+    vi.stubGlobal('fetch', check)
+    post.mockRejectedValueOnce(new Error('Unauthorized'))
+    await expect(mintCookie(user('next'))).rejects.toThrow('Unauthorized')
+    const startup = match
+      ? ready
+      : expect(ready).rejects.toThrow(
+          'Failed to establish the redirect session'
+        )
+    await refresh(null)
+    await startup
+    expect(check).toHaveBeenCalledWith(
+      href,
+      expect.objectContaining({
+        method: 'HEAD',
+        headers: { 'x-vuefire-check-session': 'rendered-session' },
+      })
+    )
+    expect(tokens()).toEqual(
+      match === '1' ? ['next-token', undefined] : ['next-token']
+    )
+    if (match === '1')
+      expect(post.mock.lastCall?.[1].body).not.toHaveProperty('sessionToClear')
+  }
+)
 
 it.each(['rejected', 'aborted', 'pending'])(
   'keeps the shared cookie when a redirect falls back to a guest (%s)',

@@ -1,3 +1,4 @@
+import { createHash } from 'node:crypto'
 import { createServer } from 'node:http'
 import { createApp, toNodeListener } from 'h3'
 import { ensureAdminApp } from 'vuefire/server'
@@ -122,6 +123,31 @@ describe('session verification', () => {
       const response = await post(token, undefined, true)
       expect(response.status).toBe(401)
       expect(response.headers.has('set-cookie')).toBe(false)
+      expect(verify).not.toHaveBeenCalled()
+      expect(mint).not.toHaveBeenCalled()
+    }
+  )
+
+  it.each(['rendered', 'replaced', undefined])(
+    'only clears the exact session rendered before a failed redirect (cookie: %s)',
+    async (cookie) => {
+      const address = server.address()
+      if (!address || typeof address === 'string')
+        throw new Error('Missing port')
+      const response = await fetch(`http://127.0.0.1:${address.port}/`, {
+        method: 'POST',
+        headers: {
+          'content-type': 'application/json',
+          ...(cookie && { cookie: '__session=' + cookie }),
+        },
+        body: JSON.stringify({
+          sessionToClear: createHash('sha256').update('rendered').digest('hex'),
+        }),
+      })
+      expect(response.status).toBe(204)
+      if (cookie === 'rendered')
+        expect(response.headers.get('set-cookie')).toContain('Max-Age=0')
+      else expect(response.headers.has('set-cookie')).toBe(false)
       expect(verify).not.toHaveBeenCalled()
       expect(mint).not.toHaveBeenCalled()
     }

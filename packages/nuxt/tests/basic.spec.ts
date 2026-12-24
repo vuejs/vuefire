@@ -1,4 +1,4 @@
-import { randomUUID } from 'node:crypto'
+import { hash, randomUUID } from 'node:crypto'
 import { cpSync, rmSync } from 'node:fs'
 import { join } from 'node:path'
 import { fileURLToPath } from 'node:url'
@@ -214,6 +214,31 @@ describe('ssr', async () => {
     expect(html).not.toContain('refreshToken')
     return { html, cache: response.headers.get('cache-control') }
   }
+
+  it('clears the rendered session on redirect failure without clearing a replacement', async () => {
+    const [first, second] = await Promise.all([
+      createSession(),
+      createSession(),
+    ])
+    const { html } = await render(first.cookie)
+    const sessionToClear = hash(
+      'sha256',
+      first.cookie.slice('__session='.length)
+    )
+    expect(html).toContain(sessionToClear)
+    expect(html).not.toContain(first.cookie.slice('__session='.length))
+    for (const { cookie } of [first, second]) {
+      const response = await fetch(url('/api/__session'), {
+        method: 'POST',
+        headers: { 'content-type': 'application/json', cookie },
+        body: JSON.stringify({ sessionToClear }),
+      })
+      expect(response.status).toBe(204)
+      if (cookie === first.cookie)
+        expect(response.headers.get('set-cookie')).toContain('Max-Age=0')
+      else expect(response.headers.has('set-cookie')).toBe(false)
+    }
+  })
 
   it('keeps the request app after await in plugins and middleware (#1573, #1596)', async () => {
     const [a, b] = await Promise.all([createSession(), createSession()])

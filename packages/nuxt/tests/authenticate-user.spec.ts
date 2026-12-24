@@ -1,3 +1,4 @@
+import { createHash } from 'node:crypto'
 import { beforeEach, describe, expect, it, vi } from 'vitest'
 import authenticateUserPlugin from '../src/runtime/auth/plugin-authenticate-user.server'
 import { DECODED_ID_TOKEN_SYMBOL, UserSymbol } from '../src/runtime/constants'
@@ -48,9 +49,11 @@ vi.mock('firebase/auth', () => ({
   signInWithCustomToken,
 }))
 vi.mock('h3', () => ({
+  getCookie: () => 'private-session-cookie',
   setResponseHeader,
 }))
 vi.mock('vuefire/server', () => ({
+  AUTH_COOKIE_NAME: '__session',
   ensureAdminApp: vi.fn(() => ({ name: 'vuefire-admin', options: {} })),
   VueFireAuthServer: vueFireAuthServer,
 }))
@@ -225,6 +228,12 @@ describe('plugin-authenticate-user.server', () => {
     )
     expect(nuxtApp[UserSymbol as unknown as string]).toBe(firebaseUser)
     expect(requestEvent.context.user).toBe(firebaseUser)
+    expect(nuxtApp.payload.vuefireSessionHash).toBe(
+      createHash('sha256').update('private-session-cookie').digest('hex')
+    )
+    expect(JSON.stringify(nuxtApp.payload)).not.toContain(
+      'private-session-cookie'
+    )
     expect(vueFireAuthServer).toHaveBeenCalledWith(
       firebaseApp,
       vueApp,

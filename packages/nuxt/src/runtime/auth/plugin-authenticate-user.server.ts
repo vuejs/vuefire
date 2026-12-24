@@ -1,12 +1,13 @@
+import { hash } from 'node:crypto'
 import { signInWithCustomToken, type Auth, type User } from 'firebase/auth'
 import {
   type DecodedIdToken,
   getAuth as getAdminAuth,
 } from 'firebase-admin/auth'
 import type { FirebaseApp } from 'firebase/app'
-import { setResponseHeader, type H3Event } from 'h3'
+import { getCookie, setResponseHeader, type H3Event } from 'h3'
 import { markRaw } from 'vue'
-import { VueFireAuthServer } from 'vuefire/server'
+import { AUTH_COOKIE_NAME, VueFireAuthServer } from 'vuefire/server'
 import { sessionAdminApp } from '../admin/session'
 import { DECODED_ID_TOKEN_SYMBOL, UserSymbol } from '../constants'
 import { logger } from '../logging'
@@ -79,6 +80,15 @@ export default defineNuxtPlugin(async (nuxtApp) => {
       // FIXME: should be doable in nitro server routes too
       // use addServerPlugin
       event.context.user = user
+      const cookie = getCookie(event as H3Event, AUTH_COOKIE_NAME)
+      if (cookie) {
+        // Identify this session without exposing the HttpOnly cookie.
+        nuxtApp.payload.vuefireSessionHash = hash('sha256', cookie)
+        const options = runtimeConfig.vuefire?.auth?.sessionCookie
+        if (typeof options === 'object' && options?.path) {
+          nuxtApp.payload.vuefireSessionPath = options.path
+        }
+      }
       // Prevent shared caches from storing authenticated SSR HTML
       setResponseHeader(event as H3Event, 'cache-control', 'private, no-store')
     }

@@ -52,7 +52,7 @@ export function setupMintCookie(nuxtApp: NuxtApp, endpoint: string) {
   // Wait for Firebase restoration before later Nuxt plugins can sign in.
   // A redirect can itself run middleware during that restoration.
   let redirectAttempted = false
-  let redirect: { user: User; controller: AbortController } | undefined
+  let redirect: { user: User | null; controller: AbortController } | undefined
   let failedRedirect: User | undefined
   let setupTimedOut = false
   let finishSetup!: (failed?: boolean) => void
@@ -62,11 +62,14 @@ export function setupMintCookie(nuxtApp: NuxtApp, endpoint: string) {
     const timer = setTimeout(() => {
       setupTimedOut = true
       redirect?.controller.abort()
-      finishSetup(!!redirect)
+      finishSetup(
+        !!redirect ||
+          (redirectAttempted && !!nuxtApp.payload.vuefireSessionHash)
+      )
     }, REQUEST_TIMEOUT)
     finishSetup = (failed = false) => {
       clearTimeout(timer)
-      if (failed && redirect) failedRedirect = redirect.user
+      if (failed && redirect) failedRedirect = redirect.user ?? undefined
       redirect = undefined
       if (failed) reject(new Error('Failed to establish the redirect session'))
       else resolve()
@@ -122,21 +125,33 @@ export function setupMintCookie(nuxtApp: NuxtApp, endpoint: string) {
     const initial = previousUser === undefined
     previousUser = user
     if (initial) {
+      // If Firebase falls back to a guest, clear only the session rendered
+      // on this request. Another tab may have replaced it since then.
+      const sessionHash = nuxtApp.payload.vuefireSessionHash
+      const sessionToClear =
+        !user && redirectAttempted && typeof sessionHash === 'string'
+          ? sessionHash
+          : undefined
+      if (sessionToClear && !setupTimedOut)
+        redirect = { user, controller: new AbortController() }
       if (redirect && user === redirect.user) {
         // A failed first write must stop startup. A background refresh can
         // tolerate failure because a session has already been established.
-        return mintCookie(user, false, redirect.controller.signal).then(
+        return mintCookie(
+          user,
+          false,
+          redirect.controller.signal,
+          sessionToClear
+        ).then(
           () => finishSetup(),
           () => finishSetup(true)
         )
       }
       finishSetup()
-      // Firebase can fall back to a guest after redirect middleware ran.
-      // This first notification must not sign out another tab's session.
       if (!user && redirectAttempted) return
     }
     // The initial write owns the redirect, including token renewals it triggers.
-    if (user === redirect?.user) return
+    if (user && user === redirect?.user) return
     if (preparing) {
       deferred = user
       return
@@ -187,7 +202,8 @@ export function setupMintCookie(nuxtApp: NuxtApp, endpoint: string) {
   async function mintCookie(
     user: User | null,
     blocking: boolean,
-    signal?: AbortSignal
+    signal?: AbortSignal,
+    sessionToClear?: string
   ) {
     const id = change
     // A late installation or renewal must not revive a failed redirect.
@@ -268,6 +284,30 @@ export function setupMintCookie(nuxtApp: NuxtApp, endpoint: string) {
     await request
 
     async function post(verifyOnly: boolean) {
+      // When the endpoint is outside the cookie path, the browser can only
+      // compare the cookie on the SSR page before sending a regular logout.
+      const path = nuxtApp.payload.vuefireSessionPath
+      if (
+        sessionToClear &&
+        typeof path === 'string' &&
+        sessionURL !== path &&
+        !sessionURL.startsWith(path.endsWith('/') ? path : path + '/')
+      ) {
+        const check = await fetch(window.location.href, {
+          method: 'HEAD',
+          mode: 'same-origin',
+          redirect: 'error',
+          cache: 'no-store',
+          headers: { 'x-vuefire-check-session': sessionToClear },
+          signal,
+        })
+        const match = check.headers.get('x-vuefire-session-match')
+        if (!check.ok || (match !== '0' && match !== '1')) {
+          throw new Error('Could not check the rendered session')
+        }
+        if (match === '0' || auth.currentUser) return
+        sessionToClear = undefined
+      }
       const response = await $fetch.raw(sessionURL, {
         baseURL: '',
         method: 'POST',
@@ -277,7 +317,7 @@ export function setupMintCookie(nuxtApp: NuxtApp, endpoint: string) {
           'x-requested-with': 'XMLHttpRequest',
           ...(verifyOnly && { 'x-vuefire-verify-only': '1' }),
         },
-        body: { token },
+        body: sessionToClear ? { sessionToClear } : { token },
       })
       // After a deployment an old tab can hit Nuxt's HTML fallback (200).
       if (response.status !== (user ? 201 : 204)) {

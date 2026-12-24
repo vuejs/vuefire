@@ -1,4 +1,5 @@
 import { Buffer } from 'node:buffer'
+import { hash } from 'node:crypto'
 import { getAuth as getAdminAuth } from 'firebase-admin/auth'
 import {
   readBody,
@@ -6,6 +7,7 @@ import {
   assertMethod,
   defineEventHandler,
   deleteCookie,
+  getCookie,
   getHeader,
   getRequestURL,
   setResponseStatus,
@@ -25,7 +27,9 @@ export default defineEventHandler(async (event) => {
     setResponseStatus(event, 403)
     return ''
   }
-  const body = await readBody<{ token?: unknown } | undefined>(event)
+  const body = await readBody<
+    { token?: unknown; sessionToClear?: unknown } | undefined
+  >(event)
   const token =
     body && typeof body === 'object' && !Array.isArray(body)
       ? body.token
@@ -50,7 +54,16 @@ export default defineEventHandler(async (event) => {
   // the body is missing the token that a regular POST omits on sign-out.
   const verifyOnly = getHeader(event, 'x-vuefire-verify-only') === '1'
   if (typeof token !== 'string' || !token) {
-    if (!verifyOnly) deleteCookie(event, AUTH_COOKIE_NAME, deleteCookieOptions)
+    if (!verifyOnly) {
+      // A failed redirect must not sign out a session replaced since SSR.
+      const cookie = getCookie(event, AUTH_COOKIE_NAME)
+      if (
+        body?.sessionToClear === undefined ||
+        (cookie && hash('sha256', cookie) === body.sessionToClear)
+      ) {
+        deleteCookie(event, AUTH_COOKIE_NAME, deleteCookieOptions)
+      }
+    }
     setResponseStatus(event, !verifyOnly && token === undefined ? 204 : 401)
     return ''
   }
