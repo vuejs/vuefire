@@ -116,6 +116,17 @@ describe('session verification', () => {
     expect(invalid.headers.has('set-cookie')).toBe(false)
   })
 
+  it.each([undefined, '', null, 123])(
+    'rejects a verify-only POST with token %j without clearing the cookie',
+    async (token) => {
+      const response = await post(token, undefined, true)
+      expect(response.status).toBe(401)
+      expect(response.headers.has('set-cookie')).toBe(false)
+      expect(verify).not.toHaveBeenCalled()
+      expect(mint).not.toHaveBeenCalled()
+    }
+  )
+
   it('preserves Admin project resolution instead of injecting the web project', () => {
     sessionAdminApp('demo-one', undefined)
     sessionAdminApp('demo-two', { projectId: 'demo-two' })

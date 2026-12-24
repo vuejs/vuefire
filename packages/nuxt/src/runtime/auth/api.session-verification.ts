@@ -46,17 +46,17 @@ export default defineEventHandler(async (event) => {
     path: cookieAttributes.path ?? '/',
   }
 
+  // A redirect probe must never modify another tab's cookie, even when
+  // the body is missing the token that a regular POST omits on sign-out.
+  const verifyOnly = getHeader(event, 'x-vuefire-verify-only') === '1'
   if (typeof token !== 'string' || !token) {
-    deleteCookie(event, AUTH_COOKIE_NAME, deleteCookieOptions)
-    setResponseStatus(event, token === undefined ? 204 : 401)
+    if (!verifyOnly) deleteCookie(event, AUTH_COOKIE_NAME, deleteCookieOptions)
+    setResponseStatus(event, !verifyOnly && token === undefined ? 204 : 401)
     return ''
   }
 
   const tenantId = runtimeConfig.public.vuefire?.auth?.tenantId
   const projectId = runtimeConfig.public.vuefire?.config?.projectId
-  // During redirect restoration the client must check the session endpoint
-  // before Firebase installs a user, without changing another tab's cookie.
-  const verifyOnly = getHeader(event, 'x-vuefire-verify-only') === '1'
   let auth
   let verifiedIdToken
   try {
