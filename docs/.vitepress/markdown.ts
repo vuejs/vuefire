@@ -3,7 +3,8 @@ import { join } from 'node:path'
 import type { MarkdownRenderer, PageData, Plugin, SiteConfig } from 'vitepress'
 import { version } from '../../package.json'
 import { version as nuxtVersion } from '../../packages/nuxt/package.json'
-import { englishPath, localeOf } from './i18n'
+import { apiMarkdown } from './api'
+import { englishPath, localeOf, languages } from './i18n'
 import { headDescription, ogUrl } from './meta'
 import { isCurrentPage, pageUrl } from './seo'
 import { previewPath } from './preview-path'
@@ -13,6 +14,7 @@ let renderer: MarkdownRenderer
 const summaries = new Map<string, string>()
 const sections = {
   guide: 'Vue',
+  playground: 'Playground',
   nuxt: 'Nuxt',
   cookbook: 'Cookbook',
   api: 'API reference',
@@ -31,6 +33,14 @@ export function captureMarkdown(md: MarkdownRenderer) {
   renderer = md
   // The regular build still displays the stable setup followed by unreleased changes.
   md.core.ruler.before('block', 'vuefire-versions', (state) => {
+    const path = state.env.relativePath
+    // In a combined build keep development steps available but out of the stable path.
+    if (path && /^(guide|nuxt)\/getting-started\.md$/.test(englishPath(path))) {
+      state.src = state.src.replace(
+        /^<!-- next -->\r?\n([\s\S]*?)^<!-- end -->/gm,
+        '::: details ' + languages[localeOf(path)].ui.build + '\n$1\n:::'
+      )
+    }
     state.src = state.src.replace(/^<!-- (?:next|stable|end) -->\r?$/gm, '')
   })
   md.core.ruler.before('block', 'vuefire-markdown', ({ src, env }) => {
@@ -139,6 +149,13 @@ function toMarkdown(path: string, source: string) {
   // TypeDoc adds breadcrumbs before the page heading.
   if (path.startsWith('api/')) source = source.slice(source.search(/^# /m))
 
+  if (englishPath(path) === 'api/index.md')
+    source = source.replace('<ApiExplorer />', apiMarkdown(localeOf(path)))
+  if (englishPath(path) === 'playground/index.md')
+    source = source.replace(
+      '<TodoDemo />',
+      '[' + languages[localeOf(path)].ui.open + '](./#Playground)'
+    )
   const lines: string[] = []
   let example: number | undefined
   let inCode = false

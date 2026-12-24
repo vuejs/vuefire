@@ -7,6 +7,42 @@ import { headDescription } from './meta'
  * from the source code and stays in English.
  */
 export interface Strings {
+  ui: {
+    play: string
+    build: string
+    preview: string
+    simulation: string
+    add: string
+    newTodo: string
+    remove: string
+    reset: string
+    empty: string
+    milk: string
+    plants: string
+    book: string
+    coffee: string
+    dog: string
+    call: string
+    target: string
+    copy: string
+    copyError: string
+    start: string
+    data: string
+    services: string
+    advanced: string
+    resources: string
+    overview: string
+    deprecated: string
+    filter: string
+    noMatches: string
+    clear: string
+    core: string
+    packages: string
+    english: string
+    setup: string
+    deploy: string
+    open: string
+  }
   label: string
   lang: string
   ogLocale: string
@@ -44,6 +80,13 @@ export interface Strings {
     notFoundLink: string
   }
   examples: { label: string; database: string; firestore: string }
+  sponsors: {
+    action: `${string}{user}${string}`
+    platinum: string
+    gold: string
+    silver: string
+    bronze: string
+  }
   search: NonNullable<DefaultTheme.LocalSearchOptions['translations']>
   markdown: {
     copy: string
@@ -102,6 +145,49 @@ export type PageLink =
   | '/api/'
 
 const en: Strings = {
+  ui: {
+    play: 'Playground',
+    build: 'Build from source',
+    preview: 'Preview',
+    simulation: 'Simulated data',
+    add: 'Add todo',
+    newTodo: 'New todo',
+    remove: 'Delete',
+    reset: 'Reset',
+    empty: 'No todos yet.',
+    milk: 'Buy oat milk',
+    plants: 'Water the plants',
+    book: 'Pick up a book',
+    coffee: 'Make coffee',
+    dog: 'Walk the dog',
+    call: 'Call Alex',
+    target: 'Installation target',
+    copy: 'Copy command',
+    copyError: 'Select the command and copy it manually.',
+    start: 'Getting started',
+    data: 'Working with data',
+    services: 'Firebase services',
+    advanced: 'Advanced',
+    resources: 'Resources',
+    overview: 'Overview',
+    deprecated: 'deprecated',
+    filter: 'Filter functions',
+    noMatches: 'No matching functions.',
+    clear: 'Clear filter',
+    core: 'Core',
+    packages: 'Packages',
+    english: 'English',
+    setup: 'Setup',
+    deploy: 'Deploy and upgrade',
+    open: 'View in playground',
+  },
+  sponsors: {
+    action: 'Sponsor {user}',
+    platinum: 'Platinum Sponsors',
+    gold: 'Gold Sponsors',
+    silver: 'Silver Sponsors',
+    bronze: 'Bronze Sponsors',
+  },
   examples: {
     label: 'Example database',
     database: 'Realtime Database example',
@@ -190,6 +276,49 @@ const en: Strings = {
 }
 
 const de: Strings = {
+  ui: {
+    play: 'Spielwiese',
+    build: 'Aus dem Quellcode erstellen',
+    preview: 'Vorschau',
+    simulation: 'Testdaten',
+    add: 'Hinzufügen',
+    newTodo: 'Neue Aufgabe',
+    remove: 'Löschen',
+    reset: 'Zurücksetzen',
+    empty: 'Noch keine Aufgaben.',
+    milk: 'Hafermilch kaufen',
+    plants: 'Pflanzen giessen',
+    book: 'Ein Buch abholen',
+    coffee: 'Kaffee kochen',
+    dog: 'Mit dem Hund spazieren',
+    call: 'Alex anrufen',
+    target: 'Installation für',
+    copy: 'Befehl kopieren',
+    copyError: 'Befehl markieren und manuell kopieren.',
+    start: 'Erste Schritte',
+    data: 'Mit Daten arbeiten',
+    services: 'Firebase-Dienste',
+    advanced: 'Für Fortgeschrittene',
+    resources: 'Ressourcen',
+    overview: 'Übersicht',
+    deprecated: 'veraltet',
+    filter: 'Funktionen filtern',
+    noMatches: 'Keine passenden Funktionen.',
+    clear: 'Filter löschen',
+    core: 'Grundlagen',
+    packages: 'Pakete',
+    english: 'Englisch',
+    setup: 'Einrichtung',
+    deploy: 'Bereitstellung und Updates',
+    open: 'In der Spielwiese öffnen',
+  },
+  sponsors: {
+    action: '{user} unterstützen',
+    platinum: 'Platinsponsoren',
+    gold: 'Goldsponsoren',
+    silver: 'Silbersponsoren',
+    bronze: 'Bronzesponsoren',
+  },
   examples: {
     label: 'Datenbank für das Beispiel',
     database: 'Beispiel für Realtime Database',
@@ -282,7 +411,7 @@ const de: Strings = {
         navigateText: 'Navigieren',
         navigateUpKeyAriaLabel: 'Pfeil nach oben',
         navigateDownKeyAriaLabel: 'Pfeil nach unten',
-        closeText: 'Schließen',
+        closeText: 'Schliessen',
         closeKeyAriaLabel: 'Escape-Taste',
       },
     },
@@ -298,6 +427,49 @@ const de: Strings = {
 }
 
 const fr: Strings = {
+  ui: {
+    play: 'Démo',
+    build: 'Compiler depuis les sources',
+    preview: 'Aperçu',
+    simulation: 'Données simulées',
+    add: 'Ajouter',
+    newTodo: 'Nouvelle tâche',
+    remove: 'Supprimer',
+    reset: 'Réinitialiser',
+    empty: 'Aucune tâche.',
+    milk: 'Acheter du lait d’avoine',
+    plants: 'Arroser les plantes',
+    book: 'Aller chercher un livre',
+    coffee: 'Faire du café',
+    dog: 'Promener le chien',
+    call: 'Appeler Alex',
+    target: 'Installer pour',
+    copy: 'Copier la commande',
+    copyError: 'Sélectionnez la commande et copiez-la manuellement.',
+    start: 'Premiers pas',
+    data: 'Manipuler les données',
+    services: 'Services Firebase',
+    advanced: 'Utilisation avancée',
+    resources: 'Ressources',
+    overview: 'Vue d’ensemble',
+    deprecated: 'obsolète',
+    filter: 'Filtrer les fonctions',
+    noMatches: 'Aucune fonction trouvée.',
+    clear: 'Effacer le filtre',
+    core: 'Fonctions de base',
+    packages: 'Paquets',
+    english: 'Anglais',
+    setup: 'Configuration',
+    deploy: 'Déploiement et mises à jour',
+    open: 'Ouvrir dans la démo',
+  },
+  sponsors: {
+    action: 'Soutenir {user}',
+    platinum: 'Sponsors Platine',
+    gold: 'Sponsors Or',
+    silver: 'Sponsors Argent',
+    bronze: 'Sponsors Bronze',
+  },
   examples: {
     label: 'Base de données de l’exemple',
     database: 'Exemple avec Realtime Database',
@@ -406,6 +578,49 @@ const fr: Strings = {
 }
 
 const zh: Strings = {
+  ui: {
+    play: '演示',
+    build: '从源码构建',
+    preview: '预览',
+    simulation: '模拟数据',
+    add: '添加',
+    newTodo: '新建待办事项',
+    remove: '删除',
+    reset: '重置',
+    empty: '暂无待办事项。',
+    milk: '买燕麦奶',
+    plants: '给植物浇水',
+    book: '取书',
+    coffee: '煮咖啡',
+    dog: '遛狗',
+    call: '给小明打电话',
+    target: '安装目标',
+    copy: '复制命令',
+    copyError: '请选中命令并手动复制。',
+    start: '快速入门',
+    data: '处理数据',
+    services: 'Firebase 服务',
+    advanced: '进阶用法',
+    resources: '资源',
+    overview: '概览',
+    deprecated: '已弃用',
+    filter: '筛选函数',
+    noMatches: '未找到匹配的函数。',
+    clear: '清除筛选',
+    core: '核心功能',
+    packages: '软件包',
+    english: '英语',
+    setup: '配置',
+    deploy: '部署与升级',
+    open: '在演示中打开',
+  },
+  sponsors: {
+    action: '赞助 {user}',
+    platinum: '铂金赞助商',
+    gold: '黄金赞助商',
+    silver: '白银赞助商',
+    bronze: '青铜赞助商',
+  },
   examples: {
     label: '示例数据库',
     database: 'Realtime Database 示例',
@@ -510,6 +725,49 @@ const zh: Strings = {
 }
 
 const ja: Strings = {
+  ui: {
+    play: 'デモ',
+    build: 'ソースからビルドする',
+    preview: 'プレビュー',
+    simulation: '模擬データ',
+    add: '追加',
+    newTodo: '新しいタスク',
+    remove: '削除',
+    reset: 'リセット',
+    empty: 'タスクはありません。',
+    milk: 'オーツミルクを買う',
+    plants: '植物に水をやる',
+    book: '本を取りに行く',
+    coffee: 'コーヒーをいれる',
+    dog: '犬を散歩させる',
+    call: 'アレックスに電話する',
+    target: 'インストール先',
+    copy: 'コマンドをコピー',
+    copyError: 'コマンドを選択して手動でコピーしてください。',
+    start: 'はじめに',
+    data: 'データの操作',
+    services: 'Firebase サービス',
+    advanced: '高度な使い方',
+    resources: 'リソース',
+    overview: '概要',
+    deprecated: '非推奨',
+    filter: '関数を絞り込む',
+    noMatches: '該当する関数はありません。',
+    clear: '絞り込みを解除',
+    core: '基本機能',
+    packages: 'パッケージ',
+    english: '英語',
+    setup: 'セットアップ',
+    deploy: 'デプロイと更新',
+    open: 'デモで開く',
+  },
+  sponsors: {
+    action: '{user} を支援する',
+    platinum: 'プラチナスポンサー',
+    gold: 'ゴールドスポンサー',
+    silver: 'シルバースポンサー',
+    bronze: 'ブロンズスポンサー',
+  },
   examples: {
     label: 'サンプルで使用するデータベース',
     database: 'Realtime Database の例',
@@ -619,6 +877,49 @@ const ja: Strings = {
 }
 
 const es: Strings = {
+  ui: {
+    play: 'Demo',
+    build: 'Compilar desde el código fuente',
+    preview: 'Vista previa',
+    simulation: 'Datos simulados',
+    add: 'Añadir',
+    newTodo: 'Nueva tarea',
+    remove: 'Eliminar',
+    reset: 'Restablecer',
+    empty: 'No hay tareas.',
+    milk: 'Comprar leche de avena',
+    plants: 'Regar las plantas',
+    book: 'Recoger un libro',
+    coffee: 'Preparar café',
+    dog: 'Pasear al perro',
+    call: 'Llamar a Alex',
+    target: 'Instalar para',
+    copy: 'Copiar comando',
+    copyError: 'Selecciona el comando y cópialo manualmente.',
+    start: 'Primeros pasos',
+    data: 'Trabajar con datos',
+    services: 'Servicios de Firebase',
+    advanced: 'Uso avanzado',
+    resources: 'Recursos',
+    overview: 'Resumen',
+    deprecated: 'obsoleto',
+    filter: 'Filtrar funciones',
+    noMatches: 'No hay funciones que coincidan.',
+    clear: 'Borrar filtro',
+    core: 'Funciones básicas',
+    packages: 'Paquetes',
+    english: 'Inglés',
+    setup: 'Configuración',
+    deploy: 'Despliegue y actualización',
+    open: 'Abrir en la demo',
+  },
+  sponsors: {
+    action: 'Patrocinar a {user}',
+    platinum: 'Patrocinadores de platino',
+    gold: 'Patrocinadores de oro',
+    silver: 'Patrocinadores de plata',
+    bronze: 'Patrocinadores de bronce',
+  },
   examples: {
     label: 'Base de datos del ejemplo',
     database: 'Ejemplo con Realtime Database',

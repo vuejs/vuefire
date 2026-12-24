@@ -8,6 +8,8 @@ The Nuxt module initializes Firebase, registers VueFire and auto-imports VueFire
 
 New to Firebase? [Try the emulators](./emulators.md) with a demo project. Updating an existing app? Follow the [1.3 upgrade checklist](./upgrading.md).
 
+[Try the example in the playground](/playground/)
+
 ## Installation
 
 Use **Nuxt 3.6.2 or newer** (including Nuxt 4).

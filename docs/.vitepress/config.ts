@@ -5,7 +5,8 @@ import { defineConfig, DefaultTheme } from 'vitepress'
 import { version } from '../../package.json'
 import releasesByChannel from './versions.json'
 import { transformHead } from './appearance'
-import { tokenize } from './search.mjs'
+import { apiGroups, functions as apiFunctions } from './api'
+import { tokenize, includeApiResults } from './search.mjs'
 import { addPageMetadata, isCurrentPage } from './seo'
 import {
   apiSectionLinks,
@@ -16,6 +17,7 @@ import {
 } from './markdown'
 import {
   cookbookPages,
+  englishPath,
   guidePages,
   languages,
   nuxtPages,
@@ -70,10 +72,17 @@ export default defineConfig({
   transformPageData(page) {
     // The language menu should open a locale home for English-only pages.
     if (
-      page.relativePath.startsWith('api/') ||
+      (page.relativePath.startsWith('api/') &&
+        page.relativePath !== 'api/index.md') ||
       !isCurrentPage(page.relativePath)
     )
       page.frontmatter.englishOnly = true
+    // VitePress snapshots the outline on navigation, but filtering changes
+    // the visible headings. Keep the directory's service sidebar instead.
+    if (englishPath(page.relativePath) === 'api/index.md') {
+      page.frontmatter.outline = false
+      page.frontmatter.aside = false
+    }
     // The API reference is generated on each build, so git has no useful date for it.
     if (page.relativePath.startsWith('api/')) delete page.lastUpdated
     addPageMetadata(page)
@@ -100,7 +109,21 @@ export default defineConfig({
     linkMarkdown(page)
   },
   buildEnd: writeMarkdown,
-  vite: { plugins: [markdownPreview] },
+  vite: {
+    plugins: [
+      markdownPreview,
+      includeApiResults(
+        apiFunctions,
+        next ? '/next/' : '/',
+        Object.fromEntries(
+          Object.entries(languages).map(([key, { ui }]) => [
+            key,
+            { english: ui.english, deprecated: ui.deprecated },
+          ])
+        )
+      ),
+    ],
+  },
   sitemap: {
     hostname: ogUrl,
     transformItems: (items) =>
@@ -237,7 +260,15 @@ function localeThemeConfig(locale: LocaleKey) {
     link: localize(locale, link),
   })
 
+  const group = (text: string, links: readonly PageLink[]) => ({
+    text,
+    items: links.map(item),
+  })
+  const services = apiGroups(locale)
   return {
+    localeBase: base,
+    ui: s.ui,
+    apiGroups: services,
     nav: [
       {
         text: s.nav.guide,
@@ -254,7 +285,16 @@ function localeThemeConfig(locale: LocaleKey) {
         link: localize(locale, '/cookbook/'),
         activeMatch: `^${base}cookbook/`,
       },
-      { text: s.nav.api, link: '/api/', activeMatch: '^/api/' },
+      {
+        text: s.nav.api,
+        link: base + 'api/',
+        activeMatch: '^' + base + 'api/',
+      },
+      {
+        text: s.ui.play,
+        link: base + 'playground/',
+        activeMatch: '^' + base + 'playground/',
+      },
       { component: 'MobileChapters' },
       ...(versions
         ? []
@@ -272,10 +312,17 @@ function localeThemeConfig(locale: LocaleKey) {
 
     sidebar: {
       [`${base}guide/`]: [
-        { text: s.groups.guide, collapsed: false, items: guidePages.map(item) },
+        group(s.ui.start, guidePages.slice(0, 2)),
+        group(s.ui.data, guidePages.slice(2, 5)),
+        group(s.ui.services, guidePages.slice(5, 9)),
+        group(s.ui.advanced, guidePages.slice(9, 12)),
+        group(s.ui.resources, guidePages.slice(12)),
       ],
       [`${base}nuxt/`]: [
-        { text: 'Nuxt', collapsed: false, items: nuxtPages.map(item) },
+        group(s.ui.setup, nuxtPages.slice(0, 2)),
+        group(s.ui.services, nuxtPages.slice(2, 6)),
+        group(s.ui.advanced, nuxtPages.slice(6, 9)),
+        group(s.ui.deploy, nuxtPages.slice(9)),
       ],
       [`${base}cookbook/`]: [
         {
@@ -284,15 +331,23 @@ function localeThemeConfig(locale: LocaleKey) {
           items: cookbookPages.map(item),
         },
       ],
-      // TypeDoc generates the API reference in English only.
-      '/api/': [
+      // Localized overview, shared English TypeDoc reference.
+      [base + 'api/']: [
         {
           text: s.groups.api,
-          collapsed: false,
+          items: [{ text: s.ui.overview, link: base + 'api/' }],
+        },
+        ...services
+          .map((group) => ({
+            ...group,
+            items: group.items.filter((item) => item.text.startsWith('use')),
+          }))
+          .filter((group) => group.items.length),
+        {
+          text: s.ui.packages,
           items: [
-            item('/api/'),
-            { text: 'nuxt-vuefire', link: '/api/nuxt-vuefire/' },
             { text: 'vuefire', link: '/api/vuefire/' },
+            { text: 'nuxt-vuefire', link: '/api/nuxt-vuefire/' },
           ],
         },
       ],
@@ -323,10 +378,15 @@ function localeThemeConfig(locale: LocaleKey) {
       linkText: s.theme.notFoundLink,
     },
     examples: s.examples,
+    sponsors: s.sponsors,
     markdownActions: s.markdown,
     versionMenu: s.nav,
   } satisfies DefaultTheme.Config & {
+    localeBase: string
+    ui: Strings['ui']
+    apiGroups: ReturnType<typeof apiGroups>
     examples: Strings['examples']
+    sponsors: Strings['sponsors']
     markdownActions: Strings['markdown']
     versionMenu: Strings['nav']
   }

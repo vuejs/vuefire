@@ -2,18 +2,6 @@
   <div class="tab-container vp-adaptive-theme" :id="id">
     <nav ref="nav" :aria-label="theme.examples.label">
       <button
-        :id="id + '_rtdb'"
-        :class="!selectedTab && 'is-selected'"
-        :title="theme.examples.database"
-        :aria-pressed="selectedTab === 0"
-        @focus="selectOnFocus(0, $event)"
-        @click="select(0)"
-        :disabled="disable == 0"
-      >
-        <rtdb-logo aria-hidden="true" />
-        Realtime Database
-      </button>
-      <button
         :id="id + '_firestore'"
         :class="selectedTab && 'is-selected'"
         :title="theme.examples.firestore"
@@ -24,6 +12,18 @@
       >
         <firestore-logo aria-hidden="true" />
         Firestore
+      </button>
+      <button
+        :id="id + '_rtdb'"
+        :class="!selectedTab && 'is-selected'"
+        :title="theme.examples.database"
+        :aria-pressed="selectedTab === 0"
+        @focus="selectOnFocus(0, $event)"
+        @click="select(0)"
+        :disabled="disable == 0"
+      >
+        <rtdb-logo aria-hidden="true" />
+        Realtime Database
       </button>
     </nav>
     <section>
@@ -55,7 +55,9 @@ export default {
     const { theme } = useData()
     return { theme }
   },
+  emits: ['update:database'],
   props: {
+    database: { type: Number, default: 1 },
     standalone: Boolean,
     id: {
       type: String,
@@ -66,7 +68,7 @@ export default {
     },
   },
   data() {
-    return this.standalone ? { selectedTab: 1 } : sharedState
+    return this.standalone ? { selectedTab: this.database } : sharedState
   },
 
   methods: {
@@ -82,7 +84,10 @@ export default {
     async select(i) {
       this.selectedTab = i
       // Only linked examples can change the height of earlier code blocks.
-      if (this.standalone) return
+      if (this.standalone) {
+        this.$emit('update:database', i)
+        return
+      }
       const offset = this.$refs.nav.offsetTop - window.scrollY
       await this.$nextTick()
       window.scrollTo(0, this.$refs.nav.offsetTop - offset)

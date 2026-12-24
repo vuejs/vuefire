@@ -8,6 +8,8 @@ Ce guide connecte une application Vue à Firebase et affiche une liste de tâche
 
 Pour essayer les exemples sans projet Firebase réel, [démarrez les émulateurs locaux](/fr/cookbook/prototyping.md).
 
+[Essayer l’exemple dans la démo](/fr/playground/)
+
 ## Installation %{#Installation}%
 
 Installez VueFire et le SDK JS modulaire de Firebase dans votre projet Vue. VueFire prend en charge Vue 2.7 et Vue 3.2+ avec Firebase 9 à 13.
@@ -80,6 +82,8 @@ Vous pouvez maintenant appeler `useFirestore()` ou `useDatabase()` dans vos comp
 
 #### Vue 2 %{#Vue-2}%
 
+:::: details Vue 2.7
+
 Installez `vue-demi` directement puisque votre application l’importe. Si votre gestionnaire de paquets ignore les scripts d’installation, exécutez ensuite `npx vue-demi-switch 2.7`.
 
 ::: code-group
@@ -111,6 +115,8 @@ const app = createApp({ render: () => h(App) })
 VueFire(app, { firebaseApp })
 app.mount('#app')
 ```
+
+::::
 
 ### Composition API %{#Composition-API}%
 

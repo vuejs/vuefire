@@ -8,6 +8,8 @@ Das Nuxt-Modul initialisiert Firebase, registriert VueFire und importiert die Co
 
 Neu bei Firebase? [Probier die Emulatoren](./emulators.md) mit einem Demoprojekt aus. Du aktualisierst eine bestehende App? Folge der [Upgrade-Checkliste für 1.3](./upgrading.md).
 
+[Beispiel in der Spielwiese ausprobieren](/de/playground/)
+
 ## Installation %{#Installation}%
 
 Verwende **Nuxt 3.6.2 oder neuer** (einschliesslich Nuxt 4).

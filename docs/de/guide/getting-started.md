@@ -8,6 +8,8 @@ Dieser Leitfaden verbindet eine Vue-App mit Firebase und zeigt eine Liste von To
 
 Wenn du die Beispiele ohne echtes Firebase-Projekt ausprobieren möchtest, [starte die lokalen Emulatoren](/de/cookbook/prototyping.md).
 
+[Beispiel in der Spielwiese ausprobieren](/de/playground/)
+
 ## Installation %{#Installation}%
 
 Installiere VueFire und das modulare Firebase JS SDK in deinem Vue-Projekt. VueFire unterstützt Vue 2.7 und Vue 3.2+ mit Firebase 9–13.
@@ -80,6 +82,8 @@ Jetzt kannst du `useFirestore()` oder `useDatabase()` in deinen Komponenten aufr
 
 #### Vue 2 %{#Vue-2}%
 
+:::: details Vue 2.7
+
 Installiere `vue-demi` direkt, da die App es importiert. Überspringt dein Paketmanager Installationsskripte, führe anschliessend `npx vue-demi-switch 2.7` aus.
 
 ::: code-group
@@ -111,6 +115,8 @@ const app = createApp({ render: () => h(App) })
 VueFire(app, { firebaseApp })
 app.mount('#app')
 ```
+
+::::
 
 ### Composition API %{#Composition-API}%
 

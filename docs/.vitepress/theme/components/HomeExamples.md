@@ -1,6 +1,11 @@
+<script setup>
+import {useDemo} from "./demo"
+const {database} = useDemo()
+</script>
+
 <div class="home-examples vp-doc">
 
-<FirebaseExample id="home-examples" standalone>
+<FirebaseExample id="home-examples" standalone v-model:database="database">
 
 ```vue
 <script setup>
@@ -12,7 +17,7 @@ const todos = useDatabaseList(dbRef(db, 'todos'))
 </script>
 
 <template>
-  <p>{{ todos.length }} todos</p>
+  <p v-for="todo in todos" :key="todo.id">{{ todo.text }}</p>
 </template>
 ```
 
@@ -26,7 +31,7 @@ const todos = useCollection(collection(db, 'todos'))
 </script>
 
 <template>
-  <p>{{ todos.length }} todos</p>
+  <p v-for="todo in todos" :key="todo.id">{{ todo.text }}</p>
 </template>
 ```
 

@@ -18,9 +18,6 @@ hero:
     - theme: alt
       text: "用 Nuxt 开始"
       link: /zh/nuxt/getting-started
-    - theme: alt
-      text: "在 GitHub 上查看"
-      link: https://github.com/vuejs/vuefire
 
 features:
   - title: "实时数据"

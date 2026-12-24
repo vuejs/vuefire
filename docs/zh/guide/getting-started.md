@@ -8,6 +8,8 @@ description: 在 Vue 应用中安装 VueFire、注册 Firebase，并显示一个
 
 如果想在没有线上 Firebase 项目的情况下尝试这些示例，可以[启动本地模拟器](/zh/cookbook/prototyping.md)。
 
+[在演示中试用示例](/zh/playground/)
+
 ## 安装 %{#Installation}%
 
 在你的 Vue 项目中安装 VueFire 和模块化的 Firebase JS SDK。VueFire 支持 Vue 2.7 和 Vue 3.2+，以及 Firebase 9–13。
@@ -80,6 +82,8 @@ createApp(App).use(VueFire, { firebaseApp }).mount('#app')
 
 #### Vue 2 %{#Vue-2}%
 
+:::: details Vue 2.7
+
 应用会直接导入 `vue-demi`，因此请将它安装为直接依赖。如果包管理器跳过了安装脚本，请在安装后运行 `npx vue-demi-switch 2.7`。
 
 ::: code-group
@@ -111,6 +115,8 @@ const app = createApp({ render: () => h(App) })
 VueFire(app, { firebaseApp })
 app.mount('#app')
 ```
+
+::::
 
 ### 组合式 API %{#Composition-API}%
 

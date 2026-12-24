@@ -18,9 +18,6 @@ hero:
     - theme: alt
       text: Start with Nuxt
       link: /nuxt/getting-started
-    - theme: alt
-      text: View on GitHub
-      link: https://github.com/vuejs/vuefire
 
 features:
   - title: Realtime data
