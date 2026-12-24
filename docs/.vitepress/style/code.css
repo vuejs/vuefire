@@ -37,3 +37,19 @@
 .vp-doc div.language-sh > button.copy {
   top: 12px;
 }
+
+/* Keep Shiki's light tokens legible on both plain and highlighted lines. */
+:root:not(.dark) .vp-doc .shiki {
+  --vf-red: #b2264b;
+  --vf-orange: #955000;
+}
+:root:not(.dark) .vp-doc .shiki span[style*='#D73A49' i] {
+  color: var(--vf-red) !important;
+}
+:root:not(.dark) .vp-doc .shiki span[style*='#E36209' i] {
+  color: var(--vf-orange) !important;
+}
+
+:root:not(.dark) .vp-doc .shiki span[style*='#22863A' i] {
+  color: #116b37 !important;
+}
