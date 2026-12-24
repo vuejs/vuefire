@@ -158,6 +158,8 @@ export default defineNuxtConfig({
 
 重定向后，Firebase 可能在服务器设置会话 Cookie 之前就已完成登录。如果设置失败或超时，Nuxt 会停止启动。浏览器可能仍处于登录状态，而 SSR 仍以访客身份或使用之前的会话渲染页面。请检查会话端点，然后重新加载页面以重试。
 
+如果重定向失败且 Firebase 恢复为访客状态，Nuxt 会先确认浏览器中的会话是否仍是 SSR 使用的会话，再将其清除。请尽量将会话端点放在 Cookie 的路径下。否则，请允许向已渲染的页面发送同源 `HEAD` 请求，以便 Nuxt 在退出登录前检查 Cookie。
+
 请先部署新的会话端点，再部署新客户端。旧服务器可能会忽略 `X-VueFire-Verify-Only: 1`，在 Firebase 确认重定向登录之前就设置 `__session`。这样，即使浏览器端登录失败，SSR 仍可能显示用户已登录。回滚时，请先恢复旧版客户端。保留新端点，直到所有使用新版客户端的标签页都已重新加载或关闭。
 
 启用会话 Cookie 后，在切换租户或在租户账号与项目账号之间切换之前，请先执行 `await signOut(auth)` 退出已恢复的账号。Firebase 将用户恢复到 `auth.currentUser` 后，VueFire 会阻止直接切换并返回 `auth/login-blocked`。由于 Firebase 可能在恢复用户之前处理重定向，请在调用 `signInWithRedirect` 之前退出登录。Firebase 可能会直接返回现有匿名用户，而不会尝试重新登录。

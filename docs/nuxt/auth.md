@@ -160,6 +160,8 @@ Before you change or remove `tenantId` or sign out an anonymous user, [link a si
 
 After a redirect, Firebase can sign the user in before the session cookie is written. If that write fails or times out, Nuxt stops startup. The browser may still be signed in while SSR sees a guest or a previous session. Check the session endpoint, then reload to retry.
 
+If a redirect fails and Firebase restores a guest, Nuxt checks whether the browser still has the session used for SSR before clearing it. Keep the session endpoint within the cookie path when possible. Otherwise, allow same-origin `HEAD` requests to the rendered page so Nuxt can check the cookie before signing out.
+
 Deploy the new session endpoint before the new client. A previous server can ignore `X-VueFire-Verify-Only: 1` and set `__session` before Firebase accepts the redirect sign-in. SSR can then show a signed-in user even if the browser rejects the sign-in. To roll back, restore the previous client first. Keep the new endpoint available until all tabs running the newer client have reloaded or closed.
 
 With session cookies enabled, run `await signOut(auth)` before replacing a restored user from another tenant or switching between tenant and project accounts. Once Firebase restores the user in `auth.currentUser`, VueFire blocks a direct replacement with `auth/login-blocked`. Sign out before calling `signInWithRedirect` because Firebase can process the redirect before restoring that user. Firebase can return an existing anonymous user without attempting a new sign-in.
