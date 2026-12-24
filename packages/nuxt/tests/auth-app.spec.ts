@@ -1,5 +1,6 @@
 import { execFileSync } from 'node:child_process'
 import { EventEmitter } from 'node:events'
+import * as nodeModule from 'node:module'
 import { fileURLToPath } from 'node:url'
 import { type FirebaseApp, getApp } from 'firebase/app'
 import type { Auth } from 'firebase/auth'
@@ -122,12 +123,15 @@ it('releases an abandoned stream when Nuxt skips its final hooks', () => {
   expect(() => getApp(name)).toThrow(/app\/no-app/)
 })
 
-it('allows an abandoned render to be collected while another stays active', () => {
-  const fixture = new URL('./fixtures/ssr-app-gc.mjs', import.meta.url)
-  execFileSync(process.execPath, ['--expose-gc', fileURLToPath(fixture)], {
-    timeout: 10_000,
-  })
-})
+it.skipIf(typeof nodeModule.registerHooks !== 'function')(
+  'allows an abandoned render to be collected while another stays active',
+  () => {
+    const fixture = new URL('./fixtures/ssr-app-gc.mjs', import.meta.url)
+    execFileSync(process.execPath, ['--expose-gc', fileURLToPath(fixture)], {
+      timeout: 10_000,
+    })
+  }
+)
 
 it('disposes evicted apps without FinalizationRegistry support', async () => {
   vi.resetModules()
