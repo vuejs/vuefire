@@ -17,6 +17,7 @@ import {
 } from './markdown'
 import {
   cookbookPages,
+  englishPath,
   guidePages,
   languages,
   nuxtPages,
@@ -76,6 +77,12 @@ export default defineConfig({
       !isCurrentPage(page.relativePath)
     )
       page.frontmatter.englishOnly = true
+    // VitePress snapshots the outline on navigation, but filtering changes
+    // the visible headings. Keep the directory's service sidebar instead.
+    if (englishPath(page.relativePath) === 'api/index.md') {
+      page.frontmatter.outline = false
+      page.frontmatter.aside = false
+    }
     // The API reference is generated on each build, so git has no useful date for it.
     if (page.relativePath.startsWith('api/')) delete page.lastUpdated
     addPageMetadata(page)

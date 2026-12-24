@@ -263,6 +263,7 @@ for (const file of readdirSync(dist, { recursive: true })) {
   )
   if (english === 'api/index.html') {
     assert.ok(body.includes('class="api-explorer"'), path)
+    assert.ok(!body.includes('VPDocAsideOutline'), path)
     for (const name of readdirSync(join(dist, 'api/vuefire/functions')).filter(
       (f) => f.endsWith('.html')
     ))
