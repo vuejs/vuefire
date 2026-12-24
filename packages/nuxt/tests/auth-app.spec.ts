@@ -63,7 +63,7 @@ function startRequest(
     ...nuxtApp,
     $firebaseApp: firebaseApp,
   }).provide
-  return { auth: firebaseAuth, hooks }
+  return { auth: firebaseAuth, hooks, nuxtApp }
 }
 
 it('keeps an evicted app until its last concurrent render finishes', async () => {
@@ -88,26 +88,36 @@ it('keeps an evicted app until its last concurrent render finishes', async () =>
   expect(getApp(name)).toBe(app)
   res.writableFinished = true
   res.emit('close')
+  expect(getApp(name)).toBe(app)
+  await second.hooks.callHook('app:rendered')
   expect(() => getApp(name)).toThrow(/app\/no-app/)
   expect(getApp(replacement.name)).toBe(replacement)
 })
 
-it('releases an evicted app when a failed render is disconnected', async () => {
-  const res = new EventEmitter()
-  const { auth, hooks } = startRequest('alpha', 'user', 'demo-one', 100, res)
+it('releases an abandoned stream when Nuxt skips its final hooks', () => {
+  const register = vi.spyOn(FinalizationRegistry.prototype, 'register')
+  const { auth, nuxtApp } = startRequest('alpha', 'user')
   const { name } = auth.app
   appCache.clear()
-  await hooks.callHook('app:error', new Error('render failed'))
-  res.emit('close')
+  expect(getApp(name)).toBe(auth.app)
+  // Simulate collection without relying on when the test runner runs GC.
+  const registration = register.mock.calls.find(
+    ([target]) => target === nuxtApp
+  )
+  expect(registration).toBeDefined()
+  const release = registration![1] as () => void
+  release()
   expect(() => getApp(name)).toThrow(/app\/no-app/)
 })
 
 it('keeps rendering after an early response close', async () => {
-  const res = Object.assign(new EventEmitter(), { writableFinished: false })
+  const res = Object.assign(new EventEmitter(), { closed: false })
   const { auth, hooks } = startRequest(undefined, 'user', 'demo-one', 100, res)
   const { name } = auth.app
   appCache.clear()
+  res.closed = true
   res.emit('close')
+  await hooks.callHook('app:error', new Error('render failed'))
   hooks.hookOnce('app:rendered', () => {
     expect(getApp(name)).toBe(auth.app)
   })
@@ -123,6 +133,7 @@ it('keeps a guest app cached when another request reacquires it', async () => {
   expect(second.auth.app).toBe(app)
   await first.hooks.callHook('app:rendered')
   await second.hooks.callHook('app:error', new Error('render failed'))
+  await second.hooks.callHook('app:rendered')
   expect(getApp()).toBe(app)
   appCache.clear()
   expect(() => getApp()).toThrow(/app\/no-app/)

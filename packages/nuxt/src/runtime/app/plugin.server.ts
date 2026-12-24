@@ -1,13 +1,19 @@
 import { type FirebaseApp, initializeApp } from 'firebase/app'
 import type { User } from 'firebase/auth'
 import type { DecodedIdToken } from 'firebase-admin/auth'
-import type { H3Event } from 'h3'
 import { _stopGlobalScope } from 'vuefire/server'
 import { logger } from '../logging'
 import { DECODED_ID_TOKEN_SYMBOL } from '../constants'
 import { appCache, retainApp } from './lru-cache'
 import { installAppContext } from './context.server'
 import { defineNuxtPlugin, useRuntimeConfig } from '#imports'
+
+// An abandoned stream can skip all remaining Nuxt hooks. The release
+// callback holds the Firebase app, never the Nuxt app being collected.
+const abandonedRenders =
+  typeof FinalizationRegistry === 'function'
+    ? new FinalizationRegistry<() => void>((release) => release())
+    : undefined
 
 /**
  * Initializes the app and provides it to others.
@@ -40,23 +46,17 @@ export default defineNuxtPlugin((nuxtApp) => {
     firebaseApp = initializeApp(config!, name)
     appCache.set(key, firebaseApp)
   }
-  const release = retainApp(key, firebaseApp)
-  const event = nuxtApp.ssrContext?.event as H3Event | undefined
-  const response = event?.node?.res
-  let interrupted = false
-  // A disconnect or a cached response can leave Vue rendering in the background.
-  response?.once?.('close', () => {
-    if (response.writableFinished || interrupted) release()
-  })
-  nuxtApp.hooks.afterEach(({ name }) => {
-    if (name === 'app:rendered') release()
-    // Errors and redirects can skip app:rendered. Wait for the response
-    // when possible, since Nuxt may still render an error page.
-    if (name === 'app:error' || name === 'app:redirected') {
-      interrupted = true
-      if (!response?.once || response.closed || response.destroyed) release()
-    }
-  })
+  // The response may finish while Vue is still rendering. Only retain apps
+  // when we can also release them if Nuxt skips app:rendered.
+  if (abandonedRenders) {
+    const release = retainApp(key, firebaseApp)
+    abandonedRenders.register(nuxtApp, release, release)
+    nuxtApp.hooks.afterEach(({ name }) => {
+      if (name !== 'app:rendered') return
+      abandonedRenders.unregister(release)
+      release()
+    })
+  }
   logger.debug('Using Firebase app', firebaseApp.name)
 
   nuxtApp._vuefireGetAppContext = installAppContext(nuxtApp, firebaseApp)
