@@ -3,6 +3,7 @@ import { join } from 'node:path'
 import type { MarkdownRenderer, PageData, Plugin, SiteConfig } from 'vitepress'
 import { version } from '../../package.json'
 import { version as nuxtVersion } from '../../packages/nuxt/package.json'
+import { apiMarkdown } from './api'
 import { englishPath, localeOf, languages } from './i18n'
 import { headDescription, ogUrl } from './meta'
 import { isCurrentPage, pageUrl } from './seo'
@@ -148,6 +149,8 @@ function toMarkdown(path: string, source: string) {
   // TypeDoc adds breadcrumbs before the page heading.
   if (path.startsWith('api/')) source = source.slice(source.search(/^# /m))
 
+  if (englishPath(path) === 'api/index.md')
+    source = source.replace('<ApiExplorer />', apiMarkdown(localeOf(path)))
   if (englishPath(path) === 'playground/index.md')
     source = source.replace(
       '<TodoDemo />',

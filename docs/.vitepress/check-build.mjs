@@ -211,7 +211,7 @@ for (const file of readdirSync(dist, { recursive: true })) {
         landing('guide/'),
         landing('nuxt/getting-started.html'),
         landing('cookbook/'),
-        '/api/',
+        base + 'api/',
         base + 'playground/',
       ],
       path
@@ -233,7 +233,7 @@ for (const file of readdirSync(dist, { recursive: true })) {
       assert.ok(sidebar, path)
       document.body.innerHTML = sidebar[0]
       const groupCount = document.querySelectorAll('.group').length
-      if (section === 'api') assert.equal(groupCount, 1, path)
+      if (section === 'api') assert.ok(groupCount >= 3, path)
       else
         assert.equal(
           groupCount,
@@ -261,6 +261,33 @@ for (const file of readdirSync(dist, { recursive: true })) {
     existsSync(join(dist, english)),
     'Translation without an English page: ' + path
   )
+  if (english === 'api/index.html') {
+    assert.ok(body.includes('class="api-explorer"'), path)
+    for (const name of readdirSync(join(dist, 'api/vuefire/functions')).filter(
+      (f) => f.endsWith('.html')
+    ))
+      assert.ok(
+        body.includes('href="/api/vuefire/functions/' + name + '"'),
+        path + ' missing ' + name
+      )
+  }
+  if (english.startsWith('api/vuefire/functions/')) {
+    const name = english.split('/').at(-1).replace('.html', '')
+    assert.ok(headings(body).includes('Function-' + name + '-'), path)
+    if (name === 'useCollection') {
+      assert.ok(
+        body.indexOf('id="Example"') > 0 &&
+          body.indexOf('id="Example"') < body.indexOf('id="Call-Signature"'),
+        path
+      )
+      assert.ok(
+        read(path.replace('.html', '.md')).includes(
+          'Creates a reactive collection'
+        ),
+        path
+      )
+    }
+  }
   if (home || english === 'playground/index.html')
     assert.ok(body.includes('class="todos"'), path)
   const archived = head.includes('name="robots" content="noindex"')
@@ -334,7 +361,7 @@ for (const [entry, url] of xml.matchAll(
   // Check each cluster, including the self-link and English fallback.
   const links = [...entry.matchAll(/hreflang="([^"]+)" href="([^"]+)"/g)]
   const expected = new Map()
-  if (!english.startsWith('api/')) {
+  if (english === 'api/' || !english.startsWith('api/')) {
     expected.set('en', site + english)
     expected.set('x-default', site + english)
     for (const [key, lang] of Object.entries(languages))
@@ -383,6 +410,22 @@ for (const locale of ['root', ...Object.keys(languages)]) {
       )
     assert.ok(result, `Searching for ${query} should find ${path}`)
     assert.ok(headings(read(path)).includes(result.id.split('#')[1]), result.id)
+  }
+  for (const name of [
+    'useCollection',
+    'useDocument',
+    'useDatabaseList',
+    'useCurrentUser',
+    'useStorageFile',
+  ]) {
+    const actual = search.search(name)[0]
+    assert.equal(
+      actual?.id,
+      '/api/vuefire/functions/' + name + '.html#Function-' + name + '-',
+      locale + ' ' + name
+    )
+    if (locale !== 'root')
+      assert.ok(actual.titles[0].startsWith('API · '), locale)
   }
   checkResult('nuxt', 'nuxt/getting-started.html')
   if (locale === 'zh') checkResult('重定向', 'nuxt/auth.html')

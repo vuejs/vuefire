@@ -5,7 +5,8 @@ import { defineConfig, DefaultTheme } from 'vitepress'
 import { version } from '../../package.json'
 import releasesByChannel from './versions.json'
 import { transformHead } from './appearance'
-import { tokenize } from './search.mjs'
+import { apiGroups, functions as apiFunctions } from './api'
+import { tokenize, includeApiResults } from './search.mjs'
 import { addPageMetadata, isCurrentPage } from './seo'
 import {
   apiSectionLinks,
@@ -70,7 +71,8 @@ export default defineConfig({
   transformPageData(page) {
     // The language menu should open a locale home for English-only pages.
     if (
-      page.relativePath.startsWith('api/') ||
+      (page.relativePath.startsWith('api/') &&
+        page.relativePath !== 'api/index.md') ||
       !isCurrentPage(page.relativePath)
     )
       page.frontmatter.englishOnly = true
@@ -100,7 +102,18 @@ export default defineConfig({
     linkMarkdown(page)
   },
   buildEnd: writeMarkdown,
-  vite: { plugins: [markdownPreview] },
+  vite: {
+    plugins: [
+      markdownPreview,
+      includeApiResults(
+        apiFunctions,
+        next ? '/next/' : '/',
+        Object.fromEntries(
+          Object.entries(languages).map(([key, s]) => [key, s.ui.english])
+        )
+      ),
+    ],
+  },
   sitemap: {
     hostname: ogUrl,
     transformItems: (items) =>
@@ -241,9 +254,11 @@ function localeThemeConfig(locale: LocaleKey) {
     text,
     items: links.map(item),
   })
+  const services = apiGroups(locale)
   return {
     localeBase: base,
     ui: s.ui,
+    apiGroups: services,
     nav: [
       {
         text: s.nav.guide,
@@ -260,7 +275,11 @@ function localeThemeConfig(locale: LocaleKey) {
         link: localize(locale, '/cookbook/'),
         activeMatch: `^${base}cookbook/`,
       },
-      { text: s.nav.api, link: '/api/', activeMatch: '^/api/' },
+      {
+        text: s.nav.api,
+        link: base + 'api/',
+        activeMatch: '^' + base + 'api/',
+      },
       {
         text: s.ui.play,
         link: base + 'playground/',
@@ -302,15 +321,23 @@ function localeThemeConfig(locale: LocaleKey) {
           items: cookbookPages.map(item),
         },
       ],
-      // TypeDoc generates the API reference in English only.
-      '/api/': [
+      // Localized overview, shared English TypeDoc reference.
+      [base + 'api/']: [
         {
           text: s.groups.api,
-          collapsed: false,
+          items: [{ text: s.ui.overview, link: base + 'api/' }],
+        },
+        ...services
+          .map((group) => ({
+            ...group,
+            items: group.items.filter((item) => item.text.startsWith('use')),
+          }))
+          .filter((group) => group.items.length),
+        {
+          text: s.ui.packages,
           items: [
-            item('/api/'),
-            { text: 'nuxt-vuefire', link: '/api/nuxt-vuefire/' },
             { text: 'vuefire', link: '/api/vuefire/' },
+            { text: 'nuxt-vuefire', link: '/api/nuxt-vuefire/' },
           ],
         },
       ],
@@ -347,6 +374,7 @@ function localeThemeConfig(locale: LocaleKey) {
   } satisfies DefaultTheme.Config & {
     localeBase: string
     ui: Strings['ui']
+    apiGroups: ReturnType<typeof apiGroups>
     examples: Strings['examples']
     sponsors: Strings['sponsors']
     markdownActions: Strings['markdown']

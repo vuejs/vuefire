@@ -10,7 +10,7 @@ const section = theme.value.nav.find(
     entry.activeMatch &&
     new RegExp(entry.activeMatch).test('/' + page.value.relativePath)
 )
-const service = theme.value.apiGroups?.find(
+const service = theme.value.apiGroups.find(
   (group: { items: { link: string }[] }) =>
     group.items.some(
       (item) => item.link + '.md' === '/' + page.value.relativePath

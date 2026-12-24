@@ -8,6 +8,7 @@ import '../style/navigation.css'
 import '../style/home.css'
 import TodoDemo from './components/TodoDemo.vue'
 import InstallCommand from './components/InstallCommand.vue'
+import ApiExplorer from './components/ApiExplorer.vue'
 import { provideDemo } from './components/demo'
 import FirebaseExample from '../components/FirebaseExample.vue'
 import RtdbLogo from '../components/RtdbLogo.vue'
@@ -53,6 +54,7 @@ export default {
   },
   enhanceApp({ app }) {
     app.component('TodoDemo', TodoDemo)
+    app.component('ApiExplorer', ApiExplorer)
     app.component('MobileChapters', MobileChapters)
     app.component('FirebaseExample', FirebaseExample)
     app.component('RtdbLogo', RtdbLogo)

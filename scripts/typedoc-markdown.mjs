@@ -14,7 +14,8 @@ const DEFAULT_OPTIONS = {
   readme: 'none',
   out: path.resolve(__dirname, '../docs/api').replace(/\\/g, '/'),
   entryFileName: 'index.md',
-  hideBreadcrumbs: false,
+  hideBreadcrumbs: true,
+  hidePageHeader: true,
   sluggerConfiguration: { lowercase: false },
 }
 
@@ -37,7 +38,7 @@ export async function createTypeDocApp(config = {}) {
     if (!page.contents) {
       return
     }
-    page.contents = prependYAML(page.contents, {
+    page.contents = prependYAML(formatReference(page.contents), {
       // The generated Markdown is read-only. Declarations link to source.
       editLink: false,
     })
@@ -139,4 +140,113 @@ ${Object.entries(vars)
  */
 function escapeDoubleQuotes(str) {
   return str.replace(/"/g, '\\"')
+}
+
+// Keep examples next to the generation step. Never edit generated Markdown.
+const examples = {
+  useCollection: `\`\`\`vue
+<script setup>
+import { collection } from 'firebase/firestore'
+import { useCollection, useFirestore } from 'vuefire'
+
+const db = useFirestore()
+const todos = useCollection(collection(db, 'todos'))
+</script>
+
+<template>
+  <p v-for="todo in todos" :key="todo.id">{{ todo.text }}</p>
+</template>
+\`\`\`
+
+[Try the simulated example](/playground/)`,
+  useDocument:
+    "import { doc } from 'firebase/firestore'\nimport { useDocument, useFirestore } from 'vuefire'\n\nconst todo = useDocument(doc(useFirestore(), 'todos', 'first'))",
+  useDatabaseList:
+    "import { ref } from 'firebase/database'\nimport { useDatabase, useDatabaseList } from 'vuefire'\n\nconst todos = useDatabaseList(ref(useDatabase(), 'todos'))",
+  useDatabaseObject:
+    "import { ref } from 'firebase/database'\nimport { useDatabase, useDatabaseObject } from 'vuefire'\n\nconst todo = useDatabaseObject(ref(useDatabase(), 'todos/first'))",
+  useStorageFile:
+    "import { ref } from 'firebase/storage'\nimport { useFirebaseStorage, useStorageFile } from 'vuefire'\n\nconst file = ref(useFirebaseStorage(), 'avatars/me.png')\nconst { url, upload } = useStorageFile(file)",
+  useStorageFileUrl:
+    "import { ref } from 'firebase/storage'\nimport { useFirebaseStorage, useStorageFileUrl } from 'vuefire'\n\nconst file = ref(useFirebaseStorage(), 'avatars/me.png')\nconst { url } = useStorageFileUrl(file)",
+  useStorageFileMetadata:
+    "import { ref } from 'firebase/storage'\nimport { useFirebaseStorage, useStorageFileMetadata } from 'vuefire'\n\nconst file = ref(useFirebaseStorage(), 'avatars/me.png')\nconst { metadata } = useStorageFileMetadata(file)",
+  getCurrentUser:
+    "import { getCurrentUser } from 'vuefire'\n\nconst user = await getCurrentUser()",
+  updateCurrentUserProfile:
+    "import { updateCurrentUserProfile } from 'vuefire'\n\nawait updateCurrentUserProfile({ displayName: 'Alex' })",
+  VueFire:
+    "import { VueFire } from 'vuefire'\n\napp.use(VueFire, { firebaseApp })",
+  VueFireAuthWithDependencies:
+    "import { VueFireAuthWithDependencies } from 'vuefire'\nimport { browserLocalPersistence } from 'firebase/auth'\n\nconst auth = VueFireAuthWithDependencies({\n  dependencies: { persistence: browserLocalPersistence },\n})",
+  VueFireAuthOptionsFromAuth:
+    "import { getAuth } from 'firebase/auth'\nimport { VueFireAuthOptionsFromAuth } from 'vuefire'\n\nconst auth = VueFireAuthOptionsFromAuth({ auth: getAuth(firebaseApp) })",
+  databaseDefaultSerializer:
+    "import { databaseDefaultSerializer } from 'vuefire'\n\nif (snapshot.exists()) {\n  const record = databaseDefaultSerializer(snapshot)\n}",
+  useSSRInitialState:
+    "import { useSSRInitialState } from 'vuefire'\n\nconst state = useSSRInitialState(undefined, firebaseApp)",
+}
+/** @param {string} source */
+function formatReference(source) {
+  if (/^# API Documentation$/m.test(source))
+    return '# API reference\n\nFind a VueFire function by service or name.\n\n<ApiExplorer />'
+  const name = source.match(/^# Function: (\w+)\(\)$/m)?.[1]
+  if (!name) return source
+  // Hoist only the first paragraph of the first signature. Keep every
+  // generated type, source URL and overload anchor intact.
+  const summary = source.match(
+    /^Defined in: [^\n]+\n\n([^#>\n].*(?:\n[^\n]+)*)/m
+  )
+  if (!summary) return source
+  let example = examples[/** @type {keyof typeof examples} */ (name)]
+  if (
+    !example &&
+    /^use\w+$/.test(name) &&
+    source.includes('**' + name + '**(') &&
+    /^> \*\*\w+\*\*\((?:\`\w+\?\`(?:, )?)*\)/m.test(source)
+  ) {
+    const variable = name.slice(3, 4).toLowerCase() + name.slice(4)
+    example =
+      'import { ' +
+      name +
+      " } from 'vuefire'\n\nconst " +
+      variable +
+      ' = ' +
+      name +
+      '()'
+  }
+  const existing = source.match(/^## Example\n+(```[\s\S]+?```)/m)
+  if (existing) {
+    example = existing[1]
+    source = source.replace(existing[0], '')
+  }
+  const snippet = example
+    ? '\n\n## Example\n\n' +
+      (example.startsWith('```') ? example : '```js\n' + example + '\n```')
+    : ''
+  const title = '# ' + name + '() %{#Function-' + name + '-}%'
+  const description = summary[1]
+  let result = source
+    .replace(summary[0], () => summary[0].slice(0, -description.length))
+    .replace(
+      /^# Function: \w+\(\)\n+(?:Firestore\n+)?/m,
+      () =>
+        title +
+        '\n\n' +
+        description +
+        snippet +
+        (snippet && !source.includes('## Call Signature')
+          ? '\n\n## Signature'
+          : '') +
+        '\n\n'
+    )
+  if (name === 'useCollection' || name === 'useDocument') {
+    let i = 0
+    result = result.replace(/^## Call Signature$/gm, () =>
+      i++ === 0
+        ? '## Inferred type %{#Call-Signature}%'
+        : '## Explicit type %{#Call-Signature-1}%'
+    )
+  }
+  return result
 }
