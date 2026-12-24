@@ -158,7 +158,7 @@ Verknüpfe ein anonymes Konto im ursprünglichen Mandanten vor dem Abmelden und 
 
 Nach einer Weiterleitung kann Firebase den Benutzer anmelden, bevor der Server das Sitzungscookie setzt. Scheitert das Setzen des Cookies oder läuft die Frist ab, bricht Nuxt den Start ab. Im Browser kann der Benutzer angemeldet bleiben, während SSR einen Gast oder die vorherige Sitzung erkennt. Prüfe den Sitzungsendpunkt und lade die Seite für einen neuen Versuch erneut.
 
-Wenn eine Weiterleitung fehlschlägt und Firebase einen Gast wiederherstellt, prüft Nuxt vor dem Löschen, ob der Browser noch die für SSR verwendete Sitzung hat. Lege den Sitzungsendpunkt möglichst innerhalb des Cookie-Pfads an. Andernfalls erlaube `HEAD`-Anfragen derselben Origin an die gerenderte Seite, damit Nuxt das Cookie vor der Abmeldung prüfen kann.
+Wenn eine Weiterleitung fehlschlägt und Firebase einen Gast wiederherstellt, löscht Nuxt die für SSR verwendete Sitzung nur bei unverändertem Cookie. Lege den Sitzungsendpunkt möglichst innerhalb des Cookie-Pfads an. Andernfalls leite die interne `POST`-Anfrage unterhalb des gerenderten Seitenpfads an Nuxt weiter, damit es das Cookie in derselben Anfrage prüfen und löschen kann.
 
 Stelle zuerst den neuen Sitzungsendpunkt und dann den neuen Client bereit. Ein älterer Server kann `X-VueFire-Verify-Only: 1` ignorieren und `__session` setzen, bevor Firebase die Anmeldung per Weiterleitung bestätigt. SSR kann den Benutzer dann als angemeldet anzeigen, selbst wenn die Anmeldung im Browser scheitert. Bei einem Rollback stellst du zuerst den vorherigen Client wieder her. Behalte den neuen Endpunkt bei, bis alle Tabs mit dem neueren Client neu geladen oder geschlossen wurden.
 

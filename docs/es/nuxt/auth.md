@@ -158,7 +158,7 @@ Antes de cambiar o eliminar `tenantId` o de cerrar la sesión de un usuario anó
 
 Tras una redirección, Firebase puede iniciar la sesión antes de que el servidor establezca la cookie. Si esa operación falla o se agota el tiempo de espera, Nuxt interrumpe el arranque. El navegador puede mantener la sesión iniciada mientras el servidor muestra la página como invitado o con la sesión anterior. Comprueba el endpoint de sesión y recarga la página para volver a intentarlo.
 
-Si falla una redirección y Firebase vuelve al estado de invitado, Nuxt comprueba si el navegador conserva la sesión usada para SSR antes de borrarla. Si es posible, sitúa el endpoint de sesión dentro de la ruta de la cookie. De lo contrario, permite solicitudes `HEAD` del mismo origen a la página renderizada para que Nuxt pueda comprobar la cookie antes de cerrar la sesión.
+Si falla una redirección y Firebase vuelve al estado de invitado, Nuxt borra la sesión usada para SSR solo si la cookie sigue siendo la misma. Si es posible, sitúa el endpoint de sesión dentro de la ruta de la cookie. De lo contrario, deja que Nuxt gestione la solicitud `POST` interna bajo la ruta de la página renderizada para comprobar y borrar la cookie en una sola solicitud.
 
 Despliega el nuevo endpoint de sesión antes que el nuevo cliente. Un servidor anterior puede ignorar `X-VueFire-Verify-Only: 1` y establecer `__session` antes de que Firebase acepte el inicio de sesión por redirección. El SSR puede mostrar al usuario como autenticado aunque el inicio de sesión falle en el navegador. Para revertir el despliegue, restaura primero el cliente anterior. Mantén el nuevo endpoint hasta que se hayan recargado o cerrado todas las pestañas que usaban el cliente más reciente.
 

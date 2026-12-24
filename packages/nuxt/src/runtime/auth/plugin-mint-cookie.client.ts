@@ -284,37 +284,27 @@ export function setupMintCookie(nuxtApp: NuxtApp, endpoint: string) {
     await request
 
     async function post(verifyOnly: boolean) {
-      // When the endpoint is outside the cookie path, the browser can only
-      // compare the cookie on the SSR page before sending a regular logout.
+      // Keep conditional logout within the cookie's scope, even when the
+      // configured endpoint is outside it. Never send a token to this path.
       const path = nuxtApp.payload.vuefireSessionPath
-      if (
+      const scoped =
         sessionToClear &&
         typeof path === 'string' &&
         sessionURL !== path &&
         !sessionURL.startsWith(path.endsWith('/') ? path : path + '/')
-      ) {
-        const check = await fetch(window.location.href, {
-          method: 'HEAD',
-          mode: 'same-origin',
-          redirect: 'error',
-          cache: 'no-store',
-          headers: { 'x-vuefire-check-session': sessionToClear },
-          signal,
-        })
-        const match = check.headers.get('x-vuefire-session-match')
-        if (!check.ok || (match !== '0' && match !== '1')) {
-          throw new Error('Could not check the rendered session')
-        }
-        if (match === '0' || auth.currentUser) return
-        sessionToClear = undefined
-      }
-      const response = await $fetch.raw(sessionURL, {
+      const url = scoped
+        ? window.location.pathname.replace(/\/$/, '') +
+          '/_vuefire/clear-session'
+        : sessionURL
+      const response = await $fetch.raw(url, {
+        ...(scoped && { mode: 'same-origin', redirect: 'error' }),
         baseURL: '',
         method: 'POST',
         // The redirect write shares the startup deadline, even after a slow verification.
         ...(signal ? { signal } : { timeout: REQUEST_TIMEOUT }),
         headers: {
           'x-requested-with': 'XMLHttpRequest',
+          ...(scoped && { 'x-vuefire-clear-session': '1' }),
           ...(verifyOnly && { 'x-vuefire-verify-only': '1' }),
         },
         body: sessionToClear ? { sessionToClear } : { token },

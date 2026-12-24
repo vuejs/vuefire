@@ -53,6 +53,15 @@ export default defineEventHandler(async (event) => {
   // A redirect probe must never modify another tab's cookie, even when
   // the body is missing the token that a regular POST omits on sign-out.
   const verifyOnly = getHeader(event, 'x-vuefire-verify-only') === '1'
+  if (
+    getHeader(event, 'x-vuefire-clear-session') === '1' &&
+    (token !== undefined ||
+      typeof body?.sessionToClear !== 'string' ||
+      !body.sessionToClear)
+  ) {
+    setResponseStatus(event, 400)
+    return ''
+  }
   if (typeof token !== 'string' || !token) {
     if (!verifyOnly) {
       // A failed redirect must not sign out a session replaced since SSR.

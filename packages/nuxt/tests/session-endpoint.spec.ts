@@ -89,20 +89,28 @@ describe('custom session endpoint', async () => {
         const sessionHash = hash('sha256', cookie)
         expect(html).toContain(sessionHash)
         expect(html).not.toContain(cookie)
-        for (const expected of [sessionHash, 'replaced']) {
-          const check = await fetch(url('/account'), {
-            method: 'HEAD',
+        const clear = (body: object) =>
+          fetch(url('/account/_vuefire/clear-session'), {
+            method: 'POST',
             headers: {
               cookie: '__session=' + cookie,
-              'x-vuefire-check-session': expected,
+              'content-type': 'application/json',
+              'x-vuefire-clear-session': '1',
             },
+            body: JSON.stringify(body),
           })
-          expect(check.headers.get('x-vuefire-session-match')).toBe(
-            expected === sessionHash ? '1' : '0'
-          )
-          expect(check.headers.get('cache-control')).toContain('no-store')
-          expect(check.headers.has('set-cookie')).toBe(false)
+        for (const body of [{}, { token, sessionToClear: sessionHash }]) {
+          const invalid = await clear(body)
+          expect(invalid.status).toBe(400)
+          expect(invalid.headers.has('set-cookie')).toBe(false)
         }
+        const replaced = await clear({ sessionToClear: 'replaced' })
+        expect(replaced.status).toBe(204)
+        expect(replaced.headers.has('set-cookie')).toBe(false)
+        const stale = await clear({ sessionToClear: sessionHash })
+        expect(stale.status).toBe(204)
+        expect(stale.headers.get('set-cookie')).toContain('Max-Age=0')
+        expect(stale.headers.get('set-cookie')).toContain('Path=/account')
       } else {
         expect(html).toContain('>anon</div>')
         expect(html).not.toContain(uid)

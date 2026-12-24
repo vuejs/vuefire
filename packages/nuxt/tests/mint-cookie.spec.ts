@@ -207,43 +207,24 @@ it('stops startup if a failed redirect cannot clear the rendered session', async
   await startup
 })
 
-it.each(['1', '0', null])(
-  'checks a path-scoped cookie on the SSR page before logout (match: %s)',
-  async (match) => {
-    const nuxtApp = await setup(false, '/', '/accounting')
-    nuxtApp.payload.vuefireSessionHash = 'rendered-session'
-    nuxtApp.payload.vuefireSessionPath = '/account'
-    const href = 'https://app.example.com/account'
-    vi.stubGlobal('window', { location: { href } })
-    const check = vi.fn().mockResolvedValue(
-      new Response(null, {
-        headers: match ? { 'x-vuefire-session-match': match } : {},
-      })
-    )
-    vi.stubGlobal('fetch', check)
-    post.mockRejectedValueOnce(new Error('Unauthorized'))
-    await expect(mintCookie(user('next'))).rejects.toThrow('Unauthorized')
-    const startup = match
-      ? ready
-      : expect(ready).rejects.toThrow(
-          'Failed to establish the redirect session'
-        )
-    await refresh(null)
-    await startup
-    expect(check).toHaveBeenCalledWith(
-      href,
-      expect.objectContaining({
-        method: 'HEAD',
-        headers: { 'x-vuefire-check-session': 'rendered-session' },
-      })
-    )
-    expect(tokens()).toEqual(
-      match === '1' ? ['next-token', undefined] : ['next-token']
-    )
-    if (match === '1')
-      expect(post.mock.lastCall?.[1].body).not.toHaveProperty('sessionToClear')
-  }
-)
+it('sends conditional logout inside the cookie path when the endpoint is outside it', async () => {
+  const nuxtApp = await setup(false, '/', '/accounting')
+  nuxtApp.payload.vuefireSessionHash = 'rendered-session'
+  nuxtApp.payload.vuefireSessionPath = '/account'
+  vi.stubGlobal('window', { location: { pathname: '/account/profile' } })
+  post.mockRejectedValueOnce(new Error('Unauthorized'))
+  await expect(mintCookie(user('next'))).rejects.toThrow('Unauthorized')
+  await refresh(null)
+  await ready
+  expect(post.mock.lastCall).toEqual([
+    '/account/profile/_vuefire/clear-session',
+    expect.objectContaining({
+      headers: expect.objectContaining({ 'x-vuefire-clear-session': '1' }),
+      body: { sessionToClear: 'rendered-session' },
+    }),
+  ])
+  expect(post).toHaveBeenCalledTimes(2)
+})
 
 it.each(['rejected', 'aborted', 'pending'])(
   'keeps the shared cookie when a redirect falls back to a guest (%s)',
