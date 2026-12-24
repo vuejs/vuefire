@@ -1,4 +1,6 @@
+import { execFileSync } from 'node:child_process'
 import { EventEmitter } from 'node:events'
+import { fileURLToPath } from 'node:url'
 import { type FirebaseApp, getApp } from 'firebase/app'
 import type { Auth } from 'firebase/auth'
 import { createHooks } from 'hookable'
@@ -118,6 +120,13 @@ it('releases an abandoned stream when Nuxt skips its final hooks', () => {
   expect(getApp(name)).toBe(auth.app)
   collect.get(nuxtApp)?.()
   expect(() => getApp(name)).toThrow(/app\/no-app/)
+})
+
+it('allows an abandoned render to be collected while another stays active', () => {
+  const fixture = new URL('./fixtures/ssr-app-gc.mjs', import.meta.url)
+  execFileSync(process.execPath, ['--expose-gc', fileURLToPath(fixture)], {
+    timeout: 10_000,
+  })
 })
 
 it('disposes evicted apps without FinalizationRegistry support', async () => {
