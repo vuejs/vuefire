@@ -275,16 +275,23 @@ for (const file of readdirSync(dist, { recursive: true })) {
   if (english.startsWith('api/vuefire/functions/')) {
     const name = english.split('/').at(-1).replace('.html', '')
     assert.ok(headings(body).includes('Function-' + name + '-'), path)
+    const markdown = read(path.replace('.html', '.md'))
+    if (markdown.includes('app.use(VueFire, {'))
+      assert.match(markdown, /app\.use\(VueFire, \{\s*firebaseApp\b/, path)
+    if (name === 'VueFireAppCheck')
+      assert.ok(
+        markdown.includes('provider: new ReCaptchaEnterpriseProvider('),
+        path
+      )
     if (name === 'useCollection') {
       assert.ok(
         body.indexOf('id="Example"') > 0 &&
           body.indexOf('id="Example"') < body.indexOf('id="Call-Signature"'),
         path
       )
+      assert.ok(markdown.includes('Creates a reactive collection'), path)
       assert.ok(
-        read(path.replace('.html', '.md')).includes(
-          'Creates a reactive collection'
-        ),
+        markdown.includes('](' + site + 'playground/#Playground)'),
         path
       )
     }

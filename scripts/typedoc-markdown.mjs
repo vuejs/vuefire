@@ -142,6 +142,31 @@ function escapeDoubleQuotes(str) {
   return str.replace(/"/g, '\\"')
 }
 
+/** @param {string} name */
+function moduleExample(name) {
+  const appCheck = name === 'VueFireAppCheck'
+  const provider = appCheck
+    ? "import { ReCaptchaEnterpriseProvider } from 'firebase/app-check'\n"
+    : ''
+  const module = appCheck
+    ? `VueFireAppCheck({
+      provider: new ReCaptchaEnterpriseProvider('your-public-site-key'),
+    })`
+    : name + '()'
+  return `import { createApp } from 'vue'
+${provider}import { VueFire, ${name} } from 'vuefire'
+import { firebaseApp } from './firebase'
+import App from './App.vue'
+
+const app = createApp(App)
+app.use(VueFire, {
+  firebaseApp,
+  modules: [
+    ${module},
+  ],
+})`
+}
+
 // Keep examples next to the generation step. Never edit generated Markdown.
 const examples = {
   useCollection: `\`\`\`vue
@@ -158,7 +183,7 @@ const todos = useCollection(collection(db, 'todos'))
 </template>
 \`\`\`
 
-[Try the simulated example](/playground/)`,
+[Try the simulated example](/playground/#Playground)`,
   useDocument:
     "import { doc } from 'firebase/firestore'\nimport { useDocument, useFirestore } from 'vuefire'\n\nconst todo = useDocument(doc(useFirestore(), 'todos', 'first'))",
   useDatabaseList:
@@ -218,6 +243,17 @@ function formatReference(source) {
   const existing = source.match(/^## Example\n+(```[\s\S]+?```)/m)
   if (existing) {
     example = existing[1]
+    // Released JSDoc examples omit the required Firebase app and provider.
+    if (
+      [
+        'VueFireAuth',
+        'VueFireAppCheck',
+        'VueFireDatabaseOptionsAPI',
+        'VueFireFirestoreOptionsAPI',
+      ].includes(name) &&
+      !example.includes('firebaseApp')
+    )
+      example = moduleExample(name)
     source = source.replace(existing[0], '')
   }
   const snippet = example
