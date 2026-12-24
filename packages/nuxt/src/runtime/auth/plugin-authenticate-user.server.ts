@@ -21,19 +21,29 @@ const tenantSignIns = new WeakMap<Auth, Promise<void>>()
 async function signInForSSR(
   auth: Auth,
   adminApp: AdminApp,
-  uid: string,
+  session: DecodedIdToken,
   tenantId?: string
 ) {
   const customToken = await getSessionAuth(
     adminApp,
     tenantId
-  ).createCustomToken(uid)
+  ).createCustomToken(session.uid)
   const credential = await signInWithCustomToken(auth, customToken)
-  // Firebase can recreate an account deleted after cookie verification.
-  if (tenantId && getAdditionalUserInfo(credential)?.isNewUser) {
+  // A previous sign-in may have recreated the account after cookie verification.
+  if (
+    tenantId &&
+    (getAdditionalUserInfo(credential)?.isNewUser ||
+      createdAfterLogin(credential.user, session.auth_time))
+  ) {
     if (auth.currentUser === credential.user) await auth.signOut()
     throw new Error('Unexpected new tenant account')
   }
+}
+
+function createdAfterLogin(user: User, authTime: number) {
+  const created = user.metadata?.creationTime
+  // Firebase records auth_time in whole seconds, including the first sign-in.
+  return !!created && Math.floor(Date.parse(created) / 1000) > authTime
 }
 
 /**
@@ -66,7 +76,7 @@ export default defineNuxtPlugin(async (nuxtApp) => {
           signInForSSR(
             auth,
             nuxtApp.$firebaseAdminApp as AdminApp,
-            uid,
+            decodedToken,
             tenantId
           )
         if (tenantId && !pending) tenantSignIns.set(auth, signIn)

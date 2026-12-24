@@ -22,8 +22,13 @@ export default defineNuxtPlugin((nuxtApp) => {
   const uid = decodedToken?.uid
 
   const { config, authTenantId } = runtimeConfig.public.vuefire!
-  // UIDs are only unique within a project and tenant. Guests also share Auth.
-  const key = JSON.stringify([config!.projectId, authTenantId, uid])
+  // An older tenant session must not sign out a newer login for the same UID.
+  const key = JSON.stringify([
+    config!.projectId,
+    authTenantId,
+    uid,
+    authTenantId ? decodedToken?.auth_time : undefined,
+  ])
   let firebaseApp = appCache.get(key)
   if (!firebaseApp) {
     // A previous app with this key may still be disposing.

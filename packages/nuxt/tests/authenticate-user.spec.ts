@@ -72,34 +72,50 @@ describe('plugin-authenticate-user.server', () => {
     requestEvent.context = {}
   })
 
-  it('signs in a verified tenant user without a second lookup', async () => {
-    const user = { uid: 'active', tenantId: 'alpha' }
-    const auth = { tenantId: 'alpha', currentUser: null as typeof user | null }
-    signInWithCustomToken.mockImplementationOnce(async () => {
-      auth.currentUser = user
-      return { user }
-    })
-    const app = {
-      $config: {
-        vuefire: { auth: { sessionCookie: { checkRevoked: false } } },
-      },
-      $firebaseApp: {},
-      $firebaseAdminApp: {},
-      $firebaseAuth: auth,
-      vueApp: {},
-      payload: {},
-      [DECODED_ID_TOKEN_SYMBOL]: {
+  it.each([
+    new Date(99_000).toUTCString(),
+    new Date(100_999).toISOString(),
+    undefined,
+    'invalid',
+  ])(
+    'signs in a verified tenant user without a second lookup (creationTime: %s)',
+    async (creationTime) => {
+      const user = {
         uid: 'active',
-        firebase: { tenant: 'alpha' },
-      },
+        tenantId: 'alpha',
+        metadata: { creationTime },
+      }
+      const auth = {
+        tenantId: 'alpha',
+        currentUser: null as typeof user | null,
+      }
+      signInWithCustomToken.mockImplementationOnce(async () => {
+        auth.currentUser = user
+        return { user }
+      })
+      const app = {
+        $config: {
+          vuefire: { auth: { sessionCookie: { checkRevoked: false } } },
+        },
+        $firebaseApp: {},
+        $firebaseAdminApp: {},
+        $firebaseAuth: auth,
+        vueApp: {},
+        payload: {},
+        [DECODED_ID_TOKEN_SYMBOL]: {
+          uid: 'active',
+          auth_time: 100,
+          firebase: { tenant: 'alpha' },
+        },
+      }
+      await (authenticateUserPlugin as (app: unknown) => Promise<void>)(app)
+      expect(authForTenant).toHaveBeenCalledWith('alpha')
+      expect(getTenantUser).not.toHaveBeenCalled()
+      expect(tenantCustomToken).toHaveBeenCalledWith('active')
+      expect(signInWithCustomToken).toHaveBeenCalledWith(auth, 'tenant-active')
+      expect(requestEvent.context.user).toBe(user)
     }
-    await (authenticateUserPlugin as (app: unknown) => Promise<void>)(app)
-    expect(authForTenant).toHaveBeenCalledWith('alpha')
-    expect(getTenantUser).not.toHaveBeenCalled()
-    expect(tenantCustomToken).toHaveBeenCalledWith('active')
-    expect(signInWithCustomToken).toHaveBeenCalledWith(auth, 'tenant-active')
-    expect(requestEvent.context.user).toBe(user)
-  })
+  )
 
   it.each([false, true])(
     'rejects a tenant account recreated during sign-in (user replaced: %s)',
@@ -144,8 +160,12 @@ describe('plugin-authenticate-user.server', () => {
     }
   )
 
-  it('keeps overlapping requests signed out until tenant rollback finishes', async () => {
-    const user = { uid: 'gone', tenantId: 'alpha' }
+  it('rejects both overlapping and delayed requests for a recreated tenant account', async () => {
+    const user = {
+      uid: 'gone',
+      tenantId: 'alpha',
+      metadata: { creationTime: new Date(101_000).toUTCString() },
+    }
     const installed = Promise.withResolvers<undefined>()
     const cleanup = Promise.withResolvers<undefined>()
     const auth = {
@@ -157,7 +177,7 @@ describe('plugin-authenticate-user.server', () => {
         auth.currentUser = null
       },
     }
-    signInWithCustomToken.mockImplementationOnce(async () => {
+    signInWithCustomToken.mockImplementation(async () => {
       auth.currentUser = user
       return { user }
     })
@@ -171,6 +191,7 @@ describe('plugin-authenticate-user.server', () => {
         payload: {},
         [DECODED_ID_TOKEN_SYMBOL]: {
           uid: user.uid,
+          auth_time: 100,
           firebase: { tenant: 'alpha' },
         },
       })
@@ -185,6 +206,13 @@ describe('plugin-authenticate-user.server', () => {
       null,
       null,
     ])
+    // This request verified the old cookie before deletion but signs in after rollback.
+    getAdditionalUserInfo.mockReturnValueOnce({ isNewUser: false })
+    await render()
+    expect(signInWithCustomToken).toHaveBeenCalledTimes(2)
+    expect(auth.currentUser).toBeNull()
+    expect(requestEvent.context.user).toBeUndefined()
+    expect(vueFireAuthServer.mock.lastCall![2]).toBeNull()
   })
 
   it.each(['alpha', 'beta'])(

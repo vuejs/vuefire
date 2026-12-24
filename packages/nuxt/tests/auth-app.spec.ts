@@ -19,7 +19,12 @@ afterEach(() => {
   vi.restoreAllMocks()
 })
 
-function request(authTenantId?: string, uid?: string, projectId = 'demo-one') {
+function request(
+  authTenantId?: string,
+  uid?: string,
+  projectId = 'demo-one',
+  authTime = 100
+) {
   runtime.mockReturnValue({
     public: {
       vuefire: { config: { projectId, apiKey: 'demo-key' }, authTenantId },
@@ -32,6 +37,7 @@ function request(authTenantId?: string, uid?: string, projectId = 'demo-one') {
     payload: {},
     [DECODED_ID_TOKEN_SYMBOL]: uid && {
       uid,
+      auth_time: authTime,
       firebase: { tenant: authTenantId },
     },
   }
@@ -67,6 +73,16 @@ it('isolates cached users and guests across tenants', () => {
   expect(beta.tenantId).toBe('beta')
   expect(project.tenantId).toBeNull()
   expect(request('alpha', 'shared')).toBe(alpha)
+})
+
+it('separates tenant sign-ins for the same UID without splitting project sessions', () => {
+  const first = request('alpha', 'shared', 'demo-one', 100)
+  const later = request('alpha', 'shared', 'demo-one', 101)
+  expect(later).not.toBe(first)
+  expect(request('alpha', 'shared', 'demo-one', 100)).toBe(first)
+  expect(request(undefined, 'shared', 'demo-one', 100)).toBe(
+    request(undefined, 'shared', 'demo-one', 101)
+  )
 })
 
 it('rejects a Core version that ignores the server tenant', () => {
