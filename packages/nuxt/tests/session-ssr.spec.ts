@@ -101,12 +101,9 @@ it('renders a guest when the platform Admin project differs from the web project
 
 it('uses the endpoint project for verification even with a runtime cookie override', async () => {
   auth.sessionCookie = false
-  verify.mockResolvedValueOnce({ uid: 'active' })
-  expect(await render()).toEqual({ uid: 'active' })
-  expect(ensureAdminApp).toHaveBeenLastCalledWith(
-    { projectId: 'demo-one' },
-    'session-verification:demo-one'
-  )
+  verify.mockResolvedValueOnce({ uid: 'active', aud: 'demo-one' })
+  expect(await render()).toEqual({ uid: 'active', aud: 'demo-one' })
+  expect(ensureAdminApp).toHaveBeenCalledExactlyOnceWith(runtime.admin)
   expect(decodeSessionCookie).toHaveBeenLastCalledWith(
     'existing-session',
     adminApp,
@@ -120,7 +117,11 @@ it.each([true, false])(
   async (checkRevoked) => {
     publicAuth.tenantId = 'tenant-a'
     auth.sessionCookie = { checkRevoked }
-    const claims = { uid: 'shared', firebase: { tenant: 'tenant-a' } }
+    const claims = {
+      uid: 'shared',
+      aud: 'demo-one',
+      firebase: { tenant: 'tenant-a' },
+    }
     verifyTenant
       .mockResolvedValueOnce(claims)
       .mockRejectedValueOnce({ code: 'auth/session-cookie-revoked' })
@@ -137,6 +138,7 @@ it.each([undefined, 'tenant-a'])(
   async (tenantId) => {
     publicAuth.tenantId = tenantId
     vi.mocked(decodeSessionCookie, { partial: true }).mockResolvedValueOnce({
+      aud: 'demo-one',
       uid: 'shared',
       firebase: {
         tenant: 'tenant-b',
@@ -148,6 +150,14 @@ it.each([undefined, 'tenant-a'])(
   }
 )
 
+it('rejects a verified session for a project inferred from different credentials', async () => {
+  vi.mocked(ensureAdminApp, { partial: true }).mockReturnValueOnce({
+    options: {},
+  })
+  verify.mockResolvedValueOnce({ uid: 'shared', aud: 'other' })
+  expect(await render()).toBeNull()
+})
+
 it.each([
   [true, true],
   [{}, true],
@@ -157,8 +167,8 @@ it.each([
   'verifies an existing SSR cookie with %j',
   async (options, expected) => {
     auth.sessionCookie = options
-    verify.mockResolvedValueOnce({ uid: 'active' })
-    expect(await render()).toEqual({ uid: 'active' })
+    verify.mockResolvedValueOnce({ uid: 'active', aud: 'demo-one' })
+    expect(await render()).toEqual({ uid: 'active', aud: 'demo-one' })
     expect(verify).toHaveBeenCalledWith('existing-session', expected)
   }
 )
@@ -171,9 +181,9 @@ it.each([
   'auth/internal-error',
 ])('does not reuse the previous SSR identity after %s', async (code) => {
   verify
-    .mockResolvedValueOnce({ uid: 'active' })
+    .mockResolvedValueOnce({ uid: 'active', aud: 'demo-one' })
     .mockRejectedValueOnce({ code })
-  expect(await render()).toEqual({ uid: 'active' })
+  expect(await render()).toEqual({ uid: 'active', aud: 'demo-one' })
   expect(await render()).toBeNull()
   expect(verify).toHaveBeenLastCalledWith('existing-session', true)
 })

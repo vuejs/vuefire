@@ -1,26 +1,20 @@
 import { ensureAdminApp } from 'vuefire/server'
 
-// The Admin SDK reuses apps by name. A tenant ID is unique only within its
-// project, so the endpoint and SSR must select the same project first.
+// Keep the SDK's project resolution (including credentials and cloud defaults)
+// identical for the session endpoint, SSR and the application's Admin app.
 export function sessionAdminApp(
   projectId: string | undefined,
   options: Parameters<typeof ensureAdminApp>[0]
 ) {
-  // Resolve FIREBASE_CONFIG through the same Admin app used by the SSR plugin.
-  // Passing the web project first would override the platform default.
-  const configured = options?.projectId
-  projectId ||= configured
-  const conflicts = (id?: string) => projectId && id && projectId !== id
-  if (
-    conflicts(configured) ||
-    conflicts(ensureAdminApp(options).options.projectId)
-  ) {
-    throw new Error(
-      '[nuxt-vuefire] Auth sessions require matching Firebase projects.'
-    )
+  function checkProject(adminProject?: string) {
+    if (projectId && adminProject && projectId !== adminProject) {
+      throw new Error(
+        '[nuxt-vuefire] Auth sessions require matching Firebase projects.'
+      )
+    }
   }
-  return ensureAdminApp(
-    projectId ? { ...options, projectId } : options,
-    projectId ? `session-verification:${projectId}` : 'session-verification'
-  )
+  checkProject(options?.projectId)
+  const admin = ensureAdminApp(options)
+  checkProject(admin.options.projectId)
+  return admin
 }

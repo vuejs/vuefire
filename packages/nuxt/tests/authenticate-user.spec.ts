@@ -51,9 +51,7 @@ vi.mock('h3', () => ({
   setResponseHeader,
 }))
 vi.mock('vuefire/server', () => ({
-  ensureAdminApp: vi.fn((_options, name) =>
-    name ? { name } : { options: {} }
-  ),
+  ensureAdminApp: vi.fn(() => ({ name: 'vuefire-admin', options: {} })),
   VueFireAuthServer: vueFireAuthServer,
 }))
 
@@ -96,7 +94,8 @@ describe('plugin-authenticate-user.server', () => {
     })
     await (authenticateUserPlugin as (app: unknown) => Promise<void>)(app)
     expect(getAdminAuth).toHaveBeenCalledWith({
-      name: 'session-verification:demo-one',
+      name: 'vuefire-admin',
+      options: {},
     })
     expect(authForTenant).toHaveBeenCalledWith('alpha')
     expect(tenantCustomToken).toHaveBeenCalledWith('shared')

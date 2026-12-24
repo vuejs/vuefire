@@ -53,6 +53,7 @@ export default defineEventHandler(async (event) => {
   }
 
   const tenantId = runtimeConfig.public.vuefire?.auth?.tenantId
+  const projectId = runtimeConfig.public.vuefire?.config?.projectId
   // During redirect restoration the client must check the session endpoint
   // before Firebase installs a user, without changing another tab's cookie.
   const verifyOnly = getHeader(event, 'x-vuefire-verify-only') === '1'
@@ -61,7 +62,7 @@ export default defineEventHandler(async (event) => {
   try {
     if (tenantId !== undefined) assertTenantId(tenantId)
     const adminApp = sessionAdminApp(
-      runtimeConfig.public.vuefire?.config?.projectId,
+      projectId,
       runtimeConfig.vuefire?.admin?.options
     )
     const adminAuth = getAdminAuth(adminApp)
@@ -89,8 +90,11 @@ export default defineEventHandler(async (event) => {
     return ''
   }
 
-  // Project Auth can verify a tenant token for a user with the same UID.
-  if (verifiedIdToken.firebase?.tenant !== tenantId) {
+  // The SDK can infer its project from credentials without exposing it in app.options.
+  if (
+    (projectId && verifiedIdToken.aud !== projectId) ||
+    verifiedIdToken.firebase?.tenant !== tenantId
+  ) {
     setResponseStatus(event, 401)
     return ''
   }

@@ -14,6 +14,7 @@ export default defineNuxtPlugin(async (nuxtApp) => {
   const runtimeConfig = useRuntimeConfig()
   const sessionCookie = runtimeConfig.vuefire?.auth?.sessionCookie
   const tenantId = runtimeConfig.public.vuefire?.auth?.tenantId
+  const projectId = runtimeConfig.public.vuefire?.config?.projectId
   const checkRevoked =
     !sessionCookie ||
     typeof sessionCookie !== 'object' ||
@@ -23,7 +24,7 @@ export default defineNuxtPlugin(async (nuxtApp) => {
   if (cookie) {
     try {
       const adminApp = sessionAdminApp(
-        runtimeConfig.public.vuefire?.config?.projectId,
+        projectId,
         runtimeConfig.vuefire?.admin?.options
       )
       decodedToken = await decodeSessionCookie(
@@ -44,5 +45,9 @@ export default defineNuxtPlugin(async (nuxtApp) => {
   nuxtApp[
     // we cannot use symbol to index
     DECODED_ID_TOKEN_SYMBOL as unknown as string
-  ] = decodedToken?.firebase?.tenant === tenantId ? decodedToken : null
+  ] =
+    (!projectId || decodedToken?.aud === projectId) &&
+    decodedToken?.firebase?.tenant === tenantId
+      ? decodedToken
+      : null
 })

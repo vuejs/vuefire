@@ -30,6 +30,7 @@ const tenant = vi.hoisted(() => {
 })
 const { mint, auth, verify } = vi.hoisted(() => ({
   verify: vi.fn().mockImplementation(async () => ({
+    aud: 'demo-vuefire',
     iat: Math.floor(Date.now() / 1000),
   })),
   mint: vi.fn().mockResolvedValue('test-session'),
@@ -115,19 +116,25 @@ describe('session verification', () => {
     expect(invalid.headers.has('set-cookie')).toBe(false)
   })
 
-  it('separates the session verifier by project before selecting a tenant', () => {
+  it('preserves Admin project resolution instead of injecting the web project', () => {
     sessionAdminApp('demo-one', undefined)
     sessionAdminApp('demo-two', { projectId: 'demo-two' })
     expect(vi.mocked(ensureAdminApp).mock.calls).toEqual([
       [undefined],
-      [{ projectId: 'demo-one' }, 'session-verification:demo-one'],
       [{ projectId: 'demo-two' }],
-      [{ projectId: 'demo-two' }, 'session-verification:demo-two'],
     ])
     expect(() =>
       sessionAdminApp('demo-one', { projectId: 'demo-two' })
     ).toThrow(/matching Firebase projects/)
-    expect(ensureAdminApp).toHaveBeenCalledTimes(4)
+    expect(ensureAdminApp).toHaveBeenCalledTimes(2)
+  })
+
+  it('does not mint a cookie for a project inferred from different credentials', async () => {
+    verify.mockResolvedValueOnce({ aud: 'other', iat: Date.now() / 1000 })
+    const response = await post('id-token')
+    expect(response.status).toBe(401)
+    expect(response.headers.has('set-cookie')).toBe(false)
+    expect(mint).not.toHaveBeenCalled()
   })
 
   it.each([undefined, 'demo-vuefire'])(
@@ -161,6 +168,7 @@ describe('session verification', () => {
     tenant.config.tenantId = 'tenant-a'
     auth.sessionCookie = { checkRevoked: false }
     tenant.verify.mockResolvedValueOnce({
+      aud: 'demo-vuefire',
       uid: 'shared',
       firebase: { tenant: 'tenant-a' },
       iat: Math.floor(Date.now() / 1000),
@@ -171,10 +179,7 @@ describe('session verification', () => {
       '__session=tenant-session'
     )
     expect(tenant.authForTenant).toHaveBeenCalledWith('tenant-a')
-    expect(ensureAdminApp).toHaveBeenCalledWith(
-      { projectId: 'demo-vuefire' },
-      'session-verification:demo-vuefire'
-    )
+    expect(ensureAdminApp).toHaveBeenCalledWith(tenant.admin)
     expect(tenant.verify).toHaveBeenCalledWith('id-token', true)
     expect(tenant.mint).toHaveBeenCalledWith('id-token', {
       expiresIn: 432000000,
@@ -193,6 +198,7 @@ describe('session verification', () => {
       tenant.config.tenantId = expected
       const verifier = expected ? tenant.verify : verify
       verifier.mockResolvedValueOnce({
+        aud: 'demo-vuefire',
         uid: 'shared',
         firebase: { tenant: claim },
         iat: Math.floor(Date.now() / 1000),
@@ -328,6 +334,7 @@ describe('session verification', () => {
     expect(ok.headers.get('set-cookie')).not.toContain('checkRevoked')
 
     verify.mockResolvedValueOnce({
+      aud: 'demo-vuefire',
       iat: Math.floor(Date.now() / 1000) - 600,
     })
     const stale = await post('stale-token')
