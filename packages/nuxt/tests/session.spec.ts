@@ -245,8 +245,11 @@ describe('session verification', () => {
     ['tenant-a', 'tenant-b', 'auth/user-not-found'],
     ['tenant-a', undefined, 'auth/user-disabled'],
     [undefined, 'tenant-b', 'auth/id-token-revoked'],
+    ['tenant-a', 'tenant-b', 'auth/id-token-expired'],
+    ['tenant-a', undefined, 'auth/id-token-expired'],
+    [undefined, 'tenant-b', 'auth/id-token-expired'],
   ])(
-    'keeps a newer cookie when a foreign token fails account lookup (%s, %s, %s)',
+    'keeps a newer cookie when a foreign token is rejected before the tenant check (%s, %s, %s)',
     async (expected, claim, code) => {
       tenant.config.tenantId = expected
       const verifier = expected ? tenant.verify : verify
@@ -262,6 +265,8 @@ describe('session verification', () => {
   it.each([
     ['invalid.not-json.signature', 'auth/user-not-found'],
     [tokenWithClaims({ tenant: 'tenant-a' }), 'auth/user-not-found'],
+    [tokenWithClaims({ tenant: 'tenant-a' }), 'auth/id-token-expired'],
+    [tokenWithClaims({ tenant: 42 }), 'auth/id-token-expired'],
     [tokenWithClaims({ tenant: 'tenant-b' }), 'auth/invalid-id-token'],
     [tokenWithClaims([]), 'auth/user-not-found'],
     [tokenWithClaims({ tenant: 42 }), 'auth/user-not-found'],

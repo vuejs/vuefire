@@ -82,7 +82,10 @@ export default defineEventHandler(async (event) => {
     if (
       !verifyOnly &&
       error.code !== 'auth/mismatching-tenant-id' &&
-      !(ACCOUNT_ERRORS.has(error.code) && claimsAnotherTenant(token, tenantId))
+      !(
+        PRE_TENANT_CHECK_ERRORS.has(error.code) &&
+        claimsAnotherTenant(token, tenantId)
+      )
     ) {
       deleteCookie(event, AUTH_COOKIE_NAME, deleteCookieOptions)
     }
@@ -152,7 +155,7 @@ function isSameOriginJsonPost(event: H3Event): boolean {
   }
 }
 
-// Admin can reject a disabled, deleted or revoked account before comparing
+// Admin can reject an expired token or fail account checks before comparing
 // tenants. This untrusted hint can only suppress deletion after rejection.
 // Never use it to select an Auth instance or accept a session.
 function claimsAnotherTenant(token: string, tenantId?: string): boolean {
@@ -175,15 +178,15 @@ function claimsAnotherTenant(token: string, tenantId?: string): boolean {
 }
 
 const ID_TOKEN_MAX_AGE = 5 * 60
-const ACCOUNT_ERRORS = new Set([
+const PRE_TENANT_CHECK_ERRORS = new Set([
+  'auth/id-token-expired',
   'auth/id-token-revoked',
   'auth/user-disabled',
   'auth/user-not-found',
 ])
 const INVALID_TOKEN_CODES = new Set([
-  ...ACCOUNT_ERRORS,
+  ...PRE_TENANT_CHECK_ERRORS,
   'auth/invalid-id-token',
-  'auth/id-token-expired',
   'auth/mismatching-tenant-id',
 ])
 // The Admin SDK uses auth/argument-error for both invalid tokens and key-fetch failures.
