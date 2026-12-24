@@ -427,8 +427,27 @@ describe('plugin templates', () => {
     expect(contents).toMatch(/errorMap: (debug|prod)ErrorMap,/)
   })
 
-  it('initializes the generated client plugin with the Node Auth SDK', async () => {
-    await run({ auth: true })
+  it.each(['', ' ', 'a/b', 'constructor', 'invalid.', null, 42])(
+    'rejects invalid auth.tenantId %j',
+    async (tenantId) => {
+      await expect(
+        run({ auth: { tenantId: tenantId as string } })
+      ).rejects.toThrow(/auth\.tenantId/)
+    }
+  )
+
+  it('shares the tenant without exposing session settings', async () => {
+    const { nuxt } = await run({
+      auth: { tenantId: 'tenant-a', sessionCookie: { checkRevoked: false } },
+    })
+    expect(nuxt.options.runtimeConfig.public.vuefire?.authTenantId).toBe(
+      'tenant-a'
+    )
+    expect(nuxt.options.runtimeConfig.public.vuefire).not.toHaveProperty('auth')
+  })
+
+  it.each([undefined, 'tenant-a'])('sets Auth tenant %s', async (tenantId) => {
+    const { nuxt } = await run({ auth: tenantId ? { tenantId } : true })
     // VueFire's public entry also imports SDKs the Auth plugin never uses.
     const unusedSDKs = ['firestore', 'database', 'storage', 'app-check']
     onTestFinished(() => {
@@ -450,11 +469,13 @@ describe('plugin templates', () => {
       writeFileSync(path, renderTemplate(filename)())
       const { default: plugin } = await import(path)
       const { provide } = plugin({
+        $config: nuxt.options.runtimeConfig,
         $firebaseApp: firebaseApp,
         vueApp: createApp({}),
         payload: {},
       })
       const auth = provide.firebaseAuth
+      expect(auth.tenantId).toBe(tenantId ?? null)
       expect(auth.app).toBe(firebaseApp)
       await auth.authStateReady()
       expect(auth.currentUser).toBeNull()

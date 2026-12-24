@@ -137,7 +137,11 @@ export default defineNuxtConfig({
 The module posts a fresh ID token to `/api/__session` and stores the resulting session in the `__session` cookie. On the next page request the server verifies the cookie before rendering. Sign out to clear it.
 
 <!-- next -->
-**Auth tenants on `main` (unreleased, planned for VueFire 3.5).** Nuxt VueFire 1.3 verifies session cookies at the project level. After upgrading Core, the server may render a guest page for a tenant cookie it previously accepted, even after a successful sign-in in the browser. Project users are unaffected. If your app needs tenant sessions for SSR, wait for tenant support in Nuxt VueFire before upgrading Core.
+**Auth tenants.** Nuxt VueFire 1.3 verifies cookies at the project level. If you need tenant sessions for SSR, upgrade both packages together. With only the new Core, the server renders tenant sessions as guests.
+
+On `main` (unreleased, planned for Nuxt VueFire 1.4 and VueFire 3.5), set `auth: { tenantId: 'tenant-a' }` in `vuefire` for browser sign-in. Use one Identity Platform tenant per deployment and a separate host for each tenant to keep browser storage and cookies separate.
+
+For SSR, use `auth: { tenantId: 'tenant-a', sessionCookie: true }`. The server accepts only ID tokens and cookies for that tenant, even if another tenant has the same UID. Omit `tenantId` for project accounts. If Firebase restores a user outside the configured tenant, `useCurrentUser().value` returns `null`. The SDK can still hold that user in `auth.currentUser`. Sign out before switching accounts.
 
 On `main` (unreleased), if a reverse proxy reserves `/api`, set `auth: { sessionCookie: { endpoint: '/mint' } }`. Start the path with `/`. Nuxt resolves it relative to `app.baseURL`. Use only ASCII letters, digits, underscores and hyphens in each segment. Route the resulting path to Nuxt on the same origin. The cookie name and path stay the same.
 
@@ -151,6 +155,10 @@ Wait for each sign-in or sign-out to finish before starting another.
 By default the cookie uses `secure: true`, `httpOnly: true`, `sameSite: 'lax'` and `path: '/'`. The Firebase session lasts five days. Passing an options object with `maxAge` in seconds changes the browser cookie's lifetime only. A longer cookie cannot extend the Firebase session.
 
 **Revocation checks are on by default.** Verification adds a user lookup for valid cookies. A revoked session, a disabled or deleted user, or failed verification results in a signed-out render. Setting `sessionCookie: { checkRevoked: false }` skips that lookup and may leave revoked sessions usable until expiry. New sessions always check revocation. `decodeSessionCookie()` from `vuefire/server` uses the same default. See [Firebase session management](https://firebase.google.com/docs/auth/admin/manage-cookies).
+<!-- next -->
+
+**Tenant sessions on `main` (unreleased).** Every SSR request with a valid tenant cookie checks for revocation. `checkRevoked: false` applies only to project accounts. Never reuse a UID within a tenant. If an account is deleted between cookie verification and custom token sign-in, Firebase can recreate it. When Firebase reports a new account, Nuxt renders the page as a guest. The new account remains in Firebase.
+<!-- end -->
 
 ## Check the session endpoint
 

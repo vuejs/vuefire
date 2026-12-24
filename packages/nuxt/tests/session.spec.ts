@@ -12,8 +12,17 @@ import {
 import handler from '../src/runtime/auth/api.session-verification'
 import { logger } from '../src/runtime/logging'
 
-const { mint, auth, verify } = vi.hoisted(() => ({
-  verify: vi.fn(async () => ({ iat: Math.floor(Date.now() / 1000) })),
+const { mint, auth, verify, web, tenant } = vi.hoisted(() => ({
+  web: {
+    authTenantId: undefined as string | undefined,
+    config: { projectId: 'demo-vuefire' as string | undefined },
+  },
+  tenant: { verifyIdToken: vi.fn(), createSessionCookie: vi.fn() },
+  verify: vi.fn(async () => ({
+    iat: Math.floor(Date.now() / 1000),
+    aud: 'demo-vuefire',
+    firebase: {} as { tenant?: string },
+  })),
   mint: vi.fn().mockResolvedValue('test-session'),
   auth: {
     sessionCookie: true as
@@ -32,13 +41,14 @@ const { mint, auth, verify } = vi.hoisted(() => ({
 
 vi.mock('nitropack/runtime', () => ({
   useRuntimeConfig: () => ({
-    public: { vuefire: { config: { projectId: 'demo-vuefire' } } },
+    public: { vuefire: web },
     vuefire: { auth },
   }),
 }))
 vi.mock('vuefire/server', () => ({ ensureAdminApp: vi.fn() }))
 vi.mock('firebase-admin/auth', () => ({
   getAuth: () => ({
+    tenantManager: () => ({ authForTenant: () => tenant }),
     verifyIdToken: verify,
     createSessionCookie: mint,
   }),
@@ -46,6 +56,9 @@ vi.mock('firebase-admin/auth', () => ({
 
 describe('session verification', () => {
   beforeEach(() => {
+    vi.clearAllMocks()
+    web.authTenantId = undefined
+    web.config.projectId = 'demo-vuefire'
     auth.sessionCookie = true
   })
 
@@ -122,12 +135,68 @@ describe('session verification', () => {
     expect(ok.headers.get('set-cookie')).not.toContain('checkRevoked')
 
     verify.mockResolvedValueOnce({
+      aud: 'demo-vuefire',
+      firebase: {},
       iat: Math.floor(Date.now() / 1000) - 600,
     })
     const stale = await post('stale-token')
     expect(stale.status).toBe(401)
     const cookie = stale.headers.get('set-cookie')!.split('; ')
     expect(cookie).toEqual(expect.arrayContaining(['Max-Age=0', 'Path=/app']))
+  })
+
+  it('accepts a project inferred from credentials if the web config omits it', async () => {
+    web.config.projectId = undefined
+    expect((await post('valid')).status).toBe(201)
+  })
+
+  it('rejects a foreign tenant without clearing the existing session', async () => {
+    verify.mockRejectedValueOnce({ code: 'auth/mismatching-tenant-id' })
+    verify.mockResolvedValueOnce({
+      iat: Math.floor(Date.now() / 1000),
+      aud: 'demo-vuefire',
+      firebase: { tenant: 'other' },
+    })
+    for (const token of ['rejected-by-sdk', 'verified-for-other-tenant']) {
+      const response = await post(token)
+      expect(response.status).toBe(401)
+      expect(response.headers.has('set-cookie')).toBe(false)
+    }
+    expect(mint).not.toHaveBeenCalled()
+  })
+
+  it('keeps a tenant session when the UID lookup fails before the tenant check', async () => {
+    web.authTenantId = 'alpha'
+    tenant.verifyIdToken.mockRejectedValueOnce({ code: 'auth/user-not-found' })
+    const response = await post('foreign-uid')
+    expect(response.status).toBe(401)
+    expect(response.headers.has('set-cookie')).toBe(false)
+    expect(tenant.verifyIdToken).toHaveBeenCalledExactlyOnceWith(
+      'foreign-uid',
+      true
+    )
+    expect(tenant.createSessionCookie).not.toHaveBeenCalled()
+  })
+
+  it('verifies and mints only for the configured project and tenant', async () => {
+    web.authTenantId = 'alpha'
+    const claims = {
+      iat: Math.floor(Date.now() / 1000),
+      aud: 'demo-vuefire',
+      firebase: { tenant: 'alpha' },
+    }
+    tenant.verifyIdToken
+      .mockResolvedValueOnce(claims)
+      .mockResolvedValueOnce({ ...claims, aud: 'other' })
+      .mockResolvedValueOnce({ ...claims, firebase: {} })
+    tenant.createSessionCookie.mockResolvedValueOnce('test-session')
+    expect((await post('valid')).status).toBe(201)
+    expect(tenant.verifyIdToken).toHaveBeenCalledWith('valid', true)
+    expect((await post('other-project')).status).toBe(401)
+    expect((await post('no-tenant')).status).toBe(401)
+    expect(tenant.createSessionCookie).toHaveBeenCalledOnce()
+    expect(verify).not.toHaveBeenCalled()
+    expect(mint).not.toHaveBeenCalled()
   })
 
   it.each([

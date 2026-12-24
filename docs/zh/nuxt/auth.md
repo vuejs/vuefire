@@ -135,7 +135,11 @@ export default defineNuxtConfig({
 该模块会把一个新的 ID 令牌 POST 到 `/api/__session`，并将生成的会话存储在 `__session` cookie 中。在下一次页面请求时，服务器会在渲染之前验证这个 cookie。退出登录即可清除它。
 
 <!-- next -->
-**`main` 分支上的 Auth 租户支持（尚未发布，计划在 VueFire 3.5 中提供）。** Nuxt VueFire 1.3 在项目级别验证会话 Cookie。使用此版本的 Core 时，即使浏览器已成功登录，服务器收到以前能通过验证的租户 Cookie 后，也可能按访客身份渲染页面。项目级用户不受影响。如果你的应用需要在 SSR 中使用租户会话，请等到 Nuxt VueFire 支持租户后再升级 Core。
+**Auth 租户。** Nuxt VueFire 1.3 在项目级别验证 Cookie。如果 SSR 需要租户会话，请同时升级这两个包。如果只升级 Core，服务器会为租户会话渲染访客页面。
+
+在 `main` 分支上（尚未发布，计划在 Nuxt VueFire 1.4 和 VueFire 3.5 中提供），在 `vuefire` 中设置 `auth: { tenantId: 'tenant-a' }` 即可在浏览器中登录。每次部署使用一个固定的 Identity Platform 租户，并为每个租户使用不同的主机名，以隔离浏览器存储和 Cookie。
+
+对于 SSR，请使用 `auth: { tenantId: 'tenant-a', sessionCookie: true }`。即使其他租户中存在相同的 UID，服务器也只接受指定租户的 ID 令牌和 Cookie。使用项目级账号时，请省略 `tenantId`。如果 Firebase 恢复了不属于指定租户的用户，`useCurrentUser().value` 会返回 `null`。SDK 的 `auth.currentUser` 中仍可能保留该用户。切换账号前请先退出登录。
 
 如果反向代理占用了 `/api`，可以在 `main`（尚未发布）中设置 `auth: { sessionCookie: { endpoint: '/mint' } }`。路径必须以 `/` 开头，并且相对于 Nuxt 的 `app.baseURL`。每个路径段只能包含 ASCII 字母、数字、下划线和连字符。请将最终路径的请求转发给同源的 Nuxt 服务。Cookie 的名称和路径保持不变。
 
@@ -149,6 +153,10 @@ export default defineNuxtConfig({
 默认情况下，该 cookie 使用 `secure: true`、`httpOnly: true`、`sameSite: 'lax'` 和 `path: '/'`。Firebase 会话的有效期为五天。传入一个以秒为单位设置 `maxAge` 的选项对象，只会改变浏览器 cookie 的有效期。更长的 cookie 有效期并不能延长 Firebase 会话。
 
 **撤销检查默认开启。** 验证时会为有效的 cookie 额外查询一次用户。如果会话已被撤销、用户已被停用或删除，或者验证失败，页面都会以未登录状态渲染。设置 `sessionCookie: { checkRevoked: false }` 会跳过这次查询，可能导致已撤销的会话在过期之前仍然可用。新会话始终会检查撤销状态。`vuefire/server` 中的 `decodeSessionCookie()` 也使用相同的默认值。请参阅 [Firebase 会话管理](https://firebase.google.com/docs/auth/admin/manage-cookies)。
+<!-- next -->
+
+**`main` 上的租户会话（尚未发布）。** 对于每个带有有效租户 Cookie 的 SSR 请求，服务器都会检查会话是否已被撤销。`checkRevoked: false` 仅适用于项目级账号。请勿在同一租户中重复使用 UID。如果账号在验证 Cookie 之后、使用自定义令牌登录之前被删除，Firebase 可能会重新创建该账号。如果 Firebase 报告创建了新账号，Nuxt 会以访客身份渲染页面。新账号仍会保留在 Firebase 中。
+<!-- end -->
 
 ## 检查会话接口 %{#Check-the-session-endpoint}%
 

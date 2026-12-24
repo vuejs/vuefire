@@ -10,8 +10,12 @@ import { defineNuxtPlugin, useRequestEvent, useRuntimeConfig } from '#imports'
 export default defineNuxtPlugin(async (nuxtApp) => {
   const event = useRequestEvent()
   const adminApp = nuxtApp.$firebaseAdminApp as AdminApp
-  const sessionCookie = useRuntimeConfig().vuefire?.auth?.sessionCookie
+  const runtimeConfig = useRuntimeConfig()
+  const { authTenantId, config } = runtimeConfig.public.vuefire!
+  const sessionCookie = runtimeConfig.vuefire?.auth?.sessionCookie
+  // Verify tenant sessions before selecting a cached app by UID.
   const checkRevoked =
+    authTenantId !== undefined ||
     !sessionCookie ||
     typeof sessionCookie !== 'object' ||
     sessionCookie.checkRevoked !== false
@@ -20,12 +24,18 @@ export default defineNuxtPlugin(async (nuxtApp) => {
     ? await decodeSessionCookie(
         getCookie(event as H3Event, AUTH_COOKIE_NAME),
         adminApp,
-        checkRevoked
+        checkRevoked,
+        authTenantId
       )
     : null
 
+  // Older Core versions can also accept a tenant cookie at project level.
+  const matches =
+    decodedToken &&
+    decodedToken.firebase?.tenant === authTenantId &&
+    (!config?.projectId || decodedToken.aud === config.projectId)
   nuxtApp[
     // we cannot use symbol to index
     DECODED_ID_TOKEN_SYMBOL as unknown as string
-  ] = decodedToken
+  ] = matches ? decodedToken : null
 })

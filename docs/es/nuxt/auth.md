@@ -135,7 +135,11 @@ export default defineNuxtConfig({
 El módulo envía un ID token reciente a `/api/__session` y guarda la sesión resultante en la cookie `__session`. En la siguiente solicitud de página, el servidor verifica la cookie antes de renderizar. Cierra la sesión para borrarla.
 
 <!-- next -->
-**Inquilinos de Auth en `main` (sin publicar, previsto para VueFire 3.5).** Nuxt VueFire 1.3 verifica las cookies de sesión a nivel de proyecto. Con esta versión de Core, el servidor puede mostrar la página como invitado si recibe una cookie de inquilino que antes aceptaba, incluso si el inicio de sesión en el navegador tuvo éxito. Las cuentas del proyecto no se ven afectadas. Si tu aplicación necesita sesiones de inquilino para SSR, espera a que Nuxt VueFire las admita antes de actualizar Core.
+**Inquilinos de Auth.** Nuxt VueFire 1.3 verifica las cookies a nivel de proyecto. Si necesitas sesiones de inquilino para SSR, actualiza ambos paquetes a la vez. Si solo actualizas Core, el servidor muestra la vista de invitado para esas sesiones.
+
+En `main` (sin publicar, previsto para Nuxt VueFire 1.4 y VueFire 3.5), configura `auth: { tenantId: 'tenant-a' }` en `vuefire` para iniciar sesión en el navegador. Usa un solo inquilino de Identity Platform por despliegue y un host distinto por inquilino para separar el almacenamiento del navegador y las cookies.
+
+Para SSR, usa `auth: { tenantId: 'tenant-a', sessionCookie: true }`. El servidor solo acepta tokens de ID y cookies de ese inquilino, aunque otro inquilino tenga el mismo UID. Omite `tenantId` para las cuentas del proyecto. Si Firebase restaura un usuario ajeno al inquilino configurado, `useCurrentUser().value` devuelve `null`. El SDK puede conservar ese usuario en `auth.currentUser`. Cierra la sesión antes de cambiar de cuenta.
 
 Si un proxy inverso reserva `/api`, en `main` (aún sin publicar) puedes configurar `auth: { sessionCookie: { endpoint: '/mint' } }`. La ruta debe empezar por `/` y es relativa a `app.baseURL` de Nuxt. Usa solo letras ASCII, dígitos, guiones bajos y guiones en cada segmento. Dirige la ruta resultante a Nuxt en el mismo origen. El nombre y la ruta de la cookie no cambian.
 
@@ -149,6 +153,10 @@ Espera a que termine cada inicio o cierre de sesión antes de iniciar otro.
 De forma predeterminada, la cookie usa `secure: true`, `httpOnly: true`, `sameSite: 'lax'` y `path: '/'`. La sesión de Firebase dura cinco días. Pasar un objeto de opciones con `maxAge` en segundos solo cambia la duración de la cookie en el navegador. Una cookie más larga no puede ampliar la sesión de Firebase.
 
 **Las comprobaciones de revocación están activadas de forma predeterminada.** La verificación añade una consulta del usuario para las cookies válidas. Una sesión revocada, un usuario desactivado o eliminado, o una verificación fallida dan lugar a un renderizado sin sesión iniciada. Establecer `sessionCookie: { checkRevoked: false }` omite esa consulta y puede dejar utilizables las sesiones revocadas hasta que caduquen. Las sesiones nuevas siempre comprueban la revocación. `decodeSessionCookie()` de `vuefire/server` usa el mismo valor predeterminado. Consulta [la gestión de sesiones de Firebase](https://firebase.google.com/docs/auth/admin/manage-cookies).
+<!-- next -->
+
+**Sesiones de inquilino en `main` (sin publicar).** En cada solicitud SSR con una cookie de inquilino válida, el servidor comprueba si se ha revocado la sesión. `checkRevoked: false` solo se aplica a las cuentas del proyecto. No reutilices un UID en el mismo inquilino. Si se elimina una cuenta entre la verificación de la cookie y el inicio de sesión con un token personalizado, Firebase puede volver a crearla. Si Firebase indica que se ha creado una cuenta, Nuxt muestra la vista de invitado. La nueva cuenta se conserva.
+<!-- end -->
 
 ## Comprobar el endpoint de sesión %{#Check-the-session-endpoint}%
 

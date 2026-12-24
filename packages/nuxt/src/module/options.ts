@@ -83,6 +83,9 @@ export interface VueFireNuxtModuleOptions {
          */
         enabled?: boolean
 
+        /** Fixed Identity Platform tenant for this deployment. */
+        tenantId?: string
+
         /**
          * Enables the session endpoint to mint cookies and verify the user during SSR. This requires you to
          * configure a [valid Service
@@ -122,6 +125,7 @@ export interface VueFireNuxtModuleOptions {
               /**
                * Whether to check if the session cookie was revoked or the user was disabled on every SSR request.
                * Defaults to `true`. This adds an Admin SDK lookup for requests with a valid cookie.
+               * Tenant sessions always check revocation, even when this is set to `false`.
                */
               checkRevoked?: boolean
             }

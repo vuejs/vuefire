@@ -135,7 +135,11 @@ export default defineNuxtConfig({
 モジュールは新しい ID トークンを `/api/__session` に POST し、得られたセッションを `__session` Cookie に保存します。次のページリクエストでは、サーバーがレンダリングの前に Cookie を検証します。Cookie をクリアするにはサインアウトします。
 
 <!-- next -->
-**`main` の Auth テナント（未リリース、VueFire 3.5 で提供予定）。** Nuxt VueFire 1.3 はプロジェクト単位でセッション Cookie を検証します。このバージョンの Core では、以前は有効だったテナントの Cookie を使っても、ブラウザでのログインに成功したユーザーにサーバーがゲスト向けのページを返す場合があります。プロジェクトのユーザーには影響しません。SSR でテナントのセッションが必要な場合は、Nuxt VueFire が対応してから Core を更新してください。
+**Auth テナント。** Nuxt VueFire 1.3 はプロジェクト単位で Cookie を検証します。SSR でテナントのセッションが必要な場合は、両方のパッケージを同時に更新してください。Core だけを更新すると、サーバーはテナントのセッションに対してゲスト向けのページを返します。
+
+`main`（未リリース、Nuxt VueFire 1.4 と VueFire 3.5 で提供予定）では、ブラウザーでログインするために `vuefire` に `auth: { tenantId: 'tenant-a' }` を設定します。デプロイごとに Identity Platform のテナントを 1 つに固定し、テナントごとに別のホストを使ってブラウザーのストレージと Cookie を分離してください。
+
+SSR では `auth: { tenantId: 'tenant-a', sessionCookie: true }` を使います。別のテナントに同じ UID があっても、サーバーは指定したテナントの ID トークンと Cookie だけを受け付けます。プロジェクトのアカウントには `tenantId` を指定しません。Firebase が指定したテナント以外のユーザーを復元すると、`useCurrentUser().value` は `null` を返します。SDK の `auth.currentUser` にはそのユーザーが残る場合があります。アカウントを切り替える前にログアウトしてください。
 
 リバースプロキシが `/api` を使用している場合、`main`（未リリース）では `auth: { sessionCookie: { endpoint: '/mint' } }` を設定できます。パスは `/` で始めてください。Nuxt の `app.baseURL` が基準になります。各セグメントには ASCII 英字、数字、アンダースコア、ハイフンのみを使用してください。設定したパスへのリクエストを同一オリジンの Nuxt に転送してください。Cookie の名前とパスは変わりません。
 
@@ -149,6 +153,10 @@ export default defineNuxtConfig({
 デフォルトでは、Cookie は `secure: true`、`httpOnly: true`、`sameSite: 'lax'`、`path: '/'` を使います。Firebase のセッションの有効期間は 5 日間です。`maxAge`（秒単位）を含むオプションオブジェクトを渡すと、ブラウザーの Cookie の有効期間だけが変わります。Cookie の有効期間を長くしても、Firebase のセッションは延長できません。
 
 **取り消しの確認はデフォルトで有効です**。検証では、有効な Cookie に対してユーザーの検索が追加で行われます。セッションが取り消されている、ユーザーが無効化または削除されている、あるいは検証に失敗した場合は、サインアウト状態でレンダリングされます。`sessionCookie: { checkRevoked: false }` を設定するとこの検索がスキップされ、取り消されたセッションが有効期限まで使える状態になる可能性があります。新しいセッションでは常に取り消しが確認されます。`vuefire/server` の `decodeSessionCookie()` も同じデフォルトを使います。[Firebase のセッション管理](https://firebase.google.com/docs/auth/admin/manage-cookies)を参照してください。
+<!-- next -->
+
+**`main` のテナントセッション（未リリース）。** 有効なテナント Cookie を伴う SSR リクエストごとに、サーバーはセッションが取り消されていないか確認します。`checkRevoked: false` はプロジェクトのアカウントにのみ適用されます。同じテナント内で UID を再利用しないでください。Cookie の検証からカスタムトークンによるログインまでの間にアカウントが削除されると、Firebase がそのアカウントを再作成することがあります。Firebase が新規作成を報告した場合、Nuxt はゲスト用のページを表示します。作成されたアカウントは残ります。
+<!-- end -->
 
 ## セッションのエンドポイントを確認する %{#Check-the-session-endpoint}%
 

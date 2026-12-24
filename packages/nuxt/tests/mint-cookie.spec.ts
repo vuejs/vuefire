@@ -21,13 +21,17 @@ const user = (uid: string, getIdToken = async () => uid + '-token') =>
 
 let mintCookie: (user: User | null) => Promise<void>
 let refresh: (user: User | null) => void | Promise<void>
-const auth = { currentUser: null as User | null }
+const auth = {
+  currentUser: null as User | null,
+  tenantId: null as string | null,
+}
 const app = (baseURL: string) =>
   ({ $firebaseAuth: auth, $config: { app: { baseURL } } }) as unknown as NuxtApp
 
 beforeEach(async () => {
   vi.resetModules()
   auth.currentUser = null
+  auth.tenantId = null
   vi.mocked(logger.warn).mockClear()
   post.mockReset().mockImplementation(async (_url, { body }) => ({
     status: body.token ? 201 : 204,
@@ -42,6 +46,22 @@ beforeEach(async () => {
   refresh = vi.mocked(onIdTokenChanged).mock.lastCall![1] as typeof refresh
 })
 afterEach(() => vi.unstubAllGlobals())
+
+it('does not post a restored foreign user or allow a foreign sign-in', async () => {
+  auth.tenantId = 'alpha'
+  const getIdToken = vi.fn()
+  auth.currentUser = Object.assign(user('shared', getIdToken), {
+    tenantId: 'beta',
+  })
+  await refresh(auth.currentUser)
+  await expect(mintCookie(auth.currentUser)).rejects.toThrow(
+    'Unexpected Auth tenant'
+  )
+  expect(getIdToken).not.toHaveBeenCalled()
+  expect(post).not.toHaveBeenCalled()
+  await mintCookie(null)
+  expect(tokens()).toEqual([undefined])
+})
 
 it.each([
   ['/', '/mint', '/mint'],
@@ -255,6 +275,25 @@ it('restores the current session if a later middleware rejects the sign-in', asy
   await flush()
   expect(tokens()).toEqual(['b-token', 'a-token'])
 })
+
+it.each(['abort', 'timeout'])(
+  'clears the new cookie on %s when the previous user belongs to another tenant',
+  async (reason) => {
+    vi.useFakeTimers()
+    try {
+      auth.tenantId = 'alpha'
+      auth.currentUser = Object.assign(user('shared'), { tenantId: 'beta' })
+      await refresh(auth.currentUser)
+      await mintCookie(Object.assign(user('shared'), { tenantId: 'alpha' }))
+      if (reason === 'abort')
+        vi.mocked(beforeAuthStateChanged).mock.lastCall![2]!()
+      await vi.advanceTimersByTimeAsync(reason === 'abort' ? 0 : 30_000)
+      expect(tokens()).toEqual(['shared-token', undefined])
+    } finally {
+      vi.useRealTimers()
+    }
+  }
+)
 
 it('keeps a pending rollback when the next sign-in fails to get a token', async () => {
   const delayed = Promise.withResolvers<string>()
