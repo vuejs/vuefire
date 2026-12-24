@@ -16,8 +16,19 @@ vi.mock('firebase/auth', () => ({
 const post = vi.fn()
 const flush = () => new Promise((resolve) => setTimeout(resolve))
 const tokens = () => post.mock.calls.map(([, { body }]) => body.token)
-const user = (uid: string, getIdToken = async () => uid + '-token') =>
-  ({ uid, getIdToken }) as unknown as User
+const user = (
+  uid: string,
+  getIdToken = async () => uid + '-token',
+  signInProvider = 'google.com'
+) =>
+  ({
+    uid,
+    getIdToken,
+    getIdTokenResult: async () => ({
+      token: await getIdToken(),
+      signInProvider,
+    }),
+  }) as unknown as User
 
 let mintCookie: (user: User | null) => Promise<void>
 let refresh: (user: User | null) => void | Promise<void>
@@ -180,6 +191,68 @@ it('drops a verification superseded by logout during restoration', async () => {
   await expect(login).rejects.toThrow('Superseded')
   await logout
   expect(tokens()).toEqual(['next-token', undefined])
+})
+
+it.each([
+  ['custom', 201],
+  ['custom', 500],
+  ['password', 201],
+  ['phone', 201],
+  ['anonymous', 201],
+] as const)(
+  'blocks early %s sign-in until the cookie write completes (HTTP %i)',
+  async (provider, status) => {
+    await setup(false)
+    const next = user('early', undefined, provider)
+    const write = Promise.withResolvers<{ status: number }>()
+    post.mockImplementation((_url, { headers }) =>
+      headers['x-vuefire-verify-only'] ? { status: 201 } : write.promise
+    )
+    const installed = vi.fn()
+    const login = mintCookie(next).then(installed)
+    await flush()
+    expect(installed).not.toHaveBeenCalled()
+    await refresh(null)
+    await flush()
+    expect(installed).not.toHaveBeenCalled()
+    expect(tokens()).toEqual(['early-token'])
+    expect(
+      post.mock.lastCall?.[1].headers['x-vuefire-verify-only']
+    ).toBeUndefined()
+    write.resolve({ status })
+    if (status === 500) {
+      await expect(login).rejects.toThrow(
+        'Unexpected session endpoint response'
+      )
+      expect(installed).not.toHaveBeenCalled()
+    } else {
+      await login
+      expect(installed).toHaveBeenCalledOnce()
+      auth.currentUser = next
+      await refresh(next)
+    }
+  }
+)
+
+it('checks the restored tenant before writing an early custom token session', async () => {
+  await setup(false)
+  const login = mintCookie(user('early', undefined, 'custom'))
+  await flush()
+  auth.currentUser = Object.assign(user('previous'), { tenantId: 'other' })
+  await refresh(auth.currentUser)
+  await expect(login).rejects.toThrow('Sign out')
+  expect(post).not.toHaveBeenCalled()
+})
+
+it('does not replace a pending redirect with another uninstalled user', async () => {
+  await setup(false)
+  const first = user('first')
+  await mintCookie(first)
+  await expect(mintCookie(user('second'))).rejects.toThrow(/redirect/i)
+  auth.currentUser = first
+  await refresh(first)
+  await ready
+  expect(tokens()).toEqual(['first-token', 'first-token'])
 })
 
 it('finishes a redirect session POST before running later plugins', async () => {

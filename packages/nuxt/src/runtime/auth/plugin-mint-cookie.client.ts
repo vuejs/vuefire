@@ -52,6 +52,7 @@ export function setupMintCookie(nuxtApp: NuxtApp, endpoint: string) {
   beforeAuthStateChanged(
     auth,
     async (user) => {
+      if (user && redirect) throw new Error('A redirect is still pending')
       const id = ++change
       preparing = true
       try {
@@ -170,7 +171,23 @@ export function setupMintCookie(nuxtApp: NuxtApp, endpoint: string) {
       if (blocking) throw new Error('Unexpected Auth tenant')
       return
     }
-    const token = await user?.getIdToken(true)
+    let token: string | undefined
+    if (blocking && user && previousUser === undefined && !auth.currentUser) {
+      // Credential sign-ins can reach middleware before the first observer.
+      // Redirects run inside initialization itself and cannot wait for it.
+      const result = await user.getIdTokenResult(true)
+      token = result.token
+      if (
+        result.signInProvider === 'custom' ||
+        result.signInProvider === 'password' ||
+        result.signInProvider === 'anonymous' ||
+        result.signInProvider === 'phone'
+      ) {
+        await ready
+      }
+    } else {
+      token = await user?.getIdToken(true)
+    }
     if (blocking && id !== change)
       throw new Error('Superseded by a newer auth change')
 
