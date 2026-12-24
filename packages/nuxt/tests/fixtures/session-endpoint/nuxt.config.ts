@@ -17,7 +17,7 @@ export default defineNuxtConfig({
     admin: { options: { projectId: 'demo-vuefire' } },
     auth: {
       tenantId: 'tenant-a',
-      sessionCookie: { endpoint: '/login/', path: '/account' },
+      sessionCookie: { endpoint: '/login/', path: '/' },
     },
   },
 })

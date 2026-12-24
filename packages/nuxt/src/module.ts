@@ -238,16 +238,11 @@ export default defineNuxtModule<VueFireNuxtModuleOptions>({
           method: 'post',
           handler: resolve(runtimeDir, './auth/api.session-verification'),
         })
-        if (
-          typeof options.auth.sessionCookie === 'object' &&
-          options.auth.sessionCookie.path &&
-          options.auth.sessionCookie.path !== '/'
-        ) {
-          addServerHandler({
-            middleware: true,
-            handler: resolve(runtimeDir, './auth/scoped-logout'),
-          })
-        }
+        // A deployment can narrow the cookie path after the build.
+        addServerHandler({
+          middleware: true,
+          handler: resolve(runtimeDir, './auth/scoped-logout'),
+        })
 
         // must be added after (which means before in code) the plugin module
         cookiePlugin = resolve(runtimeDir, 'auth/plugin-mint-cookie.client')

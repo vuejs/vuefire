@@ -284,7 +284,7 @@ describe('module setup', () => {
       expect(
         plugins.some((p) => p.endsWith('auth/plugin-user-token.server'))
       ).toBe(sessionCookie)
-      expect(addServerHandler).toHaveBeenCalledTimes(sessionCookie ? 1 : 0)
+      expect(addServerHandler).toHaveBeenCalledTimes(sessionCookie ? 2 : 0)
     }
   )
 
@@ -305,7 +305,10 @@ describe('module setup', () => {
       expect(
         plugins.some((p) => p.endsWith('auth/plugin-user-token.server'))
       ).toBe(true)
-      expect(addServerHandler).toHaveBeenCalledTimes(1)
+      expect(addServerHandler).toHaveBeenCalledWith({
+        middleware: true,
+        handler: expect.stringContaining('auth/scoped-logout'),
+      })
     }
   )
 
