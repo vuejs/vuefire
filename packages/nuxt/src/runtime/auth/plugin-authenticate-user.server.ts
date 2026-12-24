@@ -1,4 +1,9 @@
-import { signInWithCustomToken, type Auth, type User } from 'firebase/auth'
+import {
+  getAdditionalUserInfo,
+  signInWithCustomToken,
+  type Auth,
+  type User,
+} from 'firebase/auth'
 import type { DecodedIdToken } from 'firebase-admin/auth'
 import type { FirebaseApp } from 'firebase/app'
 import type { App as AdminApp } from 'firebase-admin/app'
@@ -9,6 +14,27 @@ import { DECODED_ID_TOKEN_SYMBOL, UserSymbol } from '../constants'
 import { logger } from '../logging'
 import { getSessionAuth } from './session-auth'
 import { defineNuxtPlugin, useRequestEvent } from '#imports'
+
+// Requests sharing a tenant app must wait for sign-in and any rollback.
+const tenantSignIns = new WeakMap<Auth, Promise<void>>()
+
+async function signInForSSR(
+  auth: Auth,
+  adminApp: AdminApp,
+  uid: string,
+  tenantId?: string
+) {
+  const customToken = await getSessionAuth(
+    adminApp,
+    tenantId
+  ).createCustomToken(uid)
+  const credential = await signInWithCustomToken(auth, customToken)
+  // Firebase can recreate an account deleted after cookie verification.
+  if (tenantId && getAdditionalUserInfo(credential)?.isNewUser) {
+    if (auth.currentUser === credential.user) await auth.signOut()
+    throw new Error('Unexpected new tenant account')
+  }
+}
 
 /**
  * Setups the auth state based on the cookie.
@@ -31,17 +57,20 @@ export default defineNuxtPlugin(async (nuxtApp) => {
 
   // this is also undefined if the user hasn't enabled the session cookie option
   if (uid && decodedToken.firebase?.tenant === tenantId) {
-    // reauthenticate if the user is not the same (e.g. invalidated)
-    if (!matchesSession(auth.currentUser)) {
+    // Firebase installs currentUser before returning the credential.
+    const pending = tenantId ? tenantSignIns.get(auth) : undefined
+    if (pending || !matchesSession(auth.currentUser)) {
       try {
-        // A uid only comes from a decoded session cookie, which requires the admin app. Without credentials or
-        // emulators there is no admin app, so it must not be read on anonymous requests.
-        const adminAuth = getSessionAuth(
-          nuxtApp.$firebaseAdminApp as AdminApp,
-          tenantId
-        )
-        const customToken = await adminAuth.createCustomToken(uid)
-        await signInWithCustomToken(auth, customToken)
+        const signIn =
+          pending ??
+          signInForSSR(
+            auth,
+            nuxtApp.$firebaseAdminApp as AdminApp,
+            uid,
+            tenantId
+          )
+        if (tenantId && !pending) tenantSignIns.set(auth, signIn)
+        await signIn
         if (!matchesSession(auth.currentUser)) {
           throw new Error('Unexpected Firebase session')
         }
@@ -49,6 +78,8 @@ export default defineNuxtPlugin(async (nuxtApp) => {
         logger.error('Server authentication failed')
         VueFireAuthServer(firebaseApp, nuxtApp.vueApp, null)
         return
+      } finally {
+        if (tenantId && !pending) tenantSignIns.delete(auth)
       }
     }
 

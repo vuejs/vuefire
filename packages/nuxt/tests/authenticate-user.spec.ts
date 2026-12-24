@@ -9,6 +9,7 @@ const {
   getTenantUser,
   tenantCustomToken,
   createCustomToken,
+  getAdditionalUserInfo,
   signInWithCustomToken,
   setResponseHeader,
   vueFireAuthServer,
@@ -31,6 +32,7 @@ const {
       return { createCustomToken, tenantManager: () => ({ authForTenant }) }
     }),
     createCustomToken,
+    getAdditionalUserInfo: vi.fn(() => ({ isNewUser: false })),
     signInWithCustomToken: vi.fn(),
     setResponseHeader: vi.fn(),
     vueFireAuthServer: vi.fn(),
@@ -46,6 +48,7 @@ vi.mock('firebase-admin/auth', () => ({
   getAuth: getAdminAuth,
 }))
 vi.mock('firebase/auth', () => ({
+  getAdditionalUserInfo,
   signInWithCustomToken,
 }))
 vi.mock('h3', () => ({
@@ -62,6 +65,7 @@ describe('plugin-authenticate-user.server', () => {
     tenantCustomToken.mockClear()
     getAdminAuth.mockClear()
     createCustomToken.mockClear()
+    getAdditionalUserInfo.mockReset()
     signInWithCustomToken.mockReset()
     setResponseHeader.mockClear()
     vueFireAuthServer.mockClear()
@@ -73,6 +77,7 @@ describe('plugin-authenticate-user.server', () => {
     const auth = { tenantId: 'alpha', currentUser: null as typeof user | null }
     signInWithCustomToken.mockImplementationOnce(async () => {
       auth.currentUser = user
+      return { user }
     })
     const app = {
       $config: {
@@ -96,6 +101,92 @@ describe('plugin-authenticate-user.server', () => {
     expect(requestEvent.context.user).toBe(user)
   })
 
+  it.each([false, true])(
+    'rejects a tenant account recreated during sign-in (user replaced: %s)',
+    async (replaced) => {
+      const user = { uid: 'gone', tenantId: 'alpha' }
+      const current = replaced ? { ...user } : user
+      const auth = {
+        tenantId: 'alpha',
+        currentUser: null as typeof user | null,
+        signOut: vi.fn(async () => {
+          auth.currentUser = null
+        }),
+      }
+      const credential = { user }
+      signInWithCustomToken.mockImplementationOnce(async () => {
+        auth.currentUser = current
+        return credential
+      })
+      getAdditionalUserInfo.mockReturnValueOnce({ isNewUser: true })
+      const app = {
+        $firebaseApp: {},
+        $firebaseAdminApp: {},
+        $firebaseAuth: auth,
+        vueApp: {},
+        payload: {},
+        [DECODED_ID_TOKEN_SYMBOL]: {
+          uid: 'gone',
+          firebase: { tenant: 'alpha' },
+        },
+      }
+      await (authenticateUserPlugin as (app: unknown) => Promise<void>)(app)
+      expect(getAdditionalUserInfo).toHaveBeenCalledWith(credential)
+      expect(auth.signOut).toHaveBeenCalledTimes(replaced ? 0 : 1)
+      expect(auth.currentUser).toBe(replaced ? current : null)
+      expect(requestEvent.context.user).toBeUndefined()
+      expect(app.payload).toEqual({})
+      expect(vueFireAuthServer).toHaveBeenCalledWith(
+        app.$firebaseApp,
+        app.vueApp,
+        null
+      )
+    }
+  )
+
+  it('keeps overlapping requests signed out until tenant rollback finishes', async () => {
+    const user = { uid: 'gone', tenantId: 'alpha' }
+    const installed = Promise.withResolvers<undefined>()
+    const cleanup = Promise.withResolvers<undefined>()
+    const auth = {
+      tenantId: 'alpha',
+      currentUser: null as typeof user | null,
+      async signOut() {
+        installed.resolve(undefined)
+        await cleanup.promise
+        auth.currentUser = null
+      },
+    }
+    signInWithCustomToken.mockImplementationOnce(async () => {
+      auth.currentUser = user
+      return { user }
+    })
+    getAdditionalUserInfo.mockReturnValueOnce({ isNewUser: true })
+    const render = () =>
+      (authenticateUserPlugin as (app: unknown) => Promise<void>)({
+        $firebaseApp: {},
+        $firebaseAdminApp: {},
+        $firebaseAuth: auth,
+        vueApp: {},
+        payload: {},
+        [DECODED_ID_TOKEN_SYMBOL]: {
+          uid: user.uid,
+          firebase: { tenant: 'alpha' },
+        },
+      })
+    const first = render()
+    await installed.promise
+    const second = render()
+    cleanup.resolve(undefined)
+    await Promise.all([first, second])
+    expect(signInWithCustomToken).toHaveBeenCalledTimes(1)
+    expect(requestEvent.context.user).toBeUndefined()
+    expect(vueFireAuthServer.mock.calls.map((call) => call[2])).toEqual([
+      null,
+      null,
+    ])
+  })
+
   it.each(['alpha', 'beta'])(
     'checks the tenant after reauthenticating a cached UID as %s',
     async (tenantId) => {
@@ -117,6 +208,7 @@ describe('plugin-authenticate-user.server', () => {
       }
       signInWithCustomToken.mockImplementationOnce(async () => {
         auth.currentUser = { uid: 'shared', tenantId }
+        return { user: auth.currentUser }
       })
       await (authenticateUserPlugin as (app: unknown) => Promise<void>)(app)
       expect(authForTenant).toHaveBeenCalledWith('alpha')
