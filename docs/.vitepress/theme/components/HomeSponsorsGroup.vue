@@ -1,6 +1,6 @@
 <script setup lang="ts">
 import sponsors from './sponsors.json'
-import { capitalize, computed } from 'vue'
+import { computed } from 'vue'
 import { useData } from 'vitepress'
 
 const props = withDefaults(
@@ -13,7 +13,7 @@ const props = withDefaults(
   }
 )
 
-const { isDark } = useData()
+const { isDark, theme } = useData()
 
 const list = computed(() =>
   sponsors[props.name].map((sponsor) => ({
@@ -24,7 +24,7 @@ const list = computed(() =>
 </script>
 
 <template>
-  <h3>{{ capitalize(name) }} Sponsors</h3>
+  <h3>{{ theme.sponsors[name] }}</h3>
 
   <p>
     <a
@@ -84,7 +84,7 @@ img {
 }
 
 html:not(.light) img.invert-colors {
-  filter: invert(1) grayscale(100%);
+  filter: grayscale(100%) brightness(3);
   background-color: transparent;
 }
 

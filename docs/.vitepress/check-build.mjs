@@ -187,11 +187,18 @@ for (const file of readdirSync(dist, { recursive: true })) {
   if (home || /^(guide|nuxt|cookbook|api)\//.test(english)) {
     const nav = body.match(/<nav\b[^>]*\bVPNavBarMenu\b[^>]*>[\s\S]*?<\/nav>/)
     assert.ok(nav, path)
-    document.body.innerHTML = nav[0]
     if (home) {
       assert.ok(body.includes('id="home-examples"'), path)
       assert.ok(body.includes('useCollection'), path)
+      document.body.innerHTML = body
+      for (const user of ['posva', 'Tkkg1994']) {
+        const href = 'https://github.com/sponsors/' + user
+        const links = document.querySelectorAll(`a[href="${href}"]`)
+        assert.equal(links.length, 1, `${path} should link once to ${href}`)
+        assert.ok(links[0].textContent.includes('@' + user), path)
+      }
     }
+    document.body.innerHTML = nav[0]
     const base = locale ? `/${locale}/` : '/'
     const landing = (href) => {
       const file = href.replace(/\/$/, '/index.html')

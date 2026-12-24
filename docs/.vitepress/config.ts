@@ -323,10 +323,12 @@ function localeThemeConfig(locale: LocaleKey) {
       linkText: s.theme.notFoundLink,
     },
     examples: s.examples,
+    sponsors: s.sponsors,
     markdownActions: s.markdown,
     versionMenu: s.nav,
   } satisfies DefaultTheme.Config & {
     examples: Strings['examples']
+    sponsors: Strings['sponsors']
     markdownActions: Strings['markdown']
     versionMenu: Strings['nav']
   }

@@ -44,6 +44,13 @@ export interface Strings {
     notFoundLink: string
   }
   examples: { label: string; database: string; firestore: string }
+  sponsors: {
+    action: `${string}{user}${string}`
+    platinum: string
+    gold: string
+    silver: string
+    bronze: string
+  }
   search: NonNullable<DefaultTheme.LocalSearchOptions['translations']>
   markdown: {
     copy: string
@@ -102,6 +109,13 @@ export type PageLink =
   | '/api/'
 
 const en: Strings = {
+  sponsors: {
+    action: 'Sponsor {user}',
+    platinum: 'Platinum Sponsors',
+    gold: 'Gold Sponsors',
+    silver: 'Silver Sponsors',
+    bronze: 'Bronze Sponsors',
+  },
   examples: {
     label: 'Example database',
     database: 'Realtime Database example',
@@ -190,6 +204,13 @@ const en: Strings = {
 }
 
 const de: Strings = {
+  sponsors: {
+    action: '{user} unterstützen',
+    platinum: 'Platinsponsoren',
+    gold: 'Goldsponsoren',
+    silver: 'Silbersponsoren',
+    bronze: 'Bronzesponsoren',
+  },
   examples: {
     label: 'Datenbank für das Beispiel',
     database: 'Beispiel für Realtime Database',
@@ -282,7 +303,7 @@ const de: Strings = {
         navigateText: 'Navigieren',
         navigateUpKeyAriaLabel: 'Pfeil nach oben',
         navigateDownKeyAriaLabel: 'Pfeil nach unten',
-        closeText: 'Schließen',
+        closeText: 'Schliessen',
         closeKeyAriaLabel: 'Escape-Taste',
       },
     },
@@ -298,6 +319,13 @@ const de: Strings = {
 }
 
 const fr: Strings = {
+  sponsors: {
+    action: 'Soutenir {user}',
+    platinum: 'Sponsors Platine',
+    gold: 'Sponsors Or',
+    silver: 'Sponsors Argent',
+    bronze: 'Sponsors Bronze',
+  },
   examples: {
     label: 'Base de données de l’exemple',
     database: 'Exemple avec Realtime Database',
@@ -406,6 +434,13 @@ const fr: Strings = {
 }
 
 const zh: Strings = {
+  sponsors: {
+    action: '赞助 {user}',
+    platinum: '铂金赞助商',
+    gold: '黄金赞助商',
+    silver: '白银赞助商',
+    bronze: '青铜赞助商',
+  },
   examples: {
     label: '示例数据库',
     database: 'Realtime Database 示例',
@@ -510,6 +545,13 @@ const zh: Strings = {
 }
 
 const ja: Strings = {
+  sponsors: {
+    action: '{user} を支援する',
+    platinum: 'プラチナスポンサー',
+    gold: 'ゴールドスポンサー',
+    silver: 'シルバースポンサー',
+    bronze: 'ブロンズスポンサー',
+  },
   examples: {
     label: 'サンプルで使用するデータベース',
     database: 'Realtime Database の例',
@@ -619,6 +661,13 @@ const ja: Strings = {
 }
 
 const es: Strings = {
+  sponsors: {
+    action: 'Patrocinar a {user}',
+    platinum: 'Patrocinadores de platino',
+    gold: 'Patrocinadores de oro',
+    silver: 'Patrocinadores de plata',
+    bronze: 'Patrocinadores de bronce',
+  },
   examples: {
     label: 'Base de datos del ejemplo',
     database: 'Ejemplo con Realtime Database',
