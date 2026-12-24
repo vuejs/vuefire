@@ -251,6 +251,8 @@ for (const file of readdirSync(dist, { recursive: true })) {
     existsSync(join(dist, english)),
     'Translation without an English page: ' + path
   )
+  if (home || english === 'playground/index.html')
+    assert.ok(body.includes('class="todos"'), path)
   const archived = head.includes('name="robots" content="noindex"')
   const hasActions = body.includes('class="markdown-actions"')
   assert.equal(hasActions, !archived && !home, path)
@@ -272,6 +274,20 @@ for (const file of readdirSync(dist, { recursive: true })) {
   // Home pages in other languages are landing pages without a Markdown copy.
   if (locale && home) continue
   const md = path.replace(/\.html$/, '.md')
+  if (
+    english === 'guide/getting-started.html' ||
+    english === 'nuxt/getting-started.html'
+  ) {
+    assert.match(
+      body,
+      /<details[^>]*>[\s\S]*?pnpm[\s\S]*?pack[\s\S]*?<\/details>/,
+      path
+    )
+    assert.ok(
+      body.includes('href="' + (locale ? '/' + locale : '') + '/playground/"'),
+      path
+    )
+  }
   if (hasActions) assert.ok(body.includes(`href="/${md}"`), path)
   const content = read(md)
   assert.ok(

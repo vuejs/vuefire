@@ -8,6 +8,8 @@ Le module Nuxt initialise Firebase, enregistre VueFire et importe automatiquemen
 
 Vous découvrez Firebase ? [Essayez les émulateurs](./emulators.md) avec un projet de démonstration. Vous mettez à jour une application existante ? Suivez la [liste de contrôle pour passer à la 1.3](./upgrading.md).
 
+[Essayer l’exemple dans la démo](/fr/playground/)
+
 ## Installation %{#Installation}%
 
 Utilisez **Nuxt 3.6.2 ou une version ultérieure** (y compris Nuxt 4).

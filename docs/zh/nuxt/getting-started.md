@@ -8,6 +8,8 @@ Nuxt 模块会初始化 Firebase、注册 VueFire，并自动导入 VueFire 的�
 
 刚接触 Firebase？可以用一个演示项目[试试模拟器](./emulators.md)。正在更新现有应用？请按照 [1.3 升级检查清单](./upgrading.md)操作。
 
+[在演示中试用示例](/zh/playground/)
+
 ## 安装 %{#Installation}%
 
 请使用 **Nuxt 3.6.2 或更高版本**（包括 Nuxt 4）。

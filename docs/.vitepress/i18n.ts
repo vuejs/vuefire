@@ -7,6 +7,43 @@ import { headDescription } from './meta'
  * from the source code and stays in English.
  */
 export interface Strings {
+  ui: {
+    play: string
+    tryExample: string
+    build: string
+    preview: string
+    simulation: string
+    add: string
+    newTodo: string
+    remove: string
+    reset: string
+    empty: string
+    milk: string
+    plants: string
+    book: string
+    coffee: string
+    dog: string
+    call: string
+    target: string
+    copy: string
+    copyError: string
+    start: string
+    data: string
+    services: string
+    advanced: string
+    resources: string
+    overview: string
+    find: string
+    filter: string
+    noMatches: string
+    clear: string
+    core: string
+    packages: string
+    english: string
+    setup: string
+    deploy: string
+    open: string
+  }
   label: string
   lang: string
   ogLocale: string
@@ -109,6 +146,43 @@ export type PageLink =
   | '/api/'
 
 const en: Strings = {
+  ui: {
+    play: 'Playground',
+    tryExample: 'Try the example in the playground',
+    build: 'Build from source',
+    preview: 'Preview',
+    simulation: 'Simulated data',
+    add: 'Add todo',
+    newTodo: 'New todo',
+    remove: 'Delete',
+    reset: 'Reset',
+    empty: 'No todos yet.',
+    milk: 'Buy oat milk',
+    plants: 'Water the plants',
+    book: 'Pick up a book',
+    coffee: 'Make coffee',
+    dog: 'Walk the dog',
+    call: 'Call Alex',
+    target: 'Installation target',
+    copy: 'Copy command',
+    copyError: 'Select the command and copy it manually.',
+    start: 'Getting started',
+    data: 'Working with data',
+    services: 'Firebase services',
+    advanced: 'Advanced',
+    resources: 'Resources',
+    overview: 'Overview',
+    find: 'Find a VueFire function by service or name.',
+    filter: 'Filter functions',
+    noMatches: 'No matching functions.',
+    clear: 'Clear filter',
+    core: 'Core',
+    packages: 'Packages',
+    english: 'English',
+    setup: 'Setup',
+    deploy: 'Deploy and upgrade',
+    open: 'View in playground',
+  },
   sponsors: {
     action: 'Sponsor {user}',
     platinum: 'Platinum Sponsors',
@@ -204,6 +278,43 @@ const en: Strings = {
 }
 
 const de: Strings = {
+  ui: {
+    play: 'Spielwiese',
+    tryExample: 'Beispiel in der Spielwiese ausprobieren',
+    build: 'Aus dem Quellcode erstellen',
+    preview: 'Vorschau',
+    simulation: 'Testdaten',
+    add: 'Hinzufügen',
+    newTodo: 'Neue Aufgabe',
+    remove: 'Löschen',
+    reset: 'Zurücksetzen',
+    empty: 'Noch keine Aufgaben.',
+    milk: 'Hafermilch kaufen',
+    plants: 'Pflanzen giessen',
+    book: 'Ein Buch abholen',
+    coffee: 'Kaffee kochen',
+    dog: 'Mit dem Hund spazieren',
+    call: 'Alex anrufen',
+    target: 'Installation für',
+    copy: 'Befehl kopieren',
+    copyError: 'Befehl markieren und manuell kopieren.',
+    start: 'Erste Schritte',
+    data: 'Mit Daten arbeiten',
+    services: 'Firebase-Dienste',
+    advanced: 'Für Fortgeschrittene',
+    resources: 'Ressourcen',
+    overview: 'Übersicht',
+    find: 'Finde eine VueFire-Funktion nach Dienst oder Namen.',
+    filter: 'Funktionen filtern',
+    noMatches: 'Keine passenden Funktionen.',
+    clear: 'Filter löschen',
+    core: 'Grundlagen',
+    packages: 'Pakete',
+    english: 'Englisch',
+    setup: 'Einrichtung',
+    deploy: 'Bereitstellung und Updates',
+    open: 'In der Spielwiese öffnen',
+  },
   sponsors: {
     action: '{user} unterstützen',
     platinum: 'Platinsponsoren',
@@ -319,6 +430,43 @@ const de: Strings = {
 }
 
 const fr: Strings = {
+  ui: {
+    play: 'Démo',
+    tryExample: 'Essayer l’exemple dans la démo',
+    build: 'Compiler depuis les sources',
+    preview: 'Aperçu',
+    simulation: 'Données simulées',
+    add: 'Ajouter',
+    newTodo: 'Nouvelle tâche',
+    remove: 'Supprimer',
+    reset: 'Réinitialiser',
+    empty: 'Aucune tâche.',
+    milk: 'Acheter du lait d’avoine',
+    plants: 'Arroser les plantes',
+    book: 'Aller chercher un livre',
+    coffee: 'Faire du café',
+    dog: 'Promener le chien',
+    call: 'Appeler Alex',
+    target: 'Installer pour',
+    copy: 'Copier la commande',
+    copyError: 'Sélectionnez la commande et copiez-la manuellement.',
+    start: 'Premiers pas',
+    data: 'Manipuler les données',
+    services: 'Services Firebase',
+    advanced: 'Utilisation avancée',
+    resources: 'Ressources',
+    overview: 'Vue d’ensemble',
+    find: 'Trouvez une fonction VueFire par service ou par nom.',
+    filter: 'Filtrer les fonctions',
+    noMatches: 'Aucune fonction trouvée.',
+    clear: 'Effacer le filtre',
+    core: 'Fonctions de base',
+    packages: 'Paquets',
+    english: 'Anglais',
+    setup: 'Configuration',
+    deploy: 'Déploiement et mises à jour',
+    open: 'Ouvrir dans la démo',
+  },
   sponsors: {
     action: 'Soutenir {user}',
     platinum: 'Sponsors Platine',
@@ -434,6 +582,43 @@ const fr: Strings = {
 }
 
 const zh: Strings = {
+  ui: {
+    play: '演示',
+    tryExample: '在演示中试用示例',
+    build: '从源码构建',
+    preview: '预览',
+    simulation: '模拟数据',
+    add: '添加',
+    newTodo: '新建待办事项',
+    remove: '删除',
+    reset: '重置',
+    empty: '暂无待办事项。',
+    milk: '买燕麦奶',
+    plants: '给植物浇水',
+    book: '取书',
+    coffee: '煮咖啡',
+    dog: '遛狗',
+    call: '给小明打电话',
+    target: '安装目标',
+    copy: '复制命令',
+    copyError: '请选中命令并手动复制。',
+    start: '快速入门',
+    data: '处理数据',
+    services: 'Firebase 服务',
+    advanced: '进阶用法',
+    resources: '资源',
+    overview: '概览',
+    find: '按服务或名称查找 VueFire 函数。',
+    filter: '筛选函数',
+    noMatches: '未找到匹配的函数。',
+    clear: '清除筛选',
+    core: '核心功能',
+    packages: '软件包',
+    english: '英语',
+    setup: '配置',
+    deploy: '部署与升级',
+    open: '在演示中打开',
+  },
   sponsors: {
     action: '赞助 {user}',
     platinum: '铂金赞助商',
@@ -545,6 +730,43 @@ const zh: Strings = {
 }
 
 const ja: Strings = {
+  ui: {
+    play: 'デモ',
+    tryExample: 'デモでサンプルを試す',
+    build: 'ソースからビルドする',
+    preview: 'プレビュー',
+    simulation: '模擬データ',
+    add: '追加',
+    newTodo: '新しいタスク',
+    remove: '削除',
+    reset: 'リセット',
+    empty: 'タスクはありません。',
+    milk: 'オーツミルクを買う',
+    plants: '植物に水をやる',
+    book: '本を取りに行く',
+    coffee: 'コーヒーをいれる',
+    dog: '犬を散歩させる',
+    call: 'アレックスに電話する',
+    target: 'インストール先',
+    copy: 'コマンドをコピー',
+    copyError: 'コマンドを選択して手動でコピーしてください。',
+    start: 'はじめに',
+    data: 'データの操作',
+    services: 'Firebase サービス',
+    advanced: '高度な使い方',
+    resources: 'リソース',
+    overview: '概要',
+    find: 'サービスまたは名前で VueFire の関数を探せます。',
+    filter: '関数を絞り込む',
+    noMatches: '該当する関数はありません。',
+    clear: '絞り込みを解除',
+    core: '基本機能',
+    packages: 'パッケージ',
+    english: '英語',
+    setup: 'セットアップ',
+    deploy: 'デプロイと更新',
+    open: 'デモで開く',
+  },
   sponsors: {
     action: '{user} を支援する',
     platinum: 'プラチナスポンサー',
@@ -661,6 +883,43 @@ const ja: Strings = {
 }
 
 const es: Strings = {
+  ui: {
+    play: 'Demo',
+    tryExample: 'Probar el ejemplo en la demo',
+    build: 'Compilar desde el código fuente',
+    preview: 'Vista previa',
+    simulation: 'Datos simulados',
+    add: 'Añadir',
+    newTodo: 'Nueva tarea',
+    remove: 'Eliminar',
+    reset: 'Restablecer',
+    empty: 'No hay tareas.',
+    milk: 'Comprar leche de avena',
+    plants: 'Regar las plantas',
+    book: 'Recoger un libro',
+    coffee: 'Preparar café',
+    dog: 'Pasear al perro',
+    call: 'Llamar a Alex',
+    target: 'Instalar para',
+    copy: 'Copiar comando',
+    copyError: 'Selecciona el comando y cópialo manualmente.',
+    start: 'Primeros pasos',
+    data: 'Trabajar con datos',
+    services: 'Servicios de Firebase',
+    advanced: 'Uso avanzado',
+    resources: 'Recursos',
+    overview: 'Resumen',
+    find: 'Busca una función de VueFire por servicio o nombre.',
+    filter: 'Filtrar funciones',
+    noMatches: 'No hay funciones que coincidan.',
+    clear: 'Borrar filtro',
+    core: 'Funciones básicas',
+    packages: 'Paquetes',
+    english: 'Inglés',
+    setup: 'Configuración',
+    deploy: 'Despliegue y actualización',
+    open: 'Abrir en la demo',
+  },
   sponsors: {
     action: 'Patrocinar a {user}',
     platinum: 'Patrocinadores de platino',

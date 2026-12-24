@@ -8,6 +8,8 @@ Nuxt モジュールは Firebase を初期化し、VueFire を登録し、VueFir
 
 Firebase を初めて使いますか？ デモプロジェクトで[エミュレーターを試して](./emulators.md)みてください。既存のアプリを更新する場合は、[1.3 へのアップグレードのチェックリスト](./upgrading.md)に従ってください。
 
+[デモでサンプルを試す](/ja/playground/)
+
 ## インストール %{#Installation}%
 
 **Nuxt 3.6.2 以降**（Nuxt 4 を含む）を使用してください。

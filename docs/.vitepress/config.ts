@@ -238,6 +238,8 @@ function localeThemeConfig(locale: LocaleKey) {
   })
 
   return {
+    localeBase: base,
+    ui: s.ui,
     nav: [
       {
         text: s.nav.guide,
@@ -327,6 +329,8 @@ function localeThemeConfig(locale: LocaleKey) {
     markdownActions: s.markdown,
     versionMenu: s.nav,
   } satisfies DefaultTheme.Config & {
+    localeBase: string
+    ui: Strings['ui']
     examples: Strings['examples']
     sponsors: Strings['sponsors']
     markdownActions: Strings['markdown']
