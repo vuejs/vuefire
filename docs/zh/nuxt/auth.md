@@ -153,6 +153,10 @@ export default defineNuxtConfig({
 默认情况下，该 cookie 使用 `secure: true`、`httpOnly: true`、`sameSite: 'lax'` 和 `path: '/'`。Firebase 会话的有效期为五天。传入一个以秒为单位设置 `maxAge` 的选项对象，只会改变浏览器 cookie 的有效期。更长的 cookie 有效期并不能延长 Firebase 会话。
 
 **撤销检查默认开启。** 验证时会为有效的 cookie 额外查询一次用户。如果会话已被撤销、用户已被停用或删除，或者验证失败，页面都会以未登录状态渲染。设置 `sessionCookie: { checkRevoked: false }` 会跳过这次查询，可能导致已撤销的会话在过期之前仍然可用。新会话始终会检查撤销状态。`vuefire/server` 中的 `decodeSessionCookie()` 也使用相同的默认值。请参阅 [Firebase 会话管理](https://firebase.google.com/docs/auth/admin/manage-cookies)。
+<!-- next -->
+
+**`main` 上的租户会话（尚未发布）。** 对于每个带有有效租户 Cookie 的 SSR 请求，服务器都会检查会话是否已被撤销。`checkRevoked: false` 仅适用于项目级账号。请勿在同一租户中重复使用 UID。如果账号在验证 Cookie 之后、使用自定义令牌登录之前被删除，Firebase 可能会重新创建该账号。如果 Firebase 报告创建了新账号，Nuxt 会以访客身份渲染页面。新账号仍会保留在 Firebase 中。
+<!-- end -->
 
 ## 检查会话接口 %{#Check-the-session-endpoint}%
 

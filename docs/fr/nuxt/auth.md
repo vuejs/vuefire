@@ -153,6 +153,10 @@ Attendez la fin de chaque connexion ou déconnexion avant d’en lancer une autr
 Par défaut, le cookie utilise `secure: true`, `httpOnly: true`, `sameSite: 'lax'` et `path: '/'`. La session Firebase dure cinq jours. Passer un objet d’options avec `maxAge` en secondes ne modifie que la durée de vie du cookie dans le navigateur. Un cookie plus long ne peut pas prolonger la session Firebase.
 
 **Les vérifications de révocation sont activées par défaut.** La vérification ajoute une recherche de l’utilisateur pour les cookies valides. Une session révoquée, un utilisateur désactivé ou supprimé, ou un échec de vérification donnent un rendu déconnecté. Définir `sessionCookie: { checkRevoked: false }` supprime cette recherche et peut laisser des sessions révoquées utilisables jusqu’à leur expiration. Les nouvelles sessions vérifient toujours la révocation. `decodeSessionCookie()` de `vuefire/server` utilise la même valeur par défaut. Consultez [la gestion des sessions de Firebase](https://firebase.google.com/docs/auth/admin/manage-cookies).
+<!-- next -->
+
+**Sessions de locataire sur `main` (non publié).** À chaque requête SSR avec un cookie de locataire valide, le serveur vérifie si la session a été révoquée. `checkRevoked: false` s’applique uniquement aux comptes du projet. Ne réutilisez jamais un UID dans un même locataire. Si un compte est supprimé entre la vérification du cookie et la connexion par jeton personnalisé, Firebase peut le recréer. Si Firebase signale la création d’un compte, Nuxt affiche la page en mode visiteur. Le nouveau compte est conservé.
+<!-- end -->
 
 ## Vérifier l’endpoint de session %{#Check-the-session-endpoint}%
 

@@ -153,6 +153,10 @@ Warte mit der nächsten An- oder Abmeldung, bis die vorherige abgeschlossen ist.
 Standardmässig verwendet das Cookie `secure: true`, `httpOnly: true`, `sameSite: 'lax'` und `path: '/'`. Die Firebase-Sitzung dauert fünf Tage. Ein Optionsobjekt mit `maxAge` in Sekunden ändert nur die Lebensdauer des Cookies im Browser. Ein länger gültiges Cookie kann die Firebase-Sitzung nicht verlängern.
 
 **Die Prüfung auf Widerruf ist standardmässig aktiv.** Die Verifizierung fügt für gültige Cookies eine Benutzerabfrage hinzu. Eine widerrufene Sitzung, ein deaktivierter oder gelöschter Benutzer oder eine fehlgeschlagene Verifizierung führen zu einem Rendering im abgemeldeten Zustand. Mit `sessionCookie: { checkRevoked: false }` überspringst du diese Abfrage; widerrufene Sitzungen bleiben dann unter Umständen bis zu ihrem Ablauf nutzbar. Neue Sitzungen werden immer auf Widerruf geprüft. `decodeSessionCookie()` aus `vuefire/server` verwendet denselben Standard. Sieh dir dazu die [Sitzungsverwaltung von Firebase](https://firebase.google.com/docs/auth/admin/manage-cookies) an.
+<!-- next -->
+
+**Mandantensitzungen auf `main` (unveröffentlicht).** Bei Mandantensitzungen prüft der Server bei jeder SSR-Anfrage mit gültigem Cookie, ob die Sitzung widerrufen wurde. `checkRevoked: false` gilt nur für Projektkonten. Vergib eine UID im selben Mandanten nie erneut. Wird ein Konto zwischen Cookie-Prüfung und Anmeldung per Custom Token gelöscht, kann Firebase es neu anlegen. Meldet Firebase eine Neuanlage, rendert Nuxt die Gastansicht. Das neue Konto bleibt bestehen.
+<!-- end -->
 
 ## Den Session-Endpunkt prüfen %{#Check-the-session-endpoint}%
 

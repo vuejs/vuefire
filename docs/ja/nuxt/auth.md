@@ -153,6 +153,10 @@ SSR では `auth: { tenantId: 'tenant-a', sessionCookie: true }` を使います
 デフォルトでは、Cookie は `secure: true`、`httpOnly: true`、`sameSite: 'lax'`、`path: '/'` を使います。Firebase のセッションの有効期間は 5 日間です。`maxAge`（秒単位）を含むオプションオブジェクトを渡すと、ブラウザーの Cookie の有効期間だけが変わります。Cookie の有効期間を長くしても、Firebase のセッションは延長できません。
 
 **取り消しの確認はデフォルトで有効です**。検証では、有効な Cookie に対してユーザーの検索が追加で行われます。セッションが取り消されている、ユーザーが無効化または削除されている、あるいは検証に失敗した場合は、サインアウト状態でレンダリングされます。`sessionCookie: { checkRevoked: false }` を設定するとこの検索がスキップされ、取り消されたセッションが有効期限まで使える状態になる可能性があります。新しいセッションでは常に取り消しが確認されます。`vuefire/server` の `decodeSessionCookie()` も同じデフォルトを使います。[Firebase のセッション管理](https://firebase.google.com/docs/auth/admin/manage-cookies)を参照してください。
+<!-- next -->
+
+**`main` のテナントセッション（未リリース）。** 有効なテナント Cookie を伴う SSR リクエストごとに、サーバーはセッションが取り消されていないか確認します。`checkRevoked: false` はプロジェクトのアカウントにのみ適用されます。同じテナント内で UID を再利用しないでください。Cookie の検証からカスタムトークンによるログインまでの間にアカウントが削除されると、Firebase がそのアカウントを再作成することがあります。Firebase が新規作成を報告した場合、Nuxt はゲスト用のページを表示します。作成されたアカウントは残ります。
+<!-- end -->
 
 ## セッションのエンドポイントを確認する %{#Check-the-session-endpoint}%
 

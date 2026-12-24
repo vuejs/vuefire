@@ -155,6 +155,10 @@ Wait for each sign-in or sign-out to finish before starting another.
 By default the cookie uses `secure: true`, `httpOnly: true`, `sameSite: 'lax'` and `path: '/'`. The Firebase session lasts five days. Passing an options object with `maxAge` in seconds changes the browser cookie's lifetime only. A longer cookie cannot extend the Firebase session.
 
 **Revocation checks are on by default.** Verification adds a user lookup for valid cookies. A revoked session, a disabled or deleted user, or failed verification results in a signed-out render. Setting `sessionCookie: { checkRevoked: false }` skips that lookup and may leave revoked sessions usable until expiry. New sessions always check revocation. `decodeSessionCookie()` from `vuefire/server` uses the same default. See [Firebase session management](https://firebase.google.com/docs/auth/admin/manage-cookies).
+<!-- next -->
+
+**Tenant sessions on `main` (unreleased).** Every SSR request with a valid tenant cookie checks for revocation. `checkRevoked: false` applies only to project accounts. Never reuse a UID within a tenant. If an account is deleted between cookie verification and custom token sign-in, Firebase can recreate it. When Firebase reports a new account, Nuxt renders the page as a guest. The new account remains in Firebase.
+<!-- end -->
 
 ## Check the session endpoint
 
