@@ -123,6 +123,10 @@ it('releases an abandoned stream when Nuxt skips its final hooks', () => {
   expect(() => getApp(name)).toThrow(/app\/no-app/)
 })
 
+// The child loads dist. After source changes, run these from the repo root:
+// pnpm run build
+// pnpm -C packages/nuxt run build
+// pnpm exec vitest run packages/nuxt/tests/auth-app.spec.ts
 it.skipIf(typeof nodeModule.registerHooks !== 'function')(
   'allows an abandoned render to be collected while another stays active',
   () => {
