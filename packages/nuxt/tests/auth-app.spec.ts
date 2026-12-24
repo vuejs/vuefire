@@ -1,10 +1,12 @@
+import { EventEmitter } from 'node:events'
 import { type FirebaseApp, getApp } from 'firebase/app'
 import type { Auth } from 'firebase/auth'
+import { createHooks } from 'hookable'
 import { createSSRApp } from 'vue'
 import * as core from 'vuefire'
 import { afterEach, expect, it, onTestFinished, vi } from 'vitest'
 import { DECODED_ID_TOKEN_SYMBOL } from '../src/runtime/constants'
-import { appCache } from '../src/runtime/app/lru-cache'
+import { appCache, LRU_MAX_INSTANCES } from '../src/runtime/app/lru-cache'
 import appPlugin from '../src/runtime/app/plugin.server'
 import authPlugin from '../src/runtime/auth/plugin.server'
 
@@ -19,21 +21,30 @@ afterEach(() => {
   vi.restoreAllMocks()
 })
 
-function request(
+function request(...args: Parameters<typeof startRequest>) {
+  return startRequest(...args).auth
+}
+
+function startRequest(
   authTenantId?: string,
   uid?: string,
   projectId = 'demo-one',
-  authTime = 100
+  authTime = 100,
+  res?: EventEmitter
 ) {
   runtime.mockReturnValue({
     public: {
       vuefire: { config: { projectId, apiKey: 'demo-key' }, authTenantId },
     },
   })
+  const hooks = createHooks()
+  onTestFinished(() => hooks.callHook('app:rendered'))
   const nuxtApp = {
     vueApp: createSSRApp({}),
     runWithContext: <T>(fn: () => T) => fn(),
-    hook: (_: string, cleanup: () => void) => onTestFinished(cleanup),
+    hook: hooks.hook,
+    hooks,
+    ssrContext: { event: { node: { res } } },
     payload: {},
     [DECODED_ID_TOKEN_SYMBOL]: uid && {
       uid,
@@ -48,9 +59,61 @@ function request(
     provide: { firebaseAuth: Auth }
   }
   const { firebaseApp } = installApp(nuxtApp).provide
-  return installAuth({ ...nuxtApp, $firebaseApp: firebaseApp }).provide
-    .firebaseAuth
+  const { firebaseAuth } = installAuth({
+    ...nuxtApp,
+    $firebaseApp: firebaseApp,
+  }).provide
+  return { auth: firebaseAuth, hooks }
 }
+
+it('keeps an evicted app until its last concurrent render finishes', async () => {
+  const res = new EventEmitter()
+  const first = startRequest('alpha', 'shared')
+  const second = startRequest('alpha', 'shared', 'demo-one', 100, res)
+  const { app } = first.auth
+  const { name } = app
+  expect(second.auth.app).toBe(app)
+
+  for (let i = 0; i < LRU_MAX_INSTANCES; i++) {
+    request('alpha', `other-${i}`)
+  }
+  expect(getApp(name)).toBe(app)
+  const replacement = request('alpha', 'shared').app
+  expect(replacement).not.toBe(app)
+
+  await first.hooks.callHook('app:redirected')
+  await first.hooks.callHook('app:rendered')
+  expect(getApp(name)).toBe(app)
+  await second.hooks.callHook('app:error', new Error('render failed'))
+  expect(getApp(name)).toBe(app)
+  res.emit('close')
+  expect(() => getApp(name)).toThrow(/app\/no-app/)
+  expect(getApp(replacement.name)).toBe(replacement)
+})
+
+it('keeps an evicted app available to later render hooks', async () => {
+  const { auth, hooks } = startRequest(undefined, 'user')
+  const { name } = auth.app
+  appCache.clear()
+  hooks.hookOnce('app:rendered', () => {
+    expect(getApp(name)).toBe(auth.app)
+  })
+  await hooks.callHook('app:rendered')
+  expect(() => getApp(name)).toThrow(/app\/no-app/)
+})
+
+it('keeps a guest app cached when another request reacquires it', async () => {
+  const first = startRequest()
+  const { app } = first.auth
+  appCache.clear()
+  const second = startRequest()
+  expect(second.auth.app).toBe(app)
+  await first.hooks.callHook('app:rendered')
+  await second.hooks.callHook('app:error', new Error('render failed'))
+  expect(getApp()).toBe(app)
+  appCache.clear()
+  expect(() => getApp()).toThrow(/app\/no-app/)
+})
 
 it('isolates cached users and guests across tenants', () => {
   const alpha = request('alpha', 'shared')

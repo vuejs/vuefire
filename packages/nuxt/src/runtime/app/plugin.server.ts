@@ -1,10 +1,11 @@
 import { type FirebaseApp, initializeApp } from 'firebase/app'
 import type { User } from 'firebase/auth'
 import type { DecodedIdToken } from 'firebase-admin/auth'
+import type { H3Event } from 'h3'
 import { _stopGlobalScope } from 'vuefire/server'
 import { logger } from '../logging'
 import { DECODED_ID_TOKEN_SYMBOL } from '../constants'
-import { appCache } from './lru-cache'
+import { appCache, retainApp } from './lru-cache'
 import { installAppContext } from './context.server'
 import { defineNuxtPlugin, useRuntimeConfig } from '#imports'
 
@@ -39,6 +40,20 @@ export default defineNuxtPlugin((nuxtApp) => {
     firebaseApp = initializeApp(config!, name)
     appCache.set(key, firebaseApp)
   }
+  const release = retainApp(key, firebaseApp)
+  const event = nuxtApp.ssrContext?.event as H3Event | undefined
+  const response = event?.node?.res
+  // Errors and redirects can skip app:rendered. An app:error hook alone
+  // can run too early, while Nuxt is still rendering the error page.
+  response?.once?.('close', release)
+  nuxtApp.hooks.afterEach(({ name }) => {
+    if (
+      name === 'app:rendered' ||
+      (!response?.once && (name === 'app:error' || name === 'app:redirected'))
+    ) {
+      release()
+    }
+  })
   logger.debug('Using Firebase app', firebaseApp.name)
 
   nuxtApp._vuefireGetAppContext = installAppContext(nuxtApp, firebaseApp)

@@ -2,6 +2,15 @@ import { deleteApp, type FirebaseApp } from 'firebase/app'
 import { LRUCache } from '@posva/lru-cache'
 import { logger } from '../logging'
 
+// Concurrent renders can outlive their cache entry.
+const activeRequests = new WeakMap<FirebaseApp, number>()
+
+function disposeApp(app: FirebaseApp) {
+  if (activeRequests.has(app)) return
+  logger.debug('Deleting Firebase app', app.name)
+  void deleteApp(app)
+}
+
 // TODO: allow customizing
 // TODO: find sensible defaults. Should they change depending on the platform?
 
@@ -17,8 +26,23 @@ export const appCache = new LRUCache<string, FirebaseApp>({
   noDeleteOnStaleGet: true,
   updateAgeOnGet: true,
   updateAgeOnHas: true,
-  dispose: (firebaseApp) => {
-    logger.debug('Deleting Firebase app', firebaseApp.name)
-    deleteApp(firebaseApp)
-  },
+  dispose: disposeApp,
 })
+
+/** @internal */
+export function retainApp(key: string, app: FirebaseApp) {
+  activeRequests.set(app, (activeRequests.get(app) ?? 0) + 1)
+  let released = false
+  return () => {
+    if (released) return
+    released = true
+    const remaining = activeRequests.get(app)! - 1
+    if (remaining) {
+      activeRequests.set(app, remaining)
+      return
+    }
+    activeRequests.delete(app)
+    // A new render may have cached the same default app or a new named app.
+    if (appCache.peek(key) !== app) disposeApp(app)
+  }
+}
