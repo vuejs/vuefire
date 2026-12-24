@@ -4,9 +4,16 @@ import type { DecodedIdToken } from 'firebase-admin/auth'
 import { _stopGlobalScope } from 'vuefire/server'
 import { logger } from '../logging'
 import { DECODED_ID_TOKEN_SYMBOL } from '../constants'
-import { appCache } from './lru-cache'
+import { appCache, retainApp } from './lru-cache'
 import { installAppContext } from './context.server'
 import { defineNuxtPlugin, useRuntimeConfig } from '#imports'
+
+// An abandoned stream can skip all remaining Nuxt hooks. The release
+// callback holds the Firebase app, never the Nuxt app being collected.
+const abandonedRenders =
+  typeof FinalizationRegistry === 'function'
+    ? new FinalizationRegistry<() => void>((release) => release())
+    : undefined
 
 /**
  * Initializes the app and provides it to others.
@@ -38,6 +45,17 @@ export default defineNuxtPlugin((nuxtApp) => {
         : undefined
     firebaseApp = initializeApp(config!, name)
     appCache.set(key, firebaseApp)
+  }
+  // The response may finish while Vue is still rendering. Only retain apps
+  // when we can also release them if Nuxt skips app:rendered.
+  if (abandonedRenders) {
+    const release = retainApp(key, firebaseApp)
+    abandonedRenders.register(nuxtApp, release, release)
+    nuxtApp.hooks.afterEach(({ name }) => {
+      if (name !== 'app:rendered') return
+      abandonedRenders.unregister(release)
+      release()
+    })
   }
   logger.debug('Using Firebase app', firebaseApp.name)
 

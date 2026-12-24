@@ -1,11 +1,12 @@
+import { EventEmitter } from 'node:events'
 import { type FirebaseApp, getApp } from 'firebase/app'
 import type { Auth } from 'firebase/auth'
+import { createHooks } from 'hookable'
 import { createSSRApp } from 'vue'
 import * as core from 'vuefire'
 import { afterEach, expect, it, onTestFinished, vi } from 'vitest'
 import { DECODED_ID_TOKEN_SYMBOL } from '../src/runtime/constants'
-import { appCache } from '../src/runtime/app/lru-cache'
-import appPlugin from '../src/runtime/app/plugin.server'
+import { appCache, LRU_MAX_INSTANCES } from '../src/runtime/app/lru-cache'
 import authPlugin from '../src/runtime/auth/plugin.server'
 
 const runtime = vi.hoisted(() => vi.fn())
@@ -14,26 +15,53 @@ vi.mock('#imports', () => ({
   useRuntimeConfig: runtime,
 }))
 
+// Capture the real cleanup callback without depending on GC timing.
+const collect = new WeakMap<object, () => void>()
+vi.stubGlobal(
+  'FinalizationRegistry',
+  class<T> extends FinalizationRegistry<T> {
+    constructor(private readonly cleanup: (value: T) => void) {
+      super(cleanup)
+    }
+    override register(target: object, value: T, token?: object) {
+      super.register(target, value, token)
+      collect.set(target, () => this.cleanup(value))
+    }
+  }
+)
+const { default: appPlugin } = await import(
+  '../src/runtime/app/plugin.server'
+).finally(() => vi.unstubAllGlobals())
+
 afterEach(() => {
   appCache.clear()
   vi.restoreAllMocks()
 })
 
-function request(
+function request(...args: Parameters<typeof startRequest>) {
+  return startRequest(...args).auth
+}
+
+function startRequest(
   authTenantId?: string,
   uid?: string,
   projectId = 'demo-one',
-  authTime = 100
+  authTime = 100,
+  res?: EventEmitter
 ) {
   runtime.mockReturnValue({
     public: {
       vuefire: { config: { projectId, apiKey: 'demo-key' }, authTenantId },
     },
   })
+  const hooks = createHooks()
+  onTestFinished(() => hooks.callHook('app:rendered'))
   const nuxtApp = {
     vueApp: createSSRApp({}),
     runWithContext: <T>(fn: () => T) => fn(),
-    hook: (_: string, cleanup: () => void) => onTestFinished(cleanup),
+    hook: hooks.hook,
+    hooks,
+    ssrContext: { event: { node: { res } } },
     payload: {},
     [DECODED_ID_TOKEN_SYMBOL]: uid && {
       uid,
@@ -48,9 +76,104 @@ function request(
     provide: { firebaseAuth: Auth }
   }
   const { firebaseApp } = installApp(nuxtApp).provide
-  return installAuth({ ...nuxtApp, $firebaseApp: firebaseApp }).provide
-    .firebaseAuth
+  const { firebaseAuth } = installAuth({
+    ...nuxtApp,
+    $firebaseApp: firebaseApp,
+  }).provide
+  return { auth: firebaseAuth, hooks, nuxtApp }
 }
+
+it('keeps an evicted app until its last concurrent render finishes', async () => {
+  const res = Object.assign(new EventEmitter(), { writableFinished: false })
+  const first = startRequest('alpha', 'shared')
+  const second = startRequest('alpha', 'shared', 'demo-one', 100, res)
+  const { app } = first.auth
+  const { name } = app
+  expect(second.auth.app).toBe(app)
+
+  for (let i = 0; i < LRU_MAX_INSTANCES; i++) {
+    request('alpha', `other-${i}`)
+  }
+  expect(getApp(name)).toBe(app)
+  const replacement = request('alpha', 'shared').app
+  expect(replacement).not.toBe(app)
+
+  await first.hooks.callHook('app:redirected')
+  await first.hooks.callHook('app:rendered')
+  expect(getApp(name)).toBe(app)
+  await second.hooks.callHook('app:error', new Error('render failed'))
+  expect(getApp(name)).toBe(app)
+  res.writableFinished = true
+  res.emit('close')
+  expect(getApp(name)).toBe(app)
+  await second.hooks.callHook('app:rendered')
+  expect(() => getApp(name)).toThrow(/app\/no-app/)
+  expect(getApp(replacement.name)).toBe(replacement)
+})
+
+it('releases an abandoned stream when Nuxt skips its final hooks', () => {
+  const { auth, nuxtApp } = startRequest('alpha', 'user')
+  const { name } = auth.app
+  appCache.clear()
+  expect(getApp(name)).toBe(auth.app)
+  collect.get(nuxtApp)?.()
+  expect(() => getApp(name)).toThrow(/app\/no-app/)
+})
+
+it('disposes evicted apps without FinalizationRegistry support', async () => {
+  vi.resetModules()
+  const { appCache: cache } = await import('../src/runtime/app/lru-cache')
+  vi.stubGlobal('FinalizationRegistry', undefined)
+  const { default: plugin } = await import(
+    '../src/runtime/app/plugin.server'
+  ).finally(() => vi.unstubAllGlobals())
+  runtime.mockReturnValue({
+    public: { vuefire: { config: { projectId: 'demo-one' } } },
+  })
+  const hooks = createHooks()
+  const install = plugin as (app: unknown) => {
+    provide: { firebaseApp: FirebaseApp }
+  }
+  const { firebaseApp } = install({
+    vueApp: createSSRApp({}),
+    runWithContext: <T>(fn: () => T) => fn(),
+    hook: hooks.hook,
+    hooks,
+  }).provide
+  expect(getApp()).toBe(firebaseApp)
+  cache.clear()
+  expect(() => getApp()).toThrow(/app\/no-app/)
+  await hooks.callHook('app:rendered')
+})
+
+it('keeps rendering after an early response close', async () => {
+  const res = Object.assign(new EventEmitter(), { closed: false })
+  const { auth, hooks } = startRequest(undefined, 'user', 'demo-one', 100, res)
+  const { name } = auth.app
+  appCache.clear()
+  res.closed = true
+  res.emit('close')
+  await hooks.callHook('app:error', new Error('render failed'))
+  hooks.hookOnce('app:rendered', () => {
+    expect(getApp(name)).toBe(auth.app)
+  })
+  await hooks.callHook('app:rendered')
+  expect(() => getApp(name)).toThrow(/app\/no-app/)
+})
+
+it('keeps a guest app cached when another request reacquires it', async () => {
+  const first = startRequest()
+  const { app } = first.auth
+  appCache.clear()
+  const second = startRequest()
+  expect(second.auth.app).toBe(app)
+  await first.hooks.callHook('app:rendered')
+  await second.hooks.callHook('app:error', new Error('render failed'))
+  await second.hooks.callHook('app:rendered')
+  expect(getApp()).toBe(app)
+  appCache.clear()
+  expect(() => getApp()).toThrow(/app\/no-app/)
+})
 
 it('isolates cached users and guests across tenants', () => {
   const alpha = request('alpha', 'shared')
