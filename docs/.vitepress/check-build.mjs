@@ -435,6 +435,14 @@ for (const locale of ['root', ...Object.keys(languages)]) {
     if (locale !== 'root')
       assert.ok(actual.titles[0].startsWith('API · '), locale)
   }
+  if (locale !== 'root') {
+    const plugin = search
+      .search('databasePlugin')
+      .find(({ id }) =>
+        id.startsWith('/api/vuefire/functions/databasePlugin.html#')
+      )
+    assert.match(plugin?.title, /^databasePlugin\(\) \(.+\)$/, locale)
+  }
   checkResult('nuxt', 'nuxt/getting-started.html')
   if (locale === 'zh') checkResult('重定向', 'nuxt/auth.html')
   if (locale === 'ja') {

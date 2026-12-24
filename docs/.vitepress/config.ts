@@ -116,7 +116,10 @@ export default defineConfig({
         apiFunctions,
         next ? '/next/' : '/',
         Object.fromEntries(
-          Object.entries(languages).map(([key, s]) => [key, s.ui.english])
+          Object.entries(languages).map(([key, { ui }]) => [
+            key,
+            { english: ui.english, deprecated: ui.deprecated },
+          ])
         )
       ),
     ],

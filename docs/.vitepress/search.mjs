@@ -25,12 +25,12 @@ export function tokenize(text) {
 // Augment its serialized data before bundling, without downloading a second
 // index in the browser or duplicating the English reference on disk.
 /**
- * @param {string[]} names
+ * @param {{name:string, deprecated:boolean}[]} functions
  * @param {string} base
- * @param {Record<string,string>} labels
+ * @param {Record<string,{english:string, deprecated:string}>} labels
  * @returns {import('vitepress').Plugin}
  */
-export function includeApiResults(names, base, labels) {
+export function includeApiResults(functions, base, labels) {
   const require = createRequire(import.meta.url)
   const MiniSearch = createRequire(require.resolve('vitepress/package.json'))(
     'minisearch'
@@ -49,7 +49,7 @@ export function includeApiResults(names, base, labels) {
           storeFields: ['title', 'titles'],
         }
       )
-      for (const name of names) {
+      for (const { name, deprecated } of functions) {
         index.add({
           id:
             base +
@@ -58,8 +58,11 @@ export function includeApiResults(names, base, labels) {
             '.html#Function-' +
             name +
             '-',
-          title: name + '()',
-          titles: ['API · ' + labels[locale]],
+          title:
+            name +
+            '()' +
+            (deprecated ? ' (' + labels[locale].deprecated + ')' : ''),
+          titles: ['API · ' + labels[locale].english],
           text: name,
         })
       }

@@ -9,7 +9,6 @@ import { headDescription } from './meta'
 export interface Strings {
   ui: {
     play: string
-    tryExample: string
     build: string
     preview: string
     simulation: string
@@ -33,7 +32,7 @@ export interface Strings {
     advanced: string
     resources: string
     overview: string
-    find: string
+    deprecated: string
     filter: string
     noMatches: string
     clear: string
@@ -148,7 +147,6 @@ export type PageLink =
 const en: Strings = {
   ui: {
     play: 'Playground',
-    tryExample: 'Try the example in the playground',
     build: 'Build from source',
     preview: 'Preview',
     simulation: 'Simulated data',
@@ -172,7 +170,7 @@ const en: Strings = {
     advanced: 'Advanced',
     resources: 'Resources',
     overview: 'Overview',
-    find: 'Find a VueFire function by service or name.',
+    deprecated: 'deprecated',
     filter: 'Filter functions',
     noMatches: 'No matching functions.',
     clear: 'Clear filter',
@@ -280,7 +278,6 @@ const en: Strings = {
 const de: Strings = {
   ui: {
     play: 'Spielwiese',
-    tryExample: 'Beispiel in der Spielwiese ausprobieren',
     build: 'Aus dem Quellcode erstellen',
     preview: 'Vorschau',
     simulation: 'Testdaten',
@@ -304,7 +301,7 @@ const de: Strings = {
     advanced: 'Für Fortgeschrittene',
     resources: 'Ressourcen',
     overview: 'Übersicht',
-    find: 'Finde eine VueFire-Funktion nach Dienst oder Namen.',
+    deprecated: 'veraltet',
     filter: 'Funktionen filtern',
     noMatches: 'Keine passenden Funktionen.',
     clear: 'Filter löschen',
@@ -432,7 +429,6 @@ const de: Strings = {
 const fr: Strings = {
   ui: {
     play: 'Démo',
-    tryExample: 'Essayer l’exemple dans la démo',
     build: 'Compiler depuis les sources',
     preview: 'Aperçu',
     simulation: 'Données simulées',
@@ -456,7 +452,7 @@ const fr: Strings = {
     advanced: 'Utilisation avancée',
     resources: 'Ressources',
     overview: 'Vue d’ensemble',
-    find: 'Trouvez une fonction VueFire par service ou par nom.',
+    deprecated: 'obsolète',
     filter: 'Filtrer les fonctions',
     noMatches: 'Aucune fonction trouvée.',
     clear: 'Effacer le filtre',
@@ -584,7 +580,6 @@ const fr: Strings = {
 const zh: Strings = {
   ui: {
     play: '演示',
-    tryExample: '在演示中试用示例',
     build: '从源码构建',
     preview: '预览',
     simulation: '模拟数据',
@@ -608,7 +603,7 @@ const zh: Strings = {
     advanced: '进阶用法',
     resources: '资源',
     overview: '概览',
-    find: '按服务或名称查找 VueFire 函数。',
+    deprecated: '已弃用',
     filter: '筛选函数',
     noMatches: '未找到匹配的函数。',
     clear: '清除筛选',
@@ -732,7 +727,6 @@ const zh: Strings = {
 const ja: Strings = {
   ui: {
     play: 'デモ',
-    tryExample: 'デモでサンプルを試す',
     build: 'ソースからビルドする',
     preview: 'プレビュー',
     simulation: '模擬データ',
@@ -756,7 +750,7 @@ const ja: Strings = {
     advanced: '高度な使い方',
     resources: 'リソース',
     overview: '概要',
-    find: 'サービスまたは名前で VueFire の関数を探せます。',
+    deprecated: '非推奨',
     filter: '関数を絞り込む',
     noMatches: '該当する関数はありません。',
     clear: '絞り込みを解除',
@@ -885,7 +879,6 @@ const ja: Strings = {
 const es: Strings = {
   ui: {
     play: 'Demo',
-    tryExample: 'Probar el ejemplo en la demo',
     build: 'Compilar desde el código fuente',
     preview: 'Vista previa',
     simulation: 'Datos simulados',
@@ -909,7 +902,7 @@ const es: Strings = {
     advanced: 'Uso avanzado',
     resources: 'Recursos',
     overview: 'Resumen',
-    find: 'Busca una función de VueFire por servicio o nombre.',
+    deprecated: 'obsoleto',
     filter: 'Filtrar funciones',
     noMatches: 'No hay funciones que coincidan.',
     clear: 'Borrar filtro',

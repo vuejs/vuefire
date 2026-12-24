@@ -5,7 +5,12 @@ import { VPLink } from 'vitepress/theme'
 import type { Strings } from '../../i18n'
 type Group = { text: string; items: { text: string; link: string }[] }
 const { theme, lang } = useData<{ ui: Strings['ui']; apiGroups: Group[] }>()
+const input = ref<HTMLInputElement>()
 const filter = ref('')
+function clearFilter() {
+  filter.value = ''
+  input.value?.focus()
+}
 const groups = computed(() => {
   const query = filter.value.trim().toLowerCase()
   return theme.value.apiGroups
@@ -25,6 +30,7 @@ const groups = computed(() => {
   <div class="api-explorer">
     <label
       ><span class="vpi-search" aria-hidden="true" /><input
+        ref="input"
         v-model="filter"
         type="search"
         :aria-label="theme.ui.filter"
@@ -33,7 +39,7 @@ const groups = computed(() => {
     <small v-if="lang !== 'en'">API · {{ theme.ui.english }}</small>
     <p v-if="!groups.length" role="status">
       {{ theme.ui.noMatches }}
-      <button @click="filter = ''">{{ theme.ui.clear }}</button>
+      <button @click="clearFilter">{{ theme.ui.clear }}</button>
     </p>
     <section v-for="group in groups" :key="group.text">
       <h2 :id="group.id">{{ group.text }}</h2>

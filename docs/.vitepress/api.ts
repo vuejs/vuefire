@@ -1,4 +1,5 @@
-import { existsSync, readdirSync } from 'node:fs'
+import { existsSync, readdirSync, readFileSync } from 'node:fs'
+import { join } from 'node:path'
 import { fileURLToPath } from 'node:url'
 import { languages, type LocaleKey } from './i18n'
 
@@ -8,7 +9,13 @@ const folder = fileURLToPath(
 )
 export const functions = (existsSync(folder) ? readdirSync(folder) : [])
   .filter((file) => file.endsWith('.md'))
-  .map((file) => file.slice(0, -3))
+  .map((file) => ({
+    name: file.slice(0, -3),
+    // A struck-through heading can refer to just one overload (useFirebaseAuth).
+    deprecated: /^## Deprecated\r?$/m.test(
+      readFileSync(join(folder, file), 'utf8')
+    ),
+  }))
 
 export function apiGroups(locale: LocaleKey) {
   const s = languages[locale]
@@ -28,11 +35,15 @@ export function apiGroups(locale: LocaleKey) {
     .map((group) => ({
       text: group.text,
       items: functions
-        .filter((name) => groups.find((g) => g.match.test(name)) === group)
+        .filter(({ name }) => groups.find((g) => g.match.test(name)) === group)
         .sort(
-          (a, b) => Number(b.startsWith('use')) - Number(a.startsWith('use'))
+          (a, b) =>
+            Number(b.name.startsWith('use')) - Number(a.name.startsWith('use'))
         )
-        .map((text) => ({ text, link: '/api/vuefire/functions/' + text })),
+        .map(({ name, deprecated }) => ({
+          text: deprecated ? name + ' (' + s.ui.deprecated + ')' : name,
+          link: '/api/vuefire/functions/' + name,
+        })),
     }))
     .filter((group) => group.items.length)
 }
