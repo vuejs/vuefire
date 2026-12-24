@@ -13,6 +13,6 @@ export default defineNuxtConfig({
       appId: '1:123:web:demo',
     },
     emulators: { enabled: true, host: '127.0.0.1' },
-    auth: { sessionCookie: { endpoint: '/login/' } },
+    auth: { tenantId: 'tenant-a', sessionCookie: { endpoint: '/login/' } },
   },
 })

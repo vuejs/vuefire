@@ -119,6 +119,11 @@ export function setupMintCookie(nuxtApp: NuxtApp, endpoint: string) {
   }
 
   async function mintCookie(user: User | null, blocking: boolean) {
+    // Firebase can restore a user from another deployment on this origin.
+    if (user && (user.tenantId ?? null) !== (auth.tenantId ?? null)) {
+      if (blocking) throw new Error('Unexpected Auth tenant')
+      return
+    }
     const id = change
     const token = await user?.getIdToken(true)
     if (blocking && id !== change)

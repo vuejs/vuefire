@@ -22,6 +22,7 @@ onMounted(() => {
 
 <template>
   <div data-uid>{{ user?.uid ?? 'anon' }}</div>
+  <div data-tenant>{{ user?.tenantId }}</div>
   <button v-if="ready" @click="signInAnonymously(auth)">Sign in</button>
   <button v-if="ready" @click="logout">Sign out</button>
   <div v-if="error" data-error>{{ error }}</div>

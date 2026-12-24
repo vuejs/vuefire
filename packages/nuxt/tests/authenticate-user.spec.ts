@@ -5,6 +5,8 @@ import { logger } from '../src/runtime/logging'
 
 const {
   getAdminAuth,
+  authForTenant,
+  tenantCustomToken,
   createCustomToken,
   signInWithCustomToken,
   setResponseHeader,
@@ -12,11 +14,15 @@ const {
   requestEvent,
 } = vi.hoisted(() => {
   const createCustomToken = vi.fn(async (uid: string) => `custom-${uid}`)
+  const tenantCustomToken = vi.fn(async (uid: string) => `tenant-${uid}`)
+  const authForTenant = vi.fn(() => ({ createCustomToken: tenantCustomToken }))
   return {
+    authForTenant,
+    tenantCustomToken,
     // like firebase-admin: without an app, getAuth() falls back to the default app and throws if there is none
     getAdminAuth: vi.fn((app?: unknown) => {
       if (!app) throw new Error('The default Firebase app does not exist.')
-      return { createCustomToken }
+      return { createCustomToken, tenantManager: () => ({ authForTenant }) }
     }),
     createCustomToken,
     signInWithCustomToken: vi.fn(),
@@ -45,6 +51,8 @@ vi.mock('vuefire/server', () => ({
 
 describe('plugin-authenticate-user.server', () => {
   beforeEach(() => {
+    authForTenant.mockClear()
+    tenantCustomToken.mockClear()
     getAdminAuth.mockClear()
     createCustomToken.mockClear()
     signInWithCustomToken.mockClear()
@@ -52,6 +60,46 @@ describe('plugin-authenticate-user.server', () => {
     vueFireAuthServer.mockClear()
     requestEvent.context = {}
   })
+
+  it.each(['alpha', 'beta'])(
+    'checks the tenant after reauthenticating a cached UID as %s',
+    async (tenantId) => {
+      const auth = {
+        tenantId: 'alpha',
+        currentUser: { uid: 'shared', tenantId: 'beta' },
+      }
+      const app = {
+        $firebaseApp: {},
+        $firebaseAdminApp: {},
+        $firebaseAuth: auth,
+        vueApp: {},
+        payload: {},
+        [DECODED_ID_TOKEN_SYMBOL]: {
+          uid: 'shared',
+          firebase: { tenant: 'alpha' },
+        },
+      }
+      signInWithCustomToken.mockImplementationOnce(async () => {
+        auth.currentUser = { uid: 'shared', tenantId }
+      })
+      await (authenticateUserPlugin as (app: unknown) => Promise<void>)(app)
+      expect(authForTenant).toHaveBeenCalledWith('alpha')
+      expect(tenantCustomToken).toHaveBeenCalledWith('shared')
+      expect(createCustomToken).not.toHaveBeenCalled()
+      if (tenantId === 'alpha') {
+        expect(requestEvent.context.user).toBe(auth.currentUser)
+        expect(app.payload).toMatchObject({ vuefireUser: auth.currentUser })
+      } else {
+        expect(requestEvent.context.user).toBeUndefined()
+        expect(app.payload).toEqual({})
+        expect(vueFireAuthServer).toHaveBeenCalledWith(
+          app.$firebaseApp,
+          app.vueApp,
+          null
+        )
+      }
+    }
+  )
 
   it('strips secret tokens and apiKey from payload.vuefireUser and marks authenticated SSR uncacheable', async () => {
     const firebaseUser = {

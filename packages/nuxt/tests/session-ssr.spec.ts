@@ -2,7 +2,9 @@ import { beforeEach, expect, it, vi } from 'vitest'
 import { DECODED_ID_TOKEN_SYMBOL } from '../src/runtime/constants'
 import readSession from '../src/runtime/auth/plugin-user-token.server'
 
-const { auth, verify } = vi.hoisted(() => ({
+const { auth, verify, publicConfig, verifyTenant } = vi.hoisted(() => ({
+  publicConfig: {} as { authTenantId?: string; config?: { projectId: string } },
+  verifyTenant: vi.fn(),
   auth: { sessionCookie: true as boolean | { checkRevoked?: boolean } },
   verify: vi.fn(),
 }))
@@ -10,11 +12,19 @@ const { auth, verify } = vi.hoisted(() => ({
 vi.mock('#imports', () => ({
   defineNuxtPlugin: (plugin: unknown) => plugin,
   useRequestEvent: () => ({}),
-  useRuntimeConfig: () => ({ vuefire: { auth } }),
+  useRuntimeConfig: () => ({
+    public: { vuefire: publicConfig },
+    vuefire: { auth },
+  }),
 }))
 vi.mock('h3', () => ({ getCookie: () => 'existing-session' }))
 vi.mock('firebase-admin/auth', () => ({
-  getAuth: () => ({ verifySessionCookie: verify }),
+  getAuth: () => ({
+    verifySessionCookie: verify,
+    tenantManager: () => ({
+      authForTenant: () => ({ verifySessionCookie: verifyTenant }),
+    }),
+  }),
 }))
 vi.mock('../../../src/server/logging', () => ({
   logger: { debug: vi.fn(), warn: vi.fn() },
@@ -23,6 +33,9 @@ vi.mock('vuefire/server', () => import('../../../src/server/auth'))
 
 beforeEach(() => {
   verify.mockReset()
+  verifyTenant.mockReset()
+  delete publicConfig.authTenantId
+  delete publicConfig.config
   auth.sessionCookie = true
 })
 
@@ -31,6 +44,29 @@ async function render() {
   await (readSession as (app: unknown) => Promise<void>)(app)
   return app[DECODED_ID_TOKEN_SYMBOL]
 }
+
+it.each([true, false])(
+  'verifies tenant sessions with checkRevoked=%s',
+  async (checkRevoked) => {
+    publicConfig.authTenantId = 'alpha'
+    publicConfig.config = { projectId: 'demo-vuefire' }
+    auth.sessionCookie = { checkRevoked }
+    const claims = {
+      uid: 'shared',
+      aud: 'demo-vuefire',
+      firebase: { tenant: 'alpha' },
+    }
+    verifyTenant
+      .mockResolvedValueOnce(claims)
+      .mockResolvedValueOnce({ ...claims, aud: 'other' })
+      .mockResolvedValueOnce({ ...claims, firebase: { tenant: 'beta' } })
+    expect(await render()).toEqual(claims)
+    expect(verifyTenant).toHaveBeenCalledWith('existing-session', checkRevoked)
+    expect(await render()).toBeNull()
+    expect(await render()).toBeNull()
+    expect(verify).not.toHaveBeenCalled()
+  }
+)
 
 it.each([
   [true, true],

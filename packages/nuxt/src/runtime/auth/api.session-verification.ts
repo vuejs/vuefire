@@ -1,4 +1,3 @@
-import { getAuth as getAdminAuth } from 'firebase-admin/auth'
 import {
   readBody,
   setCookie,
@@ -13,6 +12,7 @@ import {
 import { useRuntimeConfig } from 'nitropack/runtime'
 import { ensureAdminApp } from 'vuefire/server'
 import { logger } from '../logging'
+import { getSessionAuth } from './session-auth'
 
 /**
  * Setups an API endpoint to be used by the client to mint a cookie based auth session.
@@ -50,15 +50,15 @@ export default defineEventHandler(async (event) => {
     return ''
   }
 
+  const { authTenantId, config } = runtimeConfig.public.vuefire!
   const adminApp = ensureAdminApp(
     {
-      // NOTE: ensured by the module
-      projectId: runtimeConfig.public.vuefire!.config!.projectId,
+      projectId: config?.projectId,
       ...runtimeConfig.vuefire?.admin?.options,
     },
     'session-verification'
   )
-  const adminAuth = getAdminAuth(adminApp)
+  const adminAuth = getSessionAuth(adminApp, authTenantId)
 
   logger.debug(token ? 'Verifying the token' : 'Deleting the session cookie')
   let verifiedIdToken
@@ -70,13 +70,26 @@ export default defineEventHandler(async (event) => {
       setResponseStatus(event, 500)
       return ''
     }
-    deleteCookie(event, AUTH_COOKIE_NAME, deleteCookieOptions)
+    // Revocation checks can fail before the SDK compares tenant IDs.
+    if (
+      authTenantId === undefined &&
+      error.code !== 'auth/mismatching-tenant-id'
+    ) {
+      deleteCookie(event, AUTH_COOKIE_NAME, deleteCookieOptions)
+    }
     setResponseStatus(event, 401)
     return ''
   }
 
   if (verifiedIdToken) {
-    if (new Date().getTime() / 1_000 - verifiedIdToken.iat > ID_TOKEN_MAX_AGE) {
+    if (
+      verifiedIdToken.firebase?.tenant !== authTenantId ||
+      (config?.projectId && verifiedIdToken.aud !== config.projectId)
+    ) {
+      setResponseStatus(event, 401)
+      return ''
+    }
+    if (Date.now() / 1_000 - verifiedIdToken.iat > ID_TOKEN_MAX_AGE) {
       deleteCookie(event, AUTH_COOKIE_NAME, deleteCookieOptions)
       setResponseStatus(event, 401)
       return ''
@@ -140,6 +153,7 @@ function isSameOriginJsonPost(event: H3Event): boolean {
 
 const ID_TOKEN_MAX_AGE = 5 * 60
 const INVALID_TOKEN_CODES = new Set([
+  'auth/mismatching-tenant-id',
   'auth/invalid-id-token',
   'auth/id-token-expired',
   'auth/id-token-revoked',
@@ -151,11 +165,11 @@ const INVALID_TOKEN_CODES = new Set([
 const INVALID_TOKEN_ARGUMENT_MESSAGE =
   /^(?:Decoding Firebase ID token failed\.|Firebase ID token has |verifyIdToken\(\) expects an ID token, but was given )/
 
-function isInvalidIdTokenError(error: unknown): boolean {
+function isInvalidIdTokenError(error: unknown): error is { code: string } {
   if (!error || typeof error !== 'object' || !('code' in error)) return false
 
   return (
-    INVALID_TOKEN_CODES.has(String(error.code)) ||
+    (typeof error.code === 'string' && INVALID_TOKEN_CODES.has(error.code)) ||
     (error.code === 'auth/argument-error' &&
       'message' in error &&
       typeof error.message === 'string' &&

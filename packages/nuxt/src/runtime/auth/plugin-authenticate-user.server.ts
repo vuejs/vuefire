@@ -1,8 +1,5 @@
 import { signInWithCustomToken, type Auth, type User } from 'firebase/auth'
-import {
-  type DecodedIdToken,
-  getAuth as getAdminAuth,
-} from 'firebase-admin/auth'
+import type { DecodedIdToken } from 'firebase-admin/auth'
 import type { FirebaseApp } from 'firebase/app'
 import type { App as AdminApp } from 'firebase-admin/app'
 import { setResponseHeader, type H3Event } from 'h3'
@@ -10,6 +7,7 @@ import { markRaw } from 'vue'
 import { VueFireAuthServer } from 'vuefire/server'
 import { DECODED_ID_TOKEN_SYMBOL, UserSymbol } from '../constants'
 import { logger } from '../logging'
+import { getSessionAuth } from './session-auth'
 import { defineNuxtPlugin, useRequestEvent } from '#imports'
 
 /**
@@ -26,18 +24,27 @@ export default defineNuxtPlugin(async (nuxtApp) => {
   ] as DecodedIdToken | null | undefined
 
   const uid = decodedToken?.uid
+  const tenantId = auth.tenantId ?? undefined
+  const matchesSession = (user: User | null) =>
+    user?.uid === uid && (user?.tenantId ?? undefined) === tenantId
   let user: User | null = null
 
   // this is also undefined if the user hasn't enabled the session cookie option
-  if (uid) {
+  if (uid && decodedToken.firebase?.tenant === tenantId) {
     // reauthenticate if the user is not the same (e.g. invalidated)
-    if (auth.currentUser?.uid !== uid) {
+    if (!matchesSession(auth.currentUser)) {
       try {
         // A uid only comes from a decoded session cookie, which requires the admin app. Without credentials or
         // emulators there is no admin app, so it must not be read on anonymous requests.
-        const adminAuth = getAdminAuth(nuxtApp.$firebaseAdminApp as AdminApp)
+        const adminAuth = getSessionAuth(
+          nuxtApp.$firebaseAdminApp as AdminApp,
+          tenantId
+        )
         const customToken = await adminAuth.createCustomToken(uid)
         await signInWithCustomToken(auth, customToken)
+        if (!matchesSession(auth.currentUser)) {
+          throw new Error('Unexpected Firebase session')
+        }
       } catch {
         logger.error('Server authentication failed')
         VueFireAuthServer(firebaseApp, nuxtApp.vueApp, null)
