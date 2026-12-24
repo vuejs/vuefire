@@ -14,10 +14,20 @@
   <a href="https://npmjs.com/package/nuxt-vuefire"><img height="18" src="https://badgen.net/npm/v/nuxt-vuefire?label=nuxt-vuefire" alt="Nuxt VueFire on npm"></a>
   <br>
   <a href="https://npm.chart.dev/vuefire"><img height="18" src="https://badgen.net/npm/dm/vuefire?label=vuefire%E2%86%93" alt="Monthly npm downloads for vuefire"></a>
-  <a href="https://npm.chart.dev/nuxt-vuefire"><img height="18" src="https://badgen.net/npm/dm/nuxt-vuefire?label=nuxt-vuefire%E2%86%93" alt="Monthly npm downloads for nuxt-vuefire"></a>
+  <a href="https://npm.chart.dev/nuxt-vuefire">
+    <picture>
+      <source media="(max-width: 359px)" srcset="https://badgen.net/npm/dm/nuxt-vuefire?label=nuxt%E2%86%93">
+      <img height="18" src="https://badgen.net/npm/dm/nuxt-vuefire?label=nuxt-vuefire%E2%86%93" alt="Monthly npm downloads for nuxt-vuefire">
+    </picture>
+  </a>
   <br>
   <a href="https://github.com/vuejs/vuefire/actions/workflows/ci.yml"><img height="18" src="https://github.com/vuejs/vuefire/actions/workflows/ci.yml/badge.svg?branch=main" alt="Tests on main"></a>
-  <a href="https://codecov.io/gh/vuejs/vuefire"><img height="18" src="https://codecov.io/gh/vuejs/vuefire/graph/badge.svg?token=CSDk1ePUQc" alt="Code coverage"></a>
+  <a href="https://codecov.io/gh/vuejs/vuefire">
+    <picture>
+      <source media="(max-width: 359px)" srcset="https://img.shields.io/codecov/c/github/vuejs/vuefire?label=cov">
+      <img height="18" src="https://codecov.io/gh/vuejs/vuefire/graph/badge.svg?token=CSDk1ePUQc" alt="Code coverage">
+    </picture>
+  </a>
   <a href="https://github.com/vuejs/vuefire/actions/workflows/docs.yml"><img height="18" src="https://img.shields.io/github/actions/workflow/status/vuejs/vuefire/docs.yml?branch=main&amp;label=docs" alt="Documentation build and deployment on main"></a>
 </p>
 
