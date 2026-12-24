@@ -43,15 +43,18 @@ export default defineNuxtPlugin((nuxtApp) => {
   const release = retainApp(key, firebaseApp)
   const event = nuxtApp.ssrContext?.event as H3Event | undefined
   const response = event?.node?.res
-  // Errors and redirects can skip app:rendered. An app:error hook alone
-  // can run too early, while Nuxt is still rendering the error page.
-  response?.once?.('close', release)
+  let interrupted = false
+  // A disconnect or a cached response can leave Vue rendering in the background.
+  response?.once?.('close', () => {
+    if (response.writableFinished || interrupted) release()
+  })
   nuxtApp.hooks.afterEach(({ name }) => {
-    if (
-      name === 'app:rendered' ||
-      (!response?.once && (name === 'app:error' || name === 'app:redirected'))
-    ) {
-      release()
+    if (name === 'app:rendered') release()
+    // Errors and redirects can skip app:rendered. Wait for the response
+    // when possible, since Nuxt may still render an error page.
+    if (name === 'app:error' || name === 'app:redirected') {
+      interrupted = true
+      if (!response?.once || response.closed || response.destroyed) release()
     }
   })
   logger.debug('Using Firebase app', firebaseApp.name)

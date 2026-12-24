@@ -67,7 +67,7 @@ function startRequest(
 }
 
 it('keeps an evicted app until its last concurrent render finishes', async () => {
-  const res = new EventEmitter()
+  const res = Object.assign(new EventEmitter(), { writableFinished: false })
   const first = startRequest('alpha', 'shared')
   const second = startRequest('alpha', 'shared', 'demo-one', 100, res)
   const { app } = first.auth
@@ -86,15 +86,28 @@ it('keeps an evicted app until its last concurrent render finishes', async () =>
   expect(getApp(name)).toBe(app)
   await second.hooks.callHook('app:error', new Error('render failed'))
   expect(getApp(name)).toBe(app)
+  res.writableFinished = true
   res.emit('close')
   expect(() => getApp(name)).toThrow(/app\/no-app/)
   expect(getApp(replacement.name)).toBe(replacement)
 })
 
-it('keeps an evicted app available to later render hooks', async () => {
-  const { auth, hooks } = startRequest(undefined, 'user')
+it('releases an evicted app when a failed render is disconnected', async () => {
+  const res = new EventEmitter()
+  const { auth, hooks } = startRequest('alpha', 'user', 'demo-one', 100, res)
   const { name } = auth.app
   appCache.clear()
+  await hooks.callHook('app:error', new Error('render failed'))
+  res.emit('close')
+  expect(() => getApp(name)).toThrow(/app\/no-app/)
+})
+
+it('keeps rendering after an early response close', async () => {
+  const res = Object.assign(new EventEmitter(), { writableFinished: false })
+  const { auth, hooks } = startRequest(undefined, 'user', 'demo-one', 100, res)
+  const { name } = auth.app
+  appCache.clear()
+  res.emit('close')
   hooks.hookOnce('app:rendered', () => {
     expect(getApp(name)).toBe(auth.app)
   })
