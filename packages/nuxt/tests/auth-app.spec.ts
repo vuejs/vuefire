@@ -1,4 +1,7 @@
+import { execFileSync } from 'node:child_process'
 import { EventEmitter } from 'node:events'
+import * as nodeModule from 'node:module'
+import { fileURLToPath } from 'node:url'
 import { type FirebaseApp, getApp } from 'firebase/app'
 import type { Auth } from 'firebase/auth'
 import { createHooks } from 'hookable'
@@ -119,6 +122,20 @@ it('releases an abandoned stream when Nuxt skips its final hooks', () => {
   collect.get(nuxtApp)?.()
   expect(() => getApp(name)).toThrow(/app\/no-app/)
 })
+
+// The child loads dist. After source changes, run these from the repo root:
+// pnpm run build
+// pnpm -C packages/nuxt run build
+// pnpm exec vitest run packages/nuxt/tests/auth-app.spec.ts
+it.skipIf(!('registerHooks' in nodeModule))(
+  'allows an abandoned render to be collected while another stays active',
+  () => {
+    const fixture = new URL('./fixtures/ssr-app-gc.mjs', import.meta.url)
+    execFileSync(process.execPath, ['--expose-gc', fileURLToPath(fixture)], {
+      timeout: 10_000,
+    })
+  }
+)
 
 it('disposes evicted apps without FinalizationRegistry support', async () => {
   vi.resetModules()
