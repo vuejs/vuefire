@@ -6,6 +6,7 @@ import { logger } from '../src/runtime/logging'
 const {
   getAdminAuth,
   authForTenant,
+  getTenantUser,
   tenantCustomToken,
   createCustomToken,
   signInWithCustomToken,
@@ -15,9 +16,14 @@ const {
 } = vi.hoisted(() => {
   const createCustomToken = vi.fn(async (uid: string) => `custom-${uid}`)
   const tenantCustomToken = vi.fn(async (uid: string) => `tenant-${uid}`)
-  const authForTenant = vi.fn(() => ({ createCustomToken: tenantCustomToken }))
+  const getTenantUser = vi.fn()
+  const authForTenant = vi.fn(() => ({
+    createCustomToken: tenantCustomToken,
+    getUser: getTenantUser,
+  }))
   return {
     authForTenant,
+    getTenantUser,
     tenantCustomToken,
     // like firebase-admin: without an app, getAuth() falls back to the default app and throws if there is none
     getAdminAuth: vi.fn((app?: unknown) => {
@@ -52,6 +58,7 @@ vi.mock('vuefire/server', () => ({
 describe('plugin-authenticate-user.server', () => {
   beforeEach(() => {
     authForTenant.mockClear()
+    getTenantUser.mockReset()
     tenantCustomToken.mockClear()
     getAdminAuth.mockClear()
     createCustomToken.mockClear()
@@ -59,6 +66,27 @@ describe('plugin-authenticate-user.server', () => {
     setResponseHeader.mockClear()
     vueFireAuthServer.mockClear()
     requestEvent.context = {}
+  })
+
+  it('does not recreate a deleted tenant user when revocation checks are off', async () => {
+    getTenantUser.mockRejectedValueOnce({ code: 'auth/user-not-found' })
+    const app = {
+      $config: {
+        vuefire: { auth: { sessionCookie: { checkRevoked: false } } },
+      },
+      $firebaseApp: {},
+      $firebaseAdminApp: {},
+      $firebaseAuth: { tenantId: 'alpha', currentUser: null },
+      vueApp: {},
+      payload: {},
+      [DECODED_ID_TOKEN_SYMBOL]: { uid: 'gone', firebase: { tenant: 'alpha' } },
+    }
+    await (authenticateUserPlugin as (app: unknown) => Promise<void>)(app)
+    expect(getTenantUser).toHaveBeenCalledWith('gone')
+    expect(tenantCustomToken).not.toHaveBeenCalled()
+    expect(signInWithCustomToken).not.toHaveBeenCalled()
+    expect(requestEvent.context.user).toBeUndefined()
+    expect(app.payload).toEqual({})
   })
 
   it.each(['alpha', 'beta'])(
@@ -69,6 +97,7 @@ describe('plugin-authenticate-user.server', () => {
         currentUser: { uid: 'shared', tenantId: 'beta' },
       }
       const app = {
+        $config: { vuefire: { auth: { sessionCookie: true } } },
         $firebaseApp: {},
         $firebaseAdminApp: {},
         $firebaseAuth: auth,
@@ -84,6 +113,7 @@ describe('plugin-authenticate-user.server', () => {
       })
       await (authenticateUserPlugin as (app: unknown) => Promise<void>)(app)
       expect(authForTenant).toHaveBeenCalledWith('alpha')
+      expect(getTenantUser).not.toHaveBeenCalled()
       expect(tenantCustomToken).toHaveBeenCalledWith('shared')
       expect(createCustomToken).not.toHaveBeenCalled()
       if (tenantId === 'alpha') {
