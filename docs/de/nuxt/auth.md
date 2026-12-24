@@ -139,7 +139,7 @@ Das Modul sendet ein frisches ID-Token per POST an `/api/__session` und speicher
 
 Lege pro Deployment eine feste `tenantId` in `nuxt.config.ts` fest. Browser und Server verwenden sie für die Anmeldung und die Sitzungsprüfung. Übernimm die Mandanten-ID nie aus einer Clientanfrage. Verwende pro Mandant einen eigenen Host und beschränke `__session` auf diesen Host.
 
-Für Sitzungs-Cookies müssen die Web-App und das Admin SDK zur Laufzeit dasselbe Firebase-Projekt verwenden. Unterscheiden sich `config.projectId` und `admin.options.projectId` nach Anwendung der Umgebungsvariablen, stellt der Server keine Sitzung aus und rendert die Seite für Gäste.
+Für Sitzungs-Cookies müssen die Web-App und das Admin SDK zur Laufzeit dasselbe Firebase-Projekt verwenden. Unterscheiden sich `config.projectId` und `admin.options.projectId` nach Anwendung der Umgebungsvariablen, stellt der Server keine Sitzung aus und rendert die Seite für Gäste. Fehlt `admin.options.projectId`, prüfe auch das Projekt aus `FIREBASE_CONFIG`.
 
 ```ts
 export default defineNuxtConfig({
@@ -154,7 +154,9 @@ Lass `sessionCookie` weg, wenn du die Anmeldung nur im Browser brauchst. Ohne `t
 
 Entfernst du `tenantId` auf demselben Host, kann `useCurrentUser()` im Browser weiterhin den bisherigen Mandantenbenutzer anzeigen, während der Server einen Gast sieht. Prüfe die Mandantenzugehörigkeit auch in der Middleware.
 
-Verknüpfe ein anonymes Konto vor dem Abmelden im ursprünglichen Mandanten mit einer [Anmeldemethode](https://firebase.google.com/docs/auth/web/anonymous-auth). Verwende dazu `await linkWithCredential(user, credential)` und melde den Benutzer erst nach erfolgreicher Verknüpfung ab. Für die erneute Anmeldung muss die ursprüngliche `tenantId` konfiguriert sein. Hast du sie entfernt, stelle sie vor der Anmeldung wieder her. Die Verknüpfung überträgt keine Daten in einen anderen Mandanten.
+Verknüpfe ein anonymes Konto im ursprünglichen Mandanten vor dem Abmelden und vor dem Ändern oder Entfernen von `tenantId` mit einer [Anmeldemethode](https://firebase.google.com/docs/auth/web/anonymous-auth). Verwende dazu `await linkWithCredential(user, credential)` und melde den Benutzer erst nach erfolgreicher Verknüpfung ab. Für die erneute Anmeldung muss die ursprüngliche `tenantId` konfiguriert sein. Hast du sie bereits geändert oder entfernt, stelle den ursprünglichen Wert vor der Verknüpfung oder erneuten Anmeldung wieder her. Die Verknüpfung überträgt keine Daten in einen anderen Mandanten.
+
+Nach einer Weiterleitung kann Firebase den Benutzer anmelden, bevor der Server das Sitzungscookie setzt. Scheitert das Setzen des Cookies oder läuft die Frist ab, bricht Nuxt den Start ab. Im Browser kann der Benutzer angemeldet bleiben, während SSR einen Gast oder die vorherige Sitzung erkennt. Prüfe den Sitzungsendpunkt und lade die Seite für einen neuen Versuch erneut.
 
 Bei aktiven Sitzungscookies musst du vor einem Wechsel zwischen Mandanten oder zwischen Mandanten- und Projektkonten den wiederhergestellten Benutzer mit `await signOut(auth)` abmelden. Sobald Firebase den Benutzer in `auth.currentUser` wiederhergestellt hat, blockiert VueFire den direkten Wechsel mit `auth/login-blocked`. Melde dich vor `signInWithRedirect` ab, da Firebase die Weiterleitung bereits vor der Wiederherstellung verarbeiten kann. Firebase kann einen bereits angemeldeten anonymen Benutzer ohne neuen Anmeldeversuch zurückgeben.
 

@@ -139,7 +139,7 @@ export default defineNuxtConfig({
 
 在 `nuxt.config.ts` 中为每个部署设置一个固定的 `tenantId`。浏览器和服务器使用该 ID 登录和验证会话。切勿从客户端请求中获取租户 ID。为每个租户使用独立的主机，并将 `__session` 的作用域限制在该主机上。
 
-使用会话 Cookie 时，Web 应用和 Admin SDK 在运行时必须使用同一个 Firebase 项目。如果应用环境变量后 `config.projectId` 和 `admin.options.projectId` 仍不一致，服务器将拒绝创建会话，并以访客身份渲染页面。
+使用会话 Cookie 时，Web 应用和 Admin SDK 在运行时必须使用同一个 Firebase 项目。如果应用环境变量后 `config.projectId` 和 `admin.options.projectId` 仍不一致，服务器将拒绝创建会话，并以访客身份渲染页面。如果未设置 `admin.options.projectId`，还要检查 `FIREBASE_CONFIG` 中的项目。
 
 ```ts
 export default defineNuxtConfig({
@@ -154,7 +154,9 @@ export default defineNuxtConfig({
 
 如果在同一主机上移除 `tenantId`，浏览器中的 `useCurrentUser()` 仍可能返回原租户的用户，而服务器会将其视为访客。路由中间件也应检查租户。
 
-在匿名用户退出前，请在原租户中调用 `await linkWithCredential(user, credential)`，将[登录凭据关联到匿名账号](https://firebase.google.com/docs/auth/web/anonymous-auth)。关联成功后再退出。重新登录原账号时，必须配置原来的 `tenantId`。如果已移除该配置，请先恢复原值再登录。关联操作不会将数据转移到其他租户。
+在更改或移除 `tenantId` 或退出匿名账号之前，请在原租户中调用 `await linkWithCredential(user, credential)`，将[登录凭据关联到匿名账号](https://firebase.google.com/docs/auth/web/anonymous-auth)。关联成功后再退出。重新登录原账号时，必须配置原来的 `tenantId`。如果已更改或移除该配置，请在关联凭据或重新登录前恢复原值。关联操作不会将数据转移到其他租户。
+
+重定向后，Firebase 可能在服务器设置会话 Cookie 之前就已完成登录。如果设置失败或超时，Nuxt 会停止启动。浏览器可能仍处于登录状态，而 SSR 仍以访客身份或使用之前的会话渲染页面。请检查会话端点，然后重新加载页面以重试。
 
 启用会话 Cookie 后，在切换租户或在租户账号与项目账号之间切换之前，请先执行 `await signOut(auth)` 退出已恢复的账号。Firebase 将用户恢复到 `auth.currentUser` 后，VueFire 会阻止直接切换并返回 `auth/login-blocked`。由于 Firebase 可能在恢复用户之前处理重定向，请在调用 `signInWithRedirect` 之前退出登录。Firebase 可能会直接返回现有匿名用户，而不会尝试重新登录。
 

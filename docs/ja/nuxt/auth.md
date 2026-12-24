@@ -139,7 +139,7 @@ export default defineNuxtConfig({
 
 デプロイごとに `nuxt.config.ts` で固定の `tenantId` を指定します。ブラウザとサーバーはこの ID を使ってサインインとセッションの検証を行います。テナント ID はクライアントのリクエストから取得しないでください。テナントごとにホストを分け、`__session` の有効範囲をそのホストに限定してください。
 
-セッション Cookie を使用する場合、ウェブアプリと Admin SDK は実行時に同じ Firebase プロジェクトを使用する必要があります。環境変数の適用後に `config.projectId` と `admin.options.projectId` が異なる場合、サーバーはセッションを発行せず、ゲストとしてページを表示します。
+セッション Cookie を使用する場合、ウェブアプリと Admin SDK は実行時に同じ Firebase プロジェクトを使用する必要があります。環境変数の適用後に `config.projectId` と `admin.options.projectId` が異なる場合、サーバーはセッションを発行せず、ゲストとしてページを表示します。`admin.options.projectId` を指定していない場合は、`FIREBASE_CONFIG` のプロジェクトも確認してください。
 
 ```ts
 export default defineNuxtConfig({
@@ -154,7 +154,9 @@ export default defineNuxtConfig({
 
 同じホストで `tenantId` を削除すると、サーバーではゲストとして扱われても、ブラウザの `useCurrentUser()` が以前のテナントのユーザーを返すことがあります。ミドルウェアでもテナントを確認してください。
 
-匿名ユーザーをサインアウトする前に、元のテナントで `await linkWithCredential(user, credential)` を使って[ログイン認証情報をアカウントにリンク](https://firebase.google.com/docs/auth/web/anonymous-auth)してください。リンクに成功してからサインアウトしてください。再度サインインするには、元の `tenantId` が設定されている必要があります。削除した場合は、サインインする前に元の値に戻してください。データは別のテナントには移行されません。
+`tenantId` を変更または削除する前、または匿名ユーザーをサインアウトする前に、元のテナントで `await linkWithCredential(user, credential)` を使って[ログイン認証情報をアカウントにリンク](https://firebase.google.com/docs/auth/web/anonymous-auth)してください。リンクに成功してからサインアウトしてください。再度サインインするには、元の `tenantId` が設定されている必要があります。すでに変更または削除した場合は、リンクまたは再サインインの前に元の値に戻してください。データは別のテナントには移行されません。
+
+リダイレクト後、セッション Cookie が設定される前に Firebase へのサインインが完了することがあります。Cookie の設定に失敗した場合やタイムアウトした場合、Nuxt は起動を中止します。ブラウザではサインインしたままでも、SSR ではゲストまたは以前のセッションとして扱われることがあります。セッションのエンドポイントを確認し、ページを再読み込みして再試行してください。
 
 セッション Cookie を使用する場合、テナント間、またはテナントとプロジェクトのアカウント間で切り替える前に、`await signOut(auth)` で復元されたユーザーをサインアウトしてください。Firebase が `auth.currentUser` にユーザーを復元した後は、VueFire が直接の切り替えを `auth/login-blocked` で拒否します。Firebase はユーザーの復元前にリダイレクトを処理することがあるため、`signInWithRedirect` を呼び出す前にサインアウトしてください。Firebase は新しいサインインを試みず、既存の匿名ユーザーを返すことがあります。
 

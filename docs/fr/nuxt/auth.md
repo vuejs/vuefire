@@ -139,7 +139,7 @@ Le module envoie un nouveau jeton d’ID à `/api/__session` par une requête PO
 
 Définissez un `tenantId` fixe par déploiement dans `nuxt.config.ts`. Le navigateur et le serveur l’utilisent pour la connexion et la vérification des sessions. Ne tirez jamais l’identifiant du locataire d’une requête du client. Utilisez un hôte distinct par locataire et limitez `__session` à cet hôte.
 
-Les cookies de session nécessitent que l’application Web et le SDK Admin utilisent le même projet Firebase à l’exécution. Si `config.projectId` et `admin.options.projectId` diffèrent après application des variables d’environnement, le serveur refuse de créer la session et affiche la page en mode visiteur.
+Les cookies de session nécessitent que l’application Web et le SDK Admin utilisent le même projet Firebase à l’exécution. Si `config.projectId` et `admin.options.projectId` diffèrent après application des variables d’environnement, le serveur refuse de créer la session et affiche la page en mode visiteur. Si `admin.options.projectId` est absent, vérifiez aussi le projet fourni par `FIREBASE_CONFIG`.
 
 ```ts
 export default defineNuxtConfig({
@@ -154,7 +154,9 @@ Omettez `sessionCookie` si la connexion se fait uniquement dans le navigateur. S
 
 Si vous supprimez `tenantId` sur le même hôte, `useCurrentUser()` peut encore renvoyer l’utilisateur de l’ancien locataire dans le navigateur alors que le serveur le traite comme un visiteur. Vérifiez aussi le locataire dans le middleware.
 
-Avant de déconnecter un utilisateur anonyme, [associez un identifiant de connexion](https://firebase.google.com/docs/auth/web/anonymous-auth) à son compte dans le locataire d’origine avec `await linkWithCredential(user, credential)`. Attendez que l’association réussisse avant de le déconnecter. Pour vous reconnecter, utilisez la valeur d’origine de `tenantId`. Si vous l’avez supprimée de la configuration, rétablissez-la avant la connexion. L’association ne transfère aucune donnée vers un autre locataire.
+Avant de modifier ou de supprimer `tenantId` ou de déconnecter un utilisateur anonyme, [associez un identifiant de connexion](https://firebase.google.com/docs/auth/web/anonymous-auth) à son compte dans le locataire d’origine avec `await linkWithCredential(user, credential)`. Attendez que l’association réussisse avant de le déconnecter. Pour vous reconnecter, utilisez la valeur d’origine de `tenantId`. Si vous l’avez déjà modifiée ou supprimée, rétablissez la valeur d’origine avant l’association ou la reconnexion. L’association ne transfère aucune donnée vers un autre locataire.
+
+Après une redirection, Firebase peut connecter l’utilisateur avant que le serveur ne définisse le cookie de session. En cas d’échec ou de dépassement du délai, Nuxt interrompt le démarrage. L’utilisateur peut rester connecté dans le navigateur alors que le serveur affiche la page en mode visiteur ou avec la session précédente. Vérifiez le point de terminaison de session, puis rechargez la page pour réessayer.
 
 Si les cookies de session sont activés, appelez `await signOut(auth)` avant de changer de locataire ou de passer d’un compte de locataire à un compte de projet ou inversement. Une fois que Firebase a restauré l’utilisateur dans `auth.currentUser`, VueFire bloque le changement direct avec `auth/login-blocked`. Déconnectez-vous avant d’appeler `signInWithRedirect`, car Firebase peut traiter la redirection avant de restaurer l’utilisateur. Firebase peut renvoyer l’utilisateur anonyme actuel sans tenter de nouvelle connexion.
 

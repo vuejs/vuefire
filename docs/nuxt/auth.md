@@ -141,7 +141,7 @@ The module posts a fresh ID token to `/api/__session` and stores the resulting s
 
 Set one fixed `tenantId` per deployment in `nuxt.config.ts`. The browser and server use it for sign-in and session verification. Never take the tenant ID from a client request. Use a separate host for each tenant and keep `__session` scoped to that host.
 
-Session cookies require the web app and the Admin SDK to use the same Firebase project at runtime. If `config.projectId` and `admin.options.projectId` differ after Nuxt applies environment overrides, the server refuses to mint a session and renders pages as a guest.
+Session cookies require the web app and the Admin SDK to use the same Firebase project at runtime. If `config.projectId` and `admin.options.projectId` differ after Nuxt applies environment overrides, the server refuses to mint a session and renders pages as a guest. If `admin.options.projectId` is unset, check the project supplied by `FIREBASE_CONFIG` too.
 
 ```ts
 export default defineNuxtConfig({
@@ -156,7 +156,9 @@ Omit `sessionCookie` for browser-only sign-in. Without `tenantId`, the server ac
 
 If you remove `tenantId` on the same host, `useCurrentUser()` in the browser can still return the previous tenant user while SSR renders a guest. Check the tenant in route middleware too.
 
-Before signing out an anonymous user, [link a sign-in credential](https://firebase.google.com/docs/auth/web/anonymous-auth) in the original tenant with `await linkWithCredential(user, credential)`. Only sign out once linking succeeds. To sign back in, use a deployment configured with the original `tenantId`. If you removed it, restore it before signing in. Linking does not move data to another tenant.
+Before you change or remove `tenantId` or sign out an anonymous user, [link a sign-in credential](https://firebase.google.com/docs/auth/web/anonymous-auth) in the original tenant with `await linkWithCredential(user, credential)`. Only sign out once linking succeeds. To sign back in, use a deployment configured with the original `tenantId`. If you already changed or removed it, restore the original value before linking or signing back in. Linking does not move data to another tenant.
+
+After a redirect, Firebase can sign the user in before the session cookie is written. If that write fails or times out, Nuxt stops startup. The browser may still be signed in while SSR sees a guest or a previous session. Check the session endpoint, then reload to retry.
 
 With session cookies enabled, run `await signOut(auth)` before replacing a restored user from another tenant or switching between tenant and project accounts. Once Firebase restores the user in `auth.currentUser`, VueFire blocks a direct replacement with `auth/login-blocked`. Sign out before calling `signInWithRedirect` because Firebase can process the redirect before restoring that user. Firebase can return an existing anonymous user without attempting a new sign-in.
 
