@@ -1,24 +1,60 @@
-<p align="center">
-  <a href="https://vuefire.vuejs.org" target="_blank" rel="noopener noreferrer">
-    <img width="100" src="https://vuefire.vuejs.org/logo.svg" alt="VueFire logo">
+<h1 align="center">
+  <a href="https://vuefire.vuejs.org/">
+    <picture>
+      <source media="(max-width: 600px) and (prefers-color-scheme: dark)" srcset="./.github/assets/mobile-dark.png">
+      <source media="(max-width: 600px)" srcset="./.github/assets/mobile-light.png">
+      <source media="(prefers-color-scheme: dark)" srcset="./.github/assets/banner-dark.png">
+      <img width="900" src="./.github/assets/banner-light.png" alt="VueFire — Official Firebase bindings for Vue and Nuxt">
+    </picture>
   </a>
-</p>
-<br/>
+</h1>
+
 <p align="center">
-  <a href="https://npmjs.com/package/vuefire"><img src="https://badgen.net/npm/v/vuefire?label=vuefire" alt="VueFire on npm"></a>
-  <a href="https://npmjs.com/package/nuxt-vuefire"><img src="https://badgen.net/npm/v/nuxt-vuefire?label=nuxt-vuefire" alt="Nuxt VueFire on npm"></a>
-  <a href="https://github.com/vuejs/vuefire/actions/workflows/ci.yml"><img src="https://github.com/vuejs/vuefire/actions/workflows/ci.yml/badge.svg?branch=main" alt="Tests on main"></a>
-  <a href="https://codecov.io/gh/vuejs/vuefire"><img src="https://codecov.io/gh/vuejs/vuefire/graph/badge.svg?token=CSDk1ePUQc" alt="Code coverage"></a>
+  <a href="https://npmjs.com/package/vuefire"><img height="18" src="https://badgen.net/npm/v/vuefire?label=vuefire" alt="VueFire on npm"></a>
+  <a href="https://npmjs.com/package/nuxt-vuefire"><img height="18" src="https://badgen.net/npm/v/nuxt-vuefire?label=nuxt-vuefire" alt="Nuxt VueFire on npm"></a>
+  <br>
+  <a href="https://npm.chart.dev/vuefire"><img height="18" src="https://badgen.net/npm/dm/vuefire?label=vuefire%E2%86%93" alt="Monthly npm downloads for vuefire"></a>
+  <a href="https://npm.chart.dev/nuxt-vuefire"><picture>
+    <source media="(max-width: 359px)" srcset="https://badgen.net/npm/dm/nuxt-vuefire?label=nuxt%E2%86%93">
+    <img height="18" src="https://badgen.net/npm/dm/nuxt-vuefire?label=nuxt-vuefire%E2%86%93" alt="Monthly npm downloads for nuxt-vuefire"></picture></a>
+  <br>
+  <a href="https://github.com/vuejs/vuefire/actions/workflows/ci.yml"><img height="18" src="https://github.com/vuejs/vuefire/actions/workflows/ci.yml/badge.svg?branch=main" alt="Tests on main"></a>
+  <a href="https://codecov.io/gh/vuejs/vuefire"><picture>
+    <source media="(max-width: 359px)" srcset="https://img.shields.io/codecov/c/github/vuejs/vuefire?label=cov">
+    <img height="18" src="https://codecov.io/gh/vuejs/vuefire/graph/badge.svg?token=CSDk1ePUQc" alt="Code coverage"></picture></a>
+  <a href="https://github.com/vuejs/vuefire/actions/workflows/docs.yml"><img height="18" src="https://img.shields.io/github/actions/workflow/status/vuejs/vuefire/docs.yml?branch=main&amp;label=docs" alt="Documentation build and deployment on main"></a>
 </p>
-<br/>
 
-# VueFire
+<p align="center">
+  <a href="https://vuefire.vuejs.org/guide/getting-started.html">Vue guide</a> ·
+  <a href="https://vuefire.vuejs.org/nuxt/getting-started.html">Nuxt guide</a> ·
+  <a href="https://vuefire.vuejs.org/api/">API reference</a> ·
+  <a href="#examples">Examples</a> ·
+  <a href="#sponsors">Sponsor</a>
+</p>
 
-Official Firebase bindings for Vue.js. Bind a Firestore collection or a Realtime Database list to a Vue ref. VueFire updates the ref when data changes and stops listening when your component unmounts.
+VueFire keeps Vue and Nuxt components in sync with Firestore and Realtime Database. It updates a Vue ref when data changes and stops listening when your component unmounts.
+
+This component shows a live count of documents in the `todos` collection.
+
+```vue
+<script setup>
+import { collection } from 'firebase/firestore'
+import { useCollection, useFirestore } from 'vuefire'
+
+const todos = useCollection(collection(useFirestore(), 'todos'))
+</script>
+
+<template>
+  <p>{{ todos.length }} todos</p>
+</template>
+```
+
+Use the Firebase SDK to [add, update or delete todos](https://vuefire.vuejs.org/guide/writing-data.html). VueFire picks up the changes automatically.
 
 ## Get started
 
-Choose the setup for your app. Both examples use the [web app configuration from the Firebase console](https://firebase.google.com/docs/web/setup#register-app). Replace the example values with yours. Keep Admin SDK credentials out of this configuration.
+Install the packages for your framework, then expand the setup instructions. Replace the example values with your [Firebase web app configuration](https://firebase.google.com/docs/web/setup#register-app). Keep Admin SDK credentials out of this public configuration.
 
 ### Vue 3
 
@@ -26,7 +62,8 @@ Choose the setup for your app. Both examples use the [web app configuration from
 npm install firebase vuefire
 ```
 
-Register VueFire before mounting the app. For Vue 2.7, follow the [Vue 2 setup](https://vuefire.vuejs.org/guide/getting-started.html#Vue-2).
+<details>
+<summary>Initialize Firebase and register VueFire in Vue 3</summary>
 
 ```js
 // src/firebase.js
@@ -50,19 +87,26 @@ import App from './App.vue'
 createApp(App).use(VueFire, { firebaseApp }).mount('#app')
 ```
 
-### Nuxt
+</details>
 
-Use [Nuxt 3.6.2 or newer](https://vuefire.vuejs.org/nuxt/getting-started.html#Installation) (including Nuxt 4) and Node.js 22 or newer. The module initializes Firebase and registers VueFire for you.
+VueFire supports Vue 3.2+ and [Vue 2.7](https://vuefire.vuejs.org/guide/getting-started.html#Vue-2) with the modular Firebase JS SDK (9–13).
+
+### Nuxt
 
 ```sh
 npm install firebase vuefire nuxt-vuefire
 ```
 
-For server-side rendering, enabled by default, also install the [server dependencies](https://vuefire.vuejs.org/nuxt/ssr.html). Skip this command if you use `ssr: false`.
+For [server-side rendering](https://vuefire.vuejs.org/nuxt/ssr.html) (enabled by default), also install the server dependencies. Skip this command if you use `ssr: false`.
 
 ```sh
 npm install firebase-admin firebase-functions @firebase/app-types
 ```
+
+<details>
+<summary>Configure the Nuxt module in <code>nuxt.config.ts</code></summary>
+
+The module initializes Firebase, registers VueFire and auto-imports VueFire composables.
 
 ```ts
 // nuxt.config.ts
@@ -79,11 +123,17 @@ export default defineNuxtConfig({
 })
 ```
 
+</details>
+
+Use [Nuxt 3.6.2 or newer](https://vuefire.vuejs.org/nuxt/getting-started.html#Installation) (including Nuxt 4) and Node.js 22 or newer.
+
 ## Listen to a Firestore collection
 
-[Create a Firestore database](https://firebase.google.com/docs/firestore/quickstart) and add a document to the `todos` collection with a string field `text` set to `Buy milk`. Make sure your app can read the collection. To try this locally, use the [Vue](https://vuefire.vuejs.org/cookbook/prototyping.html) or [Nuxt](https://vuefire.vuejs.org/nuxt/emulators.html) emulator guide.
+Try this locally with the Firebase emulators for [Vue](https://vuefire.vuejs.org/cookbook/prototyping.html) or [Nuxt](https://vuefire.vuejs.org/nuxt/emulators.html), or [create a Firestore database](https://firebase.google.com/docs/firestore/quickstart).
 
-Put this component in `src/App.vue` for Vue, `app/app.vue` for Nuxt 4, or `app.vue` for Nuxt 3.
+1. Add a document to the `todos` collection. Set its `text` field to the string `Buy milk`.
+2. Make sure your app has permission to read the collection.
+3. Put this component in `src/App.vue` for Vue, `app/app.vue` for Nuxt 4, or `app.vue` for Nuxt 3.
 
 <!-- #region firestore-todos -->
 
@@ -110,26 +160,38 @@ const { data: todos, pending, error } = useCollection(collection(db, 'todos'))
 
 <!-- #endregion firestore-todos -->
 
-Run `npm run dev` and open the app. Change `Buy milk` to `Buy oat milk` in the Firebase console or emulator UI. The list updates without a page refresh. To write data from your app, use the [Firebase SDK](https://firebase.google.com/docs/firestore/manage-data/add-data).
+Run `npm run dev` and open the app. Change `Buy milk` to `Buy oat milk` in the Firebase console or emulator UI. The list updates without a page refresh.
 
 ## Explore VueFire
 
-- [Realtime data](https://vuefire.vuejs.org/guide/realtime-data.html) covers Firestore, Realtime Database and nested document references.
-- [Authentication](https://vuefire.vuejs.org/guide/auth.html) and [Cloud Storage](https://vuefire.vuejs.org/guide/storage.html) provide reactive user and file state.
-- [Options API](https://vuefire.vuejs.org/guide/options-api-realtime-data.html) bindings are available alongside the Composition API. You can also use Vue refs with Pinia or Vuex.
+| Task                                     | Vue                                                                 | Nuxt                                                               |
+| ---------------------------------------- | ------------------------------------------------------------------- | ------------------------------------------------------------------ |
+| Listen to Firestore or Realtime Database | [Realtime data](https://vuefire.vuejs.org/guide/realtime-data.html) | [Realtime data](https://vuefire.vuejs.org/nuxt/realtime-data.html) |
+| Track the signed-in user                 | [Authentication](https://vuefire.vuejs.org/guide/auth.html)         | [Authentication](https://vuefire.vuejs.org/nuxt/auth.html)         |
+| Upload files and show progress           | [Cloud Storage](https://vuefire.vuejs.org/guide/storage.html)       | [Cloud Storage](https://vuefire.vuejs.org/nuxt/storage.html)       |
+| Render Firebase data on the server       | [Vue SSR](https://vuefire.vuejs.org/guide/ssr.html)                 | [Nuxt SSR](https://vuefire.vuejs.org/nuxt/ssr.html)                |
 
-VueFire supports Vue 2.7 and Vue 3.2+ with the modular Firebase JS SDK (9–13). Both VueFire and Nuxt VueFire are stable. See the [VueFire Roadmap 2027](https://github.com/vuejs/vuefire/issues/1701) for future plans.
+VueFire also supports the [Options API](https://vuefire.vuejs.org/guide/options-api-realtime-data.html). You can use VueFire refs with Pinia or Vuex.
 
 ## Examples
 
-- [Vite Demo](https://github.com/posva/vuefire-vite-example)
-- [Nuxt demo - Spark Plan](https://github.com/posva/nuxt--vuefire-example-spark-plan)
-- [Nuxt demo - Blaze Plan](https://github.com/posva/nuxt--vuefire-example-blaze-plan)
+- [Vue with Vite](https://github.com/posva/vuefire-vite-example)
+- [Nuxt with the Firebase Spark plan](https://github.com/posva/nuxt--vuefire-example-spark-plan)
+- [Nuxt with the Firebase Blaze plan](https://github.com/posva/nuxt--vuefire-example-blaze-plan)
 
-## Help me keep working on this project 💚
+## Community and contributing
 
-- [Become a Sponsor on GitHub](https://github.com/sponsors/posva)
-- [One-time donation via PayPal](https://paypal.me/posva)
+- [Ask a question](https://github.com/vuejs/vuefire/discussions) or share an idea in GitHub Discussions.
+- [Report a bug](https://github.com/vuejs/vuefire/issues/new/choose) with a minimal reproduction.
+- Read the [contributing guide](https://github.com/vuejs/vuefire/blob/main/.github/CONTRIBUTING.md) to set up the project and run the tests.
+
+Both VueFire and Nuxt VueFire are stable. See the [VueFire 2027 roadmap](https://github.com/vuejs/vuefire/issues/1701) for planned work.
+
+## Sponsors
+
+Support VueFire’s development by sponsoring [@posva](https://github.com/sponsors/posva) or [@Tkkg1994](https://github.com/sponsors/Tkkg1994) on GitHub.
+
+You can also [make a one-time donation to @posva via PayPal](https://paypal.me/posva).
 
 <!--sponsors start-->
 
@@ -185,12 +247,6 @@ VueFire supports Vue 2.7 and Vue 3.2+ with the modular Firebase JS SDK (9–13).
 
 <!--sponsors end-->
 
-## Related
-
-- [Firebase Web Docs](https://firebase.google.com/docs/web/setup)
-  - [Realtime database](https://firebase.google.com/docs/database/)
-  - [Cloud Firestore](https://firebase.google.com/docs/firestore/)
-
 ## License
 
-[MIT](http://opensource.org/licenses/MIT)
+[MIT](https://github.com/vuejs/vuefire/blob/main/LICENSE) © 2016-present Eduardo San Martin Morote
