@@ -51,7 +51,9 @@ vi.mock('h3', () => ({
   setResponseHeader,
 }))
 vi.mock('vuefire/server', () => ({
-  ensureAdminApp: vi.fn((_options, name) => ({ name })),
+  ensureAdminApp: vi.fn((_options, name) =>
+    name ? { name } : { options: {} }
+  ),
   VueFireAuthServer: vueFireAuthServer,
 }))
 

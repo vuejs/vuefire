@@ -6,13 +6,19 @@ export function sessionAdminApp(
   projectId: string | undefined,
   options: Parameters<typeof ensureAdminApp>[0]
 ) {
-  // Compare effective projects after Nuxt applies deployment overrides.
-  if (projectId && options?.projectId && projectId !== options.projectId) {
+  // Resolve FIREBASE_CONFIG through the same Admin app used by the SSR plugin.
+  // Passing the web project first would override the platform default.
+  const configured = options?.projectId
+  projectId ||= configured
+  const conflicts = (id?: string) => projectId && id && projectId !== id
+  if (
+    conflicts(configured) ||
+    conflicts(ensureAdminApp(options).options.projectId)
+  ) {
     throw new Error(
       '[nuxt-vuefire] Auth sessions require matching Firebase projects.'
     )
   }
-  projectId ||= options?.projectId
   return ensureAdminApp(
     projectId ? { ...options, projectId } : options,
     projectId ? `session-verification:${projectId}` : 'session-verification'

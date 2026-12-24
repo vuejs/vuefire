@@ -12,7 +12,7 @@ const runtime = vi.hoisted(() => ({
 
 const { auth, adminApp, verify, publicAuth, verifyTenant, authForTenant } =
   vi.hoisted(() => ({
-    adminApp: { name: 'demo-admin' },
+    adminApp: { name: 'demo-admin', options: { projectId: 'demo-one' } },
     auth: { sessionCookie: true as boolean | { checkRevoked?: boolean } },
     publicAuth: {} as { tenantId?: string },
     verify: vi.fn(),
@@ -87,6 +87,15 @@ it('does not initialize a session verifier for a guest', async () => {
   runtime.cookie.mockReturnValue(undefined)
   expect(await render()).toBeNull()
   expect(ensureAdminApp).not.toHaveBeenCalled()
+  expect(decodeSessionCookie).not.toHaveBeenCalled()
+})
+
+it('renders a guest when the platform Admin project differs from the web project', async () => {
+  vi.mocked(ensureAdminApp, { partial: true }).mockReturnValueOnce({
+    options: { projectId: 'platform-project' },
+  })
+  verify.mockResolvedValueOnce({ uid: 'shared' })
+  expect(await render()).toBeNull()
   expect(decodeSessionCookie).not.toHaveBeenCalled()
 })
 

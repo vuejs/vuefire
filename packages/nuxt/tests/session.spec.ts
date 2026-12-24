@@ -56,7 +56,9 @@ vi.mock('nitropack/runtime', () => ({
     vuefire: { auth, admin: { options: tenant.admin } },
   }),
 }))
-vi.mock('vuefire/server', () => ({ ensureAdminApp: vi.fn() }))
+vi.mock('vuefire/server', () => ({
+  ensureAdminApp: vi.fn(() => ({ options: {} })),
+}))
 vi.mock('firebase-admin/auth', () => ({
   getAuth: () => ({
     verifyIdToken: verify,
@@ -117,14 +119,31 @@ describe('session verification', () => {
     sessionAdminApp('demo-one', undefined)
     sessionAdminApp('demo-two', { projectId: 'demo-two' })
     expect(vi.mocked(ensureAdminApp).mock.calls).toEqual([
+      [undefined],
       [{ projectId: 'demo-one' }, 'session-verification:demo-one'],
+      [{ projectId: 'demo-two' }],
       [{ projectId: 'demo-two' }, 'session-verification:demo-two'],
     ])
     expect(() =>
       sessionAdminApp('demo-one', { projectId: 'demo-two' })
     ).toThrow(/matching Firebase projects/)
-    expect(ensureAdminApp).toHaveBeenCalledTimes(2)
+    expect(ensureAdminApp).toHaveBeenCalledTimes(4)
   })
+
+  it.each([undefined, 'demo-vuefire'])(
+    'rejects a different platform or cached Admin project (configured: %s)',
+    async (projectId) => {
+      tenant.admin.projectId = projectId
+      vi.mocked(ensureAdminApp, { partial: true }).mockReturnValueOnce({
+        options: { projectId: 'platform-project' },
+      })
+      const response = await post('id-token')
+      expect(response.status).toBe(500)
+      expect(response.headers.has('set-cookie')).toBe(false)
+      expect(verify).not.toHaveBeenCalled()
+      expect(mint).not.toHaveBeenCalled()
+    }
+  )
 
   it('refuses inconsistent runtime projects before verification and accepts matching overrides', async () => {
     tenant.admin.projectId = 'another-project'
