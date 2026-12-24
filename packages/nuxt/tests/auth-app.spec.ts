@@ -7,7 +7,6 @@ import * as core from 'vuefire'
 import { afterEach, expect, it, onTestFinished, vi } from 'vitest'
 import { DECODED_ID_TOKEN_SYMBOL } from '../src/runtime/constants'
 import { appCache, LRU_MAX_INSTANCES } from '../src/runtime/app/lru-cache'
-import appPlugin from '../src/runtime/app/plugin.server'
 import authPlugin from '../src/runtime/auth/plugin.server'
 
 const runtime = vi.hoisted(() => vi.fn())
@@ -15,6 +14,24 @@ vi.mock('#imports', () => ({
   defineNuxtPlugin: (plugin: unknown) => plugin,
   useRuntimeConfig: runtime,
 }))
+
+// Capture the real cleanup callback without depending on GC timing.
+const collect = new WeakMap<object, () => void>()
+vi.stubGlobal(
+  'FinalizationRegistry',
+  class<T> extends FinalizationRegistry<T> {
+    constructor(private readonly cleanup: (value: T) => void) {
+      super(cleanup)
+    }
+    override register(target: object, value: T, token?: object) {
+      super.register(target, value, token)
+      collect.set(target, () => this.cleanup(value))
+    }
+  }
+)
+const { default: appPlugin } = await import(
+  '../src/runtime/app/plugin.server'
+).finally(() => vi.unstubAllGlobals())
 
 afterEach(() => {
   appCache.clear()
@@ -95,18 +112,11 @@ it('keeps an evicted app until its last concurrent render finishes', async () =>
 })
 
 it('releases an abandoned stream when Nuxt skips its final hooks', () => {
-  const register = vi.spyOn(FinalizationRegistry.prototype, 'register')
   const { auth, nuxtApp } = startRequest('alpha', 'user')
   const { name } = auth.app
   appCache.clear()
   expect(getApp(name)).toBe(auth.app)
-  // Simulate collection without relying on when the test runner runs GC.
-  const registration = register.mock.calls.find(
-    ([target]) => target === nuxtApp
-  )
-  expect(registration).toBeDefined()
-  const release = registration![1] as () => void
-  release()
+  collect.get(nuxtApp)?.()
   expect(() => getApp(name)).toThrow(/app\/no-app/)
 })
 
