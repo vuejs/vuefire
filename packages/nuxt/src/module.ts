@@ -195,6 +195,7 @@ export default defineNuxtModule<VueFireNuxtModuleOptions>({
       },
     })
 
+    let cookiePlugin: string | undefined
     if (options.auth.enabled) {
       if (nuxt.options.ssr && !hasServiceAccount && !emulatorsConfig) {
         logger.warn(
@@ -239,10 +240,11 @@ export default defineNuxtModule<VueFireNuxtModuleOptions>({
         })
 
         // must be added after (which means before in code) the plugin module
+        cookiePlugin = resolve(runtimeDir, 'auth/plugin-mint-cookie.client')
         addPluginTemplate({
           filename: 'vuefire-mint-cookie.client.mjs',
           getContents: () =>
-            `import { defineNuxtPlugin } from '#imports'\nimport { setupMintCookie } from ${JSON.stringify(resolve(runtimeDir, 'auth/plugin-mint-cookie.client'))}\nexport default defineNuxtPlugin(nuxtApp => setupMintCookie(nuxtApp, ${JSON.stringify(endpoint)}))`,
+            `import { defineNuxtPlugin } from '#imports'\nimport { setupMintCookie } from ${JSON.stringify(cookiePlugin)}\nexport default defineNuxtPlugin(nuxtApp => setupMintCookie(nuxtApp, ${JSON.stringify(endpoint)}))`,
         })
       }
 
@@ -280,7 +282,7 @@ export default defineNuxtModule<VueFireNuxtModuleOptions>({
       // hydrates the user if any
       addPluginTemplate({
         getContents({ options }) {
-          return renderVueFireAuthClientPluginTemplate(options)
+          return renderVueFireAuthClientPluginTemplate(options, cookiePlugin)
         },
         filename: 'vuefire-auth-plugin.client.mjs',
         options: {
@@ -517,7 +519,8 @@ const VALID_AUTH_POPUP_RESOLVER = new Set(['browser'])
 const VALID_AUTH_ERROR_MAP = new Set(['debug', 'prod'])
 
 function renderVueFireAuthClientPluginTemplate(
-  authOptions: VueFireNuxtModuleOptionsResolved['auth']
+  authOptions: VueFireNuxtModuleOptionsResolved['auth'],
+  cookiePlugin?: string
 ) {
   const firebaseAuthImports: string[] = []
   const dependencyLines: string[] = []
@@ -562,6 +565,7 @@ function renderVueFireAuthClientPluginTemplate(
     )
   }
 
+  const checkRedirect = cookiePlugin && authOptions.popupRedirectResolver
   const firebaseImportBlock = firebaseAuthImports.length
     ? `import {\n  ${firebaseAuthImports.join(',\n  ')},\n} from 'firebase/auth'\n`
     : ''
@@ -570,12 +574,14 @@ function renderVueFireAuthClientPluginTemplate(
 import { defineNuxtPlugin } from '#imports'
 import { inject } from 'vue'
 ${firebaseImportBlock}
+${checkRedirect ? `import { captureRedirect } from ${JSON.stringify(cookiePlugin)}` : ''}
 /**
  * Setups VueFireAuth for the client. This version creates some listeners that shouldn't be set on server.
  */
 export default defineNuxtPlugin((nuxtApp) => {
   const firebaseApp = nuxtApp.$firebaseApp
   const tenantId = nuxtApp.$config.public.vuefire.auth?.tenantId
+  ${checkRedirect ? 'captureRedirect(firebaseApp)' : ''}
 
   VueFireAuthWithDependencies({
     initialUser: nuxtApp.payload.vuefireUser,

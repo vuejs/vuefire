@@ -3,6 +3,7 @@ import type { NuxtApp } from '#app'
 import {
   beforeAuthStateChanged,
   onIdTokenChanged,
+  type Auth,
   type User,
 } from 'firebase/auth'
 import { logger } from '../src/runtime/logging'
@@ -33,7 +34,13 @@ const user = (
 let mintCookie: (user: User | null) => Promise<void>
 let refresh: (user: User | null) => void | Promise<void>
 let ready: Promise<void>
-const auth = { currentUser: null as User | null }
+const auth = {
+  currentUser: null as User | null,
+  app: {
+    name: '[DEFAULT]',
+    options: { apiKey: 'demo-key', authDomain: 'demo.example' },
+  },
+}
 const app = (baseURL: string, tenantId?: string) =>
   ({
     $firebaseAuth: auth,
@@ -52,10 +59,24 @@ beforeEach(async () => {
 })
 afterEach(() => vi.unstubAllGlobals())
 
-async function setup(restored = true, base = '/', endpoint = '/api/__session') {
-  const { setupMintCookie } = await import(
+async function setup(
+  restored = true,
+  base = '/',
+  endpoint = '/api/__session',
+  redirect = !restored
+) {
+  const { setupMintCookie, captureRedirect } = await import(
     '../src/runtime/auth/plugin-mint-cookie.client'
   )
+  if (!restored) {
+    vi.stubGlobal('sessionStorage', {
+      getItem: (key: string) =>
+        redirect && key === 'firebase:pendingRedirect:demo-key:[DEFAULT]'
+          ? '"true"'
+          : null,
+    })
+    captureRedirect(auth.app as Auth['app'])
+  }
   ready = setupMintCookie(app(base), endpoint)
   mintCookie = vi.mocked(beforeAuthStateChanged).mock
     .lastCall![1] as typeof mintCookie
@@ -199,10 +220,12 @@ it.each([
   ['password', 201],
   ['phone', 201],
   ['anonymous', 201],
+  ['google.com', 201],
+  ['google.com', 500],
 ] as const)(
   'blocks early %s sign-in until the cookie write completes (HTTP %i)',
   async (provider, status) => {
-    await setup(false)
+    await setup(false, '/', '/api/__session', provider !== 'google.com')
     const next = user('early', undefined, provider)
     const write = Promise.withResolvers<{ status: number }>()
     post.mockImplementation((_url, { headers }) =>
@@ -233,6 +256,18 @@ it.each([
     }
   }
 )
+
+it('tolerates session storage being unavailable during redirect detection', async () => {
+  const { captureRedirect } = await import(
+    '../src/runtime/auth/plugin-mint-cookie.client'
+  )
+  vi.stubGlobal('sessionStorage', {
+    getItem: () => {
+      throw new Error('storage disabled')
+    },
+  })
+  expect(() => captureRedirect(auth.app as Auth['app'])).not.toThrow()
+})
 
 it('checks the restored tenant before writing an early custom token session', async () => {
   await setup(false)

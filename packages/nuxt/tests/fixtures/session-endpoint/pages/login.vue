@@ -1,5 +1,10 @@
 <script setup>
-import { signInAnonymously, signOut } from 'firebase/auth'
+import {
+  GoogleAuthProvider,
+  signInAnonymously,
+  signInWithRedirect,
+  signOut,
+} from 'firebase/auth'
 
 defineOptions({ name: 'SessionLogin' })
 definePageMeta({ alias: '/account' })
@@ -25,6 +30,9 @@ async function logout() {
     error.value = err.code
   }
 }
+function redirect() {
+  return signInWithRedirect(auth, new GoogleAuthProvider())
+}
 onMounted(async () => {
   await auth.authStateReady()
   restoredTenant.value = auth.currentUser?.tenantId
@@ -38,5 +46,6 @@ onMounted(async () => {
   <div data-restored>{{ restoredTenant }}</div>
   <button v-if="ready" @click="login">Sign in</button>
   <button v-if="ready" @click="logout">Sign out</button>
+  <button v-if="ready" @click="redirect">Redirect</button>
   <div v-if="error" data-error>{{ error }}</div>
 </template>

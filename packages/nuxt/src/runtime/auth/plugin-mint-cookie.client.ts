@@ -5,13 +5,36 @@ import {
   type Auth,
 } from 'firebase/auth'
 import type { NuxtApp } from '#app'
+import type { FirebaseApp } from 'firebase/app'
 import { logger } from '../logging'
 
 // Leave room for a cold start, but don't block the next request indefinitely.
 const REQUEST_TIMEOUT = 30_000
 
+const pendingRedirects = new WeakSet<FirebaseApp>()
+
+// Firebase consumes this per-tab marker during initialization. Direct OAuth
+// credentials and redirects otherwise give the middleware the same provider.
+// This hint only selects the timing of the POST, never the user or tenant.
+export function captureRedirect(app: FirebaseApp) {
+  const { apiKey, authDomain } = app.options
+  if (!authDomain) return
+  try {
+    if (
+      sessionStorage.getItem(
+        `firebase:pendingRedirect:${apiKey}:${app.name}`
+      ) === '"true"'
+    ) {
+      pendingRedirects.add(app)
+    }
+  } catch {
+    // Firebase cannot restore a browser redirect without session storage.
+  }
+}
+
 export function setupMintCookie(nuxtApp: NuxtApp, endpoint: string) {
   const auth = nuxtApp.$firebaseAuth as Auth
+  const restoringRedirect = pendingRedirects.delete(auth.app)
   const tenantId = nuxtApp.$config.public.vuefire?.auth?.tenantId
   // Nitro always mounts routes under the app base. ofetch would treat
   // /store/mint as already prefixed when the app base is /store/.
@@ -178,6 +201,7 @@ export function setupMintCookie(nuxtApp: NuxtApp, endpoint: string) {
       const result = await user.getIdTokenResult(true)
       token = result.token
       if (
+        !restoringRedirect ||
         result.signInProvider === 'custom' ||
         result.signInProvider === 'password' ||
         result.signInProvider === 'anonymous' ||

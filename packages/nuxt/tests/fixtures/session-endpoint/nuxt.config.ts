@@ -9,6 +9,7 @@ export default defineNuxtConfig({
   vuefire: {
     config: {
       apiKey: 'demo-key',
+      authDomain: 'demo-vuefire.firebaseapp.com',
       projectId: 'demo-build-default',
       appId: '1:123:web:demo',
     },

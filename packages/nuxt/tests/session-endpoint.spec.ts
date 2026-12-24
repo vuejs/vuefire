@@ -166,6 +166,25 @@ describe('custom session endpoint', async () => {
     expect(await immediate.text()).toContain('>' + uid + '</div>')
   }, 30000)
 
+  it('recognizes the redirect marker written by the installed Firebase browser SDK', async () => {
+    const browser = await chromium.launch({ channel: 'chrome' })
+    onTestFinished(() => browser.close())
+    const page = await browser.newPage()
+    // Stop at the emulator's redirect handler, before the SDK consumes its marker.
+    const handler = '**/emulator/auth/handler?*'
+    await page.route(handler, (route) => route.fulfill({ status: 204 }))
+    await page.goto(url('/account'))
+    await Promise.all([
+      page.waitForResponse(handler, { timeout: 8000 }),
+      page.getByRole('button', { name: 'Redirect' }).click(),
+    ])
+    expect(
+      await page.evaluate(() =>
+        sessionStorage.getItem('firebase:pendingRedirect:demo-key:[DEFAULT]')
+      )
+    ).toBe('"true"')
+  }, 20000)
+
   it('serves the page on GET and uses POST for sign-in and sign-out', async () => {
     const initial = await fetch(url('/login'))
     expect(initial.status).toBe(200)

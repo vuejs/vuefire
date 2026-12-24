@@ -114,6 +114,10 @@ describe('module setup', () => {
       const generated = renderTemplate('vuefire-mint-cookie.client.mjs')()
       expect(generated).toContain('export default defineNuxtPlugin(')
       expect(generated).toContain(`setupMintCookie(nuxtApp, "${endpoint}")`)
+      const client = renderTemplate('vuefire-auth-plugin.client.mjs')()
+      expect(client).toMatch(
+        /captureRedirect\(firebaseApp\)[\s\S]*VueFireAuthWithDependencies\(\{/
+      )
     }
   )
 
@@ -571,6 +575,7 @@ describe('plugin templates', () => {
     const contents = renderTemplate('vuefire-auth-plugin.client.mjs')()
     expect(contents).not.toContain('browserPopupRedirectResolver')
     expect(contents).not.toContain('popupRedirectResolver:')
+    expect(contents).not.toContain('captureRedirect')
     expect(contents).toContain('browserLocalPersistence')
   })
 
