@@ -180,10 +180,11 @@ it.each(['rejected', 'aborted', 'pending'])(
       await login
       vi.mocked(beforeAuthStateChanged).mock.lastCall![2]!()
     } else {
-      verify.resolve({ status: 401 })
-      await expect(login).rejects.toThrow(
-        'Unexpected session endpoint response'
-      )
+      const error = Object.assign(new Error('Unauthorized'), {
+        response: new Response(null, { status: 401 }),
+      })
+      verify.reject(error)
+      await expect(login).rejects.toBe(error)
     }
     if (state !== 'pending') await refresh(null)
     await ready
