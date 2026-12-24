@@ -135,7 +135,11 @@ export default defineNuxtConfig({
 モジュールは新しい ID トークンを `/api/__session` に POST し、得られたセッションを `__session` Cookie に保存します。次のページリクエストでは、サーバーがレンダリングの前に Cookie を検証します。Cookie をクリアするにはサインアウトします。
 
 <!-- next -->
-**`main` の Auth テナント（未リリース、VueFire 3.5 で提供予定）。** Nuxt VueFire 1.3 はプロジェクト単位でセッション Cookie を検証します。このバージョンの Core では、以前は有効だったテナントの Cookie を使っても、ブラウザでのログインに成功したユーザーにサーバーがゲスト向けのページを返す場合があります。プロジェクトのユーザーには影響しません。SSR でテナントのセッションが必要な場合は、Nuxt VueFire が対応してから Core を更新してください。
+**Auth テナント。** Nuxt VueFire 1.3 はプロジェクト単位で Cookie を検証します。SSR でテナントのセッションが必要な場合は、両方のパッケージを同時に更新してください。Core だけを更新すると、サーバーはテナントのセッションに対してゲスト向けのページを返します。
+
+`main`（未リリース、Nuxt VueFire 1.4 と VueFire 3.5 で提供予定）では、ブラウザーでログインするために `vuefire` に `auth: { tenantId: 'tenant-a' }` を設定します。デプロイごとに Identity Platform のテナントを 1 つに固定し、テナントごとに別のホストを使ってブラウザーのストレージと Cookie を分離してください。
+
+SSR では `auth: { tenantId: 'tenant-a', sessionCookie: true }` を使います。別のテナントに同じ UID があっても、サーバーは指定したテナントの ID トークンと Cookie だけを受け付けます。プロジェクトのアカウントには `tenantId` を指定しません。Firebase が指定したテナント以外のユーザーを復元すると、`useCurrentUser().value` は `null` を返します。SDK の `auth.currentUser` にはそのユーザーが残る場合があります。アカウントを切り替える前にログアウトしてください。
 
 リバースプロキシが `/api` を使用している場合、`main`（未リリース）では `auth: { sessionCookie: { endpoint: '/mint' } }` を設定できます。パスは `/` で始めてください。Nuxt の `app.baseURL` が基準になります。各セグメントには ASCII 英字、数字、アンダースコア、ハイフンのみを使用してください。設定したパスへのリクエストを同一オリジンの Nuxt に転送してください。Cookie の名前とパスは変わりません。
 

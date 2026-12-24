@@ -137,7 +137,11 @@ export default defineNuxtConfig({
 The module posts a fresh ID token to `/api/__session` and stores the resulting session in the `__session` cookie. On the next page request the server verifies the cookie before rendering. Sign out to clear it.
 
 <!-- next -->
-**Auth tenants on `main` (unreleased, planned for VueFire 3.5).** Nuxt VueFire 1.3 verifies session cookies at the project level. After upgrading Core, the server may render a guest page for a tenant cookie it previously accepted, even after a successful sign-in in the browser. Project users are unaffected. If your app needs tenant sessions for SSR, wait for tenant support in Nuxt VueFire before upgrading Core.
+**Auth tenants.** Nuxt VueFire 1.3 verifies cookies at the project level. If you need tenant sessions for SSR, upgrade both packages together. With only the new Core, the server renders tenant sessions as guests.
+
+On `main` (unreleased, planned for Nuxt VueFire 1.4 and VueFire 3.5), set `auth: { tenantId: 'tenant-a' }` in `vuefire` for browser sign-in. Use one Identity Platform tenant per deployment and a separate host for each tenant to keep browser storage and cookies separate.
+
+For SSR, use `auth: { tenantId: 'tenant-a', sessionCookie: true }`. The server accepts only ID tokens and cookies for that tenant, even if another tenant has the same UID. Omit `tenantId` for project accounts. If Firebase restores a user outside the configured tenant, `useCurrentUser().value` returns `null`. The SDK can still hold that user in `auth.currentUser`. Sign out before switching accounts.
 
 On `main` (unreleased), if a reverse proxy reserves `/api`, set `auth: { sessionCookie: { endpoint: '/mint' } }`. Start the path with `/`. Nuxt resolves it relative to `app.baseURL`. Use only ASCII letters, digits, underscores and hyphens in each segment. Route the resulting path to Nuxt on the same origin. The cookie name and path stay the same.
 

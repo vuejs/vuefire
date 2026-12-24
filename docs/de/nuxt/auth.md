@@ -135,7 +135,11 @@ export default defineNuxtConfig({
 Das Modul sendet ein frisches ID-Token per POST an `/api/__session` und speichert die daraus entstehende Sitzung im Cookie `__session`. Beim nächsten Seiten-Request prüft der Server das Cookie vor dem Rendern. Durch Abmelden wird es gelöscht.
 
 <!-- next -->
-**Auth-Mandanten auf `main` (unveröffentlicht, für VueFire 3.5 geplant).** Nuxt VueFire 1.3 prüft Sitzungs-Cookies auf Projektebene. Mit dieser Core-Version kann der Server die Seite trotz erfolgreicher Anmeldung im Browser als Gastansicht ausliefern, wenn das Cookie zu einem Mandanten gehört und bisher akzeptiert wurde. Projektkonten sind davon nicht betroffen. Benötigt deine App Mandantensitzungen für SSR, warte mit dem Core-Update, bis Nuxt VueFire Mandanten unterstützt.
+**Auth-Mandanten.** Nuxt VueFire 1.3 prüft Cookies auf Projektebene. Wenn du für SSR Mandantensitzungen benötigst, aktualisiere beide Pakete zusammen. Aktualisierst du nur den Core, rendert der Server für Mandantensitzungen die Gastansicht.
+
+Auf `main` (unveröffentlicht, für Nuxt VueFire 1.4 und VueFire 3.5 geplant) setzt du für die Anmeldung im Browser unter `vuefire` die Option `auth: { tenantId: 'tenant-a' }`. Verwende pro Deployment einen festen Identity-Platform-Mandanten und pro Mandant einen eigenen Host, damit Browserspeicher und Cookies getrennt bleiben.
+
+Für SSR verwendest du `auth: { tenantId: 'tenant-a', sessionCookie: true }`. Der Server akzeptiert nur ID-Tokens und Cookies dieses Mandanten, auch wenn dieselbe UID in einem anderen Mandanten vorkommt. Lass `tenantId` für Projektkonten weg. Stellt Firebase ein Konto ausserhalb des konfigurierten Mandanten wieder her, gibt `useCurrentUser().value` den Wert `null` zurück. Das SDK kann das Konto weiterhin in `auth.currentUser` halten. Melde dich vor dem Kontowechsel ab.
 
 Wenn ein Reverse-Proxy `/api` belegt, kannst du auf `main` (noch nicht veröffentlicht) `auth: { sessionCookie: { endpoint: '/mint' } }` setzen. Der Pfad muss mit `/` beginnen und ist relativ zu `app.baseURL` in Nuxt. Verwende in jedem Pfadsegment nur ASCII-Buchstaben, Ziffern, Unterstriche und Bindestriche. Leite den resultierenden Pfad auf demselben Origin an Nuxt weiter. Name und Pfad des Cookies bleiben gleich.
 

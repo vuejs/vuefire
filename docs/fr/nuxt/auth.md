@@ -135,7 +135,11 @@ export default defineNuxtConfig({
 Le module envoie un nouveau jeton d’ID à `/api/__session` par une requête POST et stocke la session obtenue dans le cookie `__session`. À la requête de page suivante, le serveur vérifie le cookie avant le rendu. Déconnectez-vous pour l’effacer.
 
 <!-- next -->
-**Locataires Auth sur `main` (fonctionnalité non publiée, prévue pour VueFire 3.5).** Nuxt VueFire 1.3 vérifie les cookies de session au niveau du projet. Avec cette version de Core, le serveur peut afficher la page en mode invité pour un cookie de locataire auparavant accepté, même si la connexion a réussi dans le navigateur. Les comptes du projet ne sont pas concernés. Si votre application utilise des sessions de locataire pour le SSR, attendez leur prise en charge par Nuxt VueFire avant de mettre à jour Core.
+**Locataires Auth.** Nuxt VueFire 1.3 vérifie les cookies au niveau du projet. Si le SSR nécessite des sessions de locataire, mettez les deux paquets à jour ensemble. Si vous mettez uniquement Core à jour, le serveur affiche la vue invité pour ces sessions.
+
+Sur `main` (fonctionnalité non publiée, prévue pour Nuxt VueFire 1.4 et VueFire 3.5), définissez `auth: { tenantId: 'tenant-a' }` dans `vuefire` pour la connexion dans le navigateur. Utilisez un seul locataire Identity Platform par déploiement et un hôte distinct par locataire pour séparer le stockage du navigateur et les cookies.
+
+Pour le SSR, utilisez `auth: { tenantId: 'tenant-a', sessionCookie: true }`. Le serveur accepte uniquement les jetons d’identité et les cookies de ce locataire, même si un autre locataire utilise le même UID. Omettez `tenantId` pour les comptes du projet. Si Firebase restaure un utilisateur extérieur au locataire configuré, `useCurrentUser().value` renvoie `null`. Le SDK peut conserver cet utilisateur dans `auth.currentUser`. Déconnectez-vous avant de changer de compte.
 
 Si un proxy inverse réserve `/api`, vous pouvez définir `auth: { sessionCookie: { endpoint: '/mint' } }` sur `main` (version non publiée). Le chemin doit commencer par `/` et est relatif à `app.baseURL` de Nuxt. Dans chaque segment, utilisez uniquement des lettres ASCII, des chiffres, des tirets bas et des traits d’union. Transmettez les requêtes sur ce chemin à Nuxt sur la même origine. Le nom et le chemin du cookie restent inchangés.
 
