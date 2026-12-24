@@ -83,6 +83,9 @@ export interface VueFireNuxtModuleOptions {
          */
         enabled?: boolean
 
+        /** Fixed Identity Platform tenant for this deployment. */
+        tenantId?: string
+
         /**
          * Enables the session endpoint to mint cookies and verify the user during SSR. This requires you to
          * configure a [valid Service

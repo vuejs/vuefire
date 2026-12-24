@@ -188,6 +188,20 @@ export default defineNuxtModule<VueFireNuxtModuleOptions>({
     })
 
     if (options.auth.enabled) {
+      const { tenantId } = options.auth
+      if (tenantId !== undefined) {
+        // Match Core's tenant validation before a request reaches the Admin SDK.
+        if (
+          typeof tenantId !== 'string' ||
+          !/^[\w.~-]+$/.test(tenantId) ||
+          tenantId.endsWith('.') ||
+          tenantId in Object.prototype
+        ) {
+          throw new TypeError('[nuxt-vuefire]: Invalid auth.tenantId.')
+        }
+        nuxt.options.runtimeConfig.public.vuefire.authTenantId = tenantId
+      }
+
       if (nuxt.options.ssr && !hasServiceAccount && !emulatorsConfig) {
         logger.warn(
           'You activated both SSR and auth but you are not providing a service account for the admin SDK. See https://vuefire.vuejs.org/nuxt/getting-started.html#Configuring-the-Admin-SDK.'
@@ -565,18 +579,20 @@ ${firebaseImportBlock}
 export default defineNuxtPlugin((nuxtApp) => {
   const firebaseApp = nuxtApp.$firebaseApp
 
+  const tenantId = nuxtApp.$config.public.vuefire.authTenantId
   VueFireAuthWithDependencies({
+    tenantId,
     initialUser: nuxtApp.payload.vuefireUser,
     dependencies: {
       ${dependencyLines.join('\n      ')}
     },
   })(firebaseApp, nuxtApp.vueApp)
 
-  return {
-    provide: {
-      firebaseAuth: nuxtApp.vueApp.runWithContext(() => inject(_VueFireAuthKey))
-    },
+  const firebaseAuth = nuxtApp.vueApp.runWithContext(() => inject(_VueFireAuthKey))
+  if (tenantId !== undefined && firebaseAuth.tenantId !== tenantId) {
+    throw new Error('[nuxt-vuefire]: Upgrade VueFire to use auth.tenantId.')
   }
+  return { provide: { firebaseAuth } }
 })
 `
 }
@@ -632,6 +648,9 @@ interface VueFirePublicRuntimeConfig {
      * @internal
      */
     config?: FirebaseOptions
+
+    /** @internal */
+    authTenantId?: string
 
     /**
      * AppCheck options.

@@ -21,38 +21,20 @@ export default defineNuxtPlugin((nuxtApp) => {
 
   const uid = decodedToken?.uid
 
-  let firebaseApp: FirebaseApp | undefined
-
-  // logger.debug('initializing app with', runtimeConfig.public.vuefire!.config!)
-  if (uid) {
-    firebaseApp = appCache.get(uid)
-    if (!firebaseApp) {
-      // The cache is keyed by UID, but a new entry needs a distinct SDK
-      // name even if the previous app is still being disposed.
-      const randomId = Math.random().toString(36).slice(2)
-      const appName = `auth:${uid}:${randomId}`
-
-      logger.debug('👤 creating new app', appName)
-
-      firebaseApp = initializeApp(
-        runtimeConfig.public.vuefire!.config!,
-        appName
-      )
-      appCache.set(uid, firebaseApp)
-      // console.time('token')
-    } else {
-      logger.debug('👤 reusing authenticated app', firebaseApp.name)
-    }
-  } else {
-    firebaseApp = appCache.get('')
-    // TODO: is this safe? should we create a new one every time
-    if (!firebaseApp) {
-      firebaseApp = initializeApp(runtimeConfig.public.vuefire!.config!)
-      appCache.set('', firebaseApp)
-    }
-    // anonymous session, just create a new app
-    logger.debug('🥸 anonymous session')
+  const { config, authTenantId } = runtimeConfig.public.vuefire!
+  // UIDs are only unique within a project and tenant. Guests also share Auth.
+  const key = JSON.stringify([config!.projectId, authTenantId, uid])
+  let firebaseApp = appCache.get(key)
+  if (!firebaseApp) {
+    // A previous app with this key may still be disposing.
+    const name =
+      uid || authTenantId
+        ? `auth:${uid ?? 'guest'}:${Math.random().toString(36).slice(2)}`
+        : undefined
+    firebaseApp = initializeApp(config!, name)
+    appCache.set(key, firebaseApp)
   }
+  logger.debug('Using Firebase app', firebaseApp.name)
 
   nuxtApp._vuefireGetAppContext = installAppContext(nuxtApp, firebaseApp)
   nuxtApp.hook('app:rendered', () => {
