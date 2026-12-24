@@ -6,6 +6,7 @@ import { logger } from '../src/runtime/logging'
 
 const {
   config,
+  sessionCookie,
   getAdminAuth,
   createCustomToken,
   authForTenant,
@@ -20,6 +21,7 @@ const {
   const authForTenant = vi.fn(() => ({ createCustomToken: tenantCustomToken }))
   return {
     config: {} as { tenantId?: string },
+    sessionCookie: {} as { path?: string },
     // like firebase-admin: without an app, getAuth() falls back to the default app and throws if there is none
     getAdminAuth: vi.fn((app?: unknown) => {
       if (!app) throw new Error('The default Firebase app does not exist.')
@@ -40,6 +42,7 @@ vi.mock('#imports', () => ({
   useRequestEvent: () => requestEvent,
   useRuntimeConfig: () => ({
     public: { vuefire: { auth: config, config: { projectId: 'demo-one' } } },
+    vuefire: { auth: { sessionCookie } },
   }),
 }))
 vi.mock('firebase-admin/auth', () => ({
@@ -61,6 +64,7 @@ vi.mock('vuefire/server', () => ({
 describe('plugin-authenticate-user.server', () => {
   beforeEach(() => {
     delete config.tenantId
+    delete sessionCookie.path
     authForTenant.mockClear()
     tenantCustomToken.mockClear()
     getAdminAuth.mockClear()
@@ -87,6 +91,19 @@ describe('plugin-authenticate-user.server', () => {
       },
     }
   }
+
+  it('passes the runtime cookie path only to authenticated pages', async () => {
+    sessionCookie.path = '/account'
+    config.tenantId = 'alpha'
+    const user = { uid: 'shared', tenantId: 'alpha' }
+    const account = tenantRequest('alpha', user)
+    const guest = tenantRequest('beta', user)
+    await (authenticateUserPlugin as (app: unknown) => Promise<void>)(account)
+    await (authenticateUserPlugin as (app: unknown) => Promise<void>)(guest)
+    expect(account.payload).toHaveProperty('vuefireSessionPath', '/account')
+    expect(guest.payload).not.toHaveProperty('vuefireSessionPath')
+    expect(guest.payload).not.toHaveProperty('vuefireSessionHash')
+  })
 
   it('replaces a cached user with the same UID from another tenant and reuses only the matching user', async () => {
     config.tenantId = 'alpha'

@@ -12,6 +12,7 @@ import {
   vi,
 } from 'vitest'
 import handler from '../src/runtime/auth/api.session-verification'
+import scopedLogout from '../src/runtime/auth/scoped-logout'
 import { sessionAdminApp } from '../src/runtime/admin/session'
 import { logger } from '../src/runtime/logging'
 
@@ -77,7 +78,9 @@ describe('session verification', () => {
     auth.sessionCookie = true
   })
 
-  const server = createServer(toNodeListener(createApp().use(handler)))
+  const server = createServer(
+    toNodeListener(createApp().use(scopedLogout).use(handler))
+  )
   beforeAll(
     () =>
       new Promise<void>((resolve) => {
@@ -122,6 +125,36 @@ describe('session verification', () => {
     async (token) => {
       const response = await post(token, undefined, true)
       expect(response.status).toBe(401)
+      expect(response.headers.has('set-cookie')).toBe(false)
+      expect(verify).not.toHaveBeenCalled()
+      expect(mint).not.toHaveBeenCalled()
+    }
+  )
+
+  it.each([
+    {},
+    { sessionToClear: '' },
+    { sessionToClear: 123 },
+    { sessionToClear: 'rendered', token: 'id-token' },
+  ])(
+    'rejects an unsafe scoped logout %j without touching the cookie',
+    async (body) => {
+      const address = server.address()
+      if (!address || typeof address === 'string')
+        throw new Error('Missing port')
+      const response = await fetch(
+        `http://127.0.0.1:${address.port}/account/_vuefire/clear-session`,
+        {
+          method: 'POST',
+          headers: {
+            'content-type': 'application/json',
+            'x-vuefire-clear-session': '1',
+            cookie: '__session=rendered',
+          },
+          body: JSON.stringify(body),
+        }
+      )
+      expect(response.status).toBe(400)
       expect(response.headers.has('set-cookie')).toBe(false)
       expect(verify).not.toHaveBeenCalled()
       expect(mint).not.toHaveBeenCalled()
