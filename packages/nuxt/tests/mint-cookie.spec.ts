@@ -153,6 +153,34 @@ it('blocks a redirect if the session endpoint rejects it before restoration', as
   expect(post).toHaveBeenCalledTimes(1)
 })
 
+it.each(['rejected', 'aborted', 'pending'])(
+  'keeps the shared cookie when a redirect falls back to a guest (%s)',
+  async (state) => {
+    await setup(false)
+    const verify = Promise.withResolvers<{ status: number }>()
+    post.mockReturnValueOnce(verify.promise)
+    const login = mintCookie(user('next'))
+    await flush()
+    if (state === 'pending') await refresh(null)
+    if (state === 'aborted') {
+      verify.resolve({ status: 201 })
+      await login
+      vi.mocked(beforeAuthStateChanged).mock.lastCall![2]!()
+    } else {
+      verify.resolve({ status: 401 })
+      await expect(login).rejects.toThrow(
+        'Unexpected session endpoint response'
+      )
+    }
+    if (state !== 'pending') await refresh(null)
+    await ready
+    await flush()
+    expect(tokens()).toEqual(['next-token'])
+    await refresh(null)
+    expect(tokens()).toEqual(['next-token', undefined])
+  }
+)
+
 it.each([201, 200])(
   'waits for the cookie write when restoration finishes during verification (HTTP %i)',
   async (status) => {

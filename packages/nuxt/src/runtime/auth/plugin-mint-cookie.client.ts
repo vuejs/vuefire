@@ -51,6 +51,7 @@ export function setupMintCookie(nuxtApp: NuxtApp, endpoint: string) {
   let lastRequest: Promise<unknown> = Promise.resolve()
   // Wait for Firebase restoration before later Nuxt plugins can sign in.
   // A redirect can itself run middleware during that restoration.
+  let redirectVerificationStarted = false
   let redirect: { user: User; controller: AbortController } | undefined
   let failedRedirect: User | undefined
   let setupTimedOut = false
@@ -130,6 +131,9 @@ export function setupMintCookie(nuxtApp: NuxtApp, endpoint: string) {
         )
       }
       finishSetup()
+      // Firebase can fall back to a guest after a rejected redirect. This
+      // first notification must not sign out another tab's session.
+      if (!user && redirectVerificationStarted) return
     }
     // The initial write owns the redirect, including token renewals it triggers.
     if (user === redirect?.user) return
@@ -226,6 +230,7 @@ export function setupMintCookie(nuxtApp: NuxtApp, endpoint: string) {
       if (blocking && user) {
         if (previousUser === undefined && !auth.currentUser) {
           if (setupTimedOut) throw new Error('Auth restoration timed out')
+          redirectVerificationStarted = true
           await post(true)
           if (setupTimedOut) throw new Error('Auth restoration timed out')
           if (id !== change)
