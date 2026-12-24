@@ -120,6 +120,32 @@ it('releases an abandoned stream when Nuxt skips its final hooks', () => {
   expect(() => getApp(name)).toThrow(/app\/no-app/)
 })
 
+it('disposes evicted apps without FinalizationRegistry support', async () => {
+  vi.resetModules()
+  const { appCache: cache } = await import('../src/runtime/app/lru-cache')
+  vi.stubGlobal('FinalizationRegistry', undefined)
+  const { default: plugin } = await import(
+    '../src/runtime/app/plugin.server'
+  ).finally(() => vi.unstubAllGlobals())
+  runtime.mockReturnValue({
+    public: { vuefire: { config: { projectId: 'demo-one' } } },
+  })
+  const hooks = createHooks()
+  const install = plugin as (app: unknown) => {
+    provide: { firebaseApp: FirebaseApp }
+  }
+  const { firebaseApp } = install({
+    vueApp: createSSRApp({}),
+    runWithContext: <T>(fn: () => T) => fn(),
+    hook: hooks.hook,
+    hooks,
+  }).provide
+  expect(getApp()).toBe(firebaseApp)
+  cache.clear()
+  expect(() => getApp()).toThrow(/app\/no-app/)
+  await hooks.callHook('app:rendered')
+})
+
 it('keeps rendering after an early response close', async () => {
   const res = Object.assign(new EventEmitter(), { closed: false })
   const { auth, hooks } = startRequest(undefined, 'user', 'demo-one', 100, res)
