@@ -571,7 +571,13 @@ describe('plugin templates', () => {
   )
 
   it('omits the disabled resolver while keeping the other Auth dependencies', async () => {
-    await run({ auth: { popupRedirectResolver: false } })
+    await run({
+      auth: { popupRedirectResolver: false, sessionCookie: true },
+      useRole: true,
+    })
+    expect(renderTemplate('vuefire-mint-cookie.client.mjs')()).toContain(
+      'setupMintCookie'
+    )
     const contents = renderTemplate('vuefire-auth-plugin.client.mjs')()
     expect(contents).not.toContain('browserPopupRedirectResolver')
     expect(contents).not.toContain('popupRedirectResolver:')
