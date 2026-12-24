@@ -68,6 +68,35 @@ describe('plugin-authenticate-user.server', () => {
     requestEvent.context = {}
   })
 
+  it('signs in an existing tenant user when revocation checks are off', async () => {
+    const user = { uid: 'active', tenantId: 'alpha' }
+    const auth = { tenantId: 'alpha', currentUser: null as typeof user | null }
+    getTenantUser.mockResolvedValueOnce({ uid: user.uid })
+    signInWithCustomToken.mockImplementationOnce(async () => {
+      auth.currentUser = user
+    })
+    const app = {
+      $config: {
+        vuefire: { auth: { sessionCookie: { checkRevoked: false } } },
+      },
+      $firebaseApp: {},
+      $firebaseAdminApp: {},
+      $firebaseAuth: auth,
+      vueApp: {},
+      payload: {},
+      [DECODED_ID_TOKEN_SYMBOL]: {
+        uid: 'active',
+        firebase: { tenant: 'alpha' },
+      },
+    }
+    await (authenticateUserPlugin as (app: unknown) => Promise<void>)(app)
+    expect(authForTenant).toHaveBeenCalledWith('alpha')
+    expect(getTenantUser).toHaveBeenCalledWith('active')
+    expect(tenantCustomToken).toHaveBeenCalledWith('active')
+    expect(signInWithCustomToken).toHaveBeenCalledWith(auth, 'tenant-active')
+    expect(requestEvent.context.user).toBe(user)
+  })
+
   it('does not recreate a deleted tenant user when revocation checks are off', async () => {
     getTenantUser.mockRejectedValueOnce({ code: 'auth/user-not-found' })
     const app = {
