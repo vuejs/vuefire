@@ -33,7 +33,6 @@ describe(
       collection,
       doc: newDoc,
       query,
-      addDoc,
       setDoc,
       updateDoc,
       deleteDoc,
