@@ -244,6 +244,47 @@ describe('Firestore documents with waitForRefs', () => {
     expect(data.value).toEqual({ name: 'third', b: { name: 'b2' } })
   })
 
+  it.each([false, true])(
+    'never publishes a retired reference while waiting for a sibling (deep: %s)',
+    async (deep) => {
+      const { data, seen } = bind({ waitForRefs: true, maxRefDepth: 3 })
+      const parent = deep ? doc(list, 'parent') : a
+      const next = doc(list, 'next')
+      emit(source, { a, b })
+      if (deep) emit(a, { parent })
+      emit(parent, { child: c })
+      emit(c, { name: 'old' })
+      emit(parent, { child: next })
+      expect(listeners.has(c.path)).toBe(false)
+      emit(b, null)
+      expect(seen).toEqual([])
+      emit(next, { name: 'new' })
+      const fresh = { child: { name: 'new' } }
+      const expected = { a: deep ? { parent: fresh } : fresh, b: null }
+      await expect(data.promise.value).resolves.toEqual(expected)
+      expect(seen).toEqual([expected])
+    }
+  )
+
+  it('keeps a shared parent unchanged until the outer sibling loads', () => {
+    const { data, seen } = bind({ waitForRefs: true, maxRefDepth: 3 })
+    const old = doc(list, 'old')
+    const next = doc(list, 'next')
+    emit(source, { a })
+    emit(a, { c })
+    emit(c, { child: old })
+    emit(old, { name: 'old' })
+    emit(source, { a, b })
+    emit(c, { child: next })
+    emit(next, { name: 'new' })
+    expect(seen).toHaveLength(1)
+    emit(b, null)
+    expect(data.value).toEqual({
+      a: { c: { child: { name: 'new' } } },
+      b: null,
+    })
+  })
+
   it('holds back nested changes while waiting for a sibling', () => {
     const { data, seen } = bind()
     emit(source, { version: 1, a })

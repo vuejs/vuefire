@@ -145,8 +145,10 @@ interface DocumentSubscriptions {
   pending: number
   active: boolean
   parent?: DocumentSubscriptions
+  entry?: FirestoreSubscription
   // Where the document is assembled with `waitForRefs`
   staged?: Ref<unknown>
+  shared?: boolean
 }
 
 function createSubscriptions(
@@ -228,6 +230,7 @@ function stageDocument(
     staged,
     'value',
     () => {
+      subs.shared = true
       ops.set(target, resolvePath(path), toRaw(staged.value))
       resolve(resolvePath(path))
     },
@@ -290,6 +293,7 @@ function updateDataFromDocumentSnapshot<T>(
     subs.byKey,
     options
   )
+  if (options.waitForRefs) subs.shared = false
   // the converter can stop the binding
   if (!subs.active) return
   ops.set(dataTarget, currentPath, data)
@@ -308,6 +312,7 @@ function updateDataFromDocumentSnapshot<T>(
 
 interface SubscribeToDocumentParameter {
   parent: DocumentSubscriptions
+  entry: FirestoreSubscription
   target: Ref<unknown>
   path: _PathSource
   depth: number
@@ -320,6 +325,7 @@ interface SubscribeToDocumentParameter {
 function subscribeToDocument(
   {
     parent,
+    entry,
     ref,
     target,
     path,
@@ -331,6 +337,7 @@ function subscribeToDocument(
   options: _FirestoreRefOptionsWithDefaults
 ) {
   const subs = createSubscriptions(parent)
+  subs.entry = entry
   function failReference(error: unknown) {
     // A late child must not publish a version we failed to read or convert.
     if (options.waitForRefs && subs.pending) {
@@ -501,7 +508,7 @@ function subscribeToRefs(
         const currentDocPath = docPath()
         if (key === currentDocPath) {
           cachedData = value
-          if (subs.staged && !subs.pending && hasWaitingParent(subs)) {
+          if (subs.staged && subs.shared && hasWaitingParent(subs)) {
             subs.staged.value = copyRefPath(
               toRaw(subs.staged.value),
               refKey.split('.')
@@ -525,6 +532,7 @@ function subscribeToRefs(
     entry.unsub = subscribeToDocument(
       {
         parent: subs,
+        entry,
         ref,
         target,
         path: docPath,
@@ -542,6 +550,16 @@ function subscribeToRefs(
     )
   })
 
+  // A waiting ancestor must not publish a reference we stopped monitoring.
+  if (options.waitForRefs && subs.pending && hasWaitingParent(subs)) {
+    let child = subs
+    while (child.parent && child.entry?.resolved) {
+      child.entry.resolved = false
+      child = child.parent
+      child.pending++
+      if (child.pending > 1) break
+    }
+  }
   resolveIfReady()
 }
 
