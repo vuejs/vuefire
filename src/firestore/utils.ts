@@ -7,7 +7,7 @@ import {
   FirestoreDataConverter,
   Timestamp,
 } from 'firebase/firestore'
-import { isDocumentRef, isPOJO, isUnsafeKey } from '../shared'
+import { isDocumentRef, isPOJO, isUnsafeKey, toPathKey } from '../shared'
 import { serializeFirestoreValue, parseFirestoreValue } from './ssr'
 import { VueFirestoreDocumentData } from '.'
 import { _FirestoreRefOptionsWithDefaults } from './bind'
@@ -84,7 +84,7 @@ export function extractRefs(
         typeof ref.withConverter === 'function'
       ) {
         // key for the subscription
-        const refSubKey = path + key
+        const refSubKey = path + toPathKey(key)
         // A nested array can change documents at the same index. Preserve
         // resolved values (including null) only for the same document.
         const sub = Object.prototype.hasOwnProperty.call(subs, refSubKey)
@@ -98,11 +98,11 @@ export function extractRefs(
             )
       } else if (Array.isArray(ref)) {
         data[key] = Array(ref.length)
-        recursiveExtract(ref, path + key + '.', [data[key], refs])
+        recursiveExtract(ref, path + toPathKey(key) + '.', [data[key], refs])
       } else if (isPOJO(ref)) {
         // dive into nested refs, class instances (Timestamp, Bytes, BSON types...) are values
         data[key] = {}
-        recursiveExtract(ref, path + key + '.', [data[key], refs])
+        recursiveExtract(ref, path + toPathKey(key) + '.', [data[key], refs])
       } else {
         data[key] = ref
       }

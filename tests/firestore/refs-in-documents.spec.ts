@@ -98,6 +98,33 @@ describe('Firestore refs in documents', async () => {
     expect(error.value).toBeUndefined()
   })
 
+  it('keeps refs in dotted, NUL-containing and nested fields separate', async () => {
+    const docRef = await addDoc(listOfRefs, {
+      'a.b': aRef,
+      'a\u0000b': cRef,
+      a: { b: bRef },
+      list: [{ 'c.d.': cRef }],
+    })
+    const { data, promise } = factory({ ref: docRef })
+
+    await promise.value
+    expect(data.value).toEqual({
+      'a.b': { name: 'a' },
+      'a\u0000b': { name: 'c' },
+      a: { b: { name: 'b' } },
+      list: [{ 'c.d.': { name: 'c' } }],
+    })
+
+    await updateDoc(cRef, { name: 'c2' })
+    await setDoc(docRef, { title: 'new', list: [{ 'c.d.': cRef }] })
+    await vi.waitFor(() =>
+      expect(data.value).toEqual({
+        title: 'new',
+        list: [{ 'c.d.': { name: 'c2' } }],
+      })
+    )
+  })
+
   it('binds newly added refs', async () => {
     const docRef = await addDoc(listOfRefs, { a: aRef })
     const { data, promise } = factory({ ref: docRef })

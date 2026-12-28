@@ -84,13 +84,35 @@ function getKey(target: unknown, key: PropertyKey, index: number): unknown {
 }
 
 /**
+ * Firestore field names can contain both dots and the NUL escape character.
+ * Only dots between keys separate path segments.
+ * @internal
+ */
+export function toPathKey(key: string): string {
+  if (!/[.\0]/.test(key)) return key
+  return key.replace(/[.\0]/g, (char) => (char === '.' ? '\0d' : '\0n'))
+}
+
+/**
+ * Splits a path into the original keys.
+ * @internal
+ */
+export function splitPath(path: string): string[] {
+  const keys = path.split('.')
+  if (!path.includes('\0')) return keys
+  return keys.map((key) =>
+    key.replace(/\0[dn]/g, (escape) => (escape === '\0d' ? '.' : '\0'))
+  )
+}
+
+/**
  * Walks a path inside an object
  * walkGet({ a: { b: true }}), 'a.b') -> true
  * @param obj
  * @param path
  */
 export function walkGet(obj: object, path: string): unknown {
-  return path.split('.').reduce<unknown>(getKey, obj)
+  return splitPath(path).reduce<unknown>(getKey, obj)
 }
 
 /**
@@ -107,7 +129,7 @@ export function walkSet<T extends object = Record<any, unknown>>(
   value: T[any]
 ): T[any] | T[any][] {
   // path can be a number
-  const keys = ('' + path).split('.') as Array<keyof T>
+  const keys = splitPath('' + path) as Array<keyof T>
   if (keys.some(isUnsafeKey)) return
   // split produces at least one element
   const key = keys.pop()!
