@@ -76,6 +76,10 @@ Für Weiterleitungen importierst du `signInWithRedirect` und `getRedirectResult`
 
 Verwende den [aktuellen Benutzer als reaktive Quelle](./realtime-data.md#Switch-subscriptions), um Listener zu starten und zu beenden, wenn sich das Konto ändert.
 
+<!-- next -->
+Auf `main` (noch nicht veröffentlicht, für VueFire 3.5 geplant) verwirft VueFire beim Abmelden oder Kontowechsel auch die Daten, die es geladen oder vom Server erhalten hat. Neue Komponenten beginnen dann nicht mehr mit den Daten des vorherigen Kontos. Dafür ist `VueFireAuth()` nötig. Komponenten, die eingebunden bleiben, behalten ihre Anzeige. Verwende `user.uid` als `key`, damit sie für das neue Konto neu laden.
+<!-- end -->
+
 ### Warten, bis der Benutzer geladen ist %{#Wait-for-the-user-to-be-loaded}%
 
 Im Browser verfolgt `VueFireAuth()` die Anmeldung. Die Übergabe von `app` an den Guard überträgt die Browsersitzung nicht auf den Server. Erstelle für SSR pro Request eine Vue-App und einen Router. Installiere VueFire im Server-Einstiegspunkt **ohne** `VueFireAuth()`, damit dessen Listener den verifizierten Benutzer nicht überschreibt. Installiere `firebase-admin`, konfiguriere Admin-Zugangsdaten und verwende ein [Firebase-Session-Cookie](https://firebase.google.com/docs/auth/admin/manage-cookies) namens `__session`.

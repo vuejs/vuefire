@@ -76,6 +76,10 @@ async function toggleSession() {
 
 アカウントが変わったときにリスナーを開始・停止するには、[現在のユーザーをリアクティブなソースとして](./realtime-data.md#Switch-subscriptions)使います。
 
+<!-- next -->
+`main`（未リリース、VueFire 3.5 で提供予定）では、サインアウトやアカウントの切り替え時に、VueFire が読み込んだデータやサーバーから受け取ったデータも破棄されます。そのため、新しいコンポーネントが前のアカウントのデータを最初に表示することはなくなります。これには `VueFireAuth()` が必要です。マウントされたままのコンポーネントは表示中のデータを保持するため、`key` に `user.uid` を指定して新しいアカウントで読み込み直してください。
+<!-- end -->
+
 ### ユーザーの読み込みを待つ %{#Wait-for-the-user-to-be-loaded}%
 
 ブラウザーでは `VueFireAuth()` でサインインを追跡します。ガードに `app` を渡しても、ブラウザーのセッションはサーバーには届きません。SSR ではリクエストごとに Vue アプリとルーターを作成します。検証済みのユーザーをリスナーが上書きしないように、サーバーでは `VueFireAuth()` を**含めずに** VueFire をインストールします。`firebase-admin` をインストールし、Admin の認証情報と `__session` という名前の [Firebase セッション Cookie](https://firebase.google.com/docs/auth/admin/manage-cookies) を設定してください。
