@@ -370,6 +370,7 @@ export default defineNuxtModule<VueFireNuxtModuleOptions>({
       { from: 'vuefire', name: 'useStorageFile' },
       { from: 'vuefire', name: 'useStorageFileUrl' },
       { from: 'vuefire', name: 'useStorageFileMetadata' },
+      { from: 'vuefire', name: 'useStorageList' },
     ])
 
     const nitro = (nuxt.options.nitro ??= {}) as NitroConfig

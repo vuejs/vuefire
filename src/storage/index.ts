@@ -31,6 +31,10 @@ import { noop, _Nullable, MaybeRefOrGetter, toValue } from '../shared'
 import { getInitialValue, getInitialValueTarget } from '../ssr/initialState'
 import { createReadScopeResolver } from '../ssr/scope'
 import { createStorageRead, denyLiveRead } from '../ssr/plugin'
+import { NO_INITIAL_VALUE, createRequestState } from './requestState'
+
+export { useStorageList } from './list'
+export type { StorageListPage, UseStorageListOptions } from './list'
 
 /**
  * Retrieves the Storage instance.
@@ -73,28 +77,6 @@ export function useStorageFileUrl(
 }
 
 type StorageRead = ReturnType<typeof createStorageRead>
-
-const NO_INITIAL_VALUE = Symbol()
-
-/** Loading and error state of the latest request of a binding. */
-function createRequestState() {
-  const pending = ref(false)
-  const error = shallowRef<StorageError>()
-  return {
-    pending,
-    error,
-    // A synchronous watcher can stop the binding, which must end on `false`.
-    start(isPending: boolean) {
-      pending.value = isPending
-      error.value = undefined
-    },
-    // A synchronous watcher can start another request between the two writes.
-    settle(isCurrent: () => boolean, reason?: unknown) {
-      if (isCurrent()) error.value = reason as StorageError | undefined
-      if (isCurrent()) pending.value = false
-    },
-  }
-}
 
 function bindFileUrl(
   storageRef: MaybeRefOrGetter<_Nullable<StorageReference>>,

@@ -10,6 +10,7 @@ import type { App } from 'vue-demi'
 import { useFirebaseApp } from '../app'
 import { getSSRScope } from './scope'
 import { isStorageReference, noop } from '../shared'
+import type { StorageListState } from '../storage/list'
 import { getInitialValueTarget } from './initialState'
 
 interface KeyReadState {
@@ -131,7 +132,7 @@ export function createStorageRead(
     cancel() {
       resolve(null)
     },
-    finish(value: string | FullMetadata | null) {
+    finish(value: string | FullMetadata | StorageListState | null) {
       const result = value ?? STORAGE_FALLBACK
       record(result)
       resolve(result)
