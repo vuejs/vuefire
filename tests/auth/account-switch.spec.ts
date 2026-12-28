@@ -475,6 +475,26 @@ it('publishes the new user to every shared Auth peer before watchers run', async
   expect(second.open('url').value.value).toBe('new')
 })
 
+it('keeps local user ref assignments reactive and scoped to one app', () => {
+  const auth = mockAuth()
+  const mount = () => {
+    const { app } = setup(alice, auth)
+    app.mount(document.createElement('div'))
+    onTestFinished(() => app.unmount())
+    return useCurrentUser(undefined, app)
+  }
+  const first = mount()
+  const second = mount()
+  const changed = vi.fn()
+  const stop = watch(first, changed, { flush: 'sync' })
+  onTestFinished(stop)
+  first.value = bob
+  first.value = bob
+  expect(changed).toHaveBeenCalledOnce()
+  expect(first.value).toEqual(bob)
+  expect(second.value).toEqual(alice)
+})
+
 it('keeps initial users independent and stops updating a ref on unmount', () => {
   const auth = mockAuth()
   const first = setup(alice, auth)

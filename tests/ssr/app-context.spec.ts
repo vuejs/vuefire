@@ -1,6 +1,7 @@
 // @vitest-environment node
 import { AsyncLocalStorage } from 'node:async_hooks'
 import { deleteApp, type FirebaseApp, initializeApp } from 'firebase/app'
+import { inMemoryPersistence, initializeAuth } from 'firebase/auth'
 import { doc, getFirestore } from 'firebase/firestore'
 import { expect, it } from 'vitest'
 import { type App, createSSRApp, h } from 'vue'
@@ -8,6 +9,7 @@ import { renderToString } from 'vue/server-renderer'
 import { getInitialValue } from '../../src/ssr/initialState'
 import {
   VueFire,
+  VueFireAuthOptionsFromAuth,
   getCurrentUser,
   useCurrentUser,
   useDatabase,
@@ -25,6 +27,26 @@ const requests = new AsyncLocalStorage<{
   firebaseApp: FirebaseApp
   vueApp: App
 }>()
+
+it('settles the request user when a supplied Auth starts signed out on the server', async () => {
+  const firebaseApp = initializeApp(
+    { projectId: 'demo-vuefire', apiKey: 'demo' },
+    'server-auth'
+  )
+  try {
+    const auth = initializeAuth(firebaseApp, {
+      persistence: inMemoryPersistence,
+    })
+    const app = createSSRApp({}).use(VueFire, {
+      firebaseApp,
+      modules: [VueFireAuthOptionsFromAuth({ auth })],
+    })
+    await expect(getCurrentUser(undefined, app)).resolves.toBeNull()
+    expect(useCurrentUser(undefined, app).value).toBeNull()
+  } finally {
+    await deleteApp(firebaseApp)
+  }
+})
 
 it.each([false, true])(
   'rolls back the framework lookup unless a nested installation succeeded (nested: %s)',
