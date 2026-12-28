@@ -314,8 +314,17 @@ export function setupOnAuthStateChanged(
           scopes.add(peer.app)
           if (peer.firebaseApp) scopes.add(peer.firebaseApp)
         }
-        // A sibling's SDK callback must not clear reads started by a watcher.
+        // The account's scopes are cleared before any watcher can run.
         peer.account = nextAccount
+      }
+      // An earlier watcher can use this app while its user still points to the old account.
+      if (
+        accountChanged(accountIdentity(user.value), accountIdentity(nextUser))
+      ) {
+        scopes.add(app)
+        if (firebaseApp && authUserMap.get(firebaseApp) === user) {
+          scopes.add(firebaseApp)
+        }
       }
       for (const scope of scopes) clearInitialState(scope)
     }

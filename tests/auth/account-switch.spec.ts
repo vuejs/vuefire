@@ -423,6 +423,41 @@ it('clears all apps sharing Auth before the first user watcher runs', async () =
   expect(second.open('url').value.value).toBe('new')
 })
 
+it('detaches reads started while a shared Auth peer still exposes the old user', async () => {
+  const auth = mockAuth()
+  const first = setup(undefined, auth)
+  const second = setup(undefined, auth)
+  first.app.mount(document.createElement('div'))
+  second.app.mount(document.createElement('div'))
+  onTestFinished(() => {
+    second.app.unmount()
+    first.app.unmount()
+  })
+  auth.signIn(alice)
+
+  let respond!: () => void
+  const wait = new Promise<void>((resolve) => (respond = resolve))
+  let interim!: ReturnType<typeof usePendingPromises>
+  const stop = watch(
+    useCurrentUser(undefined, first.app),
+    () => {
+      if (useCurrentUser(firebaseApp.name).value?.uid !== alice.uid) return
+      bindings.url.load(wait)
+      second.open('url')
+      interim = usePendingPromises(firebaseApp, second.app)
+    },
+    { flush: 'sync' }
+  )
+  auth.signIn(bob)
+  stop()
+  expect(useCurrentUser(firebaseApp.name).value?.uid).toBe(bob.uid)
+
+  respond()
+  await expect(interim).resolves.toEqual([[file.toString(), null]])
+  await flush()
+  expect(second.open('url').value.value).toBeUndefined()
+})
+
 it('clears named Firestore databases and keeps the cache usable', async () => {
   const { app, signIn } = setup(alice)
   const state = useSSRInitialState(undefined, firebaseApp, app)
