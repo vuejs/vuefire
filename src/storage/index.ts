@@ -83,10 +83,10 @@ function createRequestState() {
   return {
     pending,
     error,
-    // A synchronous watcher can stop the binding, which must end on `false`.
-    start(isPending: boolean) {
-      pending.value = isPending
-      error.value = undefined
+    // Publishing the promise or pending flag can synchronously start another request.
+    start(isCurrent: () => boolean, isPending: boolean) {
+      if (isCurrent()) pending.value = isPending
+      if (isCurrent()) error.value = undefined
     },
     // A synchronous watcher can start another request between the two writes.
     settle(isCurrent: () => boolean, reason?: unknown) {
@@ -191,15 +191,16 @@ function bindFileUrl(
           state.settle(isCurrent, error)
           return null
         })
-      state.start(isPending && !disposed)
       promise.value = request
       registerRequest(storageSource, request)
-    } else {
-      releasePending()
-      state.start(false)
-      promise.value = Promise.resolve((url.value = null))
+      state.start(isCurrent, isPending)
+      return request
     }
-    return promise.value
+    releasePending()
+    const request = (promise.value = Promise.resolve(null))
+    url.value = null
+    state.start(() => !disposed && promise.value === request, false)
+    return request
   }
 
   // The server already rendered a hydrated value without a loading state.
@@ -228,11 +229,11 @@ function bindFileUrl(
     firebaseApp,
     getScope,
     cancelDeleted(key: string, current: boolean) {
-      if (!current && key !== readKey) return false
-      promise.value = Promise.resolve(null)
+      if (!current && key !== readKey) return
+      const cancelled = (promise.value = Promise.resolve(null))
       releasePending()
-      state.start(false)
-      return true
+      return () =>
+        state.start(() => !disposed && promise.value === cancelled, false)
     },
   }
 }
@@ -383,15 +384,16 @@ function bindFileMetadata(
           state.settle(isCurrent, error)
           return null
         })
-      state.start(isPending && !disposed)
       promise.value = latestRead = request
       registerRequest(storageSource, request)
-    } else {
-      releasePending()
-      state.start(false)
-      promise.value = Promise.resolve((metadata.value = null))
+      state.start(isCurrent, isPending)
+      return request
     }
-    return promise.value
+    releasePending()
+    const request = (promise.value = Promise.resolve(null))
+    metadata.value = null
+    state.start(() => !disposed && promise.value === request, false)
+    return request
   }
 
   function update(newMetadata: SettableMetadata) {
@@ -413,9 +415,10 @@ function bindFileMetadata(
           return Promise.reject(error)
         }
       )
-      state.start(!disposed)
       promise.value = request
       registerRequest(storageSource, request, true)
+      state.start(isCurrent, true)
+      return request
     } else if (process.env.NODE_ENV !== 'production') {
       console.warn('[VueFire]: "update()" called with no storage source.')
     }
@@ -449,11 +452,11 @@ function bindFileMetadata(
       activePending !== undefined && promise.value === latestRead,
     promise,
     cancelDeleted(key: string, current: boolean) {
-      if (!current && key !== readKey) return false
-      promise.value = Promise.resolve(null)
+      if (!current && key !== readKey) return
+      const cancelled = (promise.value = Promise.resolve(null))
       releasePending()
-      state.start(false)
-      return true
+      return () =>
+        state.start(() => !disposed && promise.value === cancelled, false)
     },
   }
 }
@@ -651,6 +654,8 @@ export function useStorageFile(
     const clearMetadata = cancelMetadata(key, current)
     if (clearUrl) url.value = null
     if (clearMetadata) metadata.value = null
+    clearUrl?.()
+    clearMetadata?.()
     if (!current) return
     snapshot.value = null
     uploadError.value = null
