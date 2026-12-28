@@ -3,6 +3,7 @@ import { denySource, pendingConfirmation } from './denied'
 import type { LiveMapRead } from '../ssr/plugin'
 import {
   walkGet,
+  isObject,
   callOnceWithArg,
   OperationsType,
   ResetOption,
@@ -11,7 +12,7 @@ import {
   _ResolveRejectFn,
   toValue,
 } from '../shared'
-import { ref, Ref } from 'vue-demi'
+import { isVue2, ref, Ref, shallowRef, toRaw } from 'vue-demi'
 import type {
   CollectionReference,
   DocumentChange,
@@ -41,6 +42,19 @@ export interface FirestoreRefOptions<TData = unknown>
    * will contain the same data as if the ref was bound directly.
    */
   maxRefDepth?: number
+
+  /**
+   * Show a document only once the references it contains, down to `maxRefDepth`, have loaded, instead of showing their
+   * paths in the meantime. This applies to the first load, a new source and later changes: the ref keeps its previous
+   * value until the new one is complete. A failed first read or conversion leaves the reference as its path.
+   * Later failures keep its last value unless access is denied or the reference is waiting for its own references.
+   * In those cases the path replaces the value, and a waiting parent may temporarily become `null`.
+   * Removed or replaced references are no longer monitored for access changes while the previous version is visible.
+   * Only used by documents, collections have `wait`.
+   *
+   * @defaultValue `false`
+   */
+  waitForRefs?: boolean
 
   /**
    * @inheritDoc {SnapshotOptions}
@@ -118,6 +132,7 @@ const DEFAULT_OPTIONS: _FirestoreRefOptionsWithDefaults = {
 export { DEFAULT_OPTIONS as firestoreOptionsDefaults }
 
 interface FirestoreSubscription {
+  child?: DocumentSubscriptions
   unsub: () => void
   // Firestore unique key eg: items/12
   path: string
@@ -130,10 +145,17 @@ interface DocumentSubscriptions {
   byKey: Record<string, FirestoreSubscription>
   pending: number
   active: boolean
+  parent?: DocumentSubscriptions
+  entry?: FirestoreSubscription
+  // Where the document is assembled with `waitForRefs`
+  staged?: Ref<unknown>
+  shared?: boolean
 }
 
-function createSubscriptions(): DocumentSubscriptions {
-  return { byKey: Object.create(null), pending: 0, active: true }
+function createSubscriptions(
+  parent?: DocumentSubscriptions
+): DocumentSubscriptions {
+  return { byKey: Object.create(null), pending: 0, active: true, parent }
 }
 
 /**
@@ -189,6 +211,61 @@ export function isAccessDenied(error: unknown) {
   )
 }
 
+type RejectReference = (error: unknown, discardedPath?: string) => void
+
+// Writes to the returned ref become visible once the returned resolve copies it
+// over. From then on both share the same object, so later changes of a reference
+// show up right away.
+function stageDocument(
+  subs: DocumentSubscriptions,
+  target: Ref<unknown>,
+  path: _PathSource,
+  ops: OperationsType,
+  resolve: _ResolveRejectFn,
+  reject: RejectReference
+): [Ref<any>, string, _ResolveRejectFn, RejectReference] {
+  // Vue 2 observes in place, so let the target decide whether to observe.
+  // Vue 3 needs the proxy here for later writes to notify deep watchers.
+  const staged = (subs.staged ??= isVue2 ? shallowRef() : ref())
+  return [
+    staged,
+    'value',
+    () => {
+      subs.shared = true
+      ops.set(target, resolvePath(path), toRaw(staged.value))
+      resolve(resolvePath(path))
+    },
+    (error, discardedPath) => {
+      // Each stage starts at "value". Follow the same field up to the
+      // visible document even if a staged parent still holds only a path.
+      const previousPath =
+        discardedPath && resolvePath(path) + discardedPath.slice('value'.length)
+      const previous = walkGet(target, resolvePath(path))
+      const denied = isAccessDenied(error)
+      const hide =
+        subs.pending &&
+        (denied || (previousPath && isObject(walkGet(target, previousPath))))
+      if (subs.parent)
+        reject(error, hide && denied ? resolvePath(path) : previousPath)
+      else reject(error)
+      // A synchronous watcher can stop the binding during reject(). Keep its
+      // reset, but never leave denied or discarded data behind.
+      if (hide) {
+        if (denied || walkGet(target, resolvePath(path)) === previous)
+          ops.set(target, resolvePath(path), null)
+      } else if (
+        denied &&
+        previousPath &&
+        // Stopped with a reset that the later staged writes can't reach.
+        !Object.keys(subs.byKey).length &&
+        isObject(walkGet(target, previousPath))
+      ) {
+        ops.set(target, previousPath, null)
+      }
+    },
+  ]
+}
+
 function updateDataFromDocumentSnapshot<T>(
   options: _FirestoreRefOptionsWithDefaults,
   target: Ref<T>,
@@ -198,20 +275,32 @@ function updateDataFromDocumentSnapshot<T>(
   ops: OperationsType,
   depth: number,
   resolve: _ResolveRejectFn,
-  reject: _ResolveRejectFn
+  reject: RejectReference
 ) {
+  let dataTarget: Ref<any> = target
+  if (options.waitForRefs) {
+    ;[dataTarget, path, resolve, reject] = stageDocument(
+      subs,
+      target,
+      path,
+      ops,
+      resolve,
+      reject
+    )
+  }
   const currentPath = resolvePath(path)
   const [data, refs] = extractRefs(
     snapshot.data(options.snapshotOptions),
     subs.byKey,
     options
   )
+  if (options.waitForRefs) subs.shared = false
   // the converter can stop the binding
   if (!subs.active) return
-  ops.set(target, currentPath, data)
+  ops.set(dataTarget, currentPath, data)
   subscribeToRefs(
     options,
-    target,
+    dataTarget,
     path,
     subs,
     refs,
@@ -223,17 +312,21 @@ function updateDataFromDocumentSnapshot<T>(
 }
 
 interface SubscribeToDocumentParameter {
+  parent: DocumentSubscriptions
+  entry: FirestoreSubscription
   target: Ref<unknown>
   path: _PathSource
   depth: number
   resolve: () => void
-  reject: _ResolveRejectFn
+  reject: RejectReference
   ops: OperationsType
   ref: DocumentReference
 }
 
 function subscribeToDocument(
   {
+    parent,
+    entry,
     ref,
     target,
     path,
@@ -244,7 +337,22 @@ function subscribeToDocument(
   }: SubscribeToDocumentParameter,
   options: _FirestoreRefOptionsWithDefaults
 ) {
-  const subs = createSubscriptions()
+  const subs = createSubscriptions(parent)
+  subs.entry = entry
+  if (options.waitForRefs) entry.child = subs
+  function failReference(error: unknown) {
+    // A late child must not publish a version we failed to read or convert.
+    if (options.waitForRefs && subs.pending) {
+      unsubscribeAll(subs)
+      // A previously published subtree is no longer monitored for denials.
+      reject(error, resolvePath(path))
+      ops.set(target, resolvePath(path), ref.path)
+    } else {
+      reject(error)
+    }
+    if (options.waitForRefs && subs.active) resolve()
+  }
+
   function onData(snapshot: DocumentSnapshot) {
     if (!subs.active) return
     try {
@@ -266,7 +374,7 @@ function subscribeToDocument(
         resolve()
       }
     } catch (error) {
-      reject(error)
+      failReference(error)
     }
   }
 
@@ -274,7 +382,7 @@ function subscribeToDocument(
     if (!subs.active) return
     if (isAccessDenied(error)) {
       unsubscribeAll(subs)
-      reject(error)
+      reject(error, resolvePath(path))
       // like a ref that isn't bound, the parent document is still readable
       ops.set(target, resolvePath(path), ref.path)
       // Keep the rejected promise, but release this slot so a waiting
@@ -282,7 +390,7 @@ function subscribeToDocument(
       if (subs.active) resolve()
       return
     }
-    reject(error)
+    failReference(error)
   }
 
   const unbind = options.once
@@ -314,6 +422,52 @@ function subscribeOnce<T>(
   }
 }
 
+function hasWaitingParent({ parent }: DocumentSubscriptions): boolean {
+  return !!parent && (parent.pending > 0 || hasWaitingParent(parent))
+}
+
+// While an ancestor waits, a reference may still be shared with the visible
+// version. Copy only the containers on the way to the changed field, including
+// non-enumerable properties such as the document id.
+function copyRefPath(data: unknown, [key, ...rest]: string[]): unknown {
+  if (!isObject(data)) return data
+  // Vue 2.7 accessors and the observer still belong to the visible object.
+  const descriptors = Object.getOwnPropertyDescriptors(data)
+  for (const name of Object.keys(descriptors)) {
+    const descriptor = descriptors[name]
+    if (name === '__ob__' && !descriptor.enumerable) {
+      delete descriptors[name]
+    } else if (descriptor.enumerable && !('value' in descriptor)) {
+      descriptors[name] = {
+        value: data[name],
+        enumerable: true,
+        writable: true,
+        configurable: true,
+      }
+    }
+  }
+  const copy: Record<string, unknown> = Object.defineProperties(
+    Array.isArray(data) ? [] : {},
+    descriptors
+  )
+  if (rest.length && Object.prototype.hasOwnProperty.call(data, key)) {
+    copy[key] = copyRefPath(data[key], rest)
+  }
+  return copy
+}
+
+// A retained reference may already be waiting when its parent starts a new read.
+function waitForReplacements(subs: DocumentSubscriptions): number {
+  for (const key in subs.byKey) {
+    const entry = subs.byKey[key]
+    if (entry.resolved && entry.child && waitForReplacements(entry.child)) {
+      entry.resolved = false
+      subs.pending++
+    }
+  }
+  return subs.pending
+}
+
 function subscribeToRefs(
   options: _FirestoreRefOptionsWithDefaults,
   target: Ref<unknown>,
@@ -323,7 +477,7 @@ function subscribeToRefs(
   ops: OperationsType,
   depth: number,
   resolve: _ResolveRejectFn,
-  reject: _ResolveRejectFn
+  reject: RejectReference
 ) {
   // writing the data can trigger a watcher that stops the binding
   if (!subs.active) return
@@ -362,24 +516,37 @@ function subscribeToRefs(
     })
     const entryOps: OperationsType = {
       ...ops,
-      set(target, key, value) {
+      set(writeTarget, key, value) {
+        // a document staged by `waitForRefs` has paths of its own
+        if (writeTarget !== target) return ops.set(writeTarget, key, value)
         const currentDocPath = docPath()
         if (key === currentDocPath) {
           cachedData = value
+          if (subs.staged && subs.shared && hasWaitingParent(subs)) {
+            subs.staged.value = copyRefPath(
+              toRaw(subs.staged.value),
+              refKey.split('.')
+            )
+            const result = ops.set(writeTarget, key, value)
+            resolveIfReady()
+            return result
+          }
         } else if (
           cachedData != null &&
           typeof cachedData === 'object' &&
-          typeof walkGet(target, currentDocPath) === 'string'
+          typeof walkGet(writeTarget, currentDocPath) === 'string'
         ) {
-          ops.set(target, currentDocPath, cachedData)
+          ops.set(writeTarget, currentDocPath, cachedData)
           if (!subs.active) return
         }
-        return ops.set(target, key, value)
+        return ops.set(writeTarget, key, value)
       },
     }
 
     entry.unsub = subscribeToDocument(
       {
+        parent: subs,
+        entry,
         ref,
         target,
         path: docPath,
@@ -397,6 +564,18 @@ function subscribeToRefs(
     )
   })
 
+  if (options.waitForRefs && subs.pending) waitForReplacements(subs)
+
+  // A waiting ancestor must not publish a reference we stopped monitoring.
+  if (options.waitForRefs && subs.pending && hasWaitingParent(subs)) {
+    let child = subs
+    while (child.parent && child.entry?.resolved) {
+      child.entry.resolved = false
+      child = child.parent
+      child.pending++
+      if (child.pending > 1) break
+    }
+  }
   resolveIfReady()
 }
 
@@ -412,7 +591,10 @@ export function bindCollection<T = unknown>(
     Pick<_FirestoreRefOptionsWithDefaults, 'toMap'>,
   liveMap?: LiveMapRead
 ) {
-  const options = Object.assign({}, DEFAULT_OPTIONS, extraOptions) // fill default values
+  // fill default values. Collections are published by `wait`, not `waitForRefs`
+  const options = Object.assign({}, DEFAULT_OPTIONS, extraOptions, {
+    waitForRefs: false,
+  })
 
   const { snapshotListenOptions, snapshotOptions, wait, once, toMap } = options
   const emptyValue = () => (toMap ? toMap([], []) : [])

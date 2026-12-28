@@ -425,6 +425,28 @@ useDocument(doc(db, 'users/1'), { maxRefDepth: 1 })
 
 Read more about [writing References to the Database](./writing-data.md#References) in the [writing data](./writing-data.md) section.
 
+<!-- next -->
+On `main` (unreleased, planned for VueFire 3.5), pass `waitForRefs: true` to show a document only once its references have loaded.
+
+By default, a document appears as soon as it arrives, with paths in place of the references that are still loading. With `waitForRefs`, those paths don’t show up in between:
+
+```js
+useDocument(doc(db, 'users/1'), { waitForRefs: true })
+```
+
+- On the first load, the ref of `useDocument()` stays `undefined` until the document and its references have arrived. `pending` stays `true` until then.
+- When you switch to another document, or a change adds or replaces a reference, the ref keeps the previous version until the new one is complete. `pending` stays `false` for a change to the same document. Use `reset: true` to clear the ref right away when switching documents.
+- After server rendering, the hydrated data stays on screen until the references have loaded again in the browser.
+
+If the first read or conversion of a reference fails, the document can still load with the reference’s path. A missing document becomes `null`. If a later read or conversion fails, the reference keeps its last value unless access is denied or the referenced document is waiting for its own references. In either case, VueFire replaces the value with its path. If access is denied, a waiting parent becomes `null` until its new version is ready. When VueFire discards an unfinished update for another reason, it clears a waiting parent only if the previous version contains an object at the affected path.
+
+As usual, a failure sets `error` and rejects a pending `promise` right away. At that point `pending` becomes `false`, even if other references are still loading.
+
+When a new version removes or replaces a reference, VueFire stops listening to the old reference immediately. If access is revoked after that, its data can remain visible until the new version loads.
+
+References deeper than `maxRefDepth` stay as paths. The option works with `useDocument()` and with `$firestoreBind()` on a document. It doesn’t change collections, which have `wait` for their first load. To enable it for all documents, set `globalFirestoreOptions.waitForRefs = true`.
+<!-- end -->
+
 ### Primitive values (Database only)
 
 In Realtime Database, you can _push_ primitive values like strings, numbers, booleans, etc. When calling `useDatabaseList()` on a database ref containing primitive values, **you will get a slightly different value**. Instead of an array of values, you will get an array of objects **with a `$value` and an `id` property**. This is because VueFire needs to keep track of the key of each value in order to add, update, or remove them.

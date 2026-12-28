@@ -425,6 +425,28 @@ useDocument(doc(db, 'users/1'), { maxRefDepth: 1 })
 
 在[写入数据](./writing-data.md)一节中可以了解更多关于[将引用写入数据库](./writing-data.md#References)的内容。
 
+<!-- next -->
+在 `main` 分支上（尚未发布，计划在 VueFire 3.5 中提供），可以传入 `waitForRefs: true`，等引用加载完成后再显示文档。
+
+默认情况下，文档一到达就会显示，仍在加载的引用以路径表示。使用 `waitForRefs` 后，加载过程中不会再显示这些路径：
+
+```js
+useDocument(doc(db, 'users/1'), { waitForRefs: true })
+```
+
+- 首次加载时，在文档及其引用全部到达之前，`useDocument()` 返回的 ref 一直是 `undefined`，`pending` 也保持为 `true`。
+- 当你切换到另一个文档，或某次变更新增或替换了引用时，ref 会保留之前的版本，直到新版本完整为止。同一文档发生变更时，`pending` 保持为 `false`。如果希望切换文档时立即清空 ref，请使用 `reset: true`。
+- 服务端渲染之后，注水的数据会一直显示在页面上，直到浏览器中重新加载完引用。
+
+如果首次读取或转换引用的文档失败，仍可加载包含该引用的文档，此时引用保留为路径。如果引用的文档不存在，引用会变为 `null`。如果后续读取或转换失败，引用会保留上一次的值。但如果访问被拒绝，或失败时被引用的文档正在等待其自身的引用加载，VueFire 会用路径替换该值。如果访问被拒绝，正在等待的上级文档会变为 `null`，直到新版本加载完成。如果 VueFire 因其他原因放弃正在进行的更新，只有当旧版本的对应路径下存在对象时，才会将正在等待的上级文档设为 `null`。
+
+和往常一样，发生错误时会立即设置 `error`，尚未完成的 `promise` 也会立即被拒绝。此时即使其他引用仍在加载，`pending` 也会变为 `false`。
+
+如果新版本移除或替换了某个引用，VueFire 会立即停止监听旧引用。即使之后访问权限被撤销，旧引用的数据仍可能显示在页面上，直到新版本加载完成。
+
+超过 `maxRefDepth` 深度的引用仍保留为路径。该选项适用于 `useDocument()` 以及绑定文档的 `$firestoreBind()`。它不会改变集合的行为，集合的首次加载由 `wait` 控制。要对所有文档启用，请设置 `globalFirestoreOptions.waitForRefs = true`。
+<!-- end -->
+
 ### 原始值（仅限 Database） %{#Primitive-values-Database-only-}%
 
 在 Realtime Database 中，你可以 *push* 字符串、数字、布尔值等原始值。当你对包含原始值的数据库 ref 调用 `useDatabaseList()` 时，**得到的值会略有不同**。你得到的不是一个值数组，而是一个**带有 `$value` 和 `id` 属性**的对象数组。这是因为 VueFire 需要记录每个值的键名，才能添加、更新或删除它们。

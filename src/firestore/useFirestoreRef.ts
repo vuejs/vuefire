@@ -224,8 +224,9 @@ export function _useFirestoreRef(
         // callers awaiting the old promise without publishing stale data.
         if (options.once) {
           resolve(isDocument ? null : toMap ? toMap([], []) : [])
-        } else if (stopped && !isDocument) {
+        } else if (stopped) {
           // Let a snapshot already publishing finish before settling a cancelled read.
+          if (isDocument) return queueMicrotask(() => resolve(null))
           const value = reset === true ? data.value : toMap ? toMap([], []) : []
           queueMicrotask(() => resolve(value))
         }

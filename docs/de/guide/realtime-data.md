@@ -425,6 +425,28 @@ useDocument(doc(db, 'users/1'), { maxRefDepth: 1 })
 
 Mehr über das [Schreiben von Referenzen in die Datenbank](./writing-data.md#References) erfährst du im Abschnitt [Daten schreiben](./writing-data.md).
 
+<!-- next -->
+Auf `main` (noch nicht veröffentlicht, für VueFire 3.5 geplant) kannst du mit `waitForRefs: true` ein Dokument erst anzeigen, wenn seine Referenzen geladen sind.
+
+Standardmässig erscheint ein Dokument, sobald es eintrifft. Anstelle der Referenzen, die noch laden, stehen dann ihre Pfade. Mit `waitForRefs` erscheinen diese Pfade nicht mehr zwischendurch:
+
+```js
+useDocument(doc(db, 'users/1'), { waitForRefs: true })
+```
+
+- Beim ersten Laden bleibt der Ref von `useDocument()` `undefined`, bis das Dokument und seine Referenzen da sind. So lange bleibt `pending` auf `true`.
+- Wechselst du zu einem anderen Dokument oder kommt durch eine Änderung eine Referenz hinzu oder wird ersetzt, behält der Ref den bisherigen Stand, bis der neue vollständig ist. Bei einer Änderung am selben Dokument bleibt `pending` auf `false`. Mit `reset: true` leerst du den Ref beim Wechsel des Dokuments sofort.
+- Nach dem serverseitigen Rendering bleiben die hydrierten Daten sichtbar, bis die Referenzen im Browser erneut geladen sind.
+
+Schlägt das erste Lesen oder Konvertieren einer Referenz fehl, kann das Dokument trotzdem mit dem Pfad der Referenz geladen werden. Eine Referenz auf ein fehlendes Dokument wird zu `null`. Schlägt das Lesen oder Konvertieren später fehl, behält die Referenz ihren letzten Wert. Wird jedoch der Zugriff verweigert oder wartet das referenzierte Dokument gerade auf eigene Referenzen, ersetzt VueFire den Wert durch den Pfad. Wird der Zugriff verweigert, wird ein wartendes übergeordnetes Dokument zu `null`, bis der neue Stand vollständig ist. Verwirft VueFire eine laufende Aktualisierung aus einem anderen Grund, leert es das wartende Dokument nur, wenn der bisherige Stand am betroffenen Pfad ein Objekt enthält.
+
+Wie gewohnt wird bei einem Fehler sofort `error` gesetzt und ein noch offenes `promise` abgelehnt. Dann wird `pending` zu `false`, auch wenn andere Referenzen noch laden.
+
+Entfernt oder ersetzt der neue Stand eine Referenz, beendet VueFire die Überwachung der alten Referenz sofort. Wird der Zugriff danach entzogen, können ihre Daten sichtbar bleiben, bis der neue Stand geladen ist.
+
+Referenzen tiefer als `maxRefDepth` bleiben Pfade. Die Option gilt für `useDocument()` und für `$firestoreBind()` mit einem Dokument. An Collections ändert sie nichts, diese warten beim ersten Laden über `wait`. Für alle Dokumente schaltest du sie mit `globalFirestoreOptions.waitForRefs = true` ein.
+<!-- end -->
+
 ### Primitive Werte (nur Database) %{#Primitive-values-Database-only-}%
 
 In der Realtime Database kannst du primitive Werte wie Strings, Zahlen, Booleans usw. _pushen_. Wenn du `useDatabaseList()` auf einer Datenbankreferenz mit primitiven Werten aufrufst, **erhältst du einen etwas anderen Wert**. Statt eines Arrays von Werten bekommst du ein Array von Objekten **mit den Eigenschaften `$value` und `id`**. Das liegt daran, dass VueFire den Schlüssel jedes Werts verfolgen muss, um Werte hinzuzufügen, zu aktualisieren oder zu entfernen.
