@@ -125,7 +125,9 @@ describe('custom session endpoint', async () => {
         (await page.context().cookies()).some((c) => c.name === '__session')
       ).toBe(true)
 
-      const [reload] = await Promise.all([page.reload(), session(201)])
+      // Until the reload commits, the old page can still receive a 201.
+      const reload = await page.reload({ waitUntil: 'commit' })
+      await session(201)
       expect(reload?.status()).toBe(200)
       expect(await reload?.text()).toContain('>' + uid + '</div>')
       expect(await reload?.text()).toContain('>tenant-a</div>')
