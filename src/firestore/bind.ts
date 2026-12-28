@@ -2,6 +2,7 @@ import { extractRefs, firestoreDefaultConverter } from './utils'
 import { denySource, pendingConfirmation } from './denied'
 import {
   walkGet,
+  isObject,
   callOnceWithArg,
   OperationsType,
   ResetOption,
@@ -10,7 +11,7 @@ import {
   _ResolveRejectFn,
   toValue,
 } from '../shared'
-import { ref, Ref } from 'vue-demi'
+import { ref, Ref, toRaw } from 'vue-demi'
 import type {
   CollectionReference,
   DocumentChange,
@@ -124,12 +125,15 @@ interface FirestoreSubscription {
 interface DocumentSubscriptions {
   byKey: Record<string, FirestoreSubscription>
   pending: number
+  parent?: DocumentSubscriptions
   // Where the document is assembled with `waitForRefs`
   staged?: Ref<unknown>
 }
 
-function createSubscriptions(): DocumentSubscriptions {
-  return { byKey: Object.create(null), pending: 0 }
+function createSubscriptions(
+  parent?: DocumentSubscriptions
+): DocumentSubscriptions {
+  return { byKey: Object.create(null), pending: 0, parent }
 }
 
 /**
@@ -195,7 +199,7 @@ function stageDocument(
     staged,
     'value',
     () => {
-      ops.set(target, resolvePath(path), staged.value)
+      ops.set(target, resolvePath(path), toRaw(staged.value))
       resolve(resolvePath(path))
     },
     (error) => {
@@ -252,6 +256,7 @@ function updateDataFromDocumentSnapshot<T>(
 }
 
 interface SubscribeToDocumentParameter {
+  parent: DocumentSubscriptions
   target: Ref<unknown>
   path: _PathSource
   depth: number
@@ -263,6 +268,7 @@ interface SubscribeToDocumentParameter {
 
 function subscribeToDocument(
   {
+    parent,
     ref,
     target,
     path,
@@ -273,8 +279,15 @@ function subscribeToDocument(
   }: SubscribeToDocumentParameter,
   options: _FirestoreRefOptionsWithDefaults
 ) {
-  const subs = createSubscriptions()
+  const subs = createSubscriptions(parent)
   let active = true
+  function failReference(error: unknown) {
+    // A late child must not publish a version we failed to read or convert.
+    if (options.waitForRefs && subs.pending) unsubscribeAll(subs)
+    reject(error)
+    if (options.waitForRefs && active) resolve()
+  }
+
   function onData(snapshot: DocumentSnapshot) {
     if (!active) return
     try {
@@ -296,9 +309,7 @@ function subscribeToDocument(
         resolve()
       }
     } catch (error) {
-      reject(error)
-      // the document waiting for this reference must still show up
-      if (options.waitForRefs && active) resolve()
+      failReference(error)
     }
   }
 
@@ -314,8 +325,7 @@ function subscribeToDocument(
       if (active) resolve()
       return
     }
-    reject(error)
-    if (options.waitForRefs && active) resolve()
+    failReference(error)
   }
 
   const unbind = options.once
@@ -346,6 +356,25 @@ function subscribeOnce<T>(
   return () => {
     active = false
   }
+}
+
+function hasWaitingParent({ parent }: DocumentSubscriptions): boolean {
+  return !!parent && (parent.pending > 0 || hasWaitingParent(parent))
+}
+
+// While an ancestor waits, a reference may still be shared with the visible
+// version. Copy only the containers on the way to the changed field, including
+// non-enumerable properties such as the document id.
+function copyRefPath(data: unknown, [key, ...rest]: string[]): unknown {
+  if (!isObject(data)) return data
+  const copy: Record<string, unknown> = Object.defineProperties(
+    Array.isArray(data) ? [] : {},
+    Object.getOwnPropertyDescriptors(data)
+  )
+  if (rest.length && Object.prototype.hasOwnProperty.call(data, key)) {
+    copy[key] = copyRefPath(data[key], rest)
+  }
+  return copy
 }
 
 function subscribeToRefs(
@@ -400,6 +429,15 @@ function subscribeToRefs(
         const currentDocPath = docPath()
         if (key === currentDocPath) {
           cachedData = value
+          if (subs.staged && !subs.pending && hasWaitingParent(subs)) {
+            subs.staged.value = copyRefPath(
+              toRaw(subs.staged.value),
+              refKey.split('.')
+            )
+            const result = ops.set(writeTarget, key, value)
+            resolveIfReady()
+            return result
+          }
         } else if (
           cachedData != null &&
           typeof cachedData === 'object' &&
@@ -413,6 +451,7 @@ function subscribeToRefs(
 
     entry.unsub = subscribeToDocument(
       {
+        parent: subs,
         ref,
         target,
         path: docPath,

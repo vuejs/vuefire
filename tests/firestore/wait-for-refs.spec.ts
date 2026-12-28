@@ -6,7 +6,14 @@ import {
   type CollectionReference,
   type DocumentReference,
 } from 'firebase/firestore'
-import { createApp, effectScope, nextTick, shallowRef, watch } from 'vue'
+import {
+  createApp,
+  effectScope,
+  isReactive,
+  nextTick,
+  shallowRef,
+  watch,
+} from 'vue'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import {
   VueFire,
@@ -74,6 +81,13 @@ describe('Firestore documents with waitForRefs', () => {
     listeners.get(ref.path)!.next(snapshot(data))
   const fail = (ref: DocumentReference, error: Error = denied) =>
     listeners.get(ref.path)!.fail(error)
+  const failConversion = (ref: DocumentReference) =>
+    listeners.get(ref.path)!.next({
+      exists: () => true,
+      data: () => {
+        throw unavailable
+      },
+    })
 
   function setup() {
     const app = createApp({}).use(VueFire, { firebaseApp })
@@ -127,6 +141,17 @@ describe('Firestore documents with waitForRefs', () => {
     expect(data.pending.value).toBe(false)
   })
 
+  it('leaves data in a shallow target non-reactive', () => {
+    const { data } = bind({
+      waitForRefs: true,
+      target: shallowRef(),
+      maxRefDepth: 0,
+    })
+    emit(source, { a })
+    expect(data.value).toEqual({ a: a.path })
+    expect(isReactive(data.value)).toBe(false)
+  })
+
   it('waits for references inside of references, down to maxRefDepth', () => {
     const { seen } = bind()
     emit(source, { a })
@@ -170,6 +195,44 @@ describe('Firestore documents with waitForRefs', () => {
     // nothing to load, nothing to wait for
     emit(source, { name: 'third', b })
     expect(data.value).toEqual({ name: 'third', b: { name: 'b2' } })
+  })
+
+  it('holds back nested changes while waiting for a sibling', () => {
+    const { data, seen } = bind()
+    emit(source, { version: 1, a })
+    emit(a, Object.defineProperty({ list: [c] }, 'id', { value: a.id }))
+    emit(c, { name: 'old' })
+
+    emit(source, { version: 2, a, b })
+    emit(c, { name: 'new' })
+    expect(data.value).toEqual({ version: 1, a: { list: [{ name: 'old' }] } })
+    emit(source, { version: 3, a, b })
+    emit(b, { name: 'b' })
+    expect(seen).toEqual([
+      { version: 1, a: { list: [{ name: 'old' }] } },
+      { version: 3, a: { list: [{ name: 'new' }] }, b: { name: 'b' } },
+    ])
+    emit(c, { name: 'latest' })
+    expect(data.value).toMatchObject({
+      a: { id: a.id, list: [{ name: 'latest' }] },
+    })
+  })
+
+  it('hides denied data inside a shared reference while its ancestor waits', () => {
+    const { data } = bind({ waitForRefs: true, maxRefDepth: 3 })
+    const d = doc(list, 'd')
+    emit(source, { a })
+    emit(a, { c })
+    emit(c, { d })
+    emit(d, { name: 'secret' })
+
+    emit(source, { a, b })
+    emit(d, { name: 'new' })
+    expect(data.value).toEqual({ a: { c: { d: { name: 'secret' } } } })
+    fail(d)
+    expect(data.value).toBeNull()
+    emit(b, null)
+    expect(data.value).toEqual({ a: { c: { d: d.path } }, b: null })
   })
 
   it('keeps the previous references when they change places', () => {
@@ -321,16 +384,7 @@ describe('Firestore documents with waitForRefs', () => {
   it.each([
     ['is denied', () => fail(a)],
     ['fails to load', () => fail(a, unavailable)],
-    [
-      'cannot be converted',
-      () =>
-        listeners.get(a.path)!.next({
-          exists: () => true,
-          data: () => {
-            throw unavailable
-          },
-        }),
-    ],
+    ['cannot be converted', () => failConversion(a)],
   ])('still shows the document if a reference %s', async (_, act) => {
     const { data, seen } = bind()
     emit(source, { ref: a })
@@ -340,6 +394,28 @@ describe('Firestore documents with waitForRefs', () => {
     await expect(data.promise.value).rejects.toBeDefined()
     expect(data.error.value).toBeDefined()
     expect(data.pending.value).toBe(false)
+  })
+
+  it.each([
+    ['a listener error', () => fail(a, unavailable)],
+    ['a conversion error', () => failConversion(a)],
+  ])('discards a waiting subtree after %s', async (reason, act) => {
+    const { data, seen } = bind()
+    emit(source, { a })
+    emit(a, { c })
+    const late = listeners.get(c.path)!
+    act()
+    await expect(data.promise.value).rejects.toBe(unavailable)
+    late.next(snapshot({ name: 'stale' }))
+    expect(seen).toEqual([{ a: a.path }])
+    expect(listeners.has(c.path)).toBe(false)
+
+    if (reason === 'a conversion error') {
+      emit(a, { b })
+      expect(data.value).toEqual({ a: a.path })
+      emit(b, { name: 'fresh' })
+      expect(data.value).toEqual({ a: { b: { name: 'fresh' } } })
+    }
   })
 
   it('still shows the document if a deeper reference fails to load', () => {
