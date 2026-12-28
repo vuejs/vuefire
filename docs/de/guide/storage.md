@@ -184,7 +184,7 @@ onMounted(() => {
 
 Die Liste aktualisiert sich nicht von selbst. Rufe `refresh()` auf, nachdem du eine Datei hochgeladen oder gelöscht hast. Die Liste beginnt dann wieder bei der ersten Seite. Um Bilder anzuzeigen, übergib jede Datei an eine Kindkomponente, die `useStorageFileUrl()` aufruft.
 
-Bei SSR rendert der Server die erste Seite, und der Browser lädt sie nach der Hydration erneut. Zeige Lade- und Fehlermeldungen wie bei einzelnen Dateien erst nach dem Mounten an.
+Bei SSR rendert der Server die erste Seite, und der Browser lädt sie während der Hydration erneut. Zeige Lade- und Fehlermeldungen wie bei einzelnen Dateien erst nach dem Mounten an.
 
 <!-- end -->
 

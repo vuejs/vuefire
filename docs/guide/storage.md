@@ -184,7 +184,7 @@ onMounted(() => {
 
 The list does not update by itself. Call `refresh()` after uploading or deleting a file. It starts again at the first page. To show images, pass each file to a child component that calls `useStorageFileUrl()`.
 
-With SSR, the server renders the first page and the browser loads it again after hydration. As with single files, show loading and error messages after mounting.
+With SSR, the server renders the first page and the browser loads it again during hydration. As with single files, show loading and error messages after mounting.
 
 <!-- end -->
 

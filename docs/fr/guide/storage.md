@@ -184,7 +184,7 @@ onMounted(() => {
 
 La liste ne se met pas à jour toute seule. Appelez `refresh()` après avoir téléversé ou supprimé un fichier. La liste recommence alors à la première page. Pour afficher des images, passez chaque fichier à un composant enfant qui appelle `useStorageFileUrl()`.
 
-Avec le SSR, le serveur effectue le rendu de la première page et le navigateur la recharge après l’hydratation. Comme pour les fichiers individuels, affichez les messages de chargement et d’erreur après le montage.
+Avec le SSR, le serveur effectue le rendu de la première page et le navigateur la recharge pendant l’hydratation. Comme pour les fichiers individuels, affichez les messages de chargement et d’erreur après le montage.
 
 <!-- end -->
 

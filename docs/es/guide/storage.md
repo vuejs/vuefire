@@ -184,7 +184,7 @@ onMounted(() => {
 
 La lista no se actualiza sola. Llama a `refresh()` después de subir o eliminar un archivo. La lista vuelve a empezar por la primera página. Para mostrar imágenes, pasa cada archivo a un componente hijo que llame a `useStorageFileUrl()`.
 
-Con SSR, el servidor renderiza la primera página y el navegador la vuelve a cargar después de la hidratación. Igual que con los archivos individuales, muestra los mensajes de carga y de error después del montaje.
+Con SSR, el servidor renderiza la primera página y el navegador la vuelve a cargar durante la hidratación. Igual que con los archivos individuales, muestra los mensajes de carga y de error después del montaje.
 
 <!-- end -->
 
