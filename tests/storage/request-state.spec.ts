@@ -305,6 +305,15 @@ describe('useStorageFile() request state', () => {
     await vi.waitFor(() => expect(binding.metadataPending.value).toBe(false))
   })
 
+  it('resets the upload state without starting a task when no file is selected', () => {
+    const { binding } = setup(() => useStorageFile(null))
+    expect(binding.upload(new Uint8Array([1]))).toBeUndefined()
+    expect(upload).not.toHaveBeenCalled()
+    expect(binding.uploadTask.value).toBeNull()
+    expect(binding.snapshot.value).toBeNull()
+    expect(binding.uploadError.value).toBeNull()
+  })
+
   it('clears earlier errors when uploading a missing file', async () => {
     getUrl.mockRejectedValueOnce(missing).mockResolvedValueOnce('uploaded')
     getInfo.mockRejectedValueOnce(missing)
