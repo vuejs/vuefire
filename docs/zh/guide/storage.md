@@ -113,6 +113,40 @@ onMounted(() => checkBanner(promise.value))
 </template>
 ```
 
+<!-- next -->
+
+在 `main` 分支上（尚未发布，计划在 VueFire 3.5 中提供），`pending` 和 `error` 反映最近一次请求的状态。发起新请求时会清除之前的错误。读取失败时，Promise 仍会以 `null` 兑现。
+
+```vue
+<script setup>
+import { onMounted, ref } from 'vue'
+import { useFirebaseStorage, useStorageFileUrl } from 'vuefire'
+import { ref as storageRef } from 'firebase/storage'
+
+const banner = storageRef(useFirebaseStorage(), 'images/banner.jpg')
+const { url, pending, error, refresh } = useStorageFileUrl(banner)
+const mounted = ref(false)
+onMounted(() => {
+  mounted.value = true
+})
+</script>
+
+<template>
+  <img v-if="url" :src="url" alt="Project banner" />
+  <p v-if="mounted && pending">Loading banner…</p>
+  <p v-else-if="mounted && error" role="alert">
+    {{ error.code === 'storage/object-not-found' ? 'No banner yet.' : 'Could not load the banner.' }}
+  </p>
+  <button type="button" :disabled="mounted && pending" @click="refresh()">Refresh banner</button>
+</template>
+```
+
+`useStorageFileMetadata()` 返回相同的值，也会反映 `update()` 的状态。如果 Firebase 拒绝更改，`update()` 的 Promise 会被拒绝。使用 `useStorageFile()` 时，请使用 `urlPending`、`urlError`、`metadataPending` 和 `metadataError`。`uploadError` 仍表示上传错误。
+
+使用 SSR 时，服务器不会将 `error` 发送给浏览器。读取失败后，浏览器中的 `pending` 初始值可能为 `true`，也可能既没有 URL 也没有错误。请在挂载后再显示加载和错误信息，以免水合不匹配。
+
+<!-- end -->
+
 ## 删除文件 %{#Deleting-a-file}%
 
 **在 VueFire 3.4 中**，绑定提供了删除方法。 在用于上传和显示文件的同一个绑定上调用 `deleteObject()`。如果文件仍在上传，请先等待上传完成。删除期间，绑定会拒绝对同一文件的上传和重复删除请求。请等待 `deleteObject()` 完成后再上传替换文件。

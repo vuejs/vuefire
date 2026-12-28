@@ -61,17 +61,40 @@ type TrackRead = (
 
 /**
  * Retrieves a reactive download URL of a `StorageReference`. Updates automatically if the `StorageReference` changes.
+ * `pending` and `error` describe the latest request. The promise resolves to `null` when a request fails.
  *
  * @param storageRef - StorageReference
  */
 export function useStorageFileUrl(
   storageRef: MaybeRefOrGetter<_Nullable<StorageReference>>
 ) {
-  const { url, refresh, promise } = bindFileUrl(storageRef)
-  return { url, refresh, promise }
+  const { url, pending, error, refresh, promise } = bindFileUrl(storageRef)
+  return { url, pending, error, refresh, promise }
 }
 
 type StorageRead = ReturnType<typeof createStorageRead>
+
+const NO_INITIAL_VALUE = Symbol()
+
+/** Loading and error state of the latest request of a binding. */
+function createRequestState() {
+  const pending = ref(false)
+  const error = shallowRef<StorageError>()
+  return {
+    pending,
+    error,
+    // Publishing the promise or pending flag can synchronously start another request.
+    start(isCurrent: () => boolean, isPending: boolean) {
+      if (isCurrent()) pending.value = isPending
+      if (isCurrent()) error.value = undefined
+    },
+    // A synchronous watcher can start another request between the two writes.
+    settle(isCurrent: () => boolean, reason?: unknown) {
+      if (isCurrent()) error.value = reason as StorageError | undefined
+      if (isCurrent()) pending.value = false
+    },
+  }
+}
 
 function bindFileUrl(
   storageRef: MaybeRefOrGetter<_Nullable<StorageReference>>,
@@ -83,16 +106,18 @@ function bindFileUrl(
   let scope = initialSourceValue ? getScope() : undefined
   let readKey: string | undefined
   const url = ref<string | null>()
-  url.value = getInitialValue(
+  const initialValue = getInitialValue(
     initialSourceValue,
     undefined,
-    url.value,
+    NO_INITIAL_VALUE,
     firebaseApp,
     scope
-  ) as string
+  )
+  const hasInitialValue = initialValue !== NO_INITIAL_VALUE
+  if (hasInitialValue) url.value = initialValue as string
+  const state = createRequestState()
   const promise = shallowRef<Promise<string | null>>(Promise.resolve(null))
   let disposed = false
-  // TODO: pending and error states?
   let removePendingPromise: StorageRead['remove'] = noop
   let activePending: StorageRead | undefined
 
@@ -148,38 +173,47 @@ function bindFileUrl(
     if (action !== 'missing' || url.value !== undefined) url.value = null
   }
 
-  function refresh() {
+  function refresh(isPending = true) {
     const storageSource = toValue(storageRef)
     if (storageSource) {
+      const isCurrent = () => !disposed && promise.value === request
       const request = getDownloadURL(storageSource)
         .then((downloadUrl) => {
-          if (disposed || promise.value !== request) return null
-          return (url.value = downloadUrl)
+          if (!isCurrent()) return null
+          url.value = downloadUrl
+          state.settle(isCurrent)
+          return downloadUrl
         })
         .catch((error) => {
-          if (disposed || promise.value !== request) return null
+          if (!isCurrent()) return null
           const reason = getReadInvalidation(error)
           if (reason) clear(storageSource, reason)
+          state.settle(isCurrent, error)
           return null
         })
       promise.value = request
       registerRequest(storageSource, request)
-    } else {
-      releasePending()
-      promise.value = Promise.resolve((url.value = null))
+      state.start(isCurrent, isPending)
+      return request
     }
-    return promise.value
+    releasePending()
+    const request = (promise.value = Promise.resolve(null))
+    url.value = null
+    state.start(() => !disposed && promise.value === request, false)
+    return request
   }
 
-  refresh()
+  // The server already rendered a hydrated value without a loading state.
+  refresh(!hasInitialValue)
   if (isRef(storageRef) || typeof storageRef === 'function') {
-    watch(storageRef, refresh)
+    watch(storageRef, () => refresh())
   }
 
   if (getCurrentScope()) {
     onScopeDispose(() => {
       disposed = true
       releasePending()
+      state.pending.value = false
     })
   }
   if (getCurrentInstance()) {
@@ -188,30 +222,35 @@ function bindFileUrl(
 
   return {
     url,
-    refresh,
+    pending: state.pending,
+    error: state.error,
+    refresh: () => refresh(),
     promise,
     firebaseApp,
     getScope,
     cancelDeleted(key: string, current: boolean) {
-      if (!current && key !== readKey) return false
-      promise.value = Promise.resolve(null)
+      if (!current && key !== readKey) return
+      const cancelled = (promise.value = Promise.resolve(null))
       releasePending()
-      return true
+      return () =>
+        state.start(() => !disposed && promise.value === cancelled, false)
     },
   }
 }
 
 /**
  * Returns a reactive version of the metadata of a `StorageReference`. Updates automatically if the `StorageReference`
- * changes.
+ * changes. `pending` and `error` describe the latest request, including updates. `refresh()` resolves to `null` when a
+ * read fails, `update()` rejects.
  *
  * @param storageRef - StorageReference
  */
 export function useStorageFileMetadata(
   storageRef: MaybeRefOrGetter<_Nullable<StorageReference>>
 ) {
-  const { metadata, update, refresh, promise } = bindFileMetadata(storageRef)
-  return { metadata, update, refresh, promise }
+  const { metadata, pending, error, update, refresh, promise } =
+    bindFileMetadata(storageRef)
+  return { metadata, pending, error, update, refresh, promise }
 }
 
 function bindFileMetadata(
@@ -228,21 +267,23 @@ function bindFileMetadata(
   const ssrKey = initialSourceValue
     ? 'm ' + initialSourceValue.toString()
     : undefined
-  if (initialSourceValue) {
-    metadata.value = getInitialValue(
-      initialSourceValue,
-      ssrKey,
-      metadata.value,
-      firebaseApp,
-      scope
-    ) as FullMetadata
-  }
+  const initialValue = getInitialValue(
+    initialSourceValue,
+    ssrKey,
+    NO_INITIAL_VALUE,
+    firebaseApp,
+    scope
+  )
+  const hasInitialValue = initialValue !== NO_INITIAL_VALUE
+  if (hasInitialValue) metadata.value = initialValue as FullMetadata
+  const state = createRequestState()
   const promise = shallowRef<Promise<FullMetadata | null>>(
     Promise.resolve(null)
   )
   let disposed = false
   let removePendingPromise: StorageRead['remove'] = noop
   let activePending: (StorageRead & { createdByUpdate: boolean }) | undefined
+  let latestIsRead = false
 
   function releasePending(reason?: 'denied') {
     const pending = activePending
@@ -321,59 +362,82 @@ function bindFileMetadata(
       metadata.value = null
   }
 
-  function refresh() {
+  function refresh(isPending = true) {
     const storageSource = toValue(storageRef)
     if (storageSource) {
+      const isCurrent = () => !disposed && promise.value === request
       const request = getMetadata(storageSource)
         .then((data) => {
-          if (disposed || promise.value !== request) return null
-          return (metadata.value = data)
+          if (!isCurrent()) return null
+          metadata.value = data
+          state.settle(isCurrent)
+          return data
         })
         .catch((error) => {
-          if (disposed || promise.value !== request) return null
+          if (!isCurrent()) return null
           const reason = getReadInvalidation(error)
           if (reason) {
             // Clearing the value can synchronously stop this binding, which
             // would restore an earlier read. Discard those first.
             clear(storageSource, reason)
           }
+          state.settle(isCurrent, error)
           return null
         })
+      latestIsRead = true
       promise.value = request
       registerRequest(storageSource, request)
-    } else {
-      releasePending()
-      promise.value = Promise.resolve((metadata.value = null))
+      state.start(isCurrent, isPending)
+      return request
     }
-    return promise.value
+    releasePending()
+    const request = (promise.value = Promise.resolve(null))
+    metadata.value = null
+    state.start(() => !disposed && promise.value === request, false)
+    return request
   }
 
   function update(newMetadata: SettableMetadata) {
     const storageSource = toValue(storageRef)
     if (storageSource) {
-      const request = updateMetadata(storageSource, newMetadata).then(
+      const isCurrent = () => !disposed && promise.value === request
+      const request: Promise<FullMetadata | null> = updateMetadata(
+        storageSource,
+        newMetadata
+      ).then(
         (newData) => {
-          if (disposed || promise.value !== request) return null
-          return (metadata.value = newData)
+          if (!isCurrent()) return null
+          metadata.value = newData
+          state.settle(isCurrent)
+          return newData
+        },
+        (error) => {
+          state.settle(isCurrent, error)
+          return Promise.reject(error)
         }
       )
+      latestIsRead = false
       promise.value = request
       registerRequest(storageSource, request, true)
+      state.start(isCurrent, true)
+      return request
     } else if (process.env.NODE_ENV !== 'production') {
       console.warn('[VueFire]: "update()" called with no storage source.')
     }
     return promise.value
   }
 
-  refresh()
+  // The server already rendered a hydrated value without a loading state.
+  refresh(!hasInitialValue)
   if (isRef(storageRef) || typeof storageRef === 'function') {
-    watch(storageRef, refresh)
+    watch(storageRef, () => refresh())
   }
 
   if (getCurrentScope()) {
     onScopeDispose(() => {
       disposed = true
       releasePending()
+      state.pending.value = false
     })
   }
   if (getCurrentInstance()) {
@@ -382,14 +446,23 @@ function bindFileMetadata(
 
   return {
     metadata,
+    pending: state.pending,
+    error: state.error,
     update,
-    refresh,
+    refresh: () => refresh(),
+    onUpload(phase: 'start' | 'success') {
+      // An upload supersedes reads of the old file, but not an update error.
+      if (!latestIsRead) return
+      if (phase === 'success' && activePending) refresh()
+      else state.error.value = undefined
+    },
     promise,
     cancelDeleted(key: string, current: boolean) {
-      if (!current && key !== readKey) return false
-      promise.value = Promise.resolve(null)
+      if (!current && key !== readKey) return
+      const cancelled = (promise.value = Promise.resolve(null))
       releasePending()
-      return true
+      return () =>
+        state.start(() => !disposed && promise.value === cancelled, false)
     },
   }
 }
@@ -438,15 +511,22 @@ export function useStorageFile(
   }
   const {
     url,
+    pending: urlPending,
+    error: urlError,
     refresh: refreshUrl,
+    promise: urlPromise,
     firebaseApp,
     getScope,
     cancelDeleted: cancelUrl,
   } = bindFileUrl(storageRef, trackRead)
   const {
     metadata,
+    pending: metadataPending,
+    error: metadataError,
     update: updateMetadata,
     refresh: refreshMetadata,
+    promise: metadataPromise,
+    onUpload: onMetadataUpload,
     cancelDeleted: cancelMetadata,
   } = bindFileMetadata(storageRef, trackRead)
 
@@ -461,9 +541,21 @@ export function useStorageFile(
 
   // unsubscribe from the task
   let unsub = noop
+  let isUploadCurrent = () => false
   // Switching files detaches the visible task but does not stop its upload.
   const pendingUploads = new Map<string, Set<UploadTask>>()
   let disposed = false
+
+  function setUploadTask(task: UploadTask | null) {
+    uploadTask.value = task
+    if (uploadTask.value !== task) return
+    snapshot.value = task?.snapshot ?? null
+    uploadError.value = null
+    url.value = null
+    metadata.value = null
+    urlError.value = undefined
+    onMetadataUpload('start')
+  }
 
   function upload(
     newData: Blob | Uint8Array | ArrayBuffer,
@@ -484,35 +576,43 @@ export function useStorageFile(
       cancelUpload(currentTask)
     }
 
-    uploadError.value = null
-    snapshot.value = null
-    uploadTask.value = null
-    url.value = null
-    metadata.value = null
     unsub()
 
     if (storageSource) {
       const newTask = uploadBytesResumable(storageSource, newData, newMetadata)
+      // A synchronous watcher can try to delete the file on any state change.
       const key = storageSource.toString()
       const uploads = pendingUploads.get(key) ?? new Set<UploadTask>()
       uploads.add(newTask)
       pendingUploads.set(key, uploads)
-      uploadTask.value = newTask
-      snapshot.value = newTask.snapshot
-
+      // A getter can switch files without notifying the source watcher.
+      const isCurrent = () => {
+        if (uploadTask.value !== newTask) return false
+        const currentSource = toValue(storageRef)
+        return (
+          currentSource?.storage === storageSource.storage &&
+          currentSource.toString() === key
+        )
+      }
       unsub = newTask.on('state_changed', (newSnapshot) => {
-        if (uploadTask.value === newTask) snapshot.value = newSnapshot
+        if (isCurrent()) snapshot.value = newSnapshot
       })
+      isUploadCurrent = isCurrent
+      setUploadTask(newTask)
 
       return newTask
         .then((finalSnapshot) => {
-          if (uploadTask.value !== newTask) return
+          if (!isCurrent()) return
+          // Requests started once the metadata is published are up to date.
+          const urlRequest = urlPromise.value
+          const metadataRequest = metadataPromise.value
           metadata.value = finalSnapshot.metadata
-          // get the new download URL
-          refreshUrl()
+          if (isCurrent() && metadataPromise.value === metadataRequest)
+            onMetadataUpload('success')
+          if (isCurrent() && urlPromise.value === urlRequest) refreshUrl()
         })
         .catch((err) => {
-          if (uploadTask.value === newTask) uploadError.value = err
+          if (isCurrent()) uploadError.value = err
           // propagate the error
           return Promise.reject(err)
         })
@@ -524,6 +624,7 @@ export function useStorageFile(
           uploadTask.value = null
         })
     }
+    setUploadTask(null)
   }
 
   async function _deleteObject() {
@@ -577,7 +678,10 @@ export function useStorageFile(
     const clearMetadata = cancelMetadata(key, current)
     if (clearUrl) url.value = null
     if (clearMetadata) metadata.value = null
-    if (!current) return
+    clearUrl?.()
+    clearMetadata?.()
+    // A task still active here belongs to another file or a newer upload.
+    if (!current || uploadTask.value) return
     snapshot.value = null
     uploadError.value = null
   }
@@ -589,9 +693,12 @@ export function useStorageFile(
   if (isRef(storageRef) || typeof storageRef === 'function') {
     watch(storageRef, (storageSource) => {
       // The URL and metadata composables already refresh on source changes.
+      // A synchronous watcher can then upload to the new file before this runs.
+      if (isUploadCurrent()) return
       unsub()
       if (!storageSource && uploadTask.value) cancelUpload(uploadTask.value)
       uploadTask.value = null
+      if (uploadTask.value) return
       snapshot.value = null
       uploadError.value = null
     })
@@ -608,7 +715,11 @@ export function useStorageFile(
 
   return {
     url,
+    urlPending,
+    urlError,
     metadata,
+    metadataPending,
+    metadataError,
     snapshot,
 
     uploadTask,

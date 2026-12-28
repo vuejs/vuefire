@@ -113,6 +113,40 @@ onMounted(() => checkBanner(promise.value))
 </template>
 ```
 
+<!-- next -->
+
+`main`（未リリース、VueFire 3.5 で提供予定）では、`pending` と `error` が最新のリクエストの状態を示します。新しいリクエストを開始すると、前のエラーは消去されます。読み取りに失敗した場合、Promise はこれまでどおり `null` で解決されます。
+
+```vue
+<script setup>
+import { onMounted, ref } from 'vue'
+import { useFirebaseStorage, useStorageFileUrl } from 'vuefire'
+import { ref as storageRef } from 'firebase/storage'
+
+const banner = storageRef(useFirebaseStorage(), 'images/banner.jpg')
+const { url, pending, error, refresh } = useStorageFileUrl(banner)
+const mounted = ref(false)
+onMounted(() => {
+  mounted.value = true
+})
+</script>
+
+<template>
+  <img v-if="url" :src="url" alt="Project banner" />
+  <p v-if="mounted && pending">Loading banner…</p>
+  <p v-else-if="mounted && error" role="alert">
+    {{ error.code === 'storage/object-not-found' ? 'No banner yet.' : 'Could not load the banner.' }}
+  </p>
+  <button type="button" :disabled="mounted && pending" @click="refresh()">Refresh banner</button>
+</template>
+```
+
+`useStorageFileMetadata()` も同じ値を返し、`update()` の状態も反映します。Firebase が変更を拒否すると、`update()` の Promise は拒否されます。`useStorageFile()` では `urlPending`、`urlError`、`metadataPending`、`metadataError` を使います。`uploadError` は引き続きアップロードのエラーを示します。
+
+SSR では、サーバーは `error` をブラウザーに送りません。読み取りに失敗すると、ブラウザーでは `pending` が `true` で始まる場合や、URL もエラーもない状態で始まる場合があります。ハイドレーションの不一致を避けるため、読み込み中やエラーのメッセージはマウント後に表示してください。
+
+<!-- end -->
+
 ## ファイルを削除する %{#Deleting-a-file}%
 
 **VueFire 3.4**ではバインディングに削除用のメソッドがあります。 ファイルのアップロードと表示に使っているバインディングで `deleteObject()` を呼び出します。アップロード中の場合は、先に完了を待ってください。削除中は、同じファイルのアップロードや重複する削除リクエストが拒否されます。差し替え用のファイルは `deleteObject()` の完了後にアップロードしてください。

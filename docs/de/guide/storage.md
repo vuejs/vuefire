@@ -113,6 +113,40 @@ onMounted(() => checkBanner(promise.value))
 </template>
 ```
 
+<!-- next -->
+
+Auf `main` (noch nicht veröffentlicht, für VueFire 3.5 geplant) beschreiben `pending` und `error` die neueste Anfrage. Eine neue Anfrage löscht den vorherigen Fehler. Das Promise ergibt bei einem fehlgeschlagenen Lesezugriff weiterhin `null`.
+
+```vue
+<script setup>
+import { onMounted, ref } from 'vue'
+import { useFirebaseStorage, useStorageFileUrl } from 'vuefire'
+import { ref as storageRef } from 'firebase/storage'
+
+const banner = storageRef(useFirebaseStorage(), 'images/banner.jpg')
+const { url, pending, error, refresh } = useStorageFileUrl(banner)
+const mounted = ref(false)
+onMounted(() => {
+  mounted.value = true
+})
+</script>
+
+<template>
+  <img v-if="url" :src="url" alt="Project banner" />
+  <p v-if="mounted && pending">Loading banner…</p>
+  <p v-else-if="mounted && error" role="alert">
+    {{ error.code === 'storage/object-not-found' ? 'No banner yet.' : 'Could not load the banner.' }}
+  </p>
+  <button type="button" :disabled="mounted && pending" @click="refresh()">Refresh banner</button>
+</template>
+```
+
+`useStorageFileMetadata()` liefert dieselben Werte und berücksichtigt auch `update()`, dessen Promise fehlschlägt, wenn Firebase die Änderung ablehnt. Bei `useStorageFile()` verwendest du `urlPending`, `urlError`, `metadataPending` und `metadataError`. `uploadError` beschreibt weiterhin den Upload.
+
+Bei SSR überträgt der Server `error` nicht an den Browser. Nach einem fehlgeschlagenen Lesezugriff kann `pending` im Browser anfangs `true` sein, oder es fehlen sowohl die URL als auch der Fehler. Zeige Lade- und Fehlermeldungen erst nach dem Mounten an, um Abweichungen bei der Hydration zu vermeiden.
+
+<!-- end -->
+
 ## Eine Datei löschen %{#Deleting-a-file}%
 
 **In VueFire 3.4** bietet die Bindung eine Löschfunktion. Rufe `deleteObject()` auf derselben Bindung auf, die du zum Hochladen und Anzeigen der Datei verwendest. Warte zuerst, bis ein laufender Upload abgeschlossen ist. Während des Löschens lehnt die Bindung weitere Uploads und Löschanfragen für dieselbe Datei ab. Warte auf `deleteObject()`, bevor du eine Ersatzdatei hochlädst.
