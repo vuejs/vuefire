@@ -180,7 +180,7 @@ onMounted(() => {
 </template>
 ```
 
-`maxResults` legt die Seitengrösse fest, von 1 bis 1000. Ohne diese Angabe hat eine Seite bis zu 1000 Einträge. `loadMore()` fügt die nächste Seite hinzu, und `hasMore` zeigt an, ob es eine gibt. Schlägt eine Seite fehl, bleiben die geladenen Dateien sichtbar und `loadMore()` versucht es erneut. Verweigert Firebase den Zugriff, wird die Liste geleert.
+`maxResults` legt die Seitengrösse fest, von 1 bis 1000. Ohne diese Angabe hat eine Seite bis zu 1000 Einträge. `loadMore()` fügt die nächste Seite hinzu, und `hasMore` zeigt an, ob es eine gibt. Schlägt eine weitere Seite fehl, bleiben die geladenen Dateien sichtbar und `loadMore()` versucht es erneut. Schlägt die erste Seite fehl, rufe `refresh()` auf. Verweigert Firebase den Zugriff, wird die Liste geleert.
 
 Die Liste aktualisiert sich nicht von selbst. Rufe `refresh()` auf, nachdem du eine Datei hochgeladen oder gelöscht hast. Die Liste beginnt dann wieder bei der ersten Seite. Um Bilder anzuzeigen, übergib jede Datei an eine Kindkomponente, die `useStorageFileUrl()` aufruft.
 

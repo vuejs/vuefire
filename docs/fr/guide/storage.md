@@ -180,7 +180,7 @@ onMounted(() => {
 </template>
 ```
 
-`maxResults` définit la taille d’une page, de 1 à 1000. Sans cette option, une page contient jusqu’à 1000 entrées. `loadMore()` ajoute la page suivante et `hasMore` indique s’il y en a une. Si une page échoue, les fichiers déjà chargés restent visibles et `loadMore()` réessaie. Si Firebase refuse l’accès, la liste est vidée.
+`maxResults` définit la taille d’une page, de 1 à 1000. Sans cette option, une page contient jusqu’à 1000 entrées. `loadMore()` ajoute la page suivante et `hasMore` indique s’il y en a une. Si une page suivante échoue, les fichiers déjà chargés restent visibles et `loadMore()` réessaie. Si la première page échoue, appelez `refresh()`. Si Firebase refuse l’accès, la liste est vidée.
 
 La liste ne se met pas à jour toute seule. Appelez `refresh()` après avoir téléversé ou supprimé un fichier. La liste recommence alors à la première page. Pour afficher des images, passez chaque fichier à un composant enfant qui appelle `useStorageFileUrl()`.
 

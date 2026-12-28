@@ -180,7 +180,7 @@ onMounted(() => {
 </template>
 ```
 
-`maxResults` sets the page size, from 1 to 1000. Without it, a page has up to 1000 entries. `loadMore()` adds the next page and `hasMore` tells you whether there is one. If a page fails, the loaded files stay visible and `loadMore()` tries again. If Firebase denies access, the list is cleared.
+`maxResults` sets the page size, from 1 to 1000. Without it, a page has up to 1000 entries. `loadMore()` adds the next page and `hasMore` tells you whether there is one. If a later page fails, the loaded files stay visible and `loadMore()` tries again. If the first page fails, call `refresh()`. If Firebase denies access, the list is cleared.
 
 The list does not update by itself. Call `refresh()` after uploading or deleting a file. It starts again at the first page. To show images, pass each file to a child component that calls `useStorageFileUrl()`.
 
