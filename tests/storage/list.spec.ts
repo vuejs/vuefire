@@ -152,6 +152,33 @@ describe('useStorageList()', () => {
     expect(paths(binding.items)).toEqual(['photos/a', 'photos/b'])
   })
 
+  it.each(['promise', 'hasMore'] as const)(
+    'clears the previous folder when a %s watcher refreshes an equivalent reference',
+    async (field) => {
+      listed
+        .mockResolvedValueOnce(page(['photos/a'], 'second', ['photos/sub']))
+        .mockRejectedValue(offline)
+      let path = 'photos'
+      const { binding } = setup(() => storageRef(storage, path))
+      await binding.promise.value
+      const stop = watch(
+        () => binding[field].value,
+        () => {
+          stop()
+          void binding.refresh()
+        },
+        { flush: 'sync' }
+      )
+      path = 'videos'
+      await binding.refresh()
+      await binding.promise.value
+      expect(binding.error.value).toBe(offline)
+      expect(binding.items.value).toEqual([])
+      expect(binding.prefixes.value).toEqual([])
+      expect(binding.hasMore.value).toBe(false)
+    }
+  )
+
   it('shares the page that triggered a synchronous pending watcher', async () => {
     listed
       .mockResolvedValueOnce(page(['photos/a'], 'second'))

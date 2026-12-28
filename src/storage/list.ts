@@ -81,13 +81,17 @@ export function useStorageList(
     return `l${maxResults ?? ''}${app} ${source.toString()}`
   }
 
+  function folderKey() {
+    return folder && getListKey(folder)
+  }
+
   function show(page?: StorageListPage & { nextPageToken?: string }) {
     // A synchronous watcher of hasMore or prefixes can switch folders.
-    const current = folder
+    const current = folderKey()
     nextPageToken.value = page?.nextPageToken
-    if (disposed || folder !== current) return
+    if (disposed || folderKey() !== current) return
     prefixes.value = page?.prefixes ?? []
-    if (disposed || folder !== current) return
+    if (disposed || folderKey() !== current) return
     items.value = page?.items ?? []
   }
 
@@ -105,7 +109,7 @@ export function useStorageList(
     const isFirstPage = !token
     const scope = getScope()
     const key = getListKey(source)
-    const isNewFolder = !folder || getListKey(folder) !== key
+    const isNewFolder = folderKey() !== key
     // Keep an active SSR collector waiting for a replacement first page.
     if (
       isFirstPage &&
@@ -171,7 +175,7 @@ export function useStorageList(
     isLoading = !disposed
     if (!isFirstPage) nextPage = request
     promise.value = request
-    if (isNewFolder && folder === source) show()
+    if (isNewFolder && folderKey() === key) show()
     state.start(isCurrent, isPending)
     return request
   }
