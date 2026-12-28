@@ -303,6 +303,34 @@ describe('useStorageFile() request state', () => {
     }
   )
 
+  it.each(['saves', 'fails'])(
+    'reports an update that %s after the upload',
+    async (outcome) => {
+      const change = deferred<object>()
+      getUrl.mockResolvedValue('uploaded')
+      getInfo.mockResolvedValueOnce({ name: 'old' })
+      updated.mockReturnValueOnce(change.promise)
+      const { binding } = setup(() => useStorageFile(source))
+      await vi.waitFor(() => expect(binding.metadata.value).toBeTruthy())
+      const update = binding.updateMetadata({ contentType: 'text/plain' })
+      mockUpload({ name: 'new' })
+      await binding.upload(new Uint8Array([1]))
+      expect(binding.metadataPending.value).toBe(true)
+      if (outcome === 'saves') {
+        change.resolve({ name: 'changed' })
+        await expect(update).resolves.toEqual({ name: 'changed' })
+        expect(binding.metadata.value).toEqual({ name: 'changed' })
+      } else {
+        change.reject(offline)
+        await expect(update).rejects.toBe(offline)
+        expect(binding.metadata.value).toEqual({ name: 'new' })
+        expect(binding.metadataError.value).toBe(offline)
+      }
+      expect(binding.metadataPending.value).toBe(false)
+      expect(getInfo).toHaveBeenCalledTimes(1)
+    }
+  )
+
   it('does not read the metadata again after a regular upload', async () => {
     getUrl.mockResolvedValue('uploaded')
     getInfo.mockResolvedValueOnce({ name: 'old' })

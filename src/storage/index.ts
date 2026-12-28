@@ -282,6 +282,7 @@ function bindFileMetadata(
   let disposed = false
   let removePendingPromise: StorageRead['remove'] = noop
   let activePending: (StorageRead & { createdByUpdate: boolean }) | undefined
+  let latestRead: Promise<FullMetadata | null> | undefined
 
   function releasePending(reason?: 'denied') {
     const pending = activePending
@@ -383,7 +384,7 @@ function bindFileMetadata(
           return null
         })
       state.start(isPending && !disposed)
-      promise.value = request
+      promise.value = latestRead = request
       registerRequest(storageSource, request)
     } else {
       releasePending()
@@ -444,7 +445,8 @@ function bindFileMetadata(
     error: state.error,
     update,
     refresh: () => refresh(),
-    isActive: () => activePending !== undefined,
+    isReading: () =>
+      activePending !== undefined && promise.value === latestRead,
     promise,
     cancelDeleted(key: string, current: boolean) {
       if (!current && key !== readKey) return false
@@ -513,7 +515,7 @@ export function useStorageFile(
     error: metadataError,
     update: updateMetadata,
     refresh: refreshMetadata,
-    isActive: isReadingMetadata,
+    isReading: isReadingMetadata,
     cancelDeleted: cancelMetadata,
   } = bindFileMetadata(storageRef, trackRead)
 
@@ -578,7 +580,7 @@ export function useStorageFile(
           if (uploadTask.value !== newTask) return
           metadata.value = finalSnapshot.metadata
           metadataError.value = undefined
-          // An earlier request can still answer for the replaced file.
+          // An earlier read can still answer for the replaced file.
           if (isReadingMetadata()) refreshMetadata()
           // get the new download URL
           refreshUrl()
