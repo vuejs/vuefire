@@ -10,7 +10,7 @@ import {
   _ResolveRejectFn,
   toValue,
 } from '../shared'
-import { ref, Ref } from 'vue-demi'
+import { ref, Ref, toRaw } from 'vue-demi'
 import type {
   CollectionReference,
   DocumentChange,
@@ -58,11 +58,25 @@ export interface FirestoreRefOptions<TData = unknown>
 }
 
 /**
+ * Builds the object `useCollectionMap()` publishes instead of the array of rows.
+ * @internal
+ */
+export type _ToDocumentMap = (
+  rows: ReadonlyArray<{ id: string }>,
+  data: ReadonlyArray<unknown>
+) => object
+
+/**
  * Type of the global options for firestore refs. Some values cannot be `undefined`.
  * @internal
  */
 export interface _FirestoreRefOptionsWithDefaults extends FirestoreRefOptions {
   isSSR?: boolean
+
+  /**
+   * Set by `useCollectionMap()`.
+   */
+  toMap?: _ToDocumentMap
 
   /**
    * @defaultValue `false`
@@ -126,6 +140,7 @@ function createSubscriptions(): DocumentSubscriptions {
  * @internal
  */
 interface _CollectionRow {
+  id: string
   subs: DocumentSubscriptions
   index: number
 }
@@ -383,30 +398,43 @@ export function bindCollection<T = unknown>(
   ops: OperationsType,
   resolve: _ResolveRejectFn,
   reject: _ResolveRejectFn,
-  extraOptions?: FirestoreRefOptions
+  extraOptions?: FirestoreRefOptions &
+    Pick<_FirestoreRefOptionsWithDefaults, 'toMap'>
 ) {
   const options = Object.assign({}, DEFAULT_OPTIONS, extraOptions) // fill default values
 
-  const { snapshotListenOptions, snapshotOptions, wait, once } = options
+  const { snapshotListenOptions, snapshotOptions, wait, once, toMap } = options
+  const emptyValue = () => (toMap ? toMap([], []) : [])
   let confirm = !options.isSSR && pendingConfirmation(collection)
 
   const key = 'value'
   // with wait we delay changes to the target until all values are resolved
-  let arrayRef = wait ? ref<unknown[]>([]) : target
-  if (!wait) ops.set(target, key, [])
+  // a map is a copy, so its rows always stay in an array of their own
+  let arrayRef = wait || toMap ? ref<unknown[]>([]) : target
+  if (!wait) ops.set(target, key, emptyValue())
   let pendingRows: Set<_CollectionRow> | undefined = new Set()
   let processingChanges = false
   let stopOnSnapshot = noop
+
+  // The map shares its rows with the array, so only added, moved, replaced and
+  // removed documents require a new one
+  function publishMap() {
+    ops.set(target, key, toMap!(arraySubs, toRaw(toValue(arrayRef))))
+  }
 
   function publishInitialSnapshotIfReady() {
     if (processingChanges || !pendingRows || pendingRows.size) return
 
     pendingRows = undefined
     if (wait) {
-      ops.set(target, key, toValue(arrayRef))
-      arrayRef = target
+      if (toMap) {
+        publishMap()
+      } else {
+        ops.set(target, key, toValue(arrayRef))
+        arrayRef = target
+      }
     }
-    resolve(toValue(arrayRef))
+    resolve(toValue(toMap ? target : arrayRef))
   }
 
   function resolveRow(row: _CollectionRow) {
@@ -418,7 +446,7 @@ export function bindCollection<T = unknown>(
     // after discarding earlier SSR reads so a synchronous stop cannot restore them.
     const clearHydrated = Boolean(wait && pendingRows && isAccessDenied(error))
     reject(error)
-    if (clearHydrated) ops.set(target, key, [])
+    if (clearHydrated) ops.set(target, key, emptyValue())
   }
 
   // contain ref subscriptions of objects
@@ -440,6 +468,7 @@ export function bindCollection<T = unknown>(
   const change = {
     added: ({ newIndex, doc }: Pick<DocumentChange<T>, 'newIndex' | 'doc'>) => {
       const row: _CollectionRow = {
+        id: doc.id,
         subs: createSubscriptions(),
         index: newIndex,
       }
@@ -510,6 +539,7 @@ export function bindCollection<T = unknown>(
 
     // A snapshot can remove a pending row and add its replacement in the same batch.
     processingChanges = true
+    let changed: boolean
     try {
       if (confirm) {
         confirm()
@@ -518,14 +548,19 @@ export function bindCollection<T = unknown>(
         snapshot.docs.forEach((doc, newIndex) =>
           change.added({ doc, newIndex })
         )
+        changed = snapshot.docs.length > 0
       } else {
-        snapshot.docChanges(snapshotListenOptions).forEach((c) => {
+        const changes = snapshot.docChanges(snapshotListenOptions)
+        changes.forEach((c) => {
           change[c.type](c)
         })
+        changed = changes.length > 0
       }
     } finally {
       processingChanges = false
     }
+    // with wait, the first map is published once all of its rows are resolved
+    if (toMap && changed && !(wait && pendingRows)) publishMap()
     publishInitialSnapshotIfReady()
   }
 
@@ -535,7 +570,7 @@ export function bindCollection<T = unknown>(
       arraySubs.forEach((row) => unsubscribeAll(row.subs))
       pendingRows = undefined
       reject(error)
-      ops.set(target, key, [])
+      ops.set(target, key, emptyValue())
       return
     }
     reject(error)
@@ -563,7 +598,7 @@ export function bindCollection<T = unknown>(
     stopOnSnapshot()
     pendingRows = undefined
     if (reset) {
-      const value = typeof reset === 'function' ? reset() : []
+      const value = typeof reset === 'function' ? reset() : emptyValue()
       ops.set(target, key, value)
     }
     arraySubs.forEach((row) => unsubscribeAll(row.subs))

@@ -1,5 +1,6 @@
 import {
   CollectionReference,
+  type DocumentData,
   DocumentReference,
   type Firestore,
   Query,
@@ -18,6 +19,7 @@ import {
   _useFirestoreRef,
   _UseFirestoreRefOptions,
 } from './useFirestoreRef'
+import type { _ToDocumentMap } from './bind'
 
 export interface UseCollectionOptions<TData = unknown>
   extends _UseFirestoreRefOptions<TData> {}
@@ -63,6 +65,76 @@ export function useCollection<T>(
     target: ref([]),
     ...options,
   }) as _RefFirestore<VueFirestoreQueryData<T>>
+}
+
+export interface UseCollectionMapOptions<TData = unknown>
+  extends _UseFirestoreRefOptions<TData> {}
+
+/**
+ * Documents of a collection or query keyed by their ID.
+ */
+export type VueFirestoreQueryMap<T = DocumentData> = Partial<
+  Record<string, VueFirestoreQueryData<T>[number]>
+>
+
+const toDocumentMap: _ToDocumentMap = (rows, data) => {
+  // without a prototype, IDs like `constructor` don't find inherited members
+  const map: Record<string, unknown> = Object.create(null)
+  rows.forEach(({ id }, index) => {
+    if (process.env.NODE_ENV !== 'production' && id in map) {
+      console.warn(
+        `[VueFire] useCollectionMap(): several documents have the ID "${id}" and only the last one is kept. Use useCollection() to keep them all.`
+      )
+    }
+    map[id] = data[index]
+  })
+  return map
+}
+
+/**
+ * Creates a reactive object of documents, keyed by document ID, from a collection ref or a query from Firestore.
+ * Extracts the type of the query or converter. Use `useCollection()` if the order of the documents matters: IDs made
+ * of digits don't follow the order of the query.
+ *
+ * @param collectionRef - query or collection
+ * @param options - optional options
+ */
+export function useCollectionMap<
+  // explicit generic as unknown to allow arbitrary types like numbers or strings
+  R extends CollectionReference<unknown> | Query<unknown>,
+>(
+  collectionRef: MaybeRefOrGetter<_Nullable<R>>,
+  options?: UseCollectionMapOptions<
+    Partial<Record<string, _InferReferenceType<R>>>
+  >
+): _RefFirestore<Partial<Record<string, _InferReferenceType<R>>>>
+
+/**
+ * Creates a reactive object of documents, keyed by document ID, from a collection ref or a query from Firestore.
+ * Accepts a generic to **enforce the type** of the documents. Note you can (and probably should) use
+ * `.withConverter()` to have stricter type safe version of a collection reference.
+ *
+ * @param collectionRef - query or collection
+ * @param options - optional options
+ */
+export function useCollectionMap<T>(
+  collectionRef: MaybeRefOrGetter<
+    _Nullable<CollectionReference<unknown> | Query<unknown>>
+  >,
+  options?: UseCollectionMapOptions<VueFirestoreQueryMap<T>>
+): _RefFirestore<VueFirestoreQueryMap<T>>
+
+export function useCollectionMap<T>(
+  collectionRef: MaybeRefOrGetter<
+    _Nullable<CollectionReference<unknown> | Query<unknown>>
+  >,
+  options?: UseCollectionMapOptions<VueFirestoreQueryMap<T>>
+): _RefFirestore<VueFirestoreQueryMap<T>> {
+  return _useFirestoreRef(collectionRef, {
+    target: ref(toDocumentMap([], [])),
+    ...options,
+    toMap: toDocumentMap,
+  }) as _RefFirestore<VueFirestoreQueryMap<T>>
 }
 
 export interface UseDocumentOptions<TData = unknown>

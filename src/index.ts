@@ -39,7 +39,12 @@ export type {
 /**
  * Firestore
  */
-export { useCollection, useDocument, useFirestore } from './firestore'
+export {
+  useCollection,
+  useCollectionMap,
+  useDocument,
+  useFirestore,
+} from './firestore'
 export { _VueFireFirestore } from './firestore/context'
 export { firestoreOptionsDefaults as globalFirestoreOptions } from './firestore/bind'
 export {
@@ -49,11 +54,13 @@ export {
 } from './firestore/utils'
 export type {
   UseCollectionOptions,
+  UseCollectionMapOptions,
   UseDocumentOptions,
   UseFirestoreOptions,
   _RefFirestore,
   VueFirestoreDocumentData,
   VueFirestoreQueryData,
+  VueFirestoreQueryMap,
 } from './firestore'
 
 /**
