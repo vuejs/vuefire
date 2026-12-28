@@ -119,20 +119,25 @@ Sur `main` (fonctionnalité prévue pour VueFire 3.5, pas encore publiée), `pen
 
 ```vue
 <script setup>
+import { onMounted, ref } from 'vue'
 import { useFirebaseStorage, useStorageFileUrl } from 'vuefire'
 import { ref as storageRef } from 'firebase/storage'
 
 const banner = storageRef(useFirebaseStorage(), 'images/banner.jpg')
 const { url, pending, error, refresh } = useStorageFileUrl(banner)
+const mounted = ref(false)
+onMounted(() => {
+  mounted.value = true
+})
 </script>
 
 <template>
   <img v-if="url" :src="url" alt="Project banner" />
-  <p v-if="pending">Loading banner…</p>
-  <p v-else-if="error" role="alert">
+  <p v-if="mounted && pending">Loading banner…</p>
+  <p v-else-if="mounted && error" role="alert">
     {{ error.code === 'storage/object-not-found' ? 'No banner yet.' : 'Could not load the banner.' }}
   </p>
-  <button type="button" :disabled="pending" @click="refresh()">Refresh banner</button>
+  <button type="button" :disabled="mounted && pending" @click="refresh()">Refresh banner</button>
 </template>
 ```
 
