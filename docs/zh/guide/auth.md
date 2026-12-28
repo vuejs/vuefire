@@ -77,7 +77,11 @@ async function toggleSession() {
 可以把[当前用户作为响应式数据源](./realtime-data.md#Switch-subscriptions)，在账号变化时启动和停止监听器。
 
 <!-- next -->
-在 `main` 分支上（尚未发布，计划在 VueFire 3.5 中提供），退出登录或切换账号时，`VueFireAuth()` 还会丢弃 VueFire 保留的数据，因此新组件不会再以这些数据开始。Firestore 自身的缓存不会被清除。在服务器响应之前，新的监听器仍可能从中收到上一个账号的文档。使用自定义 SSR 时，只有客户端将服务器端的用户传给 `VueFireAuth(initialUser)`，为其他账号渲染的数据才会被丢弃。请发送一个包含其 `uid` 和 `tenantId` 的普通对象，因为 `createServerUser()` 的结果无法序列化。Nuxt 会自动完成这一步。仍处于挂载状态的组件会保留当前显示的内容，请将 `user?.uid` 用作它们的 `key`，以便为新账号重新加载数据。
+在 `main` 分支上（尚未发布，计划在 VueFire 3.5 中提供），退出登录或切换账号时，`VueFireAuth()` 还会丢弃 VueFire 保留的数据，因此新组件不会再以这些数据开始。Firestore 自身的缓存不会被清除。在服务器响应之前，新的监听器仍可能从中收到上一个账号的文档。
+
+使用自定义 SSR 时，如果服务器为已登录的用户渲染了页面，请在客户端将该用户传给 `VueFireAuth(initialUser)`。如果使用固定租户，请调用 `VueFireAuth({ tenantId, initialUser })`。如果该用户不属于配置的租户，或浏览器会话与该用户不匹配，VueFire 会丢弃该用户的缓存数据。请发送一个包含其 `uid`、`tenantId` 以及页面所显示字段（例如 `displayName`）的普通对象，因为 `createServerUser()` 的结果无法序列化。Nuxt 会自动完成这一步。
+
+使用 `:key="JSON.stringify(user ? [user.tenantId ?? null, user.uid] : null)"`，可以在切换账号时重新挂载显示该账号数据的组件。即使两个租户使用相同的 UID，键也会变化。
 <!-- end -->
 
 ### 等待用户加载完成 %{#Wait-for-the-user-to-be-loaded}%
