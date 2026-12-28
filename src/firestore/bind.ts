@@ -372,6 +372,7 @@ function subscribeToRefs(
           typeof walkGet(target, currentDocPath) === 'string'
         ) {
           ops.set(target, currentDocPath, cachedData)
+          if (!subs.active) return
         }
         return ops.set(target, key, value)
       },
@@ -666,6 +667,7 @@ export function bindDocument<T>(
         resolve,
         reject
       )
+      if (!subs.active) resolve(null)
     } else {
       unsubscribeAll(subs)
       ops.set(target, key, null)
@@ -708,6 +710,6 @@ export function bindDocument<T>(
       const value = typeof reset === 'function' ? reset() : null
       ops.set(target, key, value)
     }
-    unsubscribeAll(subs)
+    stopSubscriptions(subs)
   }
 }
