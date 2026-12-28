@@ -132,6 +132,7 @@ const DEFAULT_OPTIONS: _FirestoreRefOptionsWithDefaults = {
 export { DEFAULT_OPTIONS as firestoreOptionsDefaults }
 
 interface FirestoreSubscription {
+  child?: DocumentSubscriptions
   unsub: () => void
   // Firestore unique key eg: items/12
   path: string
@@ -338,6 +339,7 @@ function subscribeToDocument(
 ) {
   const subs = createSubscriptions(parent)
   subs.entry = entry
+  if (options.waitForRefs) entry.child = subs
   function failReference(error: unknown) {
     // A late child must not publish a version we failed to read or convert.
     if (options.waitForRefs && subs.pending) {
@@ -454,6 +456,18 @@ function copyRefPath(data: unknown, [key, ...rest]: string[]): unknown {
   return copy
 }
 
+// A retained reference may already be waiting when its parent starts a new read.
+function waitForReplacements(subs: DocumentSubscriptions): number {
+  for (const key in subs.byKey) {
+    const entry = subs.byKey[key]
+    if (entry.resolved && entry.child && waitForReplacements(entry.child)) {
+      entry.resolved = false
+      subs.pending++
+    }
+  }
+  return subs.pending
+}
+
 function subscribeToRefs(
   options: _FirestoreRefOptionsWithDefaults,
   target: Ref<unknown>,
@@ -549,6 +563,8 @@ function subscribeToRefs(
       options
     )
   })
+
+  if (options.waitForRefs && subs.pending) waitForReplacements(subs)
 
   // A waiting ancestor must not publish a reference we stopped monitoring.
   if (options.waitForRefs && subs.pending && hasWaitingParent(subs)) {

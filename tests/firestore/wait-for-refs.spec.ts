@@ -266,6 +266,29 @@ describe('Firestore documents with waitForRefs', () => {
     }
   )
 
+  it.each([false, true])(
+    'waits for a replacement started before the outer update (deep: %s)',
+    (deep) => {
+      const { data, seen } = bind({ waitForRefs: true, maxRefDepth: 3 })
+      const parent = deep ? doc(list, 'parent') : a
+      const next = doc(list, 'next')
+      emit(source, { a })
+      if (deep) emit(a, { parent })
+      emit(parent, { child: c })
+      emit(c, { name: 'old' })
+      emit(parent, { child: next })
+      emit(source, { a, b })
+      emit(b, null)
+      expect(seen).toHaveLength(1)
+      emit(next, { name: 'new' })
+      const fresh = { child: { name: 'new' } }
+      expect(data.value).toEqual({
+        a: deep ? { parent: fresh } : fresh,
+        b: null,
+      })
+    }
+  )
+
   it('keeps a shared parent unchanged until the outer sibling loads', () => {
     const { data, seen } = bind({ waitForRefs: true, maxRefDepth: 3 })
     const old = doc(list, 'old')
