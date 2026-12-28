@@ -476,11 +476,11 @@ function renderVueFirePluginTemplate(ssr: boolean, databaseId?: string) {
   // Nuxt's payload reducers interpret IDs like __v_isReactive as Vue flags.
   // Transport those maps as entries without changing the live cache.
   function transformMaps(state, transform) {
-    function transformCache(cache) {
+    function transformCache(cache, database) {
       let result = cache
       for (const key of Object.keys(cache || {})) {
         if (!key.endsWith('//map')) continue
-        const value = transform(cache[key])
+        const value = transform(cache[key], JSON.stringify([database, key]))
         if (value === cache[key]) continue
         if (result === cache) result = { ...cache }
         result[key] = value
@@ -489,7 +489,7 @@ function renderVueFirePluginTemplate(ssr: boolean, databaseId?: string) {
     }
     if (state.databases) {
       const databases = Object.fromEntries(
-        Object.entries(state.databases).map(([id, cache]) => [id, transformCache(cache)])
+        Object.entries(state.databases).map(([id, cache]) => [id, transformCache(cache, id)])
       )
       return { ...state, databases }
     }
@@ -514,19 +514,30 @@ function renderVueFirePluginTemplate(ssr: boolean, databaseId?: string) {
         if (!Object.prototype.hasOwnProperty.call(current, 'f')) delete payload.databases
         state = payload
       }
-      nuxtApp.payload.vuefire = transformMaps(state, (value) =>
-        value && typeof value === 'object' && Object.keys(value).some((id) => id.startsWith('__'))
-          ? new Map(Object.entries(value))
-          : value
-      )
+      // A document's custom ssrKey can also end in //map, and its converter
+      // can return a native Map. Record only the keys we actually encode.
+      const encoded = new Set()
+      const payload = transformMaps(state, (value, key) => {
+        if (!value?.[Symbol.for('vuefire:collection-map')] ||
+            !Object.keys(value).some((id) => id.startsWith('__'))) return value
+        encoded.add(key)
+        return new Map(Object.entries(value))
+      })
+      if (encoded.size) payload.collectionMapKeys = encoded
+      nuxtApp.payload.vuefire = payload
     })
   } else if (nuxtApp.payload?.vuefire) {
     // hydrate the plugin state from nuxtApp.payload.vuefire
-    nuxtApp.payload.vuefire = transformMaps(nuxtApp.payload.vuefire, (value) =>
-      value instanceof Map
-        ? Object.preventExtensions(Object.assign(Object.create(null), Object.fromEntries(value)))
-        : value
-    )
+    const state = nuxtApp.payload.vuefire
+    const encoded = state.collectionMapKeys
+    if (encoded instanceof Set) {
+      delete state.collectionMapKeys
+      nuxtApp.payload.vuefire = transformMaps(state, (value, key) =>
+        encoded.has(key) && value instanceof Map
+          ? Object.preventExtensions(Object.assign(Object.create(null), Object.fromEntries(value)))
+          : value
+      )
+    }
     useSSRInitialState(nuxtApp.payload.vuefire, firebaseApp, nuxtApp.vueApp)
   }`
     : ''

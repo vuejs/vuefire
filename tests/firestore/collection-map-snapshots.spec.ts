@@ -114,6 +114,21 @@ it('hydrates reactive documents and restores the default non-enumerable ID', () 
   expect(isReactive(row)).toBe(true)
 })
 
+it('marks collection maps for Nuxt without serializing the marker', async () => {
+  const data = bind('flags')
+  emit(['added', '__v_raw', 'raw', -1, 0])
+  await data.promise.value
+  expect(
+    Object.getOwnPropertyDescriptor(
+      data.value,
+      Symbol.for('vuefire:collection-map')
+    )
+  ).toMatchObject({ enumerable: false, value: true })
+  expect(JSON.parse(JSON.stringify(data.value))).toEqual({
+    __v_raw: { text: 'raw' },
+  })
+})
+
 it('respects a custom converter that omits IDs during hydration', () => {
   const state = useSSRInitialState(undefined, firebaseApp, app)
   state.f['converted//map'] = { a: { text: 'server' } }

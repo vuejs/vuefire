@@ -80,6 +80,10 @@ export type VueFirestoreQueryMap<T = DocumentData> = Partial<
 const toDocumentMap: _ToDocumentMap = (rows, data) => {
   // without a prototype, IDs like `constructor` don't find inherited members
   const map: Record<string, unknown> = Object.create(null)
+  // Nuxt cannot identify a collection map by its SSR key alone.
+  Object.defineProperty(map, Symbol.for('vuefire:collection-map'), {
+    value: true,
+  })
   rows.forEach(({ id }, index) => {
     if (process.env.NODE_ENV !== 'production' && id in map) {
       console.warn(

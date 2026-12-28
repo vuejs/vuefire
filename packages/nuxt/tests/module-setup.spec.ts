@@ -453,15 +453,28 @@ describe('plugin templates', () => {
         visible: { text: 'keep' },
       })
       if (named) docs.__v_raw = { text: 'raw' }
+      Object.defineProperty(docs, Symbol.for('vuefire:collection-map'), {
+        value: true,
+      })
       Object.preventExtensions(docs)
       const regular = { a: { text: 'ordinary' } }
+      const document = Object.defineProperty({ __meta: 'public' }, 'id', {
+        value: 'original',
+      })
+      const converted = new Map([['__meta', 'converted']])
       const cache = {
         'items//map': docs,
         'regular//map': regular,
         'hidden//map': { private: true },
+        'document//map': document,
+        'converted//map': converted,
       }
-      if (named) payload.vuefire.databases = { archive: cache }
-      else payload.vuefire.f = cache
+      if (named) {
+        payload.vuefire.databases = {
+          archive: cache,
+          other: { 'items//map': converted },
+        }
+      } else payload.vuefire.f = cache
       hooks.hook('app:rendered', () => {
         expect(cache['items//map']).toBe(docs)
         Reflect.deleteProperty(cache, 'hidden//map')
@@ -472,6 +485,12 @@ describe('plugin templates', () => {
         ? payload.vuefire.databases
         : { default: payload.vuefire.f }
       expect(Object.values(sent)[0]).toHaveProperty('regular//map', regular)
+      // A custom document key can have the same suffix. Leave it intact for
+      // the DocumentData payload reducer, which preserves non-enumerable IDs.
+      expect(Object.values(sent)[0]).toHaveProperty(
+        ['document//map', 'id'],
+        'original'
+      )
       // Nuxt's Reactive reducer mistakes these document IDs for proxy internals.
       const restored = parse(
         stringify(payload, {
@@ -488,8 +507,15 @@ describe('plugin templates', () => {
       const hydrated = named
         ? restored.vuefire.databases.archive
         : restored.vuefire.f
+      expect(restored.vuefire).not.toHaveProperty('collectionMapKeys')
+      if (named) {
+        expect(restored.vuefire.databases.other['items//map']).toBeInstanceOf(
+          Map
+        )
+      }
       expect(hydrated).not.toHaveProperty('hidden//map')
       expect(hydrated['regular//map']).toEqual(regular)
+      expect(hydrated['converted//map'].get('__meta')).toBe('converted')
       expect(Object.getPrototypeOf(hydrated['items//map'])).toBeNull()
       expect(Object.entries(hydrated['items//map'])).toEqual(
         Object.entries(docs)
