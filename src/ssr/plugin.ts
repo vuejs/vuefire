@@ -10,6 +10,7 @@ import type { App } from 'vue-demi'
 import { useFirebaseApp } from '../app'
 import { getSSRScope } from './scope'
 import { isStorageReference, noop } from '../shared'
+import type { StorageListState } from '../storage/list'
 import { getInitialValueTarget } from './initialState'
 
 interface KeyReadState {
@@ -113,7 +114,8 @@ export function createStorageRead(
   source: StorageReference,
   ssrKey: string | undefined,
   app: FirebaseApp,
-  scope?: App | FirebaseApp
+  scope?: App | FirebaseApp,
+  isContinuation = false
 ) {
   let resolve!: (value: unknown) => void
   const promise = new Promise<unknown>((r) => {
@@ -124,14 +126,16 @@ export function createStorageRead(
     source,
     ssrKey,
     app,
-    scope
+    scope,
+    undefined,
+    isContinuation
   )
   return {
     remove,
     cancel() {
       resolve(null)
     },
-    finish(value: string | FullMetadata | null) {
+    finish(value: string | FullMetadata | StorageListState | null) {
       const result = value ?? STORAGE_FALLBACK
       record(result)
       resolve(result)
@@ -145,7 +149,8 @@ function registerPendingRead(
   ssrKey: string | null | undefined,
   app: FirebaseApp,
   scopeKey = getSSRScope(app),
-  matchesSSRSource?: MatchesSSRSource
+  matchesSSRSource?: MatchesSSRSource,
+  isContinuation = false
 ) {
   // Client callers can also consume registered reads with usePendingPromises().
   const registration = getInitialValueTarget(dataSource, ssrKey, app, scopeKey)
@@ -192,8 +197,11 @@ function registerPendingRead(
     }
     read.source = dataSource
   }
-  reads.push(read)
-  pendingPromises.set(id, reads)
+  // A later page is never cached, but its denial is ordered like any read.
+  if (!isContinuation) {
+    reads.push(read)
+    pendingPromises.set(id, reads)
+  }
 
   // Keep earlier reads as fallbacks until the newest active read succeeds.
   function publishLatest() {

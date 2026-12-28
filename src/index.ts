@@ -137,12 +137,14 @@ export {
   useStorageFile,
   useStorageFileUrl,
   useStorageFileMetadata,
+  useStorageList,
   // deprecated apis
   useStorage,
   useStorageObject,
   useStorageUrl,
   useStorageMetadata,
 } from './storage'
+export type { StorageListPage, UseStorageListOptions } from './storage'
 
 /**
  * Options for VueFire Vue plugin.

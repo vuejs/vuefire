@@ -147,6 +147,47 @@ SSR では、サーバーは `error` をブラウザーに送りません。読�
 
 <!-- end -->
 
+<!-- next -->
+
+## ファイルの一覧表示 %{#Listing-files}%
+
+`main`（未リリース、VueFire 3.5 で提供予定）では、`useStorageList()` でフォルダー直下のファイルとフォルダーを一覧表示できます。`items` にはファイル、`prefixes` にはフォルダーが、いずれも Storage の参照として入ります。[Storage セキュリティルール](https://firebase.google.com/docs/storage/security)で、対象のフォルダーに対する `list` を許可してください。
+
+```vue
+<script setup>
+import { onMounted, ref } from 'vue'
+import { ref as storageRef } from 'firebase/storage'
+import { useFirebaseStorage, useStorageList } from 'vuefire'
+
+const photos = storageRef(useFirebaseStorage(), 'photos')
+const { items, prefixes, hasMore, pending, error, loadMore, refresh } = useStorageList(photos, {
+  maxResults: 20,
+})
+const mounted = ref(false)
+onMounted(() => {
+  mounted.value = true
+})
+</script>
+
+<template>
+  <ul>
+    <li v-for="folder in prefixes" :key="'folder:' + folder.fullPath">{{ folder.name }}/</li>
+    <li v-for="file in items" :key="'file:' + file.fullPath">{{ file.name }}</li>
+  </ul>
+  <p v-if="mounted && error" role="alert">一覧を読み込めませんでした。</p>
+  <button v-if="hasMore" type="button" :disabled="mounted && pending" @click="loadMore()">さらに読み込む</button>
+  <button type="button" :disabled="mounted && pending" @click="refresh()">再読み込み</button>
+</template>
+```
+
+`maxResults` には 1 ページあたりの件数を 1 から 1000 の範囲で指定します。省略した場合は最大 1000 件です。`loadMore()` は次のページを追加し、`hasMore` は次のページがあるかどうかを示します。2 ページ目以降の読み込みに失敗しても、読み込み済みのファイルは表示されたままで、`loadMore()` を呼び出すと再試行できます。最初のページの読み込みに失敗した場合は、`refresh()` を呼び出してください。Firebase がアクセスを拒否した場合、一覧は空になります。
+
+一覧は自動では更新されません。ファイルをアップロードまたは削除した後は `refresh()` を呼び出してください。一覧は最初のページから読み込み直されます。画像を表示するには、各ファイルを子コンポーネントに渡し、その中で `useStorageFileUrl()` を呼び出します。
+
+SSR ではサーバーが最初のページをレンダリングし、ブラウザーがハイドレーション中に再度読み込みます。個別のファイルと同様に、読み込み中やエラーのメッセージはマウント後に表示してください。
+
+<!-- end -->
+
 ## ファイルを削除する %{#Deleting-a-file}%
 
 **VueFire 3.4**ではバインディングに削除用のメソッドがあります。 ファイルのアップロードと表示に使っているバインディングで `deleteObject()` を呼び出します。アップロード中の場合は、先に完了を待ってください。削除中は、同じファイルのアップロードや重複する削除リクエストが拒否されます。差し替え用のファイルは `deleteObject()` の完了後にアップロードしてください。

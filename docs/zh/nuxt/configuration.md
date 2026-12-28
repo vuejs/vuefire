@@ -105,6 +105,12 @@ export default defineNuxtPlugin((nuxtApp) => {
 | Cloud Storage | `useFirebaseStorage()`、`useStorageFile()`、`useStorageFileUrl()`、`useStorageFileMetadata()` |
 | 身份验证（启用时） | `useFirebaseAuth()`、`useCurrentUser()`、`getCurrentUser()` |
 
+<!-- next -->
+
+在 `main` 分支上（尚未发布，计划在 VueFire 3.5 中提供），还可以使用 `useStorageList()`。
+
+<!-- end -->
+
 如需显式导入，请从 `#imports` 导入 Nuxt 的封装函数。在 SSR 期间，用户辅助函数会借助当前的 Nuxt 应用找到正确的请求。
 
 ```vue
