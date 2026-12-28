@@ -543,6 +543,17 @@ export function useStorageFile(
   const pendingUploads = new Map<string, Set<UploadTask>>()
   let disposed = false
 
+  function setUploadTask(task: UploadTask | null) {
+    uploadTask.value = task
+    if (uploadTask.value !== task) return
+    snapshot.value = task?.snapshot ?? null
+    uploadError.value = null
+    url.value = null
+    metadata.value = null
+    urlError.value = undefined
+    onMetadataUpload('start')
+  }
+
   function upload(
     newData: Blob | Uint8Array | ArrayBuffer,
     newMetadata?: UploadMetadata
@@ -562,27 +573,19 @@ export function useStorageFile(
       cancelUpload(currentTask)
     }
 
-    uploadError.value = null
-    snapshot.value = null
-    uploadTask.value = null
-    url.value = null
-    metadata.value = null
-    urlError.value = undefined
-    onMetadataUpload('start')
     unsub()
 
     if (storageSource) {
       const newTask = uploadBytesResumable(storageSource, newData, newMetadata)
+      // A synchronous watcher can try to delete the file on any state change.
       const key = storageSource.toString()
       const uploads = pendingUploads.get(key) ?? new Set<UploadTask>()
       uploads.add(newTask)
       pendingUploads.set(key, uploads)
-      uploadTask.value = newTask
-      snapshot.value = newTask.snapshot
-
       unsub = newTask.on('state_changed', (newSnapshot) => {
         if (uploadTask.value === newTask) snapshot.value = newSnapshot
       })
+      setUploadTask(newTask)
 
       return newTask
         .then((finalSnapshot) => {
@@ -605,6 +608,7 @@ export function useStorageFile(
           uploadTask.value = null
         })
     }
+    setUploadTask(null)
   }
 
   async function _deleteObject() {

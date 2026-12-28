@@ -316,6 +316,30 @@ describe('useStorageFile() request state', () => {
     expect(binding.metadata.value).toEqual({ name: 'new' })
   })
 
+  it.each(['urlError', 'metadataError'] as const)(
+    'blocks deletion when a synchronous watcher sees %s clear on upload',
+    async (field) => {
+      getUrl.mockRejectedValueOnce(missing).mockResolvedValueOnce('uploaded')
+      getInfo.mockRejectedValueOnce(missing)
+      const { binding, collect } = setup(() => useStorageFile(source))
+      await collect()
+      let deletion!: Promise<void>
+      const stop = watch(
+        binding[field],
+        () => {
+          stop()
+          deletion = binding.deleteObject()
+        },
+        { flush: 'sync' }
+      )
+      mockUpload({ name: 'new' })
+      const uploading = binding.upload(new Uint8Array([1]))
+      await expect(deletion).rejects.toThrow('Wait for the upload')
+      expect(deleteObject).not.toHaveBeenCalled()
+      await uploading
+    }
+  )
+
   it.each([
     { from: 'an empty', initial: undefined },
     {
