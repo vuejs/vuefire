@@ -351,7 +351,7 @@ Type annotations only help at compile time. Use `withConverter()` to check field
 
 <!-- stable -->
 
-Avoid throwing from a live collection's converter. An exception can interrupt the initial snapshot and leave the binding pending, including during server rendering.
+In VueFire 3.4 (stable), an exception in a live collection's converter can interrupt the initial snapshot and leave the binding pending.
 
 <!-- end -->
 

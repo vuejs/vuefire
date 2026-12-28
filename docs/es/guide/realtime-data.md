@@ -351,7 +351,7 @@ Las anotaciones de tipo solo ayudan en tiempo de compilación. Usa `withConverte
 
 <!-- stable -->
 
-Evita lanzar excepciones desde el converter de una colección en vivo. Una excepción puede interrumpir el snapshot inicial y dejar la vinculación en estado pendiente, también durante el renderizado en el servidor.
+En VueFire 3.4 (versión estable), una excepción en el converter de una colección en vivo puede interrumpir el snapshot inicial y dejar la vinculación en estado pendiente.
 
 <!-- end -->
 

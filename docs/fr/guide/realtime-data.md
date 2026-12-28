@@ -351,7 +351,7 @@ Les annotations de type n’aident qu’à la compilation. Utilisez `withConvert
 
 <!-- stable -->
 
-Évitez de lever une exception dans le converter d’une collection en direct. Une exception peut interrompre le snapshot initial et laisser la liaison en attente, y compris pendant le rendu côté serveur.
+Avec VueFire 3.4 (version stable), une exception dans le converter d’une collection en direct peut interrompre le snapshot initial et laisser la liaison en attente.
 
 <!-- end -->
 

@@ -351,7 +351,7 @@ const settings = useDocument<Settings>(
 
 <!-- stable -->
 
-避免在实时集合的转换器中抛出异常。异常可能会中断初始快照，使绑定一直处于 pending 状态，在服务端渲染期间也是如此。
+在 VueFire 3.4（稳定版）中，实时集合的转换器抛出的异常可能会中断初始快照，使绑定一直处于 `pending` 状态。
 
 <!-- end -->
 

@@ -351,7 +351,7 @@ Typannotationen helfen nur zur Kompilierzeit. Verwende `withConverter()`, um Fel
 
 <!-- stable -->
 
-Wirf im Converter einer Live-Collection keine Exceptions. Eine Exception kann den ersten Snapshot unterbrechen und die Bindung im Zustand `pending` hängen lassen, auch beim serverseitigen Rendering.
+In VueFire 3.4 (stabil) kann eine Exception im Converter einer Live-Collection den ersten Snapshot unterbrechen und die Bindung im Zustand `pending` hängen lassen.
 
 <!-- end -->
 
