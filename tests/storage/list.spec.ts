@@ -150,6 +150,29 @@ describe('useStorageList()', () => {
     expect(paths(binding.items)).toEqual(['photos/a', 'photos/b'])
   })
 
+  it.each(['pre', 'sync'] as const)(
+    'loads every page from a watcher (flush: %s)',
+    async (flush) => {
+      listed
+        .mockResolvedValueOnce(page(['photos/a'], 'second'))
+        .mockResolvedValueOnce(page(['photos/b'], 'third'))
+        .mockResolvedValueOnce(page(['photos/c']))
+      const { binding } = setup(folder)
+      watch(
+        binding.items,
+        () => {
+          if (binding.hasMore.value) binding.loadMore()
+        },
+        { flush }
+      )
+      await vi.waitFor(() => expect(listed).toHaveBeenCalledTimes(3))
+      await binding.promise.value
+      expect(paths(binding.items)).toEqual(['photos/a', 'photos/b', 'photos/c'])
+      expect(binding.hasMore.value).toBe(false)
+      expect(binding.pending.value).toBe(false)
+    }
+  )
+
   it('drops a running page when the list reloads', async () => {
     const second = deferred<object>()
     listed

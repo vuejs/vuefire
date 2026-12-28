@@ -95,10 +95,15 @@ export function useStorageList(
     }
     const ownRead = isFirstPage ? read : undefined
 
+    // A watcher can ask for the next page as soon as this one arrives.
+    const settle = () => {
+      isLoading = false
+      if (!isFirstPage) nextPage = undefined
+    }
     const request: Promise<StorageListPage | null> = response.then(
       (page) => {
         if (!isCurrent()) return null
-        isLoading = false
+        settle()
         show(
           isFirstPage
             ? page
@@ -114,7 +119,7 @@ export function useStorageList(
       },
       (error) => {
         if (!isCurrent()) return null
-        isLoading = false
+        settle()
         if (isAccessDenied(error)) {
           // Discard earlier SSR reads before a synchronous watcher can stop
           // this binding and restore them.
