@@ -99,6 +99,12 @@ export function denyLiveRead(
     const pending = appPendingPromises.get(scope)
     pending?.get(id)?.splice(0)
     pending?.delete(id)
+    for (const reads of collecting.get(scope) ?? []) {
+      if (reads[reads.length - 1]?.state === state) {
+        reads.length = 0
+        notifyTailMoved(reads)
+      }
+    }
   }
 }
 
