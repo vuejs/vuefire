@@ -76,6 +76,10 @@ async function toggleSession() {
 
 可以把[当前用户作为响应式数据源](./realtime-data.md#Switch-subscriptions)，在账号变化时启动和停止监听器。
 
+<!-- next -->
+在 `main` 分支上（尚未发布，计划在 VueFire 3.5 中提供），退出登录或切换账号时，`VueFireAuth()` 还会丢弃 VueFire 保留的数据，因此新组件不会再以这些数据开始。Firestore 自身的缓存不会被清除。在服务器响应之前，新的监听器仍可能从中收到上一个账号的文档。使用自定义 SSR 时，只有客户端将服务器端的用户传给 `VueFireAuth(initialUser)`，为其他账号渲染的数据才会被丢弃。请发送一个包含其 `uid` 和 `tenantId` 的普通对象，因为 `createServerUser()` 的结果无法序列化。Nuxt 会自动完成这一步。仍处于挂载状态的组件会保留当前显示的内容，请将 `user?.uid` 用作它们的 `key`，以便为新账号重新加载数据。
+<!-- end -->
+
 ### 等待用户加载完成 %{#Wait-for-the-user-to-be-loaded}%
 
 在浏览器中保留 `VueFireAuth()` 来跟踪登录状态。向守卫传入 `app` 不会将浏览器会话传给服务端。使用 SSR 时，请为每个请求创建独立的 Vue 应用和路由器。在服务端安装 VueFire 时**不要**添加 `VueFireAuth()`，以免其监听器覆盖已验证的用户。安装 `firebase-admin`，配置 Admin 凭据并使用名为 `__session` 的 [Firebase 会话 Cookie](https://firebase.google.com/docs/auth/admin/manage-cookies)。

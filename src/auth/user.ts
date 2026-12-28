@@ -12,6 +12,7 @@ import { type App, computed, onScopeDispose, Ref, toRaw } from 'vue-demi'
 import { useFirebaseApp, _getCurrentVueApp } from '../app'
 import { getGlobalScope } from '../globals'
 import { isClient, type _Nullable } from '../shared'
+import { clearInitialState } from '../ssr/initialState'
 import { userForTenant } from './tenant'
 
 /**
@@ -262,7 +263,13 @@ export function setupOnAuthStateChanged(
   // data is updated
   // https://github.com/firebase/firebase-js-sdk/issues/4227
   const unsubscribe = onIdTokenChanged(auth, (userData) => {
-    user.value = userForTenant(userData, tenantId)
+    const nextUser = userForTenant(userData, tenantId)
+    if (isClient && user.value && user.value.uid !== nextUser?.uid) {
+      // Before a watcher of the user can open the next account's page.
+      clearInitialState(app)
+      if (firebaseApp) clearInitialState(firebaseApp)
+    }
+    user.value = nextUser
     listener.loaded = true
     _setInitialUser(app, user)
     // Only the client registers a FirebaseApp alias for context-free callers.

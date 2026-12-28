@@ -76,6 +76,10 @@ Para usar redirecciones, importa `signInWithRedirect` y `getRedirectResult` desd
 
 Usa el [usuario actual como fuente reactiva](./realtime-data.md#Switch-subscriptions) para iniciar y detener listeners cuando cambie la cuenta.
 
+<!-- next -->
+En `main` (aún sin publicar, previsto para VueFire 3.5), `VueFireAuth()` también descarta los datos que conserva VueFire al cerrar sesión o cambiar de cuenta, así que los componentes nuevos ya no empiezan con ellos. La caché propia de Firestore no se borra. Un listener nuevo aún puede recibir de ella documentos de la cuenta anterior antes de que responda el servidor. Con un SSR propio, los datos renderizados para otra cuenta solo se descartan si el cliente pasa el usuario del servidor a `VueFireAuth(initialUser)`. Envía un objeto simple con su `uid` y su `tenantId`, porque el resultado de `createServerUser()` no se puede serializar. Nuxt lo hace por ti. Los componentes que siguen montados conservan lo que muestran, así que usa `user?.uid` como `key` para que vuelvan a cargar los datos con la cuenta nueva.
+<!-- end -->
+
 ### Esperar a que se cargue el usuario %{#Wait-for-the-user-to-be-loaded}%
 
 En el navegador, conserva `VueFireAuth()` para seguir la sesión. Pasar `app` al guard no transfiere la sesión al servidor. Con SSR, crea una aplicación Vue y un router por solicitud. En el servidor, instala VueFire **sin** `VueFireAuth()` para evitar que su listener sobrescriba el usuario verificado. Instala `firebase-admin`, configura las credenciales de Admin y usa una [cookie de sesión de Firebase](https://firebase.google.com/docs/auth/admin/manage-cookies) llamada `__session`.

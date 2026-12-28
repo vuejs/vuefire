@@ -76,6 +76,10 @@ Pour les redirections, importez `signInWithRedirect` et `getRedirectResult` depu
 
 Utilisez l’[utilisateur courant comme source réactive](./realtime-data.md#Switch-subscriptions) pour démarrer et arrêter des écouteurs lorsque le compte change.
 
+<!-- next -->
+Sur `main` (fonctionnalité prévue pour VueFire 3.5, pas encore publiée), `VueFireAuth()` supprime aussi les données conservées par VueFire lors d’une déconnexion ou d’un changement de compte. Les nouveaux composants ne démarrent donc plus avec elles. Le cache propre à Firestore n’est pas vidé. Un nouvel écouteur peut encore en recevoir des documents du compte précédent avant la réponse du serveur. Avec votre propre SSR, les données rendues pour un autre compte ne sont supprimées que si le client transmet l’utilisateur du serveur à `VueFireAuth(initialUser)`. Envoyez un objet simple avec son `uid` et son `tenantId`, car le résultat de `createServerUser()` ne peut pas être sérialisé. Nuxt s’en charge pour vous. Les composants qui restent montés conservent leur affichage : utilisez `user?.uid` comme `key` pour qu’ils rechargent les données du nouveau compte.
+<!-- end -->
+
 ### Attendre le chargement de l’utilisateur %{#Wait-for-the-user-to-be-loaded}%
 
 Dans le navigateur, gardez `VueFireAuth()` pour suivre la connexion. Passer `app` à la garde ne transmet pas la session au serveur. En SSR, créez une application Vue et un routeur par requête. Côté serveur, installez VueFire **sans** `VueFireAuth()` pour éviter que son écouteur ne remplace l’utilisateur vérifié. Installez `firebase-admin`, configurez les identifiants Admin et utilisez un [cookie de session Firebase](https://firebase.google.com/docs/auth/admin/manage-cookies) nommé `__session`.

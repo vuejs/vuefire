@@ -198,6 +198,16 @@ function getState(key: App | FirebaseApp, initialState?: SSRStore) {
   return registerState(key, initialState, current?.filter)
 }
 
+// Reads still running keep writing to the objects they started with.
+export function clearInitialState(key: App | FirebaseApp) {
+  const store = _initialStatesMap.get(key)?.store
+  if (!store) return
+  store.r = {}
+  store.s = {}
+  if (store.databases) store.databases = {}
+  else store.f = {}
+}
+
 export function getInitialValue(
   dataSource: _Nullable<
     _FirestoreDataSource | DatabaseReference | DatabaseQuery | StorageReference
