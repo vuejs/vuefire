@@ -214,7 +214,7 @@ const comments = useCollection(() =>
 
 Each child opens its own listener and stops it when it is unmounted. With many tickets, render `TicketComments` only where the comments are visible, for example behind a `v-if`.
 
-With a manual [SSR](./ssr.md) setup, the serialized state drops the non-enumerable `id`, so `ticket.id` is missing during hydration and `TicketComments` throws. `nuxt-vuefire` keeps the `id`.
+For manual [SSR](./ssr.md), preserve the non-enumerable `id` when serializing and restoring the payload. `TicketComments` requires `ticket.id` during hydration. `nuxt-vuefire` preserves it automatically.
 
 If you need all comments at once, one [collection group query](https://firebase.google.com/docs/firestore/query-data/queries#collection-group-query) reads every collection named `comments`:
 
@@ -228,7 +228,7 @@ const allComments = useCollection(collectionGroup(db, 'comments'), {
 })
 ```
 
-The results don't include the ticket ID. Store it in each comment, or keep the [document's `ref`](#Document-s-ref-Firestore-only-) and read `comment.ref.parent.parent.id`. Your security rules must allow the query with a `match /{path=**}/comments/{commentId}` block, and filtering or ordering it needs a collection group index.
+The results don't include the ticket ID. Store it in each comment, or keep the [document's `ref`](#Document-s-ref-Firestore-only-) and read `comment.ref?.parent.parent?.id`. Your security rules must allow the query with a `match /{path=**}/comments/{commentId}` block, and filtering or ordering it needs a collection group index. Only treat the parent ID as a ticket ID for paths matching `tickets/{ticketId}/comments/{commentId}`. A root comment has no parent document.
 
 ## VueFire additions
 
@@ -288,7 +288,7 @@ interface Todo {
   text: string
   done: boolean
   readonly id: string
-  readonly ref: DocumentReference
+  readonly ref?: DocumentReference
 }
 
 const converter: FirestoreDataConverter<Todo> = {
@@ -305,16 +305,18 @@ const converter: FirestoreDataConverter<Todo> = {
 const source = collection(useFirestore(), 'todos').withConverter(converter)
 const todos = useCollection(source)
 
-function complete(todo: Todo) {
-  return updateDoc(todo.ref, { done: true })
+async function complete(todo: Todo) {
+  if (!todo.ref) return false
+  await updateDoc(todo.ref, { done: true })
+  return true
 }
 ```
 
 - Keep `markRaw()`. Without it, reading `todo.ref` from a binding throws a `TypeError`.
 - Keep the property non-enumerable. VueFire treats an enumerable reference as a [nested reference](#References-Firestore-only-), and a write would store it in the document. A spread such as `{ ...todo }` omits `ref`.
 - If your documents already have a `ref` field, choose a different name.
-- `withConverter()` applies to the documents of that source. Documents that VueFire loads through nested references use the [global converter](./global-options.md#Custom-serialize-converter), so set `globalFirestoreOptions.converter` to give them a `ref` too.
-- With [SSR](./ssr.md), `ref` exists on the server but isn't serialized. After hydration, `todo.ref` stays `undefined` until the client receives the data, even though `pending` is `false`. Use it in event handlers and keep it out of the rendered template.
+- `withConverter()` applies to the documents of that source. Nested references without their own converter use the [global converter](./global-options.md#Custom-serialize-converter), so set `globalFirestoreOptions.converter` to give them a `ref` too.
+- With [SSR](./ssr.md), `ref` exists on the server but isn't serialized. After hydration, `todo.ref` stays `undefined` until the client receives the data, even though `pending` is `false`. Check `todo.ref` in the event handler and ask the user to retry if `complete()` returns `false`. Keep `ref` out of the rendered template.
 
 ### GeoPoints (Firestore only)
 

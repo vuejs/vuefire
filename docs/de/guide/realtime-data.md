@@ -214,7 +214,7 @@ const comments = useCollection(() =>
 
 Jede Kindkomponente öffnet ihren eigenen Listener und beendet ihn, wenn sie ausgehängt wird. Bei vielen Tickets renderst du `TicketComments` nur dort, wo die Kommentare sichtbar sind, zum Beispiel hinter einem `v-if`.
 
-Bei einem manuellen [SSR](./ssr.md)-Setup fehlt die nicht aufzählbare `id` im serialisierten State. Während der Hydration gibt es `ticket.id` deshalb nicht, und `TicketComments` wirft einen Fehler. `nuxt-vuefire` behält die `id`.
+Erhalte bei manuellem [SSR](./ssr.md) die nicht aufzählbare `id` beim Serialisieren und Wiederherstellen der Daten. `TicketComments` benötigt `ticket.id` während der Hydration. `nuxt-vuefire` übernimmt das automatisch.
 
 Brauchst du alle Kommentare auf einmal, liest eine [Collection-Group-Abfrage](https://firebase.google.com/docs/firestore/query-data/queries#collection-group-query) alle Collections mit dem Namen `comments`:
 
@@ -228,7 +228,7 @@ const allComments = useCollection(collectionGroup(db, 'comments'), {
 })
 ```
 
-Die Ergebnisse enthalten die Ticket-ID nicht. Speichere sie in jedem Kommentar, oder behalte die [`ref` des Dokuments](#Document-s-ref-Firestore-only-) und lies `comment.ref.parent.parent.id`. Deine Security Rules müssen die Abfrage mit einem Block `match /{path=**}/comments/{commentId}` erlauben, und zum Filtern oder Sortieren braucht sie einen Collection-Group-Index.
+Die Ergebnisse enthalten die Ticket-ID nicht. Speichere sie in jedem Kommentar, oder behalte die [`ref` des Dokuments](#Document-s-ref-Firestore-only-) und lies `comment.ref?.parent.parent?.id`. Deine Security Rules müssen die Abfrage mit einem Block `match /{path=**}/comments/{commentId}` erlauben, und zum Filtern oder Sortieren braucht sie einen Collection-Group-Index. Nur bei Pfaden wie `tickets/{ticketId}/comments/{commentId}` ist die übergeordnete ID eine Ticket-ID. Kommentare auf der obersten Ebene haben kein übergeordnetes Dokument.
 
 ## Ergänzungen von VueFire %{#VueFire-additions}%
 
@@ -288,7 +288,7 @@ interface Todo {
   text: string
   done: boolean
   readonly id: string
-  readonly ref: DocumentReference
+  readonly ref?: DocumentReference
 }
 
 const converter: FirestoreDataConverter<Todo> = {
@@ -305,16 +305,18 @@ const converter: FirestoreDataConverter<Todo> = {
 const source = collection(useFirestore(), 'todos').withConverter(converter)
 const todos = useCollection(source)
 
-function complete(todo: Todo) {
-  return updateDoc(todo.ref, { done: true })
+async function complete(todo: Todo) {
+  if (!todo.ref) return false
+  await updateDoc(todo.ref, { done: true })
+  return true
 }
 ```
 
 - Behalte `markRaw()` bei. Ohne diesen Aufruf wirft das Lesen von `todo.ref` aus einem Binding einen `TypeError`.
 - Lass die Eigenschaft nicht aufzählbar. Eine aufzählbare Referenz behandelt VueFire als [verschachtelte Referenz](#References-Firestore-only-), und ein Schreibvorgang würde sie im Dokument speichern. Beim Kopieren per Spread wie `{ ...todo }` entfällt `ref`.
 - Haben deine Dokumente schon ein Feld `ref`, wähle einen anderen Namen.
-- `withConverter()` gilt für die Dokumente dieser Quelle. Dokumente, die VueFire über verschachtelte Referenzen lädt, verwenden den [globalen Converter](./global-options.md#Custom-serialize-converter). Setze also `globalFirestoreOptions.converter`, damit auch sie eine `ref` bekommen.
-- Mit [SSR](./ssr.md) gibt es `ref` auf dem Server, sie wird aber nicht serialisiert. Nach der Hydration bleibt `todo.ref` `undefined`, bis der Client die Daten erhalten hat, obwohl `pending` `false` ist. Verwende sie in Event-Handlern und nicht im gerenderten Template.
+- `withConverter()` gilt für die Dokumente dieser Quelle. Verschachtelte Referenzen ohne eigenen Converter verwenden den [globalen Converter](./global-options.md#Custom-serialize-converter). Setze also `globalFirestoreOptions.converter`, damit auch sie eine `ref` bekommen.
+- Mit [SSR](./ssr.md) gibt es `ref` auf dem Server, sie wird aber nicht serialisiert. Nach der Hydration bleibt `todo.ref` `undefined`, bis der Client die Daten erhalten hat, obwohl `pending` `false` ist. Prüfe `todo.ref` im Event-Handler und bitte bei `false` als Rückgabewert von `complete()` um einen erneuten Versuch. Lass `ref` im gerenderten Template weg.
 
 ### GeoPoints (nur Firestore) %{#GeoPoints-Firestore-only-}%
 

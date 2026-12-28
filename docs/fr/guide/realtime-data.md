@@ -214,7 +214,7 @@ const comments = useCollection(() =>
 
 Chaque composant enfant ouvre son propre écouteur et l’arrête quand il est démonté. S’il y a beaucoup de tickets, affichez `TicketComments` uniquement là où les commentaires sont visibles, par exemple derrière un `v-if`.
 
-Avec une configuration [SSR](./ssr.md) manuelle, l’état sérialisé perd la propriété `id` non énumérable. `ticket.id` manque donc pendant l’hydratation et `TicketComments` lève une erreur. `nuxt-vuefire` conserve l’`id`.
+Avec le [SSR](./ssr.md) manuel, conservez la propriété `id` non énumérable lors de la sérialisation et de la restauration des données. `TicketComments` a besoin de `ticket.id` pendant l’hydratation. `nuxt-vuefire` le conserve automatiquement.
 
 Si vous avez besoin de tous les commentaires en même temps, une [requête de groupe de collections](https://firebase.google.com/docs/firestore/query-data/queries#collection-group-query) lit toutes les collections nommées `comments` :
 
@@ -228,7 +228,7 @@ const allComments = useCollection(collectionGroup(db, 'comments'), {
 })
 ```
 
-Les résultats ne contiennent pas l’identifiant du ticket. Enregistrez-le dans chaque commentaire, ou conservez la [`ref` du document](#Document-s-ref-Firestore-only-) et lisez `comment.ref.parent.parent.id`. Vos Security Rules doivent autoriser la requête avec un bloc `match /{path=**}/comments/{commentId}`, et il faut un index de groupe de collections pour la filtrer ou la trier.
+Les résultats ne contiennent pas l’identifiant du ticket. Enregistrez-le dans chaque commentaire, ou conservez la [`ref` du document](#Document-s-ref-Firestore-only-) et lisez `comment.ref?.parent.parent?.id`. Vos Security Rules doivent autoriser la requête avec un bloc `match /{path=**}/comments/{commentId}`, et il faut un index de groupe de collections pour la filtrer ou la trier. Seuls les chemins de la forme `tickets/{ticketId}/comments/{commentId}` garantissent que le parent est un ticket. Un commentaire à la racine n’a pas de document parent.
 
 ## Ajouts de VueFire %{#VueFire-additions}%
 
@@ -288,7 +288,7 @@ interface Todo {
   text: string
   done: boolean
   readonly id: string
-  readonly ref: DocumentReference
+  readonly ref?: DocumentReference
 }
 
 const converter: FirestoreDataConverter<Todo> = {
@@ -305,16 +305,18 @@ const converter: FirestoreDataConverter<Todo> = {
 const source = collection(useFirestore(), 'todos').withConverter(converter)
 const todos = useCollection(source)
 
-function complete(todo: Todo) {
-  return updateDoc(todo.ref, { done: true })
+async function complete(todo: Todo) {
+  if (!todo.ref) return false
+  await updateDoc(todo.ref, { done: true })
+  return true
 }
 ```
 
 - Gardez `markRaw()`. Sans lui, la lecture de `todo.ref` depuis une liaison lève une `TypeError`.
 - Laissez la propriété non énumérable. VueFire traite une référence énumérable comme une [référence imbriquée](#References-Firestore-only-), et une écriture l’enregistrerait dans le document. Un spread tel que `{ ...todo }` omet `ref`.
 - Si vos documents ont déjà un champ `ref`, choisissez un autre nom.
-- `withConverter()` s’applique aux documents de cette source. Les documents que VueFire charge au travers de références imbriquées utilisent le [converter global](./global-options.md#Custom-serialize-converter). Définissez donc `globalFirestoreOptions.converter` pour qu’ils aient aussi une `ref`.
-- Avec le [SSR](./ssr.md), `ref` existe sur le serveur mais n’est pas sérialisée. Après l’hydratation, `todo.ref` reste `undefined` tant que le client n’a pas reçu les données, même si `pending` vaut `false`. Utilisez-la dans les gestionnaires d’événements et non dans le template affiché.
+- `withConverter()` s’applique aux documents de cette source. Les références imbriquées sans converter propre utilisent le [converter global](./global-options.md#Custom-serialize-converter). Définissez donc `globalFirestoreOptions.converter` pour qu’ils aient aussi une `ref`.
+- Avec le [SSR](./ssr.md), `ref` existe sur le serveur mais n’est pas sérialisée. Après l’hydratation, `todo.ref` reste `undefined` tant que le client n’a pas reçu les données, même si `pending` vaut `false`. Vérifiez `todo.ref` dans le gestionnaire d’événements et invitez l’utilisateur à réessayer si `complete()` renvoie `false`. Évitez d’utiliser `ref` dans le template affiché.
 
 ### GeoPoints (Firestore uniquement) %{#GeoPoints-Firestore-only-}%
 

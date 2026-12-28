@@ -214,7 +214,7 @@ const comments = useCollection(() =>
 
 Cada componente hijo abre su propio listener y lo detiene cuando se desmonta. Si hay muchos tickets, renderiza `TicketComments` solo donde los comentarios estén visibles, por ejemplo detrás de un `v-if`.
 
-En una configuración manual de [SSR](./ssr.md), el estado serializado pierde el `id` no enumerable. Por eso `ticket.id` no existe durante la hidratación y `TicketComments` lanza un error. `nuxt-vuefire` conserva el `id`.
+Con [SSR](./ssr.md) manual, conserva el `id` no enumerable al serializar y restaurar los datos. `TicketComments` necesita `ticket.id` durante la hidratación. `nuxt-vuefire` lo conserva automáticamente.
 
 Si necesitas todos los comentarios a la vez, una [consulta de grupo de colecciones](https://firebase.google.com/docs/firestore/query-data/queries#collection-group-query) lee todas las colecciones llamadas `comments`:
 
@@ -228,7 +228,7 @@ const allComments = useCollection(collectionGroup(db, 'comments'), {
 })
 ```
 
-Los resultados no incluyen el ID del ticket. Guárdalo en cada comentario, o conserva la [`ref` del documento](#Document-s-ref-Firestore-only-) y lee `comment.ref.parent.parent.id`. Tus Security Rules deben permitir la consulta con un bloque `match /{path=**}/comments/{commentId}`, y para filtrarla u ordenarla hace falta un índice de grupo de colecciones.
+Los resultados no incluyen el ID del ticket. Guárdalo en cada comentario, o conserva la [`ref` del documento](#Document-s-ref-Firestore-only-) y lee `comment.ref?.parent.parent?.id`. Tus Security Rules deben permitir la consulta con un bloque `match /{path=**}/comments/{commentId}`, y para filtrarla u ordenarla hace falta un índice de grupo de colecciones. Solo usa el ID del documento padre como ID del ticket para rutas como `tickets/{ticketId}/comments/{commentId}`. Los comentarios de la raíz no tienen documento padre.
 
 ## Añadidos de VueFire %{#VueFire-additions}%
 
@@ -288,7 +288,7 @@ interface Todo {
   text: string
   done: boolean
   readonly id: string
-  readonly ref: DocumentReference
+  readonly ref?: DocumentReference
 }
 
 const converter: FirestoreDataConverter<Todo> = {
@@ -305,16 +305,18 @@ const converter: FirestoreDataConverter<Todo> = {
 const source = collection(useFirestore(), 'todos').withConverter(converter)
 const todos = useCollection(source)
 
-function complete(todo: Todo) {
-  return updateDoc(todo.ref, { done: true })
+async function complete(todo: Todo) {
+  if (!todo.ref) return false
+  await updateDoc(todo.ref, { done: true })
+  return true
 }
 ```
 
 - No quites `markRaw()`. Sin él, leer `todo.ref` desde un binding lanza un `TypeError`.
 - Mantén la propiedad como no enumerable. VueFire trata una referencia enumerable como una [referencia anidada](#References-Firestore-only-), y una escritura la guardaría en el documento. Una propagación como `{ ...todo }` omite `ref`.
 - Si tus documentos ya tienen un campo `ref`, elige otro nombre.
-- `withConverter()` se aplica a los documentos de esa fuente. Los documentos que VueFire carga a través de referencias anidadas usan el [converter global](./global-options.md#Custom-serialize-converter), así que define `globalFirestoreOptions.converter` para que también tengan `ref`.
-- Con [SSR](./ssr.md), `ref` existe en el servidor pero no se serializa. Tras la hidratación, `todo.ref` sigue siendo `undefined` hasta que el cliente recibe los datos, aunque `pending` sea `false`. Úsala en los manejadores de eventos y no en la plantilla renderizada.
+- `withConverter()` se aplica a los documentos de esa fuente. Las referencias anidadas sin converter propio usan el [converter global](./global-options.md#Custom-serialize-converter), así que define `globalFirestoreOptions.converter` para que también tengan `ref`.
+- Con [SSR](./ssr.md), `ref` existe en el servidor pero no se serializa. Tras la hidratación, `todo.ref` sigue siendo `undefined` hasta que el cliente recibe los datos, aunque `pending` sea `false`. Comprueba `todo.ref` en el manejador de eventos y pide al usuario que vuelva a intentarlo si `complete()` devuelve `false`. Evita usar `ref` en la plantilla renderizada.
 
 ### GeoPoints (solo Firestore) %{#GeoPoints-Firestore-only-}%
 

@@ -214,7 +214,7 @@ const comments = useCollection(() =>
 
 每个子组件都会打开自己的监听器，并在卸载时停止它。如果工单很多，请只在需要显示评论的地方渲染 `TicketComments`，例如用 `v-if` 控制。
 
-在手动配置的 [SSR](./ssr.md) 中，序列化后的状态会丢失不可枚举的 `id`。因此水合期间没有 `ticket.id`，`TicketComments` 会抛出错误。`nuxt-vuefire` 会保留 `id`。
+手动配置 [SSR](./ssr.md) 时，请在序列化和还原数据时保留不可枚举的 `id`。`TicketComments` 在水合时需要 `ticket.id`。`nuxt-vuefire` 会自动保留它。
 
 如果需要一次获取所有评论，可以用一个[集合组查询](https://firebase.google.com/docs/firestore/query-data/queries#collection-group-query)读取所有名为 `comments` 的集合：
 
@@ -228,7 +228,7 @@ const allComments = useCollection(collectionGroup(db, 'comments'), {
 })
 ```
 
-查询结果不包含工单 ID。请在每条评论中存储它，或者保留[文档的 `ref`](#Document-s-ref-Firestore-only-) 并读取 `comment.ref.parent.parent.id`。安全规则必须用 `match /{path=**}/comments/{commentId}` 代码块允许这个查询；如果要过滤或排序，还需要集合组索引。
+查询结果不包含工单 ID。请在每条评论中存储它，或者保留[文档的 `ref`](#Document-s-ref-Firestore-only-) 并读取 `comment.ref?.parent.parent?.id`。安全规则必须用 `match /{path=**}/comments/{commentId}` 代码块允许这个查询；如果要过滤或排序，还需要集合组索引。只有路径符合 `tickets/{ticketId}/comments/{commentId}` 时，才能将父文档 ID 当作工单 ID。根集合中的评论没有父文档。
 
 ## VueFire 的扩展 %{#VueFire-additions}%
 
@@ -288,7 +288,7 @@ interface Todo {
   text: string
   done: boolean
   readonly id: string
-  readonly ref: DocumentReference
+  readonly ref?: DocumentReference
 }
 
 const converter: FirestoreDataConverter<Todo> = {
@@ -305,16 +305,18 @@ const converter: FirestoreDataConverter<Todo> = {
 const source = collection(useFirestore(), 'todos').withConverter(converter)
 const todos = useCollection(source)
 
-function complete(todo: Todo) {
-  return updateDoc(todo.ref, { done: true })
+async function complete(todo: Todo) {
+  if (!todo.ref) return false
+  await updateDoc(todo.ref, { done: true })
+  return true
 }
 ```
 
 - 保留 `markRaw()`。否则，从绑定中读取 `todo.ref` 会抛出 `TypeError`。
 - 让该属性保持不可枚举。VueFire 会把可枚举的引用当作[嵌套引用](#References-Firestore-only-)处理，写入时还会把它存进文档。`{ ...todo }` 这样的展开写法会省略 `ref`。
 - 如果你的文档已经有 `ref` 字段，请换一个名称。
-- `withConverter()` 只作用于该数据源的文档。VueFire 通过嵌套引用加载的文档使用[全局转换器](./global-options.md#Custom-serialize-converter)，因此要让它们也带有 `ref`，请设置 `globalFirestoreOptions.converter`。
-- 使用 [SSR](./ssr.md) 时，服务器上有 `ref`，但它不会被序列化。水合之后，即使 `pending` 为 `false`，`todo.ref` 在客户端收到数据之前仍是 `undefined`。请在事件处理函数中使用它，不要在渲染的模板中使用。
+- `withConverter()` 只作用于该数据源的文档。没有自己的转换器的嵌套引用会使用[全局转换器](./global-options.md#Custom-serialize-converter)，因此要让它们也带有 `ref`，请设置 `globalFirestoreOptions.converter`。
+- 使用 [SSR](./ssr.md) 时，服务器上有 `ref`，但它不会被序列化。水合之后，即使 `pending` 为 `false`，`todo.ref` 在客户端收到数据之前仍是 `undefined`。请在事件处理函数中检查 `todo.ref`，如果 `complete()` 返回 `false`，请提示用户重试。不要在渲染的模板中使用 `ref`。
 
 ### GeoPoint（仅限 Firestore） %{#GeoPoints-Firestore-only-}%
 

@@ -214,7 +214,7 @@ const comments = useCollection(() =>
 
 子コンポーネントはそれぞれ独自のリスナーを開き、アンマウントされると停止します。チケットが多い場合は、`v-if` などを使って、コメントを表示する箇所だけで `TicketComments` をレンダリングしてください。
 
-手動の [SSR](./ssr.md) 構成では、シリアライズした状態から列挙不可の `id` が失われます。そのためハイドレーション中は `ticket.id` がなく、`TicketComments` がエラーを投げます。`nuxt-vuefire` は `id` を保持します。
+手動で [SSR](./ssr.md) を行う場合は、データのシリアライズと復元の際に列挙不可の `id` を保持してください。`TicketComments` はハイドレーション時に `ticket.id` を必要とします。`nuxt-vuefire` は自動で保持します。
 
 すべてのコメントを一度に取得したい場合は、[コレクショングループクエリ](https://firebase.google.com/docs/firestore/query-data/queries#collection-group-query)で、`comments` という名前のすべてのコレクションを読み取れます。
 
@@ -228,7 +228,7 @@ const allComments = useCollection(collectionGroup(db, 'comments'), {
 })
 ```
 
-結果にはチケット ID が含まれません。各コメントに保存するか、[ドキュメントの `ref`](#Document-s-ref-Firestore-only-) を保持して `comment.ref.parent.parent.id` を読み取ってください。セキュリティルールでは `match /{path=**}/comments/{commentId}` ブロックでこのクエリを許可する必要があります。絞り込みや並べ替えには、コレクショングループのインデックスが必要です。
+結果にはチケット ID が含まれません。各コメントに保存するか、[ドキュメントの `ref`](#Document-s-ref-Firestore-only-) を保持して `comment.ref?.parent.parent?.id` を読み取ってください。セキュリティルールでは `match /{path=**}/comments/{commentId}` ブロックでこのクエリを許可する必要があります。絞り込みや並べ替えには、コレクショングループのインデックスが必要です。親の ID をチケット ID として扱えるのは、パスが `tickets/{ticketId}/comments/{commentId}` の場合です。ルートのコメントには親ドキュメントがありません。
 
 ## VueFire による追加機能 %{#VueFire-additions}%
 
@@ -288,7 +288,7 @@ interface Todo {
   text: string
   done: boolean
   readonly id: string
-  readonly ref: DocumentReference
+  readonly ref?: DocumentReference
 }
 
 const converter: FirestoreDataConverter<Todo> = {
@@ -305,16 +305,18 @@ const converter: FirestoreDataConverter<Todo> = {
 const source = collection(useFirestore(), 'todos').withConverter(converter)
 const todos = useCollection(source)
 
-function complete(todo: Todo) {
-  return updateDoc(todo.ref, { done: true })
+async function complete(todo: Todo) {
+  if (!todo.ref) return false
+  await updateDoc(todo.ref, { done: true })
+  return true
 }
 ```
 
 - `markRaw()` は外さないでください。これがないと、バインディングから `todo.ref` を読み取ると `TypeError` になります。
 - プロパティは列挙不可のままにしてください。VueFire は列挙可能な参照を[ネストされた参照](#References-Firestore-only-)として扱い、書き込みを行うとドキュメントに保存されます。`{ ...todo }` のようなスプレッド構文では `ref` は省略されます。
 - ドキュメントにすでに `ref` フィールドがある場合は、別の名前を選んでください。
-- `withConverter()` はそのソースのドキュメントに適用されます。VueFire がネストされた参照を通じて読み込むドキュメントには[グローバルコンバーター](./global-options.md#Custom-serialize-converter)が使われるため、それらにも `ref` を付けるには `globalFirestoreOptions.converter` を設定してください。
-- [SSR](./ssr.md) では、`ref` はサーバー上にはありますが、シリアライズされません。ハイドレーション後、`pending` が `false` でも、クライアントがデータを受け取るまで `todo.ref` は `undefined` のままです。レンダリングされるテンプレートではなく、イベントハンドラーで使ってください。
+- `withConverter()` はそのソースのドキュメントに適用されます。独自のコンバーターを持たないネストされた参照には[グローバルコンバーター](./global-options.md#Custom-serialize-converter)が使われるため、それらにも `ref` を付けるには `globalFirestoreOptions.converter` を設定してください。
+- [SSR](./ssr.md) では、`ref` はサーバー上にはありますが、シリアライズされません。ハイドレーション後、`pending` が `false` でも、クライアントがデータを受け取るまで `todo.ref` は `undefined` のままです。イベントハンドラーで `todo.ref` を確認し、`complete()` が `false` を返した場合は再試行を促してください。テンプレートでは `ref` を使わないでください。
 
 ### GeoPoint（Firestore のみ） %{#GeoPoints-Firestore-only-}%
 
