@@ -191,7 +191,6 @@ export function _VueFireAuthInit(
   if (isClient && acceptedUser !== initialUser) {
     discardInitialPayload(app)
     clearInitialState(app)
-    clearInitialState(firebaseApp)
   }
   authUserMap.set(app, user)
   authFirebaseAppMap.set(app, firebaseApp)
