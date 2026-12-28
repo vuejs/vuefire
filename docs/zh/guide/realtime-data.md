@@ -166,6 +166,70 @@ const someTodo = useDocument(doc(collection(db, 'todos'), 'someId'), {
 
 </FirebaseExample>
 
+## 子集合（仅限 Firestore） %{#Subcollections-Firestore-only-}%
+
+读取文档时并不会读取它的子集合。要显示每个工单及其评论，请在父组件中绑定 `tickets`，并为每个工单使用一个子组件，由它绑定自己的 `comments` 子集合。
+
+```vue
+<!-- TicketList.vue -->
+<script setup>
+import { collection } from 'firebase/firestore'
+import { useCollection, useFirestore } from 'vuefire'
+import TicketComments from './TicketComments.vue'
+
+const db = useFirestore()
+const tickets = useCollection(collection(db, 'tickets'))
+</script>
+
+<template>
+  <ul>
+    <li v-for="ticket in tickets" :key="ticket.id">
+      {{ ticket.title }}
+      <TicketComments :ticket-id="ticket.id" />
+    </li>
+  </ul>
+</template>
+```
+
+```vue
+<!-- TicketComments.vue -->
+<script setup>
+import { collection } from 'firebase/firestore'
+import { useCollection, useFirestore } from 'vuefire'
+
+const props = defineProps({ ticketId: { type: String, required: true } })
+
+const db = useFirestore()
+const comments = useCollection(() =>
+  collection(db, 'tickets', props.ticketId, 'comments')
+)
+</script>
+
+<template>
+  <ul>
+    <li v-for="comment in comments" :key="comment.id">{{ comment.text }}</li>
+  </ul>
+</template>
+```
+
+每个子组件都会打开自己的监听器，并在卸载时停止它。如果工单很多，请只在需要显示评论的地方渲染 `TicketComments`，例如用 `v-if` 控制。
+
+手动配置 [SSR](./ssr.md) 时，请在序列化和还原数据时保留不可枚举的 `id`。`TicketComments` 在水合时需要 `ticket.id`。`nuxt-vuefire` 会自动保留它。
+
+如果需要一次获取所有评论，可以用一个[集合组查询](https://firebase.google.com/docs/firestore/query-data/queries#collection-group-query)读取所有名为 `comments` 的集合：
+
+```js
+import { collectionGroup } from 'firebase/firestore'
+import { useCollection, useFirestore } from 'vuefire'
+
+const db = useFirestore()
+const allComments = useCollection(collectionGroup(db, 'comments'), {
+  ssrKey: 'all-comments',
+})
+```
+
+查询结果不包含工单 ID。请在每条评论中存储它，或者保留[文档的 `ref`](#Document-s-ref-Firestore-only-) 并读取 `comment.ref?.parent.parent?.id`。安全规则必须用 `match /{path=**}/comments/{commentId}` 代码块允许这个查询；如果要过滤或排序，还需要集合组索引。只有路径符合 `tickets/{ticketId}/comments/{commentId}` 时，才能将父文档 ID 当作工单 ID。根集合中的评论没有父文档。
+
 ## VueFire 的扩展 %{#VueFire-additions}%
 
 VueFire 会在数据快照上添加一些属性，让它更易于使用。
@@ -199,6 +263,60 @@ doc(collection(db, 'users'), 'jORwjIykFn1NmkdzTkhU').id // 'jORwjIykFn1NmkdzTkhU
 </FirebaseExample>
 
 这一行为可以通过 [`serialize`/`converter` 选项](./global-options.md#Custom-serialize-converter)自定义。注意，无论哪种情况，**你都必须保留 `id` 属性，VueFire 才能正常工作**。
+
+### 文档的 `ref`（仅限 Firestore） %{#Document-s-ref-Firestore-only-}%
+
+要更新或删除文档，通常只需要它的 `id`：
+
+```js
+updateDoc(doc(db, 'todos', todo.id), { done: true })
+```
+
+如果代码不知道文档属于哪个集合，例如处理集合组查询的结果时，可以在转换器中添加引用：
+
+```ts
+import {
+  collection,
+  type DocumentReference,
+  type FirestoreDataConverter,
+  updateDoc,
+} from 'firebase/firestore'
+import { markRaw } from 'vue'
+import { useCollection, useFirestore } from 'vuefire'
+
+interface Todo {
+  text: string
+  done: boolean
+  readonly id: string
+  readonly ref?: DocumentReference
+}
+
+const converter: FirestoreDataConverter<Todo> = {
+  toFirestore: (todo) => todo,
+  fromFirestore(snapshot, options) {
+    // 不可枚举，与 VueFire 默认添加的 `id` 一样
+    return Object.defineProperties(snapshot.data(options), {
+      id: { value: snapshot.id },
+      ref: { value: markRaw(snapshot.ref) },
+    }) as Todo
+  },
+}
+
+const source = collection(useFirestore(), 'todos').withConverter(converter)
+const todos = useCollection(source)
+
+async function complete(todo: Todo) {
+  if (!todo.ref) return false
+  await updateDoc(todo.ref, { done: true })
+  return true
+}
+```
+
+- 保留 `markRaw()`。否则，从绑定中读取 `todo.ref` 会抛出 `TypeError`。
+- 让该属性保持不可枚举。VueFire 会把可枚举的引用当作[嵌套引用](#References-Firestore-only-)处理，写入时还会把它存进文档。`{ ...todo }` 这样的展开写法会省略 `ref`。
+- 如果你的文档已经有 `ref` 字段，请换一个名称。
+- `withConverter()` 只作用于该数据源的文档。没有自己的转换器的嵌套引用会使用[全局转换器](./global-options.md#Custom-serialize-converter)，因此要让它们也带有 `ref`，请设置 `globalFirestoreOptions.converter`。
+- 使用 [SSR](./ssr.md) 时，服务器上有 `ref`，但它不会被序列化。水合之后，即使 `pending` 为 `false`，`todo.ref` 在客户端收到数据之前仍是 `undefined`。请在事件处理函数中检查 `todo.ref`，如果 `complete()` 返回 `false`，请提示用户重试。不要在渲染的模板中使用 `ref`。
 
 ### GeoPoint（仅限 Firestore） %{#GeoPoints-Firestore-only-}%
 

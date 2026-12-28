@@ -18,6 +18,7 @@ Here are some guidelines to make the process smoother:
 - **Document any change in behaviour** - Make sure the `README.md` and any other relevant documentation are kept up-to-date.
 - **Check formatting and linting** - Run `pnpm run lint` for Prettier, `pnpm run lint:core` for ESLint on VueFire, and `pnpm -C packages/nuxt run lint` for ESLint on the Nuxt module. Both ESLint commands include tests.
 - **Run tests locally** - Run `pnpm exec firebase emulators:exec --project demo-vuefire --only "auth,firestore,database,storage" "pnpm test"` to verify formatting, linting, types, builds, bundle sizes, and tests.
+- **Nuxt 3** - CI also runs the Nuxt module tests on the `NUXT_VERSION` set in [`ci.yml`](workflows/ci.yml). To do the same, start from a clean checkout, build both packages with `pnpm run build` and `pnpm -C packages/nuxt run build`, switch with `pnpm --filter nuxt-vuefire add nuxt@<version> @nuxt/kit@<version> @nuxt/schema@<version>` and run `pnpm exec firebase emulators:exec --project demo-vuefire --only "auth,firestore,database,storage" "pnpm exec vitest run --project nuxt-vuefire"`. Return to Nuxt 4 with `git restore packages/nuxt/package.json pnpm-lock.yaml` and `pnpm install --frozen-lockfile`.
 - **One pull request per feature** - If you want to do more than one thing, send multiple pull requests.
 - **Send coherent history** - Make sure your commits message means something
 - **Consider our release cycle** - We try to follow [SemVer v2.0.0](http://semver.org/). Randomly breaking public APIs is not an option.

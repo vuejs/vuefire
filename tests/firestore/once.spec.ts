@@ -30,7 +30,8 @@ const document = {
   type: 'document',
   path: 'users/one',
   converter: {},
-} as DocumentReference
+  withConverter: () => document,
+} as unknown as DocumentReference
 const query = {} as Query
 const options = { once: true }
 
