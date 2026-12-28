@@ -264,6 +264,58 @@ doc(collection(db, 'users'), 'jORwjIykFn1NmkdzTkhU').id // 'jORwjIykFn1NmkdzTkhU
 
 この挙動は [`serialize`/`converter` オプション](./global-options.md#Custom-serialize-converter)でカスタマイズできます。どちらの場合も、**VueFire が正しく動作するには `id` プロパティを残しておく必要があります**。
 
+### ドキュメントの `ref`（Firestore のみ） %{#Document-s-ref-Firestore-only-}%
+
+ドキュメントの更新や削除は、たいてい `id` があれば十分です。
+
+```js
+updateDoc(doc(db, 'todos', todo.id), { done: true })
+```
+
+コレクショングループの結果のように、コードがコレクションを知らない場合は、コンバーターで参照を追加します。
+
+```ts
+import {
+  collection,
+  type DocumentReference,
+  type FirestoreDataConverter,
+  updateDoc,
+} from 'firebase/firestore'
+import { markRaw } from 'vue'
+import { useCollection, useFirestore } from 'vuefire'
+
+interface Todo {
+  text: string
+  done: boolean
+  readonly id: string
+  readonly ref: DocumentReference
+}
+
+const converter: FirestoreDataConverter<Todo> = {
+  toFirestore: (todo) => todo,
+  fromFirestore(snapshot, options) {
+    // VueFire がデフォルトで追加する `id` と同じく列挙不可にする
+    return Object.defineProperties(snapshot.data(options), {
+      id: { value: snapshot.id },
+      ref: { value: markRaw(snapshot.ref) },
+    }) as Todo
+  },
+}
+
+const source = collection(useFirestore(), 'todos').withConverter(converter)
+const todos = useCollection(source)
+
+function complete(todo: Todo) {
+  return updateDoc(todo.ref, { done: true })
+}
+```
+
+- `markRaw()` は外さないでください。これがないと、バインディングから `todo.ref` を読み取ると `TypeError` になります。
+- プロパティは列挙不可のままにしてください。VueFire は列挙可能な参照を[ネストされた参照](#References-Firestore-only-)として扱い、書き込みを行うとドキュメントに保存されます。`{ ...todo }` のようなスプレッド構文では `ref` は省略されます。
+- ドキュメントにすでに `ref` フィールドがある場合は、別の名前を選んでください。
+- `withConverter()` はそのソースのドキュメントに適用されます。VueFire がネストされた参照を通じて読み込むドキュメントには[グローバルコンバーター](./global-options.md#Custom-serialize-converter)が使われるため、それらにも `ref` を付けるには `globalFirestoreOptions.converter` を設定してください。
+- [SSR](./ssr.md) では、`ref` はサーバー上にはありますが、シリアライズされません。ハイドレーション後、`pending` が `false` でも、クライアントがデータを受け取るまで `todo.ref` は `undefined` のままです。レンダリングされるテンプレートではなく、イベントハンドラーで使ってください。
+
 ### GeoPoint（Firestore のみ） %{#GeoPoints-Firestore-only-}%
 
 VueFire は Firestore の [GeoPoint](https://firebase.google.com/docs/reference/js/firestore_.geopoint) インスタンスをそのまま保持します。`location` フィールドを持つドキュメントであれば、ドキュメントの読み込み後に `city.value.location.latitude` と `city.value.location.longitude` を読み取れます。

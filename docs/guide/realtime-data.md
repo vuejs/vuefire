@@ -264,6 +264,58 @@ doc(collection(db, 'users'), 'jORwjIykFn1NmkdzTkhU').id // 'jORwjIykFn1NmkdzTkhU
 
 This behavior can be customized through the [`serialize`/`converter` option](./global-options.md#Custom-serialize-converter). Note that in both cases, **you must keep the `id` property for VueFire to correctly work**.
 
+### Document's `ref` (Firestore only)
+
+To update or delete a document, its `id` is usually enough:
+
+```js
+updateDoc(doc(db, 'todos', todo.id), { done: true })
+```
+
+If the code doesn't know the collection, for example with collection group results, add the reference in a converter:
+
+```ts
+import {
+  collection,
+  type DocumentReference,
+  type FirestoreDataConverter,
+  updateDoc,
+} from 'firebase/firestore'
+import { markRaw } from 'vue'
+import { useCollection, useFirestore } from 'vuefire'
+
+interface Todo {
+  text: string
+  done: boolean
+  readonly id: string
+  readonly ref: DocumentReference
+}
+
+const converter: FirestoreDataConverter<Todo> = {
+  toFirestore: (todo) => todo,
+  fromFirestore(snapshot, options) {
+    // non-enumerable, like the `id` VueFire adds by default
+    return Object.defineProperties(snapshot.data(options), {
+      id: { value: snapshot.id },
+      ref: { value: markRaw(snapshot.ref) },
+    }) as Todo
+  },
+}
+
+const source = collection(useFirestore(), 'todos').withConverter(converter)
+const todos = useCollection(source)
+
+function complete(todo: Todo) {
+  return updateDoc(todo.ref, { done: true })
+}
+```
+
+- Keep `markRaw()`. Without it, reading `todo.ref` from a binding throws a `TypeError`.
+- Keep the property non-enumerable. VueFire treats an enumerable reference as a [nested reference](#References-Firestore-only-), and a write would store it in the document. A spread such as `{ ...todo }` omits `ref`.
+- If your documents already have a `ref` field, choose a different name.
+- `withConverter()` applies to the documents of that source. Documents that VueFire loads through nested references use the [global converter](./global-options.md#Custom-serialize-converter), so set `globalFirestoreOptions.converter` to give them a `ref` too.
+- With [SSR](./ssr.md), `ref` exists on the server but isn't serialized. After hydration, `todo.ref` stays `undefined` until the client receives the data, even though `pending` is `false`. Use it in event handlers and keep it out of the rendered template.
+
 ### GeoPoints (Firestore only)
 
 VueFire preserves Firestore [GeoPoint](https://firebase.google.com/docs/reference/js/firestore_.geopoint) instances. Given a document with a `location` field, read `city.value.location.latitude` and `city.value.location.longitude` after the document loads.

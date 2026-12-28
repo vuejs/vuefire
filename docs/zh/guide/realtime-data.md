@@ -264,6 +264,58 @@ doc(collection(db, 'users'), 'jORwjIykFn1NmkdzTkhU').id // 'jORwjIykFn1NmkdzTkhU
 
 这一行为可以通过 [`serialize`/`converter` 选项](./global-options.md#Custom-serialize-converter)自定义。注意，无论哪种情况，**你都必须保留 `id` 属性，VueFire 才能正常工作**。
 
+### 文档的 `ref`（仅限 Firestore） %{#Document-s-ref-Firestore-only-}%
+
+要更新或删除文档，通常只需要它的 `id`：
+
+```js
+updateDoc(doc(db, 'todos', todo.id), { done: true })
+```
+
+如果代码不知道文档属于哪个集合，例如处理集合组查询的结果时，可以在转换器中添加引用：
+
+```ts
+import {
+  collection,
+  type DocumentReference,
+  type FirestoreDataConverter,
+  updateDoc,
+} from 'firebase/firestore'
+import { markRaw } from 'vue'
+import { useCollection, useFirestore } from 'vuefire'
+
+interface Todo {
+  text: string
+  done: boolean
+  readonly id: string
+  readonly ref: DocumentReference
+}
+
+const converter: FirestoreDataConverter<Todo> = {
+  toFirestore: (todo) => todo,
+  fromFirestore(snapshot, options) {
+    // 不可枚举，与 VueFire 默认添加的 `id` 一样
+    return Object.defineProperties(snapshot.data(options), {
+      id: { value: snapshot.id },
+      ref: { value: markRaw(snapshot.ref) },
+    }) as Todo
+  },
+}
+
+const source = collection(useFirestore(), 'todos').withConverter(converter)
+const todos = useCollection(source)
+
+function complete(todo: Todo) {
+  return updateDoc(todo.ref, { done: true })
+}
+```
+
+- 保留 `markRaw()`。否则，从绑定中读取 `todo.ref` 会抛出 `TypeError`。
+- 让该属性保持不可枚举。VueFire 会把可枚举的引用当作[嵌套引用](#References-Firestore-only-)处理，写入时还会把它存进文档。`{ ...todo }` 这样的展开写法会省略 `ref`。
+- 如果你的文档已经有 `ref` 字段，请换一个名称。
+- `withConverter()` 只作用于该数据源的文档。VueFire 通过嵌套引用加载的文档使用[全局转换器](./global-options.md#Custom-serialize-converter)，因此要让它们也带有 `ref`，请设置 `globalFirestoreOptions.converter`。
+- 使用 [SSR](./ssr.md) 时，服务器上有 `ref`，但它不会被序列化。水合之后，即使 `pending` 为 `false`，`todo.ref` 在客户端收到数据之前仍是 `undefined`。请在事件处理函数中使用它，不要在渲染的模板中使用。
+
 ### GeoPoint（仅限 Firestore） %{#GeoPoints-Firestore-only-}%
 
 VueFire 会保留 Firestore 的 [GeoPoint](https://firebase.google.com/docs/reference/js/firestore_.geopoint) 实例。对于一个带有 `location` 字段的文档，可以在文档加载完成后读取 `city.value.location.latitude` 和 `city.value.location.longitude`。
