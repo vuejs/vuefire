@@ -2,6 +2,7 @@ import { extractRefs, firestoreDefaultConverter } from './utils'
 import { denySource, pendingConfirmation } from './denied'
 import type { LiveMapRead } from '../ssr/plugin'
 import {
+  splitPath,
   walkGet,
   isObject,
   callOnceWithArg,
@@ -525,7 +526,7 @@ function subscribeToRefs(
           if (subs.staged && subs.shared && hasWaitingParent(subs)) {
             subs.staged.value = copyRefPath(
               toRaw(subs.staged.value),
-              refKey.split('.')
+              splitPath(refKey)
             )
             const result = ops.set(writeTarget, key, value)
             resolveIfReady()

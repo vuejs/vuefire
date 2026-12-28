@@ -329,6 +329,21 @@ describe('Firestore documents with waitForRefs', () => {
     })
   })
 
+  it('holds back changes below a field with a dot in its name', () => {
+    const { data } = bind()
+    emit(source, { a })
+    emit(a, { 'x.y': { 'z.': c } })
+    emit(c, { name: 'old' })
+    emit(source, { a, b })
+    emit(c, { name: 'new' })
+    expect(data.value).toEqual({ a: { 'x.y': { 'z.': { name: 'old' } } } })
+    emit(b, null)
+    expect(data.value).toEqual({
+      a: { 'x.y': { 'z.': { name: 'new' } } },
+      b: null,
+    })
+  })
+
   it('isolates Vue 2 reactive accessors while a sibling is loading', () => {
     const data = setup().run(() =>
       useDocument<{ a: { c: unknown } }>(source, { waitForRefs: true })

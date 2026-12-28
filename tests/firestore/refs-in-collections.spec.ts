@@ -79,6 +79,15 @@ describe('Firestore refs in collections', async () => {
     expect(data.value).toContainEqual({ ref: { name: 'b' } })
   })
 
+  it('binds refs in fields with a dot in their name', async () => {
+    const listRef = collection()
+    await addDoc(listRef, { 'a.b': aRef, a: { b: 'text' } })
+    const { data, promise } = factory({ ref: listRef })
+
+    await promise.value
+    expect(data.value).toEqual([{ 'a.b': { name: 'a' }, a: { b: 'text' } }])
+  })
+
   it('bind newly added nested refs', async () => {
     const listRef = collection()
 
