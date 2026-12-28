@@ -109,11 +109,11 @@ Il accepte les mêmes options que `useCollection()` et propose les mêmes propri
 
 Un ID absent vaut `undefined` : vérifiez donc que le document existe avant de lire ses champs. L’objet n’a pas de prototype. Un ID comme `constructor` ne désigne jamais un membre prédéfini, et les méthodes comme `todos.hasOwnProperty()` n’existent pas. Utilisez `id in todos` pour savoir si un document est présent.
 
-Les clés suivent l’ordre de la requête, sauf les ID qui sont des nombres entiers, comme `42` : JavaScript les place en premier, par ordre numérique. Utilisez `useCollection()` lorsque l’ordre compte.
+JavaScript place les indices de tableau comme `42` en premier, par ordre numérique. Les autres ID, dont `01`, suivent l’ordre de la requête. Utilisez `useCollection()` lorsque l’ordre compte.
 
 Une requête sur un groupe de collections peut renvoyer plusieurs documents avec le même ID. L’objet ne conserve que le dernier dans l’ordre de la requête, et VueFire le signale pendant le développement. Utilisez `useCollection()` pour les conserver tous.
 
-Avec le SSR, donnez un `ssrKey` aux requêtes, comme avec `useCollection()`. Les deux composables peuvent lier la même source sur une page. Dans les résultats de `usePendingPromises()`, les clés de ces objets se terminent par `//map`.
+Avec le SSR, donnez un `ssrKey` aux requêtes, comme avec `useCollection()`. Les deux composables peuvent lier la même source sur une page. Dans les résultats de `usePendingPromises()`, les clés de ces objets se terminent par `//map`. Pour éviter les collisions, évitez le suffixe `//map` dans vos propres valeurs de `ssrKey`. Si vous fournissez une cible `target`, utilisez `shallowRef()` pour que Vue préserve les ID comme `__v_raw`.
 <!-- end -->
 
 ### Changer d’abonnement %{#Switch-subscriptions}%

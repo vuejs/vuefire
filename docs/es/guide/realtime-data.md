@@ -109,11 +109,11 @@ Acepta las mismas opciones que `useCollection()` y ofrece las mismas propiedades
 
 Un ID que no existe devuelve `undefined`, así que comprueba que el documento existe antes de leer sus campos. El objeto no tiene prototipo. Un ID como `constructor` nunca encuentra un miembro integrado, y métodos como `todos.hasOwnProperty()` no existen. Usa `id in todos` para saber si hay un documento.
 
-Las claves siguen el orden de la consulta, salvo los ID que son números enteros, como `42`: JavaScript los coloca primero, en orden numérico. Usa `useCollection()` cuando el orden importe.
+JavaScript enumera primero las claves que son índices de array, como `42`, en orden numérico. Los demás ID, incluido `01`, siguen el orden de la consulta. Usa `useCollection()` cuando el orden importe.
 
 Una consulta de grupo de colecciones puede devolver varios documentos con el mismo ID. El objeto solo conserva el último según el orden de la consulta, y VueFire lo advierte durante el desarrollo. Usa `useCollection()` para conservarlos todos.
 
-Con SSR, asigna un `ssrKey` a las consultas, igual que con `useCollection()`. Los dos composables pueden vincular la misma fuente en una página. En los resultados de `usePendingPromises()`, las claves de estos objetos terminan en `//map`.
+Con SSR, asigna un `ssrKey` a las consultas, igual que con `useCollection()`. Los dos composables pueden vincular la misma fuente en una página. En los resultados de `usePendingPromises()`, las claves de estos objetos terminan en `//map`. Para evitar colisiones, no termines los valores personalizados de `ssrKey` en `//map`. Si indicas un `target`, usa `shallowRef()` para que Vue conserve los ID como `__v_raw`.
 <!-- end -->
 
 ### Cambiar de suscripción %{#Switch-subscriptions}%

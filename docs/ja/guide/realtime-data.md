@@ -109,11 +109,11 @@ const todos = useCollectionMap(collection(useFirestore(), 'todos'))
 
 存在しない ID の値は `undefined` になるため、フィールドを読み取る前にドキュメントがあるか確認してください。このオブジェクトにはプロトタイプがありません。`constructor` のような ID が組み込みのメンバーを指すことはなく、`todos.hasOwnProperty()` のようなメソッドもありません。ドキュメントの有無は `id in todos` で確認できます。
 
-キーはクエリの順序どおりに並びます。ただし、`42` のような整数の ID は例外で、JavaScript はそれらを先頭に数値順で並べます。順序が重要な場合は `useCollection()` を使ってください。
+JavaScript は `42` のような配列インデックスを先頭に数値順で並べます。`01` など、それ以外の ID はクエリの順序に従います。順序が重要な場合は `useCollection()` を使ってください。
 
 コレクショングループのクエリでは、同じ ID のドキュメントが複数返ることがあります。オブジェクトにはクエリの順序で最後のものだけが残り、開発中は VueFire が警告を表示します。すべて残すには `useCollection()` を使ってください。
 
-SSR では、`useCollection()` と同じように、クエリに `ssrKey` を指定してください。1 つのページで、両方のコンポーザブルが同じソースをバインドできます。`usePendingPromises()` の結果では、このオブジェクトのキーは末尾が `//map` になります。
+SSR では、`useCollection()` と同じように、クエリに `ssrKey` を指定してください。1 つのページで、両方のコンポーザブルが同じソースをバインドできます。`usePendingPromises()` の結果では、このオブジェクトのキーは末尾が `//map` になります。 キーの衝突を防ぐため、独自の `ssrKey` の末尾には `//map` を付けないでください。`target` を指定する場合は、`__v_raw` などの ID を Vue がそのまま扱えるように `shallowRef()` を使ってください。
 <!-- end -->
 
 ### 購読の切り替え %{#Switch-subscriptions}%

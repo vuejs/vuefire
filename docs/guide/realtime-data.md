@@ -109,11 +109,11 @@ It takes the same options as `useCollection()` and returns the same `pending`, `
 
 A missing ID is `undefined`, so check that a document exists before reading its fields. The object has no prototype. An ID such as `constructor` never finds a built-in member, and methods such as `todos.hasOwnProperty()` don't exist. Use `id in todos` to check for a document.
 
-The keys follow the order of the query, except for IDs that are whole numbers, such as `42`: JavaScript lists those first, in numeric order. Use `useCollection()` when the order matters.
+JavaScript lists array-index keys such as `42` first in numeric order. Other IDs, including `01`, follow the query order. Use `useCollection()` when order matters.
 
 A collection group query can return several documents with the same ID. The object keeps only the last one in query order, and VueFire warns about it in development. Use `useCollection()` to keep all of them.
 
-With SSR, give queries an `ssrKey` as with `useCollection()`. Both composables can bind the same source on one page. In the results of `usePendingPromises()`, the keys of these objects end in `//map`.
+With SSR, give queries an `ssrKey` as with `useCollection()`. Both composables can bind the same source on one page. In the results of `usePendingPromises()`, the keys of these objects end in `//map`. Leave the `//map` suffix out of custom `ssrKey` values to avoid collisions. If you supply a `target`, use `shallowRef()` so Vue keeps IDs such as `__v_raw` intact.
 <!-- end -->
 
 ### Switch subscriptions

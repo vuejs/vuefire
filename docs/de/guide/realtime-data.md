@@ -109,11 +109,11 @@ Es nimmt dieselben Optionen wie `useCollection()` an und hat dieselben Eigenscha
 
 Eine fehlende ID ergibt `undefined`. Prüfe deshalb, ob ein Dokument vorhanden ist, bevor du seine Felder liest. Das Objekt hat keinen Prototyp. Eine ID wie `constructor` trifft nie auf ein eingebautes Element, und Methoden wie `todos.hasOwnProperty()` gibt es nicht. Mit `id in todos` prüfst du, ob ein Dokument vorhanden ist.
 
-Die Schlüssel folgen der Reihenfolge der Abfrage. Eine Ausnahme sind IDs, die ganze Zahlen sind, zum Beispiel `42`: JavaScript führt sie zuerst auf, in numerischer Reihenfolge. Verwende `useCollection()`, wenn die Reihenfolge wichtig ist.
+JavaScript führt Array-Indizes wie `42` zuerst in numerischer Reihenfolge auf. Andere IDs wie `01` folgen der Abfragereihenfolge. Verwende `useCollection()`, wenn die Reihenfolge wichtig ist.
 
 Eine Collection-Group-Abfrage kann mehrere Dokumente mit derselben ID liefern. Das Objekt behält nur das letzte in der Reihenfolge der Abfrage, und VueFire warnt während der Entwicklung davor. Mit `useCollection()` behältst du alle.
 
-Gib Abfragen bei SSR wie bei `useCollection()` einen `ssrKey`. Beide Composables können auf einer Seite dieselbe Quelle binden. In den Ergebnissen von `usePendingPromises()` enden die Schlüssel dieser Objekte auf `//map`.
+Gib Abfragen bei SSR wie bei `useCollection()` einen `ssrKey`. Beide Composables können auf einer Seite dieselbe Quelle binden. In den Ergebnissen von `usePendingPromises()` enden die Schlüssel dieser Objekte auf `//map`. Verwende für eigene `ssrKey`-Werte keine Endung `//map`, um Kollisionen zu vermeiden. Nutze für ein eigenes `target` ein `shallowRef()`, damit Vue IDs wie `__v_raw` unverändert lässt.
 <!-- end -->
 
 ### Abonnements wechseln %{#Switch-subscriptions}%

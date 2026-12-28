@@ -109,11 +109,11 @@ const todos = useCollectionMap(collection(useFirestore(), 'todos'))
 
 不存在的 ID 对应 `undefined`，因此读取字段前请先确认文档存在。这个对象没有原型。`constructor` 这样的 ID 不会访问到内置成员，`todos.hasOwnProperty()` 这样的方法也不存在。可以用 `id in todos` 检查某个文档是否存在。
 
-键按查询的顺序排列，但 `42` 这样的整数 ID 除外：JavaScript 会把它们按数值顺序排在最前面。如果顺序很重要，请使用 `useCollection()`。
+JavaScript 会先按数值顺序列出 `42` 这样的数组索引。包括 `01` 在内的其他 ID 按查询顺序排列。如果顺序很重要，请使用 `useCollection()`。
 
 集合组查询可能返回多个 ID 相同的文档。对象只保留查询顺序中的最后一个，VueFire 会在开发环境中发出警告。如果需要保留全部文档，请使用 `useCollection()`。
 
-使用 SSR 时，和 `useCollection()` 一样，请为查询指定 `ssrKey`。两个组合式函数可以在同一页面上绑定同一个数据源。在 `usePendingPromises()` 的结果中，这些对象的键以 `//map` 结尾。
+使用 SSR 时，和 `useCollection()` 一样，请为查询指定 `ssrKey`。两个组合式函数可以在同一页面上绑定同一个数据源。在 `usePendingPromises()` 的结果中，这些对象的键以 `//map` 结尾。 为避免冲突，自定义 `ssrKey` 时请勿以 `//map` 结尾。如果指定了 `target`，请使用 `shallowRef()`，以便 Vue 保留 `__v_raw` 这样的 ID。
 <!-- end -->
 
 ### 切换订阅 %{#Switch-subscriptions}%

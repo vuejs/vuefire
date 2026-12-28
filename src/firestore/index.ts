@@ -94,8 +94,8 @@ const toDocumentMap: _ToDocumentMap = (rows, data) => {
 
 /**
  * Creates a reactive object of documents, keyed by document ID, from a collection ref or a query from Firestore.
- * Extracts the type of the query or converter. Use `useCollection()` if the order of the documents matters: IDs made
- * of digits don't follow the order of the query.
+ * Extracts the type of the query or converter. JavaScript lists array-index keys first.
+ * Use `useCollection()` if the order of the documents matters.
  *
  * @param collectionRef - query or collection
  * @param options - optional options
