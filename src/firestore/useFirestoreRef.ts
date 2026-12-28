@@ -154,7 +154,7 @@ export function _useFirestoreRef(
       if (!docRefValue) {
         unbind = noop
         pending.value = false
-        return resolve(null)
+        return resolve(toMap ? toMap([], []) : null)
       }
 
       pending.value = shouldStartAsPending

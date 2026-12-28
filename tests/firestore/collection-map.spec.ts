@@ -172,7 +172,7 @@ describe(
       const source = shallowRef<typeof list | null>(null)
       const { data, promise } = useCollectionMap(source, { reset: true })
 
-      await expect(promise.value).resolves.toBeNull()
+      await expect(promise.value).resolves.toEqual({})
       expect(data.value).toEqual({})
       expect(Object.getPrototypeOf(data.value)).toBeNull()
 
