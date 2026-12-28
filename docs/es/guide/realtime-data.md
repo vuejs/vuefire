@@ -105,7 +105,7 @@ const todos = useCollectionMap(collection(useFirestore(), 'todos'))
 </template>
 ```
 
-Acepta las mismas opciones que `useCollection()` y ofrece las mismas propiedades `pending`, `error`, `promise` y `stop`; en este caso, `promise` devuelve el objeto. VueFire crea un objeto nuevo cuando se añaden, cambian o eliminan documentos. Si un converter lanza una excepción, la vinculación establece `error` y deja de actualizarse.
+Acepta las mismas opciones que `useCollection()` y ofrece las mismas propiedades `pending`, `error`, `promise` y `stop`; en este caso, `promise` devuelve el objeto. VueFire crea un objeto nuevo cuando se añaden, cambian o eliminan documentos. Si el converter de la colección lanza una excepción, la vinculación establece `error` y deja de actualizarse.
 
 Un ID que no existe devuelve `undefined`, así que comprueba que el documento existe antes de leer sus campos. El objeto no tiene prototipo. Un ID como `constructor` nunca encuentra un miembro integrado, y métodos como `todos.hasOwnProperty()` no existen. Usa `id in todos` para saber si hay un documento.
 
@@ -357,7 +357,7 @@ Evita lanzar excepciones desde el converter de una colección en vivo. Una excep
 
 <!-- next -->
 
-Evita lanzar excepciones desde el converter de una colección en vivo. Una excepción establece `error` y detiene la vinculación, así que un solo documento no válido interrumpe las actualizaciones de toda la colección.
+Evita lanzar excepciones desde el converter de una colección en vivo. En `main` (aún sin publicar, previsto para VueFire 3.5), una excepción establece `error` y detiene la vinculación, así que un solo documento no válido interrumpe las actualizaciones de toda la colección.
 
 <!-- end -->
 

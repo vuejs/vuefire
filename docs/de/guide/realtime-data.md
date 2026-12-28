@@ -105,7 +105,7 @@ const todos = useCollectionMap(collection(useFirestore(), 'todos'))
 </template>
 ```
 
-Es nimmt dieselben Optionen wie `useCollection()` an und hat dieselben Eigenschaften `pending`, `error`, `promise` und `stop`, wobei `promise` das Objekt liefert. Werden Dokumente hinzugefügt, geändert oder entfernt, erzeugt VueFire ein neues Objekt. Wirft ein Converter eine Exception, setzt die Bindung `error` und wird nicht mehr aktualisiert.
+Es nimmt dieselben Optionen wie `useCollection()` an und hat dieselben Eigenschaften `pending`, `error`, `promise` und `stop`, wobei `promise` das Objekt liefert. Werden Dokumente hinzugefügt, geändert oder entfernt, erzeugt VueFire ein neues Objekt. Wirft der Converter der Collection eine Exception, setzt die Bindung `error` und wird nicht mehr aktualisiert.
 
 Eine fehlende ID ergibt `undefined`. Prüfe deshalb, ob ein Dokument vorhanden ist, bevor du seine Felder liest. Das Objekt hat keinen Prototyp. Eine ID wie `constructor` trifft nie auf ein eingebautes Element, und Methoden wie `todos.hasOwnProperty()` gibt es nicht. Mit `id in todos` prüfst du, ob ein Dokument vorhanden ist.
 
@@ -357,7 +357,7 @@ Wirf im Converter einer Live-Collection keine Exceptions. Eine Exception kann de
 
 <!-- next -->
 
-Wirf im Converter einer Live-Collection keine Exceptions. Eine Exception setzt `error` und stoppt die Bindung. Ein einziges ungültiges Dokument beendet so die Aktualisierung der ganzen Collection.
+Wirf im Converter einer Live-Collection keine Exceptions. Auf `main` (noch nicht veröffentlicht, für VueFire 3.5 geplant) setzt eine Exception `error` und stoppt die Bindung. Ein einziges ungültiges Dokument beendet so die Aktualisierung der ganzen Collection.
 
 <!-- end -->
 

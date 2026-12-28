@@ -105,7 +105,7 @@ const todos = useCollectionMap(collection(useFirestore(), 'todos'))
 </template>
 ```
 
-Il accepte les mêmes options que `useCollection()` et propose les mêmes propriétés `pending`, `error`, `promise` et `stop`, `promise` renvoyant ici l’objet. VueFire crée un nouvel objet lorsque des documents sont ajoutés, modifiés ou supprimés. Si un converter lève une exception, la liaison renseigne `error` et cesse de se mettre à jour.
+Il accepte les mêmes options que `useCollection()` et propose les mêmes propriétés `pending`, `error`, `promise` et `stop`, `promise` renvoyant ici l’objet. VueFire crée un nouvel objet lorsque des documents sont ajoutés, modifiés ou supprimés. Si le converter de la collection lève une exception, la liaison renseigne `error` et cesse de se mettre à jour.
 
 Un ID absent vaut `undefined` : vérifiez donc que le document existe avant de lire ses champs. L’objet n’a pas de prototype. Un ID comme `constructor` ne désigne jamais un membre prédéfini, et les méthodes comme `todos.hasOwnProperty()` n’existent pas. Utilisez `id in todos` pour savoir si un document est présent.
 
@@ -357,7 +357,7 @@ Les annotations de type n’aident qu’à la compilation. Utilisez `withConvert
 
 <!-- next -->
 
-Évitez de lever une exception dans le converter d’une collection en direct. Une exception renseigne `error` et arrête la liaison : un seul document non valide interrompt donc les mises à jour de toute la collection.
+Évitez de lever une exception dans le converter d’une collection en direct. Sur `main` (fonctionnalité prévue pour VueFire 3.5, pas encore publiée), une exception renseigne `error` et arrête la liaison : un seul document non valide interrompt donc les mises à jour de toute la collection.
 
 <!-- end -->
 

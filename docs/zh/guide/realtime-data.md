@@ -105,7 +105,7 @@ const todos = useCollectionMap(collection(useFirestore(), 'todos'))
 </template>
 ```
 
-它接受与 `useCollection()` 相同的选项，也提供相同的 `pending`、`error`、`promise` 和 `stop` 属性，其中 `promise` 解析为这个对象。当文档被添加、修改或删除时，VueFire 会创建一个新对象。如果转换器抛出异常，绑定会设置 `error` 并停止更新。
+它接受与 `useCollection()` 相同的选项，也提供相同的 `pending`、`error`、`promise` 和 `stop` 属性，其中 `promise` 解析为这个对象。当文档被添加、修改或删除时，VueFire 会创建一个新对象。如果集合的转换器抛出异常，绑定会设置 `error` 并停止更新。
 
 不存在的 ID 对应 `undefined`，因此读取字段前请先确认文档存在。这个对象没有原型。`constructor` 这样的 ID 不会访问到内置成员，`todos.hasOwnProperty()` 这样的方法也不存在。可以用 `id in todos` 检查某个文档是否存在。
 
@@ -357,7 +357,7 @@ const settings = useDocument<Settings>(
 
 <!-- next -->
 
-避免在实时集合的转换器中抛出异常。异常会设置 `error` 并停止绑定，因此只要有一个无效文档，整个集合就会停止更新。
+避免在实时集合的转换器中抛出异常。在 `main` 分支上（尚未发布，计划在 VueFire 3.5 中提供），异常会设置 `error` 并停止绑定，因此只要有一个无效文档，整个集合就会停止更新。
 
 <!-- end -->
 
