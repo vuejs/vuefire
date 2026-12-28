@@ -84,6 +84,38 @@ const archivedTodos = useCollection(collection(archive, 'todos'), {
 手动实现 SSR 时，可以在序列化之前使用 `Object.keys(state.f)` 筛选默认数据库中的数据。如果旧版客户端仍可能加载该页面，请在筛选后将 `state.databases ? { ...state, f: {} } : state` 传给 `devalue`，以便将旧版客户端的缓存留空。`main` 分支上的 Nuxt 模块会自动完成这一步。
 <!-- end -->
 
+<!-- next -->
+### 按 ID 查找文档 %{#Look-up-documents-by-ID}%
+
+在 `main` 分支上（尚未发布，计划在 VueFire 3.5 中提供），`useCollectionMap()` 可以将 Firestore 集合或查询绑定为以文档 ID 为键的对象。当代码需要按 ID 查找文档时，可以使用它。
+
+```vue
+<script setup>
+import { collection } from 'firebase/firestore'
+import { useCollectionMap, useFirestore } from 'vuefire'
+
+const todos = useCollectionMap(collection(useFirestore(), 'todos'))
+</script>
+
+<template>
+  <p v-if="todos.first">{{ todos.first.text }}</p>
+  <ul>
+    <li v-for="(todo, id) in todos" :key="id">{{ todo.text }}</li>
+  </ul>
+</template>
+```
+
+它接受与 `useCollection()` 相同的选项，也提供相同的 `pending`、`error`、`promise` 和 `stop` 属性，其中 `promise` 解析为这个对象。当文档被添加、修改或删除时，VueFire 会创建一个新对象。
+
+不存在的 ID 对应 `undefined`，因此读取字段前请先确认文档存在。这个对象没有原型。`constructor` 这样的 ID 不会访问到内置成员，`todos.hasOwnProperty()` 这样的方法也不存在。可以用 `id in todos` 检查某个文档是否存在。
+
+键按查询的顺序排列，但 `42` 这样的整数 ID 除外：JavaScript 会把它们按数值顺序排在最前面。如果顺序很重要，请使用 `useCollection()`。
+
+集合组查询可能返回多个 ID 相同的文档。对象只保留查询顺序中的最后一个，VueFire 会在开发环境中发出警告。如果需要保留全部文档，请使用 `useCollection()`。
+
+使用 SSR 时，和 `useCollection()` 一样，请为查询指定 `ssrKey`。两个组合式函数可以在同一页面上绑定同一个数据源。在 `usePendingPromises()` 的结果中，这些对象的键以 `//map` 结尾。
+<!-- end -->
+
 ### 切换订阅 %{#Switch-subscriptions}%
 
 当数据源可能变化时，请传入一个 getter、一个计算属性 ref 或一个 `shallowRef`。在没有可用数据源时返回 `null`。例如，[启用身份验证](./auth.md)并监听已登录用户的联系人。

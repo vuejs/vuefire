@@ -84,6 +84,38 @@ SSR を使う場合は、サーバー用とブラウザー用のバンドルを�
 SSR を手動で実装する場合は、シリアライズする前に `Object.keys(state.f)` でデフォルトのデータベースのデータを絞り込めます。古いクライアントでもページを読み込む可能性がある場合は、絞り込み後に `state.databases ? { ...state, f: {} } : state` を `devalue` に渡してください。これで古いクライアント用のキャッシュが空になります。`main` の Nuxt モジュールではこの処理が自動的に行われます。
 <!-- end -->
 
+<!-- next -->
+### ID でドキュメントを参照する %{#Look-up-documents-by-ID}%
+
+`main`（未リリース、VueFire 3.5 で提供予定）では、`useCollectionMap()` を使うと、Firestore のコレクションやクエリを、ドキュメント ID をキーとするオブジェクトとしてバインドできます。ID でドキュメントを参照する場合に使ってください。
+
+```vue
+<script setup>
+import { collection } from 'firebase/firestore'
+import { useCollectionMap, useFirestore } from 'vuefire'
+
+const todos = useCollectionMap(collection(useFirestore(), 'todos'))
+</script>
+
+<template>
+  <p v-if="todos.first">{{ todos.first.text }}</p>
+  <ul>
+    <li v-for="(todo, id) in todos" :key="id">{{ todo.text }}</li>
+  </ul>
+</template>
+```
+
+オプションは `useCollection()` と同じで、`pending`、`error`、`promise`、`stop` も同じように使えます。`promise` はこのオブジェクトで解決されます。ドキュメントが追加、変更、削除されると、VueFire は新しいオブジェクトを作成します。
+
+存在しない ID の値は `undefined` になるため、フィールドを読み取る前にドキュメントがあるか確認してください。このオブジェクトにはプロトタイプがありません。`constructor` のような ID が組み込みのメンバーを指すことはなく、`todos.hasOwnProperty()` のようなメソッドもありません。ドキュメントの有無は `id in todos` で確認できます。
+
+キーはクエリの順序どおりに並びます。ただし、`42` のような整数の ID は例外で、JavaScript はそれらを先頭に数値順で並べます。順序が重要な場合は `useCollection()` を使ってください。
+
+コレクショングループのクエリでは、同じ ID のドキュメントが複数返ることがあります。オブジェクトにはクエリの順序で最後のものだけが残り、開発中は VueFire が警告を表示します。すべて残すには `useCollection()` を使ってください。
+
+SSR では、`useCollection()` と同じように、クエリに `ssrKey` を指定してください。1 つのページで、両方のコンポーザブルが同じソースをバインドできます。`usePendingPromises()` の結果では、このオブジェクトのキーは末尾が `//map` になります。
+<!-- end -->
+
 ### 購読の切り替え %{#Switch-subscriptions}%
 
 ソースが変わる可能性がある場合は、ゲッター、computed ref、または `shallowRef` を渡します。ソースがまだない間は `null` を返してください。たとえば、[Authentication を有効にして](./auth.md)、サインイン中のユーザーの連絡先を監視できます。

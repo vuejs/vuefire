@@ -84,6 +84,38 @@ For SSR, deploy the server and browser bundles together. When a page uses a name
 For manual SSR, filter the default database with `Object.keys(state.f)` before serialization. If older clients can still load the page, pass `state.databases ? { ...state, f: {} } : state` to `devalue` after filtering. This keeps the legacy cache empty. The Nuxt module on `main` handles this step for you.
 <!-- end -->
 
+<!-- next -->
+### Look up documents by ID
+
+On `main` (unreleased, planned for VueFire 3.5), `useCollectionMap()` binds a Firestore collection or query as an object keyed by document ID. Use it when your code looks documents up by their ID.
+
+```vue
+<script setup>
+import { collection } from 'firebase/firestore'
+import { useCollectionMap, useFirestore } from 'vuefire'
+
+const todos = useCollectionMap(collection(useFirestore(), 'todos'))
+</script>
+
+<template>
+  <p v-if="todos.first">{{ todos.first.text }}</p>
+  <ul>
+    <li v-for="(todo, id) in todos" :key="id">{{ todo.text }}</li>
+  </ul>
+</template>
+```
+
+It takes the same options as `useCollection()` and returns the same `pending`, `error`, `promise` and `stop` properties, with `promise` resolving to the object. VueFire creates a new object when documents are added, changed or removed.
+
+A missing ID is `undefined`, so check that a document exists before reading its fields. The object has no prototype. An ID such as `constructor` never finds a built-in member, and methods such as `todos.hasOwnProperty()` don't exist. Use `id in todos` to check for a document.
+
+The keys follow the order of the query, except for IDs that are whole numbers, such as `42`: JavaScript lists those first, in numeric order. Use `useCollection()` when the order matters.
+
+A collection group query can return several documents with the same ID. The object keeps only the last one in query order, and VueFire warns about it in development. Use `useCollection()` to keep all of them.
+
+With SSR, give queries an `ssrKey` as with `useCollection()`. Both composables can bind the same source on one page. In the results of `usePendingPromises()`, the keys of these objects end in `//map`.
+<!-- end -->
+
 ### Switch subscriptions
 
 Pass a getter, a computed ref or a `shallowRef` when the source can change. Return `null` while no source is available. For example, [enable Authentication](./auth.md) and listen to the signed-in user's contacts.

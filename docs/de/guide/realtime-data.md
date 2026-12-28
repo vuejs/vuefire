@@ -84,6 +84,38 @@ Wenn du SSR verwendest, stelle Server- und Browser-Bundle gemeinsam bereit. Soba
 Bei manueller SSR kannst du die Standarddatenbank vor der Serialisierung mit `Object.keys(state.f)` filtern. Wenn ältere Clients die Seite noch laden können, übergib danach `state.databases ? { ...state, f: {} } : state` an `devalue`. So bleibt der Cache für ältere Clients leer. Das Nuxt-Modul auf `main` übernimmt diesen Schritt für dich.
 <!-- end -->
 
+<!-- next -->
+### Dokumente über ihre ID ansprechen %{#Look-up-documents-by-ID}%
+
+Auf `main` (noch nicht veröffentlicht, für VueFire 3.5 geplant) bindet `useCollectionMap()` eine Firestore-Sammlung oder -Abfrage als Objekt, dessen Schlüssel die Dokument-IDs sind. Verwende es, wenn dein Code Dokumente über ihre ID nachschlägt.
+
+```vue
+<script setup>
+import { collection } from 'firebase/firestore'
+import { useCollectionMap, useFirestore } from 'vuefire'
+
+const todos = useCollectionMap(collection(useFirestore(), 'todos'))
+</script>
+
+<template>
+  <p v-if="todos.first">{{ todos.first.text }}</p>
+  <ul>
+    <li v-for="(todo, id) in todos" :key="id">{{ todo.text }}</li>
+  </ul>
+</template>
+```
+
+Es nimmt dieselben Optionen wie `useCollection()` an und hat dieselben Eigenschaften `pending`, `error`, `promise` und `stop`, wobei `promise` das Objekt liefert. Werden Dokumente hinzugefügt, geändert oder entfernt, erzeugt VueFire ein neues Objekt.
+
+Eine fehlende ID ergibt `undefined`. Prüfe deshalb, ob ein Dokument vorhanden ist, bevor du seine Felder liest. Das Objekt hat keinen Prototyp. Eine ID wie `constructor` trifft nie auf ein eingebautes Element, und Methoden wie `todos.hasOwnProperty()` gibt es nicht. Mit `id in todos` prüfst du, ob ein Dokument vorhanden ist.
+
+Die Schlüssel folgen der Reihenfolge der Abfrage. Eine Ausnahme sind IDs, die ganze Zahlen sind, zum Beispiel `42`: JavaScript führt sie zuerst auf, in numerischer Reihenfolge. Verwende `useCollection()`, wenn die Reihenfolge wichtig ist.
+
+Eine Collection-Group-Abfrage kann mehrere Dokumente mit derselben ID liefern. Das Objekt behält nur das letzte in der Reihenfolge der Abfrage, und VueFire warnt während der Entwicklung davor. Mit `useCollection()` behältst du alle.
+
+Gib Abfragen bei SSR wie bei `useCollection()` einen `ssrKey`. Beide Composables können auf einer Seite dieselbe Quelle binden. In den Ergebnissen von `usePendingPromises()` enden die Schlüssel dieser Objekte auf `//map`.
+<!-- end -->
+
 ### Abonnements wechseln %{#Switch-subscriptions}%
 
 Übergib einen Getter, ein Computed Ref oder ein `shallowRef`, wenn sich die Quelle ändern kann. Gib `null` zurück, solange keine Quelle verfügbar ist. Du kannst zum Beispiel die [Authentifizierung aktivieren](./auth.md) und auf die Kontakte des angemeldeten Benutzers hören.

@@ -84,6 +84,38 @@ Avec le rendu côté serveur (SSR), déployez ensemble le code du serveur et cel
 Si vous gérez le SSR manuellement, vous pouvez filtrer la base par défaut avec `Object.keys(state.f)` avant la sérialisation. Si des clients plus anciens peuvent encore charger la page, passez ensuite `state.databases ? { ...state, f: {} } : state` à `devalue`. Le cache de ces clients reste ainsi vide. Le module Nuxt sur `main` se charge de cette étape.
 <!-- end -->
 
+<!-- next -->
+### Retrouver des documents par leur ID %{#Look-up-documents-by-ID}%
+
+Sur `main` (fonctionnalité prévue pour VueFire 3.5, pas encore publiée), `useCollectionMap()` lie une collection ou une requête Firestore sous la forme d’un objet dont les clés sont les ID des documents. Utilisez-le lorsque votre code recherche des documents par leur ID.
+
+```vue
+<script setup>
+import { collection } from 'firebase/firestore'
+import { useCollectionMap, useFirestore } from 'vuefire'
+
+const todos = useCollectionMap(collection(useFirestore(), 'todos'))
+</script>
+
+<template>
+  <p v-if="todos.first">{{ todos.first.text }}</p>
+  <ul>
+    <li v-for="(todo, id) in todos" :key="id">{{ todo.text }}</li>
+  </ul>
+</template>
+```
+
+Il accepte les mêmes options que `useCollection()` et propose les mêmes propriétés `pending`, `error`, `promise` et `stop`, `promise` renvoyant ici l’objet. VueFire crée un nouvel objet lorsque des documents sont ajoutés, modifiés ou supprimés.
+
+Un ID absent vaut `undefined` : vérifiez donc que le document existe avant de lire ses champs. L’objet n’a pas de prototype. Un ID comme `constructor` ne désigne jamais un membre prédéfini, et les méthodes comme `todos.hasOwnProperty()` n’existent pas. Utilisez `id in todos` pour savoir si un document est présent.
+
+Les clés suivent l’ordre de la requête, sauf les ID qui sont des nombres entiers, comme `42` : JavaScript les place en premier, par ordre numérique. Utilisez `useCollection()` lorsque l’ordre compte.
+
+Une requête sur un groupe de collections peut renvoyer plusieurs documents avec le même ID. L’objet ne conserve que le dernier dans l’ordre de la requête, et VueFire le signale pendant le développement. Utilisez `useCollection()` pour les conserver tous.
+
+Avec le SSR, donnez un `ssrKey` aux requêtes, comme avec `useCollection()`. Les deux composables peuvent lier la même source sur une page. Dans les résultats de `usePendingPromises()`, les clés de ces objets se terminent par `//map`.
+<!-- end -->
+
 ### Changer d’abonnement %{#Switch-subscriptions}%
 
 Passez un getter, une ref calculée ou une `shallowRef` lorsque la source peut changer. Renvoyez `null` tant qu’aucune source n’est disponible. Par exemple, [activez l’authentification](./auth.md) et écoutez les contacts de l’utilisateur connecté.
