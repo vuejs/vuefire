@@ -441,6 +441,62 @@ describe('useStorageFile() request state', () => {
     expect(binding.metadataPending.value).toBe(false)
   })
 
+  it('keeps an upload started synchronously when the task changes', async () => {
+    getUrl.mockResolvedValue('url')
+    getInfo.mockResolvedValueOnce({ name: 'old' })
+    const { binding, collect } = setup(() => useStorageFile(source))
+    await collect()
+    mockUpload({ name: 'first' })
+    mockUpload({ name: 'second' })
+    let second: ReturnType<typeof binding.upload>
+    const stop = watch(
+      binding.uploadTask,
+      () => {
+        stop()
+        second = binding.upload(new Uint8Array([2]))
+      },
+      { flush: 'sync' }
+    )
+    const first = binding.upload(new Uint8Array([1]))
+    expect(binding.snapshot.value?.metadata.name).toBe('second')
+    await Promise.all([first, second])
+    expect(binding.metadata.value?.name).toBe('second')
+    expect(getUrl).toHaveBeenCalledTimes(2)
+  })
+
+  it.each(['before', 'during'])(
+    'keeps the new file refresh started %s upload completion',
+    async (when) => {
+      const url = deferred<string>()
+      const info = deferred<object>()
+      getUrl.mockResolvedValueOnce('old').mockReturnValueOnce(url.promise)
+      getInfo
+        .mockResolvedValueOnce({ name: 'old' })
+        .mockReturnValueOnce(info.promise)
+      let selected = source
+      const { binding, collect } = setup(() => useStorageFile(() => selected))
+      await collect()
+      mockUpload({ name: 'uploaded' })
+      const uploading = binding.upload(new Uint8Array([1]))
+      let refreshing!: ReturnType<typeof binding.refresh>
+      function switchFile() {
+        selected = next
+        refreshing = binding.refresh()
+      }
+      if (when === 'before') switchFile()
+      else watch(binding.metadata, switchFile, { flush: 'sync', once: true })
+      await uploading
+      if (when === 'before') expect(binding.metadata.value).toBeNull()
+      expect(getUrl).toHaveBeenCalledTimes(2)
+      expect(getInfo).toHaveBeenCalledTimes(2)
+      url.resolve('next')
+      info.resolve({ name: 'next' })
+      await expect(refreshing).resolves.toEqual(['next', { name: 'next' }])
+      expect(binding.url.value).toBe('next')
+      expect(binding.metadata.value).toEqual({ name: 'next' })
+    }
+  )
+
   it('does not read the metadata again after a regular upload', async () => {
     getUrl.mockResolvedValue('uploaded')
     getInfo.mockResolvedValueOnce({ name: 'old' })

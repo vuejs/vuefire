@@ -582,21 +582,23 @@ export function useStorageFile(
       const uploads = pendingUploads.get(key) ?? new Set<UploadTask>()
       uploads.add(newTask)
       pendingUploads.set(key, uploads)
+      // A getter can switch files without notifying the source watcher.
+      const isCurrent = () =>
+        uploadTask.value === newTask && toValue(storageRef)?.toString() === key
       unsub = newTask.on('state_changed', (newSnapshot) => {
-        if (uploadTask.value === newTask) snapshot.value = newSnapshot
+        if (isCurrent()) snapshot.value = newSnapshot
       })
       setUploadTask(newTask)
 
       return newTask
         .then((finalSnapshot) => {
-          if (uploadTask.value !== newTask) return
+          if (!isCurrent()) return
           metadata.value = finalSnapshot.metadata
-          onMetadataUpload('success')
-          // get the new download URL
-          refreshUrl()
+          if (isCurrent()) onMetadataUpload('success')
+          if (isCurrent()) refreshUrl()
         })
         .catch((err) => {
-          if (uploadTask.value === newTask) uploadError.value = err
+          if (isCurrent()) uploadError.value = err
           // propagate the error
           return Promise.reject(err)
         })
