@@ -155,6 +155,7 @@ On `main` (unreleased, planned for VueFire 3.5), `useStorageList()` lists the fi
 
 ```vue
 <script setup>
+import { onMounted, ref } from 'vue'
 import { ref as storageRef } from 'firebase/storage'
 import { useFirebaseStorage, useStorageList } from 'vuefire'
 
@@ -162,16 +163,20 @@ const photos = storageRef(useFirebaseStorage(), 'photos')
 const { items, prefixes, hasMore, pending, error, loadMore, refresh } = useStorageList(photos, {
   maxResults: 20,
 })
+const mounted = ref(false)
+onMounted(() => {
+  mounted.value = true
+})
 </script>
 
 <template>
   <ul>
-    <li v-for="folder in prefixes" :key="folder.fullPath">{{ folder.name }}/</li>
-    <li v-for="file in items" :key="file.fullPath">{{ file.name }}</li>
+    <li v-for="folder in prefixes" :key="'folder:' + folder.fullPath">{{ folder.name }}/</li>
+    <li v-for="file in items" :key="'file:' + file.fullPath">{{ file.name }}</li>
   </ul>
-  <p v-if="error" role="alert">Could not load the list.</p>
-  <button v-if="hasMore" type="button" :disabled="pending" @click="loadMore()">Load more</button>
-  <button type="button" :disabled="pending" @click="refresh()">Reload</button>
+  <p v-if="mounted && error" role="alert">Could not load the list.</p>
+  <button v-if="hasMore" type="button" :disabled="mounted && pending" @click="loadMore()">Load more</button>
+  <button type="button" :disabled="mounted && pending" @click="refresh()">Reload</button>
 </template>
 ```
 

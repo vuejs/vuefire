@@ -155,6 +155,7 @@ SSR では、サーバーは `error` をブラウザーに送りません。読�
 
 ```vue
 <script setup>
+import { onMounted, ref } from 'vue'
 import { ref as storageRef } from 'firebase/storage'
 import { useFirebaseStorage, useStorageList } from 'vuefire'
 
@@ -162,16 +163,20 @@ const photos = storageRef(useFirebaseStorage(), 'photos')
 const { items, prefixes, hasMore, pending, error, loadMore, refresh } = useStorageList(photos, {
   maxResults: 20,
 })
+const mounted = ref(false)
+onMounted(() => {
+  mounted.value = true
+})
 </script>
 
 <template>
   <ul>
-    <li v-for="folder in prefixes" :key="folder.fullPath">{{ folder.name }}/</li>
-    <li v-for="file in items" :key="file.fullPath">{{ file.name }}</li>
+    <li v-for="folder in prefixes" :key="'folder:' + folder.fullPath">{{ folder.name }}/</li>
+    <li v-for="file in items" :key="'file:' + file.fullPath">{{ file.name }}</li>
   </ul>
-  <p v-if="error" role="alert">一覧を読み込めませんでした。</p>
-  <button v-if="hasMore" type="button" :disabled="pending" @click="loadMore()">さらに読み込む</button>
-  <button type="button" :disabled="pending" @click="refresh()">再読み込み</button>
+  <p v-if="mounted && error" role="alert">一覧を読み込めませんでした。</p>
+  <button v-if="hasMore" type="button" :disabled="mounted && pending" @click="loadMore()">さらに読み込む</button>
+  <button type="button" :disabled="mounted && pending" @click="refresh()">再読み込み</button>
 </template>
 ```
 
