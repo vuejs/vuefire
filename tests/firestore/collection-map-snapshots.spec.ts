@@ -127,6 +127,27 @@ it('respects a custom converter that omits IDs during hydration', () => {
   expect(data.value.a).not.toHaveProperty('id')
 })
 
+it('hydrates primitive values returned by a custom converter', () => {
+  const state = useSSRInitialState(undefined, firebaseApp, app)
+  state.f['scores//map'] = { a: 0, b: 2 }
+  const source = collection(firestore, 'scores').withConverter({
+    toFirestore: () => ({}),
+    fromFirestore: (snapshot) => Number(snapshot.data().score),
+  })
+  const data = app.runWithContext(
+    () => scope.run(() => useCollectionMap(source))!
+  )
+  expect(data.value).toEqual({ a: 0, b: 2 })
+})
+
+it('hydrates a null SSR entry as an empty map', () => {
+  const state = useSSRInitialState(undefined, firebaseApp, app)
+  state.f['empty//map'] = null
+  const data = bind('empty')
+  expect(data.value).toEqual({})
+  expect(data.pending.value).toBe(false)
+})
+
 it('does not hydrate another binding with a removed document', async () => {
   const data = bind('removed')
   emit(['added', 'a', 'first', -1, 0])
