@@ -127,7 +127,7 @@ function setup(initialUser?: User | null) {
       return () => {}
     },
   } as unknown as Auth
-  const app = createApp({}).use(VueFire, {
+  const app = createApp({ render: () => null }).use(VueFire, {
     firebaseApp,
     modules: [VueFireAuthOptionsFromAuth({ auth, initialUser })],
   })
@@ -236,10 +236,16 @@ it('clears named Firestore databases and keeps the cache usable', async () => {
   expect(state.f).toEqual({ 'reports/salary': 'new' })
 })
 
-it('clears data loaded outside of components', async () => {
-  const { signIn } = setup(alice)
+it('clears data loaded outside of components after a second app unmounts', () => {
+  const { app, signIn } = setup(alice)
+  app.mount(document.createElement('div'))
+  const second = createApp({ render: () => null }).use(VueFire, { firebaseApp })
+  second.mount(document.createElement('div'))
+  second.unmount()
   const state = useSSRInitialState(undefined, firebaseApp)
+  expect(state).not.toBe(useSSRInitialState(undefined, firebaseApp, app))
   state.s[file.toString()] = 'private'
   signIn(bob)
-  expect(useSSRInitialState(undefined, firebaseApp).s).toEqual({})
+  expect(state.s).toEqual({})
+  app.unmount()
 })
