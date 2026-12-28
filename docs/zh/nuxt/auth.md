@@ -148,6 +148,8 @@ export default defineNuxtConfig({
 
 请等待每次登录或退出登录操作完成后再开始下一次操作。
 
+如果用户在页面加载后立即退出登录，Firebase 可能尚未就绪。此时即使会话请求失败，也不会显示错误，会话 cookie 会保留下来。为避免这种情况，请在 `signOut(auth)` 之前调用 `await auth.authStateReady()`（Firebase 10.1 或更高版本）。
+
 **从 `nuxt-vuefire` 1.3.0 起**，如果在模块准备 cookie 请求期间，新的登录或退出登录操作取代了先前的登录操作，Firebase 会拒绝先前的登录并返回 `auth/login-blocked` 错误。Firebase 仍在验证凭据时，模块无法取消登录。请在重定向前处理该错误。
 
 默认情况下，该 cookie 使用 `secure: true`、`httpOnly: true`、`sameSite: 'lax'` 和 `path: '/'`。Firebase 会话的有效期为五天。传入一个以秒为单位设置 `maxAge` 的选项对象，只会改变浏览器 cookie 的有效期。更长的 cookie 有效期并不能延长 Firebase 会话。

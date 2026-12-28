@@ -148,6 +148,8 @@ SSR では `auth: { tenantId: 'tenant-a', sessionCookie: true }` を使います
 
 ログインやログアウトが完了してから、次の操作を開始してください。
 
+ページの読み込み直後にログアウトすると、Firebase の準備がまだ完了していないことがあります。その場合、セッションのリクエストが失敗してもエラーは表示されず、セッション Cookie が残ります。これを防ぐには、`signOut(auth)` の前に `await auth.authStateReady()`（Firebase 10.1 以降）を呼び出してください。
+
 **`nuxt-vuefire` 1.3.0 以降**、モジュールが Cookie のリクエストを準備している間に別のログインまたはログアウトが優先されると、Firebase は先のログインを `auth/login-blocked` エラーで拒否します。Firebase が認証情報を確認している間は、モジュールからログインをキャンセルできません。リダイレクトする前にこのエラーを処理してください。
 
 デフォルトでは、Cookie は `secure: true`、`httpOnly: true`、`sameSite: 'lax'`、`path: '/'` を使います。Firebase のセッションの有効期間は 5 日間です。`maxAge`（秒単位）を含むオプションオブジェクトを渡すと、ブラウザーの Cookie の有効期間だけが変わります。Cookie の有効期間を長くしても、Firebase のセッションは延長できません。

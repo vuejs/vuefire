@@ -148,6 +148,8 @@ Leite bei einem Pfadwechsel oder Rollback `POST`-Anfragen auf dem alten und dem 
 
 Warte mit der nächsten An- oder Abmeldung, bis die vorherige abgeschlossen ist.
 
+Meldet sich jemand direkt nach dem Laden der Seite ab, ist Firebase möglicherweise noch nicht bereit. Eine fehlgeschlagene Session-Anfrage zeigt dann keinen Fehler und das Session-Cookie bleibt bestehen. Rufe deshalb `await auth.authStateReady()` (ab Firebase 10.1) vor `signOut(auth)` auf.
+
 **Ab `nuxt-vuefire` 1.3.0** lehnt Firebase eine Anmeldung mit `auth/login-blocked` ab, wenn eine neuere An- oder Abmeldung sie überholt, während das Modul die Cookie-Anfrage vorbereitet. Solange Firebase noch die Anmeldedaten prüft, kann das Modul die Anmeldung nicht abbrechen. Behandle den Fehler vor der Weiterleitung.
 
 Standardmässig verwendet das Cookie `secure: true`, `httpOnly: true`, `sameSite: 'lax'` und `path: '/'`. Die Firebase-Sitzung dauert fünf Tage. Ein Optionsobjekt mit `maxAge` in Sekunden ändert nur die Lebensdauer des Cookies im Browser. Ein länger gültiges Cookie kann die Firebase-Sitzung nicht verlängern.

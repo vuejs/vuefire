@@ -148,6 +148,8 @@ Lors du déploiement ou de l’annulation d’un changement de chemin, acheminez
 
 Attendez la fin de chaque connexion ou déconnexion avant d’en lancer une autre.
 
+Si quelqu’un se déconnecte juste après le chargement de la page, Firebase n’est peut-être pas encore prêt. Dans ce cas, l’échec de la requête de session n’affiche aucune erreur et le cookie de session reste en place. Pour l’éviter, appelez `await auth.authStateReady()` (Firebase 10.1 ou version ultérieure) avant `signOut(auth)`.
+
 **À partir de `nuxt-vuefire` 1.3.0**, Firebase rejette la connexion avec `auth/login-blocked` si une nouvelle connexion ou déconnexion la remplace pendant que le module prépare la requête de cookie. Le module ne peut pas annuler la connexion tant que Firebase vérifie les identifiants. Gérez cette erreur avant toute redirection.
 
 Par défaut, le cookie utilise `secure: true`, `httpOnly: true`, `sameSite: 'lax'` et `path: '/'`. La session Firebase dure cinq jours. Passer un objet d’options avec `maxAge` en secondes ne modifie que la durée de vie du cookie dans le navigateur. Un cookie plus long ne peut pas prolonger la session Firebase.

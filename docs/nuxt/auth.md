@@ -150,6 +150,8 @@ When deploying or rolling back a path change, route `POST` requests on both the 
 
 Wait for each sign-in or sign-out to finish before starting another.
 
+If a user signs out right after a page load, Firebase may not be ready yet. A failed session request then shows no error and leaves the session cookie in place. To prevent this, call `await auth.authStateReady()` (Firebase 10.1 or later) before `signOut(auth)`.
+
 **From `nuxt-vuefire` 1.3.0**, Firebase rejects a sign-in with `auth/login-blocked` if a newer sign-in or sign-out supersedes it while the module is preparing its cookie request. The module cannot cancel a sign-in while Firebase is still checking credentials. Handle the rejection before redirecting.
 
 By default the cookie uses `secure: true`, `httpOnly: true`, `sameSite: 'lax'` and `path: '/'`. The Firebase session lasts five days. Passing an options object with `maxAge` in seconds changes the browser cookie's lifetime only. A longer cookie cannot extend the Firebase session.
