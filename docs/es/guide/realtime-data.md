@@ -275,6 +275,24 @@ useDocument(doc(db, 'users/1'), { maxRefDepth: 1 })
 
 Encontrarás más información sobre [cómo escribir referencias en la base de datos](./writing-data.md#References) en la sección [Escribir datos](./writing-data.md).
 
+<!-- next -->
+En `main` (aún sin publicar, previsto para VueFire 3.5), puedes usar `waitForRefs: true` para mostrar un documento solo cuando se hayan cargado sus referencias.
+
+De forma predeterminada, un documento aparece en cuanto llega, con rutas en lugar de las referencias que aún se están cargando. Con `waitForRefs`, esas rutas no aparecen mientras tanto:
+
+```js
+useDocument(doc(db, 'users/1'), { waitForRefs: true })
+```
+
+- En la primera carga, el ref de `useDocument()` sigue siendo `undefined` hasta que llegan el documento y sus referencias. Hasta entonces, `pending` sigue en `true`.
+- Cuando cambias a otro documento, o un cambio añade o sustituye una referencia, el ref conserva la versión anterior hasta que la nueva esté completa. Si cambia el mismo documento, `pending` sigue en `false`. Usa `reset: true` para vaciar el ref al instante al cambiar de documento.
+- Tras el renderizado en el servidor, los datos hidratados siguen en pantalla hasta que las referencias se vuelven a cargar en el navegador.
+
+Una referencia que no se puede leer no retiene el documento. Se queda como su ruta, y una referencia a un documento que no existe pasa a ser `null`. Si una lectura falla, se asigna `error` y la `promise` pendiente se rechaza de inmediato, igual que sin la opción. En ese momento `pending` pasa a `false`, aunque otras referencias sigan cargándose. Si se deniega el acceso a una referencia mientras se carga una versión nueva, el ref pasa a `null` hasta que esa versión esté completa, para que los datos denegados no sigan en pantalla.
+
+Las referencias más profundas que `maxRefDepth` se quedan como rutas. La opción funciona con `useDocument()` y con `$firestoreBind()` sobre un documento. No cambia las colecciones, que ya tienen `wait` para su primera carga. Para activarla en todos los documentos, asigna `globalFirestoreOptions.waitForRefs = true`.
+<!-- end -->
+
 ### Valores primitivos (solo Database) %{#Primitive-values-Database-only-}%
 
 En Realtime Database puedes hacer _push_ de valores primitivos como strings, números, booleanos, etc. Al llamar a `useDatabaseList()` sobre una referencia de la base de datos que contiene valores primitivos, **obtendrás un valor ligeramente distinto**. En lugar de un array de valores, obtendrás un array de objetos **con una propiedad `$value` y otra `id`**. Esto se debe a que VueFire necesita llevar el control de la clave de cada valor para poder añadirlos, actualizarlos o eliminarlos.

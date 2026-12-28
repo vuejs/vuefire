@@ -275,6 +275,24 @@ useDocument(doc(db, 'users/1'), { maxRefDepth: 1 })
 
 Pour en savoir plus sur [l’écriture de références dans la base de données](./writing-data.md#References), consultez la section [Écrire des données](./writing-data.md).
 
+<!-- next -->
+Sur `main` (fonctionnalité prévue pour VueFire 3.5, pas encore publiée), utilisez `waitForRefs: true` pour n’afficher un document qu’une fois ses références chargées.
+
+Par défaut, un document apparaît dès qu’il arrive, avec des chemins à la place des références encore en cours de chargement. Avec `waitForRefs`, ces chemins n’apparaissent plus entre-temps :
+
+```js
+useDocument(doc(db, 'users/1'), { waitForRefs: true })
+```
+
+- Au premier chargement, la ref de `useDocument()` reste `undefined` jusqu’à l’arrivée du document et de ses références. `pending` reste à `true` jusque-là.
+- Quand vous passez à un autre document, ou qu’une modification ajoute ou remplace une référence, la ref garde la version précédente jusqu’à ce que la nouvelle soit complète. `pending` reste à `false` pour une modification du même document. Utilisez `reset: true` pour vider immédiatement la ref au changement de document.
+- Après le rendu côté serveur, les données hydratées restent à l’écran jusqu’à ce que les références soient de nouveau chargées dans le navigateur.
+
+Une référence illisible ne retient pas le document. Elle reste sous forme de chemin, et une référence vers un document inexistant devient `null`. Si une lecture échoue, `error` est renseignée et une `promise` en attente est rejetée immédiatement, comme sans l’option. `pending` passe alors à `false`, même si d’autres références sont encore en cours de chargement. Si l’accès à une référence est refusé pendant le chargement d’une nouvelle version, la ref passe à `null` jusqu’à ce que cette version soit complète, pour que les données refusées ne restent pas à l’écran.
+
+Les références situées au-delà de `maxRefDepth` restent des chemins. L’option s’applique à `useDocument()` et à `$firestoreBind()` sur un document. Elle ne change rien aux collections, qui disposent de `wait` pour leur premier chargement. Pour l’activer sur tous les documents, définissez `globalFirestoreOptions.waitForRefs = true`.
+<!-- end -->
+
 ### Valeurs primitives (Database uniquement) %{#Primitive-values-Database-only-}%
 
 Dans Realtime Database, vous pouvez ajouter avec _push_ des valeurs primitives comme des chaînes, des nombres, des booléens, etc. Lorsque vous appelez `useDatabaseList()` sur une ref de base de données qui contient des valeurs primitives, **vous obtenez une valeur légèrement différente**. Au lieu d’un tableau de valeurs, vous obtenez un tableau d’objets **avec une propriété `$value` et une propriété `id`**. En effet, VueFire doit garder la trace de la clé de chaque valeur pour pouvoir l’ajouter, la mettre à jour ou la supprimer.

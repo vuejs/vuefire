@@ -275,6 +275,24 @@ useDocument(doc(db, 'users/1'), { maxRefDepth: 1 })
 
 Read more about [writing References to the Database](./writing-data.md#References) in the [writing data](./writing-data.md) section.
 
+<!-- next -->
+On `main` (unreleased, planned for VueFire 3.5), pass `waitForRefs: true` to show a document only once its references have loaded.
+
+By default, a document appears as soon as it arrives, with paths in place of the references that are still loading. With `waitForRefs`, those paths don’t show up in between:
+
+```js
+useDocument(doc(db, 'users/1'), { waitForRefs: true })
+```
+
+- On the first load, the ref of `useDocument()` stays `undefined` until the document and its references have arrived. `pending` stays `true` until then.
+- When you switch to another document, or a change adds or replaces a reference, the ref keeps the previous version until the new one is complete. `pending` stays `false` for a change to the same document. Use `reset: true` to clear the ref right away when switching documents.
+- After server rendering, the hydrated data stays on screen until the references have loaded again in the browser.
+
+A reference that can’t be read doesn’t hold the document back. It stays as its path, and a reference to a document that doesn’t exist becomes `null`. If a read fails, `error` is set and a pending `promise` rejects right away, as without the option. `pending` turns `false` at that point, even if other references are still loading. If access to a reference is denied while a new version is loading, the ref turns `null` until that version is complete, so the denied data doesn’t stay on screen.
+
+References deeper than `maxRefDepth` stay as paths. The option works with `useDocument()` and with `$firestoreBind()` on a document. It doesn’t change collections, which have `wait` for their first load. To enable it for all documents, set `globalFirestoreOptions.waitForRefs = true`.
+<!-- end -->
+
 ### Primitive values (Database only)
 
 In Realtime Database, you can _push_ primitive values like strings, numbers, booleans, etc. When calling `useDatabaseList()` on a database ref containing primitive values, **you will get a slightly different value**. Instead of an array of values, you will get an array of objects **with a `$value` and an `id` property**. This is because VueFire needs to keep track of the key of each value in order to add, update, or remove them.
