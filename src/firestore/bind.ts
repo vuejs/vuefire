@@ -187,8 +187,9 @@ function stageDocument(
   target: Ref<unknown>,
   path: _PathSource,
   ops: OperationsType,
-  resolve: _ResolveRejectFn
-): [Ref<any>, string, _ResolveRejectFn] {
+  resolve: _ResolveRejectFn,
+  reject: _ResolveRejectFn
+): [Ref<any>, string, _ResolveRejectFn, _ResolveRejectFn] {
   const staged = (subs.staged ??= ref())
   return [
     staged,
@@ -196,6 +197,14 @@ function stageDocument(
     () => {
       ops.set(target, resolvePath(path), staged.value)
       resolve(resolvePath(path))
+    },
+    (error) => {
+      // While the next version is held back, the value on screen can still
+      // contain the document that was just denied. Read `pending` first:
+      // reject() can stop the binding.
+      const hide = subs.pending && isAccessDenied(error)
+      reject(error)
+      if (hide) ops.set(target, resolvePath(path), null)
     },
   ]
 }
@@ -213,12 +222,13 @@ function updateDataFromDocumentSnapshot<T>(
 ) {
   let dataTarget: Ref<any> = target
   if (options.waitForRefs) {
-    ;[dataTarget, path, resolve] = stageDocument(
+    ;[dataTarget, path, resolve, reject] = stageDocument(
       subs,
       target,
       path,
       ops,
-      resolve
+      resolve,
+      reject
     )
   }
   const currentPath = resolvePath(path)
@@ -644,14 +654,6 @@ export function bindDocument<T>(
   let stopOnSnapshot = noop
   let confirm = !options.isSSR && pendingConfirmation(document)
 
-  function rejectNested(error: unknown) {
-    // While the next version is held back, the value on screen can still contain
-    // the document that was just denied. Read first: reject() can stop us.
-    const hide = options.waitForRefs && subs.pending && isAccessDenied(error)
-    reject(error)
-    if (hide) ops.set(target, key, null)
-  }
-
   function onSnapshotCallback(snapshot: DocumentSnapshot<T>) {
     if (confirm) {
       if (snapshot.metadata.fromCache) return
@@ -668,7 +670,7 @@ export function bindDocument<T>(
         ops,
         0,
         resolve,
-        rejectNested
+        reject
       )
     } else {
       unsubscribeAll(subs)

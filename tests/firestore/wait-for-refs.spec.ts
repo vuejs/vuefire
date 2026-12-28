@@ -286,6 +286,26 @@ describe('Firestore documents with waitForRefs', () => {
     expect(data.value).toEqual({ a: a.path, b: { name: 'b' } })
   })
 
+  it('hides a referenced document if a reference below it is denied while it waits', () => {
+    const { data } = bind()
+    emit(source, { title: 't', a })
+    emit(a, { c })
+    emit(c, { name: 'secret' })
+
+    emit(a, { c, b })
+    expect(data.value).toEqual({ title: 't', a: { c: { name: 'secret' } } })
+    fail(c)
+    expect(data.value).toEqual({ title: 't', a: null })
+    // still hidden in a new version of the parent
+    emit(source, { title: 't2', a })
+    expect(data.value).toEqual({ title: 't2', a: null })
+    emit(b, { name: 'b' })
+    expect(data.value).toEqual({
+      title: 't2',
+      a: { c: c.path, b: { name: 'b' } },
+    })
+  })
+
   it('replaces a shown reference with its path when it gets denied', () => {
     const { data } = bind()
     emit(source, { a, b })
