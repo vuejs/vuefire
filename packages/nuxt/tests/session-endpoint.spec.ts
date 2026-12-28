@@ -11,7 +11,7 @@ import {
   initializeApp as initializeAdminApp,
 } from 'firebase-admin/app'
 import { getAuth as getAdminAuth } from 'firebase-admin/auth'
-import { chromium } from 'playwright-core'
+import { chromium, type Frame } from 'playwright-core'
 import { afterAll, describe, expect, it, onTestFinished, vi } from 'vitest'
 
 describe('custom session endpoint', async () => {
@@ -125,9 +125,25 @@ describe('custom session endpoint', async () => {
         (await page.context().cookies()).some((c) => c.name === '__session')
       ).toBe(true)
 
-      // Until the reload commits, the old page can still receive a 201.
-      const reload = await page.reload({ waitUntil: 'commit' })
-      await session(201)
+      // Use the request from the new document, since an old request can finish after the reload.
+      let reloaded = false
+      function markReload(frame: Frame) {
+        if (frame !== page.mainFrame()) return
+        reloaded = true
+        page.off('framenavigated', markReload)
+      }
+      page.on('framenavigated', markReload)
+      const [refresh, reload] = await Promise.all([
+        page.waitForRequest(
+          (request) =>
+            reloaded &&
+            request.url() === endpoint &&
+            request.method() === 'POST' &&
+            request.frame() === page.mainFrame()
+        ),
+        page.reload(),
+      ])
+      expect((await refresh.response())?.status()).toBe(201)
       expect(reload?.status()).toBe(200)
       expect(await reload?.text()).toContain('>' + uid + '</div>')
       expect(await reload?.text()).toContain('>tenant-a</div>')

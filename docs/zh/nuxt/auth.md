@@ -30,6 +30,7 @@ import { GoogleAuthProvider, signInWithPopup, signOut } from 'firebase/auth'
 
 const auth = useFirebaseAuth()
 const user = useCurrentUser()
+const nuxtApp = useNuxtApp()
 const message = ref('')
 
 async function toggleSession() {
@@ -37,6 +38,7 @@ async function toggleSession() {
   message.value = ''
   try {
     if (user.value) {
+      await nuxtApp.runWithContext(() => getCurrentUser())
       await signOut(auth)
     } else {
       await signInWithPopup(auth, new GoogleAuthProvider())
@@ -148,7 +150,7 @@ export default defineNuxtConfig({
 
 请等待每次登录或退出登录操作完成后再开始下一次操作。
 
-如果用户在页面加载后立即退出登录，Firebase 可能尚未就绪。此时即使会话请求失败，也不会显示错误，会话 cookie 会保留下来。为避免这种情况，请在 `signOut(auth)` 之前调用 `await auth.authStateReady()`（Firebase 10.1 或更高版本）。
+如果用户在 Firebase Auth 恢复浏览器会话之前退出登录，清除会话 cookie 的请求失败时可能不会报错。调用 `signOut(auth)` 前，请等待初始身份验证状态确定。上面的示例使用 `getCurrentUser()` 等待。使用 Firebase 10.1 或更高版本时，也可以调用 `await auth.authStateReady()`。恢复用户后，如果请求失败，`signOut(auth)` 返回的 Promise 会被拒绝，cookie 会保留下来。
 
 **从 `nuxt-vuefire` 1.3.0 起**，如果在模块准备 cookie 请求期间，新的登录或退出登录操作取代了先前的登录操作，Firebase 会拒绝先前的登录并返回 `auth/login-blocked` 错误。Firebase 仍在验证凭据时，模块无法取消登录。请在重定向前处理该错误。
 

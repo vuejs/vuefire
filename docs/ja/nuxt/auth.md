@@ -30,6 +30,7 @@ import { GoogleAuthProvider, signInWithPopup, signOut } from 'firebase/auth'
 
 const auth = useFirebaseAuth()
 const user = useCurrentUser()
+const nuxtApp = useNuxtApp()
 const message = ref('')
 
 async function toggleSession() {
@@ -37,6 +38,7 @@ async function toggleSession() {
   message.value = ''
   try {
     if (user.value) {
+      await nuxtApp.runWithContext(() => getCurrentUser())
       await signOut(auth)
     } else {
       await signInWithPopup(auth, new GoogleAuthProvider())
@@ -148,7 +150,7 @@ SSR では `auth: { tenantId: 'tenant-a', sessionCookie: true }` を使います
 
 ログインやログアウトが完了してから、次の操作を開始してください。
 
-ページの読み込み直後にログアウトすると、Firebase の準備がまだ完了していないことがあります。その場合、セッションのリクエストが失敗してもエラーは表示されず、セッション Cookie が残ります。これを防ぐには、`signOut(auth)` の前に `await auth.authStateReady()`（Firebase 10.1 以降）を呼び出してください。
+Firebase Auth がブラウザーのセッションを復元する前にログアウトすると、セッション Cookie の削除リクエストが失敗してもエラーが通知されないことがあります。`signOut(auth)` を呼び出す前に、初期認証状態が確定するまで待ってください。上の例では `getCurrentUser()` を使っています。Firebase 10.1 以降では、`await auth.authStateReady()` を呼び出すこともできます。ユーザーの復元後にリクエストが失敗すると、`signOut(auth)` の Promise が拒否され、Cookie は残ります。
 
 **`nuxt-vuefire` 1.3.0 以降**、モジュールが Cookie のリクエストを準備している間に別のログインまたはログアウトが優先されると、Firebase は先のログインを `auth/login-blocked` エラーで拒否します。Firebase が認証情報を確認している間は、モジュールからログインをキャンセルできません。リダイレクトする前にこのエラーを処理してください。
 

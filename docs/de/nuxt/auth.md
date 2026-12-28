@@ -30,6 +30,7 @@ import { GoogleAuthProvider, signInWithPopup, signOut } from 'firebase/auth'
 
 const auth = useFirebaseAuth()
 const user = useCurrentUser()
+const nuxtApp = useNuxtApp()
 const message = ref('')
 
 async function toggleSession() {
@@ -37,6 +38,7 @@ async function toggleSession() {
   message.value = ''
   try {
     if (user.value) {
+      await nuxtApp.runWithContext(() => getCurrentUser())
       await signOut(auth)
     } else {
       await signInWithPopup(auth, new GoogleAuthProvider())
@@ -148,7 +150,7 @@ Leite bei einem Pfadwechsel oder Rollback `POST`-Anfragen auf dem alten und dem 
 
 Warte mit der nächsten An- oder Abmeldung, bis die vorherige abgeschlossen ist.
 
-Meldet sich jemand direkt nach dem Laden der Seite ab, ist Firebase möglicherweise noch nicht bereit. Eine fehlgeschlagene Session-Anfrage zeigt dann keinen Fehler und das Session-Cookie bleibt bestehen. Rufe deshalb `await auth.authStateReady()` (ab Firebase 10.1) vor `signOut(auth)` auf.
+Meldet sich jemand ab, bevor Firebase Auth die Sitzung im Browser wiederhergestellt hat, kann ein Fehler beim Löschen des Session-Cookies unbemerkt bleiben. Warte vor `signOut(auth)` auf den ersten Auth-Status. Das Beispiel oben verwendet dafür `getCurrentUser()`. Ab Firebase 10.1 kannst du auch `await auth.authStateReady()` aufrufen. Schlägt die Anfrage nach der Wiederherstellung fehl, meldet `signOut(auth)` einen Fehler und das Cookie bleibt bestehen.
 
 **Ab `nuxt-vuefire` 1.3.0** lehnt Firebase eine Anmeldung mit `auth/login-blocked` ab, wenn eine neuere An- oder Abmeldung sie überholt, während das Modul die Cookie-Anfrage vorbereitet. Solange Firebase noch die Anmeldedaten prüft, kann das Modul die Anmeldung nicht abbrechen. Behandle den Fehler vor der Weiterleitung.
 
