@@ -84,6 +84,38 @@ Avec le rendu côté serveur (SSR), déployez ensemble le code du serveur et cel
 Si vous gérez le SSR manuellement, vous pouvez filtrer la base par défaut avec `Object.keys(state.f)` avant la sérialisation. Si des clients plus anciens peuvent encore charger la page, passez ensuite `state.databases ? { ...state, f: {} } : state` à `devalue`. Le cache de ces clients reste ainsi vide. Le module Nuxt sur `main` se charge de cette étape.
 <!-- end -->
 
+<!-- next -->
+### Retrouver des documents par leur ID %{#Look-up-documents-by-ID}%
+
+Sur `main` (fonctionnalité prévue pour VueFire 3.5, pas encore publiée), `useCollectionMap()` lie une collection ou une requête Firestore sous la forme d’un objet dont les clés sont les ID des documents. Utilisez-le lorsque votre code recherche des documents par leur ID.
+
+```vue
+<script setup>
+import { collection } from 'firebase/firestore'
+import { useCollectionMap, useFirestore } from 'vuefire'
+
+const todos = useCollectionMap(collection(useFirestore(), 'todos'))
+</script>
+
+<template>
+  <p v-if="todos.first">{{ todos.first.text }}</p>
+  <ul>
+    <li v-for="(todo, id) in todos" :key="id">{{ todo.text }}</li>
+  </ul>
+</template>
+```
+
+Il accepte les mêmes options que `useCollection()` et propose les mêmes propriétés `pending`, `error`, `promise` et `stop`, `promise` renvoyant ici l’objet. VueFire crée un nouvel objet lorsque des documents sont ajoutés, modifiés ou supprimés. Si le converter de la collection lève une exception, la liaison renseigne `error` et cesse de se mettre à jour.
+
+Un ID absent vaut `undefined` : vérifiez donc que le document existe avant de lire ses champs. L’objet n’a pas de prototype. Un ID comme `constructor` ne désigne jamais un membre prédéfini, et les méthodes comme `todos.hasOwnProperty()` n’existent pas. Utilisez `id in todos` pour savoir si un document est présent.
+
+JavaScript place les indices de tableau comme `42` en premier, par ordre numérique. Les autres ID, dont `01`, suivent l’ordre de la requête. Utilisez `useCollection()` lorsque l’ordre compte.
+
+Une requête sur un groupe de collections peut renvoyer plusieurs documents avec le même ID. L’objet ne conserve que le dernier dans l’ordre de la requête, et VueFire le signale pendant le développement. Utilisez `useCollection()` pour les conserver tous.
+
+Avec le SSR, donnez un `ssrKey` aux requêtes, comme avec `useCollection()`. Les deux composables peuvent lier la même source sur une page. Dans les résultats de `usePendingPromises()`, les clés de ces objets se terminent par `//map`. Pour éviter les collisions, évitez le suffixe `//map` dans vos propres valeurs de `ssrKey`. Si vous fournissez une cible `target`, utilisez `shallowRef()` pour que Vue préserve les ID comme `__v_raw`.
+<!-- end -->
+
 ### Changer d’abonnement %{#Switch-subscriptions}%
 
 Passez un getter, une ref calculée ou une `shallowRef` lorsque la source peut changer. Renvoyez `null` tant qu’aucune source n’est disponible. Par exemple, [activez l’authentification](./auth.md) et écoutez les contacts de l’utilisateur connecté.
@@ -435,7 +467,17 @@ Les annotations de type n’aident qu’à la compilation. Utilisez `withConvert
 
 ### `.withConverter()` de Firestore %{#Firestore-withConverter-}%
 
-Évitez de lever une exception dans le converter d’une collection en direct. Une exception peut interrompre le snapshot initial et laisser la liaison en attente, y compris pendant le rendu côté serveur.
+<!-- stable -->
+
+Avec VueFire 3.4 (version stable), une exception dans le converter d’une collection en direct peut interrompre le snapshot initial et laisser la liaison en attente.
+
+<!-- end -->
+
+<!-- next -->
+
+Évitez de lever une exception dans le converter d’une collection en direct. Sur `main` (fonctionnalité prévue pour VueFire 3.5, pas encore publiée), une exception renseigne `error` et arrête la liaison : un seul document non valide interrompt donc les mises à jour de toute la collection.
+
+<!-- end -->
 
 Cet exemple affiche `Untitled todo` lorsque le texte est absent ou invalide et ne considère comme terminée qu’une tâche dont `done` vaut le booléen `true`. Ces valeurs par défaut s’appliquent aux données affichées. Elles ne modifient pas le document stocké.
 

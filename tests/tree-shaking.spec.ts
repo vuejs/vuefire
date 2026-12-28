@@ -30,3 +30,22 @@ it('keeps Vue reactivity without bundling the DOM renderer for Firestore', async
     expect.stringContaining('@vue/runtime-dom/')
   )
 })
+
+it('leaves useCollectionMap() out of apps that do not use it', async () => {
+  async function bundle(name: string) {
+    const { outputFiles } = await build({
+      stdin: {
+        contents: `export { ${name} } from './src/index'`,
+        resolveDir: fileURLToPath(new URL('..', import.meta.url)),
+      },
+      bundle: true,
+      external: ['firebase/*', 'vue', 'vue-demi'],
+      format: 'esm',
+      write: false,
+    })
+    return outputFiles[0]!.text
+  }
+
+  expect(await bundle('useCollectionMap')).toContain('toDocumentMap')
+  expect(await bundle('useCollection')).not.toContain('toDocumentMap')
+})

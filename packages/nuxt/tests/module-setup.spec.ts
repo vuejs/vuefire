@@ -9,9 +9,10 @@ import {
   extendViteConfig,
 } from '@nuxt/kit'
 import type { Nuxt, ViteConfig } from '@nuxt/schema'
+import { parse, stringify } from 'devalue'
 import { deleteApp, initializeApp } from 'firebase/app'
 import { createHooks } from 'hookable'
-import { createApp } from 'vue'
+import { createApp, isReactive, reactive, toRaw } from 'vue'
 import { afterEach, describe, expect, it, onTestFinished, vi } from 'vitest'
 import setup from '../src/module'
 
@@ -415,6 +416,112 @@ describe('plugin templates', () => {
       await deleteApp(firebaseApp)
     }
   })
+
+  it.each([false, true])(
+    'round-trips collection map IDs that resemble Vue flags (named database: %s)',
+    async (named) => {
+      await run({})
+      const template = renderTemplate('vuefire-plugin.mjs')()
+      const dir = mkdtempSync(join(import.meta.dirname, 'ssr-'))
+      const firebaseApp = initializeApp(
+        { projectId: 'demo-vuefire' },
+        'nuxt-maps'
+      )
+      onTestFinished(async () => {
+        rmSync(dir, { recursive: true, force: true })
+        await deleteApp(firebaseApp)
+      })
+      async function load(server: boolean) {
+        const path = join(dir, server ? 'server.mjs' : 'client.mjs')
+        writeFileSync(
+          path,
+          template.replace('import.meta.server', String(server))
+        )
+        return (await import(path)).default
+      }
+      const server = await load(true)
+      const hooks = createHooks()
+      const payload = { vuefire: { f: {}, databases: {} } }
+      server({
+        $firebaseApp: firebaseApp,
+        vueApp: createApp({}),
+        payload,
+        hooks,
+      })
+      const docs = Object.assign(Object.create(null), {
+        __v_isReactive: { text: 'flag' },
+        visible: { text: 'keep' },
+      })
+      if (named) docs.__v_raw = { text: 'raw' }
+      Object.defineProperty(docs, Symbol.for('vuefire:collection-map'), {
+        value: true,
+      })
+      Object.preventExtensions(docs)
+      const regular = { a: { text: 'ordinary' } }
+      const document = Object.defineProperty({ __meta: 'public' }, 'id', {
+        value: 'original',
+      })
+      const converted = new Map([['__meta', 'converted']])
+      const cache = {
+        'items//map': docs,
+        'regular//map': regular,
+        'hidden//map': { private: true },
+        'document//map': document,
+        'converted//map': converted,
+      }
+      if (named) {
+        payload.vuefire.databases = {
+          archive: cache,
+          other: { 'items//map': converted },
+        }
+      } else payload.vuefire.f = cache
+      hooks.hook('app:rendered', () => {
+        expect(cache['items//map']).toBe(docs)
+        Reflect.deleteProperty(cache, 'hidden//map')
+      })
+      await hooks.callHook('app:rendered')
+      expect(cache['items//map']).toBe(docs)
+      const sent = named
+        ? payload.vuefire.databases
+        : { default: payload.vuefire.f }
+      expect(Object.values(sent)[0]).toHaveProperty('regular//map', regular)
+      // A custom document key can have the same suffix. Leave it intact for
+      // the DocumentData payload reducer, which preserves non-enumerable IDs.
+      expect(Object.values(sent)[0]).toHaveProperty(
+        ['document//map', 'id'],
+        'original'
+      )
+      // Nuxt's Reactive reducer mistakes these document IDs for proxy internals.
+      const restored = parse(
+        stringify(payload, {
+          Reactive: (data) => isReactive(data) && toRaw(data),
+        }),
+        { Reactive: reactive }
+      )
+      const client = await load(false)
+      client({
+        $firebaseApp: firebaseApp,
+        vueApp: createApp({}),
+        payload: restored,
+      })
+      const hydrated = named
+        ? restored.vuefire.databases.archive
+        : restored.vuefire.f
+      expect(restored.vuefire).not.toHaveProperty('collectionMapKeys')
+      if (named) {
+        expect(restored.vuefire.databases.other['items//map']).toBeInstanceOf(
+          Map
+        )
+      }
+      expect(hydrated).not.toHaveProperty('hidden//map')
+      expect(hydrated['regular//map']).toEqual(regular)
+      expect(hydrated['converted//map'].get('__meta')).toBe('converted')
+      expect(Object.getPrototypeOf(hydrated['items//map'])).toBeNull()
+      expect(Object.entries(hydrated['items//map'])).toEqual(
+        Object.entries(docs)
+      )
+    }
+  )
 
   it('renders the auth plugin with the default dependencies', async () => {
     await run({ auth: true })

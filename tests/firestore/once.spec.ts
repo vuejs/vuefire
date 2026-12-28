@@ -1,6 +1,7 @@
 import {
   getDoc,
   getDocs,
+  onSnapshot,
   type DocumentReference,
   type Query,
 } from 'firebase/firestore'
@@ -24,6 +25,7 @@ vi.mock('firebase/firestore', async (importOriginal) => ({
   ...(await importOriginal<typeof import('firebase/firestore')>()),
   getDoc: vi.fn(),
   getDocs: vi.fn(),
+  onSnapshot: vi.fn(),
 }))
 
 const document = {
@@ -238,6 +240,69 @@ describe('one-time Firestore bindings', () => {
       'users/two': { name: 'new' },
     })
     binding.stop()
+  })
+
+  describe.each(['converter', 'watcher'])('stopped by a %s', (by) => {
+    const team = { ...document, path: 'teams/one' } as DocumentReference
+    const bind = (once: boolean) =>
+      app.runWithContext(() => useDocument(document, { once }))
+
+    function stopOnTeam(binding: ReturnType<typeof bind>) {
+      const stop = () => binding.stop(() => 'reset')
+      if (by === 'watcher') {
+        watch(binding, (value) => value?.team && stop(), { flush: 'sync' })
+      }
+      return {
+        exists: () => true,
+        data() {
+          if (by === 'converter') stop()
+          return { team }
+        },
+      }
+    }
+
+    it.each(['first', 'pending', 'later'])(
+      'settles a live document in its %s snapshot',
+      async (at) => {
+        const listeners = new Map<string, (snapshot: unknown) => void>()
+        vi.mocked(onSnapshot).mockImplementation(((
+          source: DocumentReference,
+          next: (snapshot: unknown) => void
+        ) => {
+          listeners.set(source.path, next)
+          return () => listeners.delete(source.path)
+        }) as unknown as typeof onSnapshot)
+        const binding = bind(false)
+        const promise = binding.promise.value
+        const emit = listeners.get(document.path)!
+        const previous = at === 'pending' ? { owner: team } : { name: 'Ada' }
+        if (at !== 'first') emit({ exists: () => true, data: () => previous })
+
+        emit(stopOnTeam(binding))
+
+        expect(binding.value).toBe('reset')
+        expect([...listeners.keys()]).toEqual([])
+        await expect(promise).resolves.toEqual(
+          at === 'later' ? previous : 'reset'
+        )
+      }
+    )
+
+    it('settles a one time read', async () => {
+      const read = vi.mocked(getDoc).mockClear()
+      let finish!: (snapshot: never) => void
+      read.mockReturnValueOnce(
+        new Promise((resolve) => {
+          finish = resolve
+        })
+      )
+      const binding = bind(true)
+      finish(stopOnTeam(binding) as never)
+
+      await expect(binding.promise.value).resolves.toBeNull()
+      expect(binding.value).toBe('reset')
+      expect(read).toHaveBeenCalledTimes(1)
+    })
   })
 })
 

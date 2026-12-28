@@ -100,7 +100,7 @@ Nuxt のペイロードに `Timestamp`、`GeoPoint`、`Bytes` などの Firestor
 | サービス | 利用できる関数 |
 | --- | --- |
 | Firebase アプリ | `useFirebaseApp()` |
-| Firestore | `useFirestore()`、`useCollection()`、`useDocument()` |
+| Firestore | `useFirestore()`、`useCollection()`、`useDocument()`、`useCollectionMap()`（未リリース、Nuxt VueFire 1.4 と VueFire 3.5 で提供予定） |
 | Realtime Database | `useDatabase()`、`useDatabaseList()`、`useDatabaseObject()` |
 | Cloud Storage | `useFirebaseStorage()`、`useStorageFile()`、`useStorageFileUrl()`、`useStorageFileMetadata()` |
 | Authentication（有効な場合） | `useFirebaseAuth()`、`useCurrentUser()`、`getCurrentUser()` |

@@ -84,6 +84,38 @@ For SSR, deploy the server and browser bundles together. When a page uses a name
 For manual SSR, filter the default database with `Object.keys(state.f)` before serialization. If older clients can still load the page, pass `state.databases ? { ...state, f: {} } : state` to `devalue` after filtering. This keeps the legacy cache empty. The Nuxt module on `main` handles this step for you.
 <!-- end -->
 
+<!-- next -->
+### Look up documents by ID
+
+On `main` (unreleased, planned for VueFire 3.5), `useCollectionMap()` binds a Firestore collection or query as an object keyed by document ID. Use it when your code looks documents up by their ID.
+
+```vue
+<script setup>
+import { collection } from 'firebase/firestore'
+import { useCollectionMap, useFirestore } from 'vuefire'
+
+const todos = useCollectionMap(collection(useFirestore(), 'todos'))
+</script>
+
+<template>
+  <p v-if="todos.first">{{ todos.first.text }}</p>
+  <ul>
+    <li v-for="(todo, id) in todos" :key="id">{{ todo.text }}</li>
+  </ul>
+</template>
+```
+
+It takes the same options as `useCollection()` and returns the same `pending`, `error`, `promise` and `stop` properties, with `promise` resolving to the object. VueFire creates a new object when documents are added, changed or removed. If the collection's converter throws, the binding sets `error` and stops updating.
+
+A missing ID is `undefined`, so check that a document exists before reading its fields. The object has no prototype. An ID such as `constructor` never finds a built-in member, and methods such as `todos.hasOwnProperty()` don't exist. Use `id in todos` to check for a document.
+
+JavaScript lists array-index keys such as `42` first in numeric order. Other IDs, including `01`, follow the query order. Use `useCollection()` when order matters.
+
+A collection group query can return several documents with the same ID. The object keeps only the last one in query order, and VueFire warns about it in development. Use `useCollection()` to keep all of them.
+
+With SSR, give queries an `ssrKey` as with `useCollection()`. Both composables can bind the same source on one page. In the results of `usePendingPromises()`, the keys of these objects end in `//map`. Leave the `//map` suffix out of custom `ssrKey` values to avoid collisions. If you supply a `target`, use `shallowRef()` so Vue keeps IDs such as `__v_raw` intact.
+<!-- end -->
+
 ### Switch subscriptions
 
 Pass a getter, a computed ref or a `shallowRef` when the source can change. Return `null` while no source is available. For example, [enable Authentication](./auth.md) and listen to the signed-in user's contacts.
@@ -435,7 +467,17 @@ Type annotations only help at compile time. Use `withConverter()` to check field
 
 ### Firestore `.withConverter()`
 
-Avoid throwing from a live collection's converter. An exception can interrupt the initial snapshot and leave the binding pending, including during server rendering.
+<!-- stable -->
+
+In VueFire 3.4 (stable), an exception in a live collection's converter can interrupt the initial snapshot and leave the binding pending.
+
+<!-- end -->
+
+<!-- next -->
+
+Avoid throwing from a live collection's converter. On `main` (unreleased, planned for VueFire 3.5), an exception sets `error` and stops the binding, so one invalid document ends the updates of the whole collection.
+
+<!-- end -->
 
 This example displays `Untitled todo` for missing or invalid text and treats only the boolean `true` as complete. These defaults apply to the displayed data. They don't change the stored document.
 
