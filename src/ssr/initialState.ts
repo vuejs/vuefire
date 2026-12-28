@@ -22,8 +22,8 @@ export interface SSRStore {
   // rtdb data
   r: Record<string, unknown>
 
-  // storage urls and metadata
-  s: Record<string, string>
+  // storage urls, metadata and lists
+  s: Record<string, unknown>
 
   // auth user
   u: Record<string, unknown>

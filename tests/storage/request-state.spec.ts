@@ -54,7 +54,7 @@ afterEach(() => {
 function setup<T>(use: () => T, initial?: Record<string, unknown>) {
   const app = createApp({}).use(VueFire, { firebaseApp })
   const state = useSSRInitialState(
-    initial && { f: {}, r: {}, u: {}, s: initial as Record<string, string> },
+    initial && { f: {}, r: {}, u: {}, s: initial },
     firebaseApp,
     app
   ).s
