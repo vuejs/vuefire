@@ -30,6 +30,7 @@ import { GoogleAuthProvider, signInWithPopup, signOut } from 'firebase/auth'
 
 const auth = useFirebaseAuth()
 const user = useCurrentUser()
+const nuxtApp = useNuxtApp()
 const message = ref('')
 
 async function toggleSession() {
@@ -37,6 +38,7 @@ async function toggleSession() {
   message.value = ''
   try {
     if (user.value) {
+      await nuxtApp.runWithContext(() => getCurrentUser())
       await signOut(auth)
     } else {
       await signInWithPopup(auth, new GoogleAuthProvider())
@@ -149,6 +151,8 @@ When deploying or rolling back a path change, route `POST` requests on both the 
 <!-- end -->
 
 Wait for each sign-in or sign-out to finish before starting another.
+
+If a user signs out before Firebase Auth restores the browser session, a failed request to clear the session cookie can go unreported. Wait for the initial Auth state before calling `signOut(auth)`. The example above uses `getCurrentUser()`. With Firebase 10.1 or later, you can also call `await auth.authStateReady()`. If the request fails after Auth has restored the user, `signOut(auth)` rejects and the cookie stays in place.
 
 **From `nuxt-vuefire` 1.3.0**, Firebase rejects a sign-in with `auth/login-blocked` if a newer sign-in or sign-out supersedes it while the module is preparing its cookie request. The module cannot cancel a sign-in while Firebase is still checking credentials. Handle the rejection before redirecting.
 
