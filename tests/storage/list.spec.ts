@@ -3,7 +3,16 @@ import {
   ref as storageRef,
   type StorageReference,
 } from 'firebase/storage'
-import { createApp, effectScope, nextTick, shallowRef, watch } from 'vue'
+import { renderToString } from '@vue/server-renderer'
+import {
+  createApp,
+  createSSRApp,
+  effectScope,
+  h,
+  nextTick,
+  shallowRef,
+  watch,
+} from 'vue'
 import { afterEach, describe, expect, it, vi } from 'vitest'
 import {
   VueFire,
@@ -165,9 +174,11 @@ describe('useStorageList()', () => {
         },
         { flush }
       )
+      const more = binding.loadMore()
       await vi.waitFor(() => expect(listed).toHaveBeenCalledTimes(3))
       await binding.promise.value
       expect(paths(binding.items)).toEqual(['photos/a', 'photos/b', 'photos/c'])
+      expect((await more)?.items[0]?.fullPath).toBe('photos/b')
       expect(binding.hasMore.value).toBe(false)
       expect(binding.pending.value).toBe(false)
     }
@@ -314,6 +325,17 @@ describe('useStorageList() on the server', () => {
     reload.resolve(page(['photos/a?b#c%20', 'photos/new']))
     await binding.promise.value
     expect(binding.items.value).toHaveLength(2)
+  })
+
+  it('renders the first page', async () => {
+    listed.mockResolvedValueOnce(page(['photos/a', 'photos/b']))
+    const app = createSSRApp({
+      setup() {
+        const { items } = useStorageList(folder)
+        return () => h('p', paths(items).join())
+      },
+    }).use(VueFire, { firebaseApp })
+    await expect(renderToString(app)).resolves.toBe('<p>photos/a,photos/b</p>')
   })
 
   it('keeps empty segments and trailing slashes in names', () => {
