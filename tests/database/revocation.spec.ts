@@ -12,11 +12,67 @@ import {
   useSSRInitialState,
 } from '../../src'
 import { database, firebaseApp } from '../utils'
+import { clearInitialState } from '../../src/ssr/plugin'
 
 vi.mock('firebase/database', async (importOriginal) => ({
   ...(await importOriginal<typeof import('firebase/database')>()),
   onValue: vi.fn(),
 }))
+
+it.each(['cached', 'collecting', 'uncollected'])(
+  'evicts %s data on revocation of a live listener that survived an account change',
+  async (phase) => {
+    const source = databaseRef(database, 'shared')
+    const app = createApp({}).use(VueFire, { firebaseApp })
+    const state = useSSRInitialState(undefined, firebaseApp, app)
+    const scope = effectScope()
+    const open = () =>
+      app.runWithContext(() => scope.run(() => useDatabaseObject(source))!)
+    let revoke!: () => void
+    let finish!: () => void
+    vi.mocked(onValue)
+      .mockImplementationOnce((_source, next, cancel) => {
+        if (typeof cancel !== 'function') throw new Error('Missing cancel')
+        revoke = () => cancel(new Error('Permission denied'))
+        next({ exists: () => true, val: () => 'first' } as DataSnapshot)
+        return vi.fn()
+      })
+      .mockImplementationOnce((_source, next) => {
+        finish = () =>
+          next({ exists: () => true, val: () => 'second' } as DataSnapshot)
+        if (phase === 'cached') finish()
+        return vi.fn()
+      })
+    try {
+      const live = open()
+      await live.promise.value
+      clearInitialState(app)
+      const current = open()
+      if (phase === 'cached') {
+        await current.promise.value
+        current.stop()
+        expect(state.r[source.toString()]).toMatchObject({ $value: 'second' })
+      }
+      const waiting =
+        phase === 'collecting' && usePendingPromises(firebaseApp, app)
+      revoke()
+      if (waiting)
+        await expect(waiting).resolves.toEqual([[source.toString(), null]])
+      expect(live.value).toBeNull()
+      expect(state.r[source.toString()]).toBeUndefined()
+      if (phase !== 'cached') {
+        finish()
+        await current.promise.value
+        expect(state.r[source.toString()]).toMatchObject({ $value: 'second' })
+      }
+      await expect(usePendingPromises(firebaseApp, app)).resolves.toEqual(
+        phase === 'uncollected' ? [[source.toString(), current.value]] : []
+      )
+    } finally {
+      scope.stop()
+    }
+  }
+)
 
 it('keeps a late denial in the cache of the failed installation', async () => {
   const source = databaseRef(database, 'failed-install')

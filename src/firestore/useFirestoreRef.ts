@@ -41,7 +41,12 @@ import {
 } from '../shared'
 import { getInitialValue, getInitialValueTarget } from '../ssr/initialState'
 import { createReadScopeResolver } from '../ssr/scope'
-import { addPendingPromise, denyLiveRead } from '../ssr/plugin'
+import {
+  addPendingPromise,
+  denyLiveRead,
+  getReadStates,
+  type FirestoreLiveRead,
+} from '../ssr/plugin'
 import { pendingConfirmation } from './denied'
 import { firestoreDefaultConverter } from './utils'
 import {
@@ -158,8 +163,11 @@ export function _useFirestoreRef(
     // Applying a converter to a proxy would retain the proxied Firestore instance.
     let docRefValue = toRaw(toValue(docOrCollectionRef))
     const scope = docRefValue ? getScope() : undefined
+    const states = scope && getReadStates(scope)
     const register = options.once || !promise.value
-    const liveMap = toMap && register && !options.once ? {} : undefined
+    const liveRead: FirestoreLiveRead | undefined = options.once
+      ? undefined
+      : {}
     if (options.once) removePendingPromise()
     error.value = undefined
 
@@ -198,9 +206,11 @@ export function _useFirestoreRef(
             firebaseApp,
             scope
           )
-          if (target) {
-            if (register) removePendingPromise('denied')
-            else denyLiveRead(target.id, firebaseApp, scope)
+          // A root snapshot can establish the watch before its references load.
+          const sameAccount = scope && states === getReadStates(scope)
+          if (target && (sameAccount || liveRead?.root === 'denied')) {
+            if (register && sameAccount) removePendingPromise('denied')
+            else denyLiveRead(target.id, firebaseApp, scope, sameAccount)
             delete target.initialState[target.key]
           }
         }
@@ -216,7 +226,7 @@ export function _useFirestoreRef(
         resolve,
         onError,
         options,
-        liveMap
+        liveRead
       )
       unbind = (reset) => {
         unsubscribe(reset)
@@ -260,7 +270,7 @@ export function _useFirestoreRef(
                 : (isCollectionRef(other) || isFirestoreQuery(other)) &&
                   queryEqual(source, other)
           : undefined,
-        liveMap
+        toMap ? liveRead : undefined
       )
     }
 

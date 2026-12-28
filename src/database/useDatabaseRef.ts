@@ -27,7 +27,7 @@ import {
 } from '../shared'
 import { getInitialValue, getInitialValueTarget } from '../ssr/initialState'
 import { createReadScopeResolver } from '../ssr/scope'
-import { addPendingPromise, denyLiveRead } from '../ssr/plugin'
+import { addPendingPromise, denyLiveRead, getReadStates } from '../ssr/plugin'
 import {
   bindAsArray,
   bindAsObject,
@@ -109,6 +109,7 @@ export function _useDatabaseRef(
   function bindDatabaseRef() {
     const referenceValue = toValue(reference)
     const scope = referenceValue ? getScope() : undefined
+    const states = scope && getReadStates(scope)
     const register = options.once || !promise.value
     if (options.once) removePendingPromise()
     error.value = undefined
@@ -127,6 +128,11 @@ export function _useDatabaseRef(
       shouldStartAsPending = true
 
       let active = true
+      let established = false
+      function onReady(value: unknown) {
+        established = !options.once
+        resolve(value)
+      }
       // A live subscription can lose access after the initial promise resolved.
       function onError(reason: unknown) {
         reject(reason)
@@ -139,9 +145,12 @@ export function _useDatabaseRef(
           firebaseApp,
           scope
         )
-        if (target) {
-          if (register) removePendingPromise('denied')
-          else denyLiveRead(target.id, firebaseApp, scope)
+        // A surviving subscription can lose access in the new account.
+        // An unfinished first read still belongs to the account that started it.
+        const sameAccount = scope && states === getReadStates(scope)
+        if (target && (sameAccount || established)) {
+          if (register && sameAccount) removePendingPromise('denied')
+          else denyLiveRead(target.id, firebaseApp, scope, sameAccount)
           delete target.initialState[target.key]
         }
         data.value = isList ? [] : null
@@ -158,11 +167,11 @@ export function _useDatabaseRef(
         ? bindAsArray(
             data as Ref<any>,
             referenceValue,
-            resolve,
+            onReady,
             onError,
             options
           )
-        : bindAsObject(data, referenceValue, resolve, onError, options)
+        : bindAsObject(data, referenceValue, onReady, onError, options)
       unbind = (reset) => {
         active = false
         unsubscribe(reset)

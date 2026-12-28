@@ -77,7 +77,11 @@ Para usar redirecciones, importa `signInWithRedirect` y `getRedirectResult` desd
 Usa el [usuario actual como fuente reactiva](./realtime-data.md#Switch-subscriptions) para iniciar y detener listeners cuando cambie la cuenta.
 
 <!-- next -->
-En `main` (aún sin publicar, previsto para VueFire 3.5), `VueFireAuth()` también descarta los datos que conserva VueFire al cerrar sesión o cambiar de cuenta, así que los componentes nuevos ya no empiezan con ellos. La caché propia de Firestore no se borra. Un listener nuevo aún puede recibir de ella documentos de la cuenta anterior antes de que responda el servidor. Con un SSR propio, los datos renderizados para otra cuenta solo se descartan si el cliente pasa el usuario del servidor a `VueFireAuth(initialUser)`. Envía un objeto simple con su `uid`, su `tenantId` y los campos que muestre la página, como `displayName`, porque el resultado de `createServerUser()` no se puede serializar. Nuxt lo hace por ti. Los componentes que siguen montados conservan lo que muestran, así que usa `user?.uid` como `key` para que vuelvan a cargar los datos con la cuenta nueva.
+En `main` (aún sin publicar, previsto para VueFire 3.5), `VueFireAuth()` también descarta los datos que conserva VueFire al cerrar sesión o cambiar de cuenta, así que los componentes nuevos ya no empiezan con ellos. La caché propia de Firestore no se borra. Un listener nuevo aún puede recibir de ella documentos de la cuenta anterior antes de que responda el servidor.
+
+Con un SSR propio, si el servidor renderizó la página para un usuario que había iniciado sesión, pasa ese usuario a `VueFireAuth(initialUser)` en el cliente. Si el inquilino es fijo, usa `VueFireAuth({ tenantId, initialUser })`. VueFire descarta sus datos en caché si el usuario no pertenece al inquilino configurado o si la sesión del navegador no coincide. Restaura el estado del renderizado original con `useSSRInitialState()` antes de pasar un estado de reemplazo, ya que VueFire puede descartar el primer payload si la sesión no coincide. Envía un objeto simple con su `uid`, su `tenantId` y los campos que muestre la página, como `displayName`, porque el resultado de `createServerUser()` no se puede serializar. Nuxt lo hace por ti.
+
+Usa `:key="JSON.stringify(user ? [user.tenantId ?? null, user.uid] : null)"` para volver a montar los componentes que muestran datos de la cuenta al cambiar de cuenta. La clave también cambia cuando dos inquilinos usan el mismo UID.
 <!-- end -->
 
 ### Esperar a que se cargue el usuario %{#Wait-for-the-user-to-be-loaded}%
