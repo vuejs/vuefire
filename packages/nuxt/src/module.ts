@@ -359,6 +359,7 @@ export default defineNuxtModule<VueFireNuxtModuleOptions>({
       { from: 'vuefire', name: 'useFirestore' },
       { from: 'vuefire', name: 'useDocument' },
       { from: 'vuefire', name: 'useCollection' },
+      { from: 'vuefire', name: 'useCollectionMap' },
 
       // database
       { from: 'vuefire', name: 'useDatabase' },

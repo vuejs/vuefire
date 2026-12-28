@@ -100,7 +100,7 @@ In a Nuxt app with auto-imports enabled, use these functions directly inside com
 | Service | Available functions |
 | --- | --- |
 | Firebase app | `useFirebaseApp()` |
-| Firestore | `useFirestore()`, `useCollection()`, `useDocument()` |
+| Firestore | `useFirestore()`, `useCollection()`, `useDocument()`, `useCollectionMap()` (unreleased, planned for Nuxt VueFire 1.4 and VueFire 3.5) |
 | Realtime Database | `useDatabase()`, `useDatabaseList()`, `useDatabaseObject()` |
 | Cloud Storage | `useFirebaseStorage()`, `useStorageFile()`, `useStorageFileUrl()`, `useStorageFileMetadata()` |
 | Authentication, when enabled | `useFirebaseAuth()`, `useCurrentUser()`, `getCurrentUser()` |

@@ -100,7 +100,7 @@ export default defineNuxtPlugin((nuxtApp) => {
 | 服务 | 可用的函数 |
 | --- | --- |
 | Firebase 应用 | `useFirebaseApp()` |
-| Firestore | `useFirestore()`、`useCollection()`、`useDocument()` |
+| Firestore | `useFirestore()`、`useCollection()`、`useDocument()`、`useCollectionMap()`（尚未发布，计划随 Nuxt VueFire 1.4 和 VueFire 3.5 发布） |
 | Realtime Database | `useDatabase()`、`useDatabaseList()`、`useDatabaseObject()` |
 | Cloud Storage | `useFirebaseStorage()`、`useStorageFile()`、`useStorageFileUrl()`、`useStorageFileMetadata()` |
 | 身份验证（启用时） | `useFirebaseAuth()`、`useCurrentUser()`、`getCurrentUser()` |
