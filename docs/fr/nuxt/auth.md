@@ -30,6 +30,7 @@ import { GoogleAuthProvider, signInWithPopup, signOut } from 'firebase/auth'
 
 const auth = useFirebaseAuth()
 const user = useCurrentUser()
+const nuxtApp = useNuxtApp()
 const message = ref('')
 
 async function toggleSession() {
@@ -37,6 +38,7 @@ async function toggleSession() {
   message.value = ''
   try {
     if (user.value) {
+      await nuxtApp.runWithContext(() => getCurrentUser())
       await signOut(auth)
     } else {
       await signInWithPopup(auth, new GoogleAuthProvider())
@@ -147,6 +149,8 @@ Lors du déploiement ou de l’annulation d’un changement de chemin, acheminez
 <!-- end -->
 
 Attendez la fin de chaque connexion ou déconnexion avant d’en lancer une autre.
+
+Si un utilisateur se déconnecte avant que Firebase Auth ait restauré la session dans le navigateur, un échec de la requête de suppression du cookie de session peut passer inaperçu. Attendez que l’état d’authentification initial soit connu avant d’appeler `signOut(auth)`. L’exemple ci-dessus utilise `getCurrentUser()`. Avec Firebase 10.1 ou une version ultérieure, vous pouvez aussi appeler `await auth.authStateReady()`. Si la requête échoue après la restauration de l’utilisateur, la promesse de `signOut(auth)` est rejetée et le cookie reste en place.
 
 **À partir de `nuxt-vuefire` 1.3.0**, Firebase rejette la connexion avec `auth/login-blocked` si une nouvelle connexion ou déconnexion la remplace pendant que le module prépare la requête de cookie. Le module ne peut pas annuler la connexion tant que Firebase vérifie les identifiants. Gérez cette erreur avant toute redirection.
 
