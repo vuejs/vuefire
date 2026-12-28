@@ -142,6 +142,42 @@ Con SSR, el servidor no envía `error` al navegador. Tras una lectura fallida, `
 
 <!-- end -->
 
+<!-- next -->
+
+## Listar archivos %{#Listing-files}%
+
+En `main` (aún sin publicar, previsto para VueFire 3.5), `useStorageList()` muestra los archivos y las carpetas que están directamente dentro de una carpeta. `items` contiene los archivos y `prefixes` las carpetas, ambos como referencias de Storage. Las [reglas de seguridad de Storage](https://firebase.google.com/docs/storage/security) deben permitir `list` en la carpeta.
+
+```vue
+<script setup>
+import { ref as storageRef } from 'firebase/storage'
+import { useFirebaseStorage, useStorageList } from 'vuefire'
+
+const photos = storageRef(useFirebaseStorage(), 'photos')
+const { items, prefixes, hasMore, pending, error, loadMore, refresh } = useStorageList(photos, {
+  maxResults: 20,
+})
+</script>
+
+<template>
+  <ul>
+    <li v-for="folder in prefixes" :key="folder.fullPath">{{ folder.name }}/</li>
+    <li v-for="file in items" :key="file.fullPath">{{ file.name }}</li>
+  </ul>
+  <p v-if="error" role="alert">No se pudo cargar la lista.</p>
+  <button v-if="hasMore" type="button" :disabled="pending" @click="loadMore()">Cargar más</button>
+  <button type="button" :disabled="pending" @click="refresh()">Recargar</button>
+</template>
+```
+
+`maxResults` define el tamaño de la página, de 1 a 1000. Si no lo indicas, una página tiene hasta 1000 entradas. `loadMore()` añade la página siguiente y `hasMore` indica si existe. Si una página falla, los archivos cargados siguen visibles y `loadMore()` lo intenta de nuevo. Si Firebase deniega el acceso, la lista se vacía.
+
+La lista no se actualiza sola. Llama a `refresh()` después de subir o eliminar un archivo. La lista vuelve a empezar por la primera página. Para mostrar imágenes, pasa cada archivo a un componente hijo que llame a `useStorageFileUrl()`.
+
+Con SSR, el servidor renderiza la primera página y el navegador la vuelve a cargar después de la hidratación. Igual que con los archivos individuales, muestra los mensajes de carga y de error después del montaje.
+
+<!-- end -->
+
 ## Eliminar un archivo %{#Deleting-a-file}%
 
 **En VueFire 3.4**, la vinculación incluye un método de eliminación. Llama a `deleteObject()` en la misma vinculación que usas para subir y mostrar el archivo. Espera a que termine cualquier subida en curso. Durante la eliminación, la vinculación rechaza nuevas subidas y solicitudes de eliminación del mismo archivo. Espera a que termine `deleteObject()` antes de subir un archivo de reemplazo.

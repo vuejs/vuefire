@@ -142,6 +142,42 @@ const { url, pending, error, refresh } = useStorageFileUrl(banner)
 
 <!-- end -->
 
+<!-- next -->
+
+## 列出文件 %{#Listing-files}%
+
+在 `main` 分支上（尚未发布，计划在 VueFire 3.5 中提供），`useStorageList()` 会列出某个文件夹下的直属文件和子文件夹。`items` 包含文件，`prefixes` 包含文件夹，两者都是 Storage 引用。[Storage 安全规则](https://firebase.google.com/docs/storage/security)必须允许对该文件夹执行 `list`。
+
+```vue
+<script setup>
+import { ref as storageRef } from 'firebase/storage'
+import { useFirebaseStorage, useStorageList } from 'vuefire'
+
+const photos = storageRef(useFirebaseStorage(), 'photos')
+const { items, prefixes, hasMore, pending, error, loadMore, refresh } = useStorageList(photos, {
+  maxResults: 20,
+})
+</script>
+
+<template>
+  <ul>
+    <li v-for="folder in prefixes" :key="folder.fullPath">{{ folder.name }}/</li>
+    <li v-for="file in items" :key="file.fullPath">{{ file.name }}</li>
+  </ul>
+  <p v-if="error" role="alert">无法加载列表。</p>
+  <button v-if="hasMore" type="button" :disabled="pending" @click="loadMore()">加载更多</button>
+  <button type="button" :disabled="pending" @click="refresh()">重新加载</button>
+</template>
+```
+
+`maxResults` 设置每页的条目数，范围为 1 到 1000。未设置时，每页最多 1000 条。`loadMore()` 会追加下一页，`hasMore` 表示是否还有下一页。如果某一页加载失败，已加载的文件仍会显示，再次调用 `loadMore()` 即可重试。如果 Firebase 拒绝访问，列表会被清空。
+
+列表不会自动更新。上传或删除文件后，请调用 `refresh()`，列表会从第一页重新开始。要显示图片，请将每个文件传给一个调用 `useStorageFileUrl()` 的子组件。
+
+使用 SSR 时，服务器会渲染第一页，浏览器在水合后会重新加载该页。与单个文件一样，请在挂载后再显示加载和错误消息。
+
+<!-- end -->
+
 ## 删除文件 %{#Deleting-a-file}%
 
 **在 VueFire 3.4 中**，绑定提供了删除方法。 在用于上传和显示文件的同一个绑定上调用 `deleteObject()`。如果文件仍在上传，请先等待上传完成。删除期间，绑定会拒绝对同一文件的上传和重复删除请求。请等待 `deleteObject()` 完成后再上传替换文件。

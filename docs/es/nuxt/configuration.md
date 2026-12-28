@@ -105,6 +105,12 @@ En una app de Nuxt con las importaciones automáticas activadas, usa estas funci
 | Cloud Storage | `useFirebaseStorage()`, `useStorageFile()`, `useStorageFileUrl()`, `useStorageFileMetadata()` |
 | Authentication, si está activada | `useFirebaseAuth()`, `useCurrentUser()`, `getCurrentUser()` |
 
+<!-- next -->
+
+En `main` (aún sin publicar, previsto para VueFire 3.5), también está disponible `useStorageList()`.
+
+<!-- end -->
+
 Para importaciones explícitas, usa `#imports` para los wrappers de Nuxt. Los helpers de usuario usan la app de Nuxt actual para encontrar la solicitud correcta durante el SSR.
 
 ```vue

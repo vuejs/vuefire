@@ -142,6 +142,42 @@ With SSR, the server does not send `error` to the browser. After a failed read t
 
 <!-- end -->
 
+<!-- next -->
+
+## Listing files
+
+On `main` (unreleased, planned for VueFire 3.5), `useStorageList()` lists the files and folders directly inside a folder. `items` contains the files and `prefixes` the folders, both as Storage references. The [Storage Security Rules](https://firebase.google.com/docs/storage/security) must allow `list` for the folder.
+
+```vue
+<script setup>
+import { ref as storageRef } from 'firebase/storage'
+import { useFirebaseStorage, useStorageList } from 'vuefire'
+
+const photos = storageRef(useFirebaseStorage(), 'photos')
+const { items, prefixes, hasMore, pending, error, loadMore, refresh } = useStorageList(photos, {
+  maxResults: 20,
+})
+</script>
+
+<template>
+  <ul>
+    <li v-for="folder in prefixes" :key="folder.fullPath">{{ folder.name }}/</li>
+    <li v-for="file in items" :key="file.fullPath">{{ file.name }}</li>
+  </ul>
+  <p v-if="error" role="alert">Could not load the list.</p>
+  <button v-if="hasMore" type="button" :disabled="pending" @click="loadMore()">Load more</button>
+  <button type="button" :disabled="pending" @click="refresh()">Reload</button>
+</template>
+```
+
+`maxResults` sets the page size, from 1 to 1000. Without it, a page has up to 1000 entries. `loadMore()` adds the next page and `hasMore` tells you whether there is one. If a page fails, the loaded files stay visible and `loadMore()` tries again. If Firebase denies access, the list is cleared.
+
+The list does not update by itself. Call `refresh()` after uploading or deleting a file. It starts again at the first page. To show images, pass each file to a child component that calls `useStorageFileUrl()`.
+
+With SSR, the server renders the first page and the browser loads it again after hydration. As with single files, show loading and error messages after mounting.
+
+<!-- end -->
+
 ## Deleting a file
 
 **In VueFire 3.4**, the binding includes a deletion helper. Call `deleteObject()` on the same binding you use to upload and display the file. Wait for any active upload to finish first. While deletion is pending, the binding rejects uploads and additional deletes for the same file. Await `deleteObject()` before uploading a replacement.

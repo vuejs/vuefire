@@ -142,6 +142,42 @@ Bei SSR überträgt der Server `error` nicht an den Browser. Nach einem fehlgesc
 
 <!-- end -->
 
+<!-- next -->
+
+## Dateien auflisten %{#Listing-files}%
+
+Auf `main` (noch nicht veröffentlicht, für VueFire 3.5 geplant) listet `useStorageList()` die Dateien und Ordner auf, die direkt in einem Ordner liegen. `items` enthält die Dateien und `prefixes` die Ordner, beide als Storage-Referenzen. Die [Storage Security Rules](https://firebase.google.com/docs/storage/security) müssen `list` für den Ordner erlauben.
+
+```vue
+<script setup>
+import { ref as storageRef } from 'firebase/storage'
+import { useFirebaseStorage, useStorageList } from 'vuefire'
+
+const photos = storageRef(useFirebaseStorage(), 'photos')
+const { items, prefixes, hasMore, pending, error, loadMore, refresh } = useStorageList(photos, {
+  maxResults: 20,
+})
+</script>
+
+<template>
+  <ul>
+    <li v-for="folder in prefixes" :key="folder.fullPath">{{ folder.name }}/</li>
+    <li v-for="file in items" :key="file.fullPath">{{ file.name }}</li>
+  </ul>
+  <p v-if="error" role="alert">Die Liste konnte nicht geladen werden.</p>
+  <button v-if="hasMore" type="button" :disabled="pending" @click="loadMore()">Mehr laden</button>
+  <button type="button" :disabled="pending" @click="refresh()">Neu laden</button>
+</template>
+```
+
+`maxResults` legt die Seitengrösse fest, von 1 bis 1000. Ohne diese Angabe hat eine Seite bis zu 1000 Einträge. `loadMore()` fügt die nächste Seite hinzu, und `hasMore` zeigt an, ob es eine gibt. Schlägt eine Seite fehl, bleiben die geladenen Dateien sichtbar und `loadMore()` versucht es erneut. Verweigert Firebase den Zugriff, wird die Liste geleert.
+
+Die Liste aktualisiert sich nicht von selbst. Rufe `refresh()` auf, nachdem du eine Datei hochgeladen oder gelöscht hast. Die Liste beginnt dann wieder bei der ersten Seite. Um Bilder anzuzeigen, übergib jede Datei an eine Kindkomponente, die `useStorageFileUrl()` aufruft.
+
+Bei SSR rendert der Server die erste Seite, und der Browser lädt sie nach der Hydration erneut. Zeige Lade- und Fehlermeldungen wie bei einzelnen Dateien erst nach dem Mounten an.
+
+<!-- end -->
+
 ## Eine Datei löschen %{#Deleting-a-file}%
 
 **In VueFire 3.4** bietet die Bindung eine Löschfunktion. Rufe `deleteObject()` auf derselben Bindung auf, die du zum Hochladen und Anzeigen der Datei verwendest. Warte zuerst, bis ein laufender Upload abgeschlossen ist. Während des Löschens lehnt die Bindung weitere Uploads und Löschanfragen für dieselbe Datei ab. Warte auf `deleteObject()`, bevor du eine Ersatzdatei hochlädst.
