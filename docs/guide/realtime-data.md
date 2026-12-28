@@ -288,7 +288,11 @@ useDocument(doc(db, 'users/1'), { waitForRefs: true })
 - When you switch to another document, or a change adds or replaces a reference, the ref keeps the previous version until the new one is complete. `pending` stays `false` for a change to the same document. Use `reset: true` to clear the ref right away when switching documents.
 - After server rendering, the hydrated data stays on screen until the references have loaded again in the browser.
 
-A reference that can’t be read doesn’t hold the document back. It stays as its path, and a reference to a document that doesn’t exist becomes `null`. If a read fails, `error` is set and a pending `promise` rejects right away, as without the option. `pending` turns `false` at that point, even if other references are still loading. If access to a reference is denied while a new version is loading, the document that is waiting turns `null` until its new version is complete, so the denied data doesn’t stay on screen. This is the ref itself, or a referenced document that waits for references of its own.
+If the first read or conversion of a reference fails, the document can still load with the reference’s path. A missing document becomes `null`. If a later read or conversion fails, the reference keeps its last value unless access is denied or the referenced document is waiting for its own references. In either case, VueFire replaces the value with its path. A waiting parent that could still show the old data becomes `null` until its new version is ready.
+
+As usual, a failure sets `error` and rejects a pending `promise` right away. At that point `pending` becomes `false`, even if other references are still loading.
+
+When a new version removes or replaces a reference, VueFire stops listening to the old reference immediately. If access is revoked after that, its data can remain visible until the new version loads.
 
 References deeper than `maxRefDepth` stay as paths. The option works with `useDocument()` and with `$firestoreBind()` on a document. It doesn’t change collections, which have `wait` for their first load. To enable it for all documents, set `globalFirestoreOptions.waitForRefs = true`.
 <!-- end -->

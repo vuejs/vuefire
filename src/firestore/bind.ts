@@ -45,8 +45,11 @@ export interface FirestoreRefOptions<TData = unknown>
   /**
    * Show a document only once the references it contains, down to `maxRefDepth`, have loaded, instead of showing their
    * paths in the meantime. This applies to the first load, a new source and later changes: the ref keeps its previous
-   * value until the new one is complete. A reference that can't be read doesn't hold the document back and stays as its
-   * path. Only used by documents, collections have `wait`.
+   * value until the new one is complete. A failed first read or conversion leaves the reference as its path.
+   * Later failures keep its last value unless access is denied or the reference is waiting for its own references.
+   * In those cases the path replaces the value, and a waiting parent may temporarily become `null`.
+   * Removed or replaced references are no longer monitored for access changes while the previous version is visible.
+   * Only used by documents, collections have `wait`.
    *
    * @defaultValue `false`
    */

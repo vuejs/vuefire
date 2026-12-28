@@ -288,7 +288,11 @@ useDocument(doc(db, 'users/1'), { waitForRefs: true })
 - Cuando cambias a otro documento, o un cambio añade o sustituye una referencia, el ref conserva la versión anterior hasta que la nueva esté completa. Si cambia el mismo documento, `pending` sigue en `false`. Usa `reset: true` para vaciar el ref al instante al cambiar de documento.
 - Tras el renderizado en el servidor, los datos hidratados siguen en pantalla hasta que las referencias se vuelven a cargar en el navegador.
 
-Una referencia que no se puede leer no retiene el documento. Se queda como su ruta, y una referencia a un documento que no existe pasa a ser `null`. Si una lectura falla, se asigna `error` y la `promise` pendiente se rechaza de inmediato, igual que sin la opción. En ese momento `pending` pasa a `false`, aunque otras referencias sigan cargándose. Si se deniega el acceso a una referencia mientras se carga una versión nueva, el documento que está esperando pasa a `null` hasta que esa versión esté completa, para que los datos denegados no sigan en pantalla. Puede ser el propio ref o un documento referenciado que espera sus propias referencias.
+Si falla la primera lectura o conversión de una referencia, el documento puede cargarse con la ruta de la referencia. Una referencia a un documento que no existe pasa a ser `null`. Si una lectura o conversión posterior falla, la referencia conserva su último valor, salvo que se deniegue el acceso o que el documento referenciado esté esperando sus propias referencias. En esos casos, VueFire sustituye el valor por la ruta. Un documento superior que esté esperando y aún pueda mostrar los datos anteriores pasa a ser `null` hasta que la nueva versión esté lista.
+
+Como de costumbre, si se produce un error, se asigna `error` y se rechaza de inmediato la `promise` pendiente. En ese momento `pending` pasa a `false`, aunque otras referencias sigan cargándose.
+
+Cuando la nueva versión elimina o sustituye una referencia, VueFire deja de escuchar la referencia anterior de inmediato. Si después se revoca el acceso, sus datos pueden seguir visibles hasta que se cargue la nueva versión.
 
 Las referencias más profundas que `maxRefDepth` se quedan como rutas. La opción funciona con `useDocument()` y con `$firestoreBind()` sobre un documento. No cambia las colecciones, que ya tienen `wait` para su primera carga. Para activarla en todos los documentos, asigna `globalFirestoreOptions.waitForRefs = true`.
 <!-- end -->
