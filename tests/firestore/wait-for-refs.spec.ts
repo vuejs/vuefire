@@ -134,6 +134,25 @@ describe('Firestore documents with waitForRefs', () => {
     return { ...context, data, settled, seen: record(data) }
   }
 
+  it.each([true, false])(
+    'settles a read stopped by a nested converter (waitForRefs: %s)',
+    async (waitForRefs) => {
+      const { data } = bind({ waitForRefs })
+      const first = data.promise.value
+      emit(source, { a })
+      listeners.get(a.path)!.next({
+        exists: () => true,
+        data: () => {
+          data.stop(true)
+          return { name: 'stale' }
+        },
+      })
+      await expect(first).resolves.toBeNull()
+      expect(data.value).toBeNull()
+      expect(listeners.size).toBe(0)
+    }
+  )
+
   it('shows the document once every reference has loaded', async () => {
     const { data, seen, settled } = bind()
     emit(source, { name: 's', a, list: [b], nested: { c } })
