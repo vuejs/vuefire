@@ -98,9 +98,10 @@ describe('Firestore refs in documents', async () => {
     expect(error.value).toBeUndefined()
   })
 
-  it('binds refs in fields with a dot in their name', async () => {
+  it('keeps refs in dotted, NUL-containing and nested fields separate', async () => {
     const docRef = await addDoc(listOfRefs, {
       'a.b': aRef,
+      'a\u0000b': cRef,
       a: { b: bRef },
       list: [{ 'c.d.': cRef }],
     })
@@ -109,6 +110,7 @@ describe('Firestore refs in documents', async () => {
     await promise.value
     expect(data.value).toEqual({
       'a.b': { name: 'a' },
+      'a\u0000b': { name: 'c' },
       a: { b: { name: 'b' } },
       list: [{ 'c.d.': { name: 'c' } }],
     })

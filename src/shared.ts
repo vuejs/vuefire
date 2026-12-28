@@ -84,12 +84,13 @@ function getKey(target: unknown, key: PropertyKey, index: number): unknown {
 }
 
 /**
- * Firestore field names can contain dots. Paths carry them as `\0` so that only
- * the dots between two keys separate them.
+ * Firestore field names can contain both dots and the NUL escape character.
+ * Only dots between keys separate path segments.
  * @internal
  */
 export function toPathKey(key: string): string {
-  return key.replace(/\./g, '\0')
+  if (!/[.\0]/.test(key)) return key
+  return key.replace(/[.\0]/g, (char) => (char === '.' ? '\0d' : '\0n'))
 }
 
 /**
@@ -97,7 +98,11 @@ export function toPathKey(key: string): string {
  * @internal
  */
 export function splitPath(path: string): string[] {
-  return path.split('.').map((key) => key.replace(/\0/g, '.'))
+  const keys = path.split('.')
+  if (!path.includes('\0')) return keys
+  return keys.map((key) =>
+    key.replace(/\0[dn]/g, (escape) => (escape === '\0d' ? '.' : '\0'))
+  )
 }
 
 /**
