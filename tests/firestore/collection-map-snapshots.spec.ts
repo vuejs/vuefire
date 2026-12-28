@@ -170,6 +170,28 @@ it('collects the current map after a document is removed', async () => {
   expect(new Map(entries).get('collected//map')).toEqual({})
 })
 
+it.each([true, false])(
+  'collects the reset map when a watcher stops the first publication (wait: %s)',
+  async (wait) => {
+    const path = 'reset-' + wait
+    const data = bind(path, { wait })
+    const pending = usePendingPromises(firebaseApp, app)
+    watch(
+      data,
+      (map) => {
+        if (map.a) data.stop(true)
+      },
+      { flush: 'sync' }
+    )
+
+    emit(['added', 'a', 'private', -1, 0])
+
+    expect(data.value).toEqual({})
+    await expect(data.promise.value).resolves.toBe(data.value)
+    expect(new Map(await pending).get(path + '//map')).toBe(data.value)
+  }
+)
+
 it('keeps the last document of a repeated ID', async () => {
   const data = bind('duplicates')
   emit(['added', 'same', 'first', -1, 0], ['added', 'same', 'last', -1, 1])

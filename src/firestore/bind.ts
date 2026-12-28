@@ -422,14 +422,17 @@ export function bindCollection<T = unknown>(
   // removed documents require a new one
   function publishMap() {
     const map = toMap!(arraySubs, toValue(arrayRef))
-    liveMap?.update?.(map)
+    // Only later snapshots should override the initial promise for collectors.
+    const initial = !!pendingRows
+    if (!initial) liveMap?.update?.(map)
     ops.set(target, key, map)
+    // A synchronous watcher stopped the binding before the initial resolve.
+    if (!wait && initial && !pendingRows) resolve(toValue(target))
   }
 
   function publishInitialSnapshotIfReady() {
     if (processingChanges || !pendingRows || pendingRows.size) return
 
-    pendingRows = undefined
     if (wait) {
       if (toMap) {
         publishMap()
@@ -438,6 +441,7 @@ export function bindCollection<T = unknown>(
         arrayRef = target
       }
     }
+    pendingRows = undefined
     resolve(toValue(toMap ? target : arrayRef))
   }
 
