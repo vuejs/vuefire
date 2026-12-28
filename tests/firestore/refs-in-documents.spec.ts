@@ -77,6 +77,22 @@ describe('Firestore refs in documents', async () => {
     })
   })
 
+  it('keeps stored maps that look like a reference', async () => {
+    const file = { type: 'document', path: 'files/a.pdf' }
+    const docRef = await addDoc(listOfRefs, {
+      file: { ...file, owner: aRef },
+      files: [file, { type: 'document' }],
+    })
+    const { data, promise, error } = factory({ ref: docRef })
+
+    await promise.value
+    expect(data.value).toEqual({
+      file: { ...file, owner: { name: 'a' } },
+      files: [file, { type: 'document' }],
+    })
+    expect(error.value).toBeUndefined()
+  })
+
   it('binds newly added refs', async () => {
     const docRef = await addDoc(listOfRefs, { a: aRef })
     const { data, promise } = factory({ ref: docRef })
