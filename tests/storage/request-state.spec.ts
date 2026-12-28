@@ -230,6 +230,17 @@ describe('useStorageFileMetadata() updates', () => {
 })
 
 describe('useStorageFile() request state', () => {
+  function mockUpload(metadata: object) {
+    const snapshot = { metadata, state: 'success' }
+    upload.mockReturnValueOnce(
+      Object.assign(Promise.resolve(snapshot), {
+        snapshot,
+        on: () => () => {},
+        cancel: () => true,
+      })
+    )
+  }
+
   it('reports the URL and the metadata separately', async () => {
     const info = deferred<object>()
     getUrl.mockRejectedValueOnce(missing)
@@ -249,14 +260,7 @@ describe('useStorageFile() request state', () => {
     getInfo.mockRejectedValueOnce(missing)
     const { binding } = setup(() => useStorageFile(source))
     await vi.waitFor(() => expect(binding.metadataError.value).toBe(missing))
-    const snapshot = { metadata: { name: 'new' }, state: 'success' }
-    upload.mockReturnValueOnce(
-      Object.assign(Promise.resolve(snapshot), {
-        snapshot,
-        on: () => () => {},
-        cancel: () => true,
-      })
-    )
+    mockUpload({ name: 'new' })
     const task = binding.upload(new Uint8Array([1]))
     expect(binding.urlError.value).toBeUndefined()
     expect(binding.metadataError.value).toBeUndefined()
@@ -264,6 +268,49 @@ describe('useStorageFile() request state', () => {
     await vi.waitFor(() => expect(binding.url.value).toBe('uploaded'))
     expect(binding.urlPending.value).toBe(false)
     expect(binding.metadata.value).toEqual({ name: 'new' })
+  })
+
+  it.each([
+    { from: 'an empty', initial: undefined },
+    {
+      from: 'a hydrated',
+      initial: { ['m ' + source.toString()]: { name: 'old' } },
+    },
+  ])(
+    'ignores a metadata read from $from binding that ends after the upload',
+    async ({ initial }) => {
+      const early = deferred<never>()
+      const late = deferred<object>()
+      getUrl.mockResolvedValue('uploaded')
+      getInfo
+        .mockReturnValueOnce(early.promise)
+        .mockReturnValueOnce(late.promise)
+      const { binding } = setup(() => useStorageFile(source), initial)
+      mockUpload({ name: 'new' })
+      await binding.upload(new Uint8Array([1]))
+      expect(binding.metadata.value).toEqual({ name: 'new' })
+      early.reject(missing)
+      await early.promise.catch(() => {})
+      await nextTick()
+      expect(binding.metadata.value).toEqual({ name: 'new' })
+      expect(binding.metadataError.value).toBeUndefined()
+      late.resolve({ name: 'current' })
+      await vi.waitFor(() =>
+        expect(binding.metadata.value).toEqual({ name: 'current' })
+      )
+      expect(binding.metadataError.value).toBeUndefined()
+      expect(binding.metadataPending.value).toBe(false)
+    }
+  )
+
+  it('does not read the metadata again after a regular upload', async () => {
+    getUrl.mockResolvedValue('uploaded')
+    getInfo.mockResolvedValueOnce({ name: 'old' })
+    const { binding } = setup(() => useStorageFile(source))
+    await vi.waitFor(() => expect(binding.metadata.value).toBeTruthy())
+    mockUpload({ name: 'new' })
+    await binding.upload(new Uint8Array([1]))
+    expect(getInfo).toHaveBeenCalledTimes(1)
   })
 
   it('is idle after deleting a file whose requests are still running', async () => {
