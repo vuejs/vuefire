@@ -187,6 +187,12 @@ export function _useFirestoreRef(
         )
       }
 
+      let established = false
+      function onReady(value: unknown) {
+        established = !options.once
+        resolve(value)
+      }
+
       // A live subscription can lose access after the initial promise resolved.
       function onError(reason: FirestoreError) {
         reject(reason)
@@ -199,8 +205,11 @@ export function _useFirestoreRef(
             firebaseApp,
             scope
           )
-          if (target && scope && states === getReadStates(scope)) {
-            if (register) removePendingPromise('denied')
+          // A live listener can report a denial after an account change.
+          // Unfinished first reads still belong to the previous account.
+          const sameAccount = scope && states === getReadStates(scope)
+          if (target && (sameAccount || established)) {
+            if (register && sameAccount) removePendingPromise('denied')
             else denyLiveRead(target.id, firebaseApp, scope)
             delete target.initialState[target.key]
           }
@@ -214,7 +223,7 @@ export function _useFirestoreRef(
         data,
         docRefValue,
         ops,
-        resolve,
+        onReady,
         onError,
         options,
         liveMap
