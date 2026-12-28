@@ -23,7 +23,7 @@ const snapshot = (label: string) => ({
   data: () => ({ label }),
 })
 
-it.each(['established', 'unestablished', 'once'] as const)(
+it.each(['established', 'unestablished', 'once', 'pending'] as const)(
   'handles a denial from a previous account read (%s)',
   async (mode) => {
     const listeners: Array<{
@@ -54,7 +54,7 @@ it.each(['established', 'unestablished', 'once'] as const)(
       }
       const previous = bind(source, mode === 'once')
       if (mode !== 'once') denyPrevious = listeners[0].fail
-      if (mode === 'established') {
+      if (mode === 'established' || mode === 'pending') {
         listeners[0].next(snapshot('previous'))
         await previous.promise.value
       }
@@ -64,6 +64,20 @@ it.each(['established', 'unestablished', 'once'] as const)(
       const currentListener = listeners.at(-1)!
       const sibling = bind(other)
       const pending = usePendingPromises(firebaseApp, app)
+      if (mode === 'pending') {
+        denyPrevious(denied)
+        listeners.at(-1)!.next(snapshot('sibling'))
+        await expect(pending).resolves.toEqual([
+          [source.path, null],
+          [other.path, { label: 'sibling' }],
+        ])
+        currentListener.next(snapshot('current'))
+        await current.promise.value
+        expect(
+          useSSRInitialState(undefined, firebaseApp, app).f[source.path]
+        ).toEqual({ label: 'current' })
+        return
+      }
       currentListener.next(snapshot('current'))
       await current.promise.value
 

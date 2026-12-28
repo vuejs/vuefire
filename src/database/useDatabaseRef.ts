@@ -150,7 +150,7 @@ export function _useDatabaseRef(
         const sameAccount = scope && states === getReadStates(scope)
         if (target && (sameAccount || established)) {
           if (register && sameAccount) removePendingPromise('denied')
-          else denyLiveRead(target.id, firebaseApp, scope)
+          else denyLiveRead(target.id, firebaseApp, scope, sameAccount)
           delete target.initialState[target.key]
         }
         data.value = isList ? [] : null

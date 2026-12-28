@@ -48,6 +48,7 @@ const STORAGE_FALLBACK = Symbol()
 const TAIL_MOVED = Symbol()
 const listWaiters = new WeakMap<PendingRead[], Set<() => void>>()
 const collecting = new WeakMap<App | FirebaseApp, Set<PendingRead[]>>()
+const revoked = new WeakSet<PendingRead[]>()
 
 function notifyTailMoved(reads: PendingRead[]) {
   const waiters = listWaiters.get(reads)
@@ -90,18 +91,23 @@ export function clearInitialState(scope: App | FirebaseApp) {
 export function denyLiveRead(
   id: string,
   app: FirebaseApp,
-  scope = getSSRScope(app)
+  scope = getSSRScope(app),
+  sameAccount = true
 ) {
   const state = appKeyStates.get(scope)?.get(id)
   if (state) {
     state.denials++
-    state.deniedThrough = state.seq
-    const pending = appPendingPromises.get(scope)
-    pending?.get(id)?.splice(0)
-    pending?.delete(id)
+    // A surviving listener can invalidate a collector, but a new account's
+    // own pending read may still succeed and populate its cache afterwards.
+    if (sameAccount) {
+      state.deniedThrough = state.seq
+      const pending = appPendingPromises.get(scope)
+      pending?.get(id)?.splice(0)
+      pending?.delete(id)
+    }
     for (const reads of collecting.get(scope) ?? []) {
       if (reads[reads.length - 1]?.state === state) {
-        reads.length = 0
+        revoked.add(reads)
         notifyTailMoved(reads)
       }
     }
@@ -370,6 +376,7 @@ async function resolvePendingRead(
       waiters.delete(notify)
       active.delete(reads)
     }
+    if (revoked.has(reads)) return { read, value: null, cancelled: true }
     if (result === TAIL_MOVED && reads.length) continue
     value = result === TAIL_MOVED ? null : result
     if (!reads.length || reads[reads.length - 1] === read) break
@@ -398,10 +405,14 @@ export function usePendingPromises(app?: FirebaseApp, vueApp?: App) {
           resolvePendingRead(reads, scopeKey)
         )
       ).then((results) =>
-        results.map(({ read, value }) => {
+        results.map(({ read, value, cancelled }) => {
           // A sibling denial can arrive while another key is still pending.
           // Resolve fallbacks only when the whole collection is ready.
-          if (states !== appKeyStates.get(scopeKey) || isInvalidated(read))
+          if (
+            cancelled ||
+            states !== appKeyStates.get(scopeKey) ||
+            isInvalidated(read)
+          )
             value = null
           else if (read.latestMap) value = read.latestMap
           else if (

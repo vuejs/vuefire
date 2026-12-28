@@ -19,7 +19,7 @@ vi.mock('firebase/database', async (importOriginal) => ({
   onValue: vi.fn(),
 }))
 
-it.each(['cached', 'collecting'])(
+it.each(['cached', 'collecting', 'uncollected'])(
   'evicts %s data on revocation of a live listener that survived an account change',
   async (phase) => {
     const source = databaseRef(database, 'shared')
@@ -29,6 +29,7 @@ it.each(['cached', 'collecting'])(
     const open = () =>
       app.runWithContext(() => scope.run(() => useDatabaseObject(source))!)
     let revoke!: () => void
+    let finish!: () => void
     vi.mocked(onValue)
       .mockImplementationOnce((_source, next, cancel) => {
         if (typeof cancel !== 'function') throw new Error('Missing cancel')
@@ -37,8 +38,9 @@ it.each(['cached', 'collecting'])(
         return vi.fn()
       })
       .mockImplementationOnce((_source, next) => {
-        if (phase === 'cached')
+        finish = () =>
           next({ exists: () => true, val: () => 'second' } as DataSnapshot)
+        if (phase === 'cached') finish()
         return vi.fn()
       })
     try {
@@ -58,7 +60,14 @@ it.each(['cached', 'collecting'])(
         await expect(waiting).resolves.toEqual([[source.toString(), null]])
       expect(live.value).toBeNull()
       expect(state.r[source.toString()]).toBeUndefined()
-      await expect(usePendingPromises(firebaseApp, app)).resolves.toEqual([])
+      if (phase !== 'cached') {
+        finish()
+        await current.promise.value
+        expect(state.r[source.toString()]).toMatchObject({ $value: 'second' })
+      }
+      await expect(usePendingPromises(firebaseApp, app)).resolves.toEqual(
+        phase === 'uncollected' ? [[source.toString(), current.value]] : []
+      )
     } finally {
       scope.stop()
     }
