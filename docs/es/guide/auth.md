@@ -77,7 +77,7 @@ Para usar redirecciones, importa `signInWithRedirect` y `getRedirectResult` desd
 Usa el [usuario actual como fuente reactiva](./realtime-data.md#Switch-subscriptions) para iniciar y detener listeners cuando cambie la cuenta.
 
 <!-- next -->
-En `main` (aún sin publicar, previsto para VueFire 3.5), al cerrar sesión o cambiar de cuenta VueFire también descarta los datos que ha cargado o recibido del servidor. Así, los componentes nuevos ya no empiezan con los datos de la cuenta anterior. Para ello se necesita `VueFireAuth()`. Los componentes que siguen montados conservan lo que muestran, así que usa `user.uid` como `key` para que vuelvan a cargar los datos con la cuenta nueva.
+En `main` (aún sin publicar, previsto para VueFire 3.5), al cerrar sesión o cambiar de cuenta VueFire también descarta los datos que ha cargado o recibido del servidor. Así, los componentes nuevos ya no empiezan con los datos de la cuenta anterior. Para ello se necesita `VueFireAuth()`. Los componentes que siguen montados conservan lo que muestran, así que usa `user?.uid` como `key` para que vuelvan a cargar los datos con la cuenta nueva.
 <!-- end -->
 
 ### Esperar a que se cargue el usuario %{#Wait-for-the-user-to-be-loaded}%

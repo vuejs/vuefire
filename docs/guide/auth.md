@@ -77,7 +77,7 @@ For redirects, import `signInWithRedirect` and `getRedirectResult` from `firebas
 Use the [current user as a reactive source](./realtime-data.md#Switch-subscriptions) to start and stop listeners when the account changes.
 
 <!-- next -->
-On `main` (unreleased, planned for VueFire 3.5), signing out or switching accounts also discards the data VueFire has loaded or received from the server. New components then no longer start with the previous account’s data. This requires `VueFireAuth()`. Components that stay mounted keep what they show, so use `user.uid` as their `key` to load it again for the new account.
+On `main` (unreleased, planned for VueFire 3.5), signing out or switching accounts also discards the data VueFire has loaded or received from the server. New components then no longer start with the previous account’s data. This requires `VueFireAuth()`. Components that stay mounted keep what they show, so use `user?.uid` as their `key` to load it again for the new account.
 <!-- end -->
 
 ### Wait for the user to be loaded
