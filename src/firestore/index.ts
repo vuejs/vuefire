@@ -6,7 +6,7 @@ import {
   Query,
   getFirestore,
 } from 'firebase/firestore'
-import { ref } from 'vue-demi'
+import { ref, shallowRef } from 'vue-demi'
 import { useFirebaseApp } from '../app'
 import { getFirestoreContext } from './context'
 import { getDatabaseId } from './databaseId'
@@ -88,7 +88,8 @@ const toDocumentMap: _ToDocumentMap = (rows, data) => {
     }
     map[id] = data[index]
   })
-  return map
+  // Even a user-provided deep ref must not proxy IDs like `hasOwnProperty`.
+  return Object.preventExtensions(map)
 }
 
 /**
@@ -131,7 +132,7 @@ export function useCollectionMap<T>(
   options?: UseCollectionMapOptions<VueFirestoreQueryMap<T>>
 ): _RefFirestore<VueFirestoreQueryMap<T>> {
   return _useFirestoreRef(collectionRef, {
-    target: ref(toDocumentMap([], [])),
+    target: shallowRef(toDocumentMap([], [])),
     ...options,
     toMap: toDocumentMap,
   }) as _RefFirestore<VueFirestoreQueryMap<T>>

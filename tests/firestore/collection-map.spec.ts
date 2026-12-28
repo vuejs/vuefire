@@ -56,7 +56,7 @@ describe(
 
       expect(pending.value).toBe(false)
       expect(resolved).toBe(data.value)
-      expect(isReactive(data.value)).toBe(true)
+      expect(isReactive(data.value.a)).toBe(true)
       expect(data.value).toEqual({
         a: { text: 'first', done: false },
         b: { text: 'second', done: true },

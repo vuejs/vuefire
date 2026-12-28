@@ -1,5 +1,6 @@
 import { extractRefs, firestoreDefaultConverter } from './utils'
 import { denySource, pendingConfirmation } from './denied'
+import type { LiveMapRead } from '../ssr/plugin'
 import {
   walkGet,
   callOnceWithArg,
@@ -10,7 +11,7 @@ import {
   _ResolveRejectFn,
   toValue,
 } from '../shared'
-import { ref, Ref, toRaw } from 'vue-demi'
+import { ref, Ref } from 'vue-demi'
 import type {
   CollectionReference,
   DocumentChange,
@@ -399,7 +400,8 @@ export function bindCollection<T = unknown>(
   resolve: _ResolveRejectFn,
   reject: _ResolveRejectFn,
   extraOptions?: FirestoreRefOptions &
-    Pick<_FirestoreRefOptionsWithDefaults, 'toMap'>
+    Pick<_FirestoreRefOptionsWithDefaults, 'toMap'>,
+  liveMap?: LiveMapRead
 ) {
   const options = Object.assign({}, DEFAULT_OPTIONS, extraOptions) // fill default values
 
@@ -419,7 +421,9 @@ export function bindCollection<T = unknown>(
   // The map shares its rows with the array, so only added, moved, replaced and
   // removed documents require a new one
   function publishMap() {
-    ops.set(target, key, toMap!(arraySubs, toRaw(toValue(arrayRef))))
+    const map = toMap!(arraySubs, toValue(arrayRef))
+    liveMap?.update?.(map)
+    ops.set(target, key, map)
   }
 
   function publishInitialSnapshotIfReady() {

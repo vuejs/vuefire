@@ -1,7 +1,12 @@
 import { collection, onSnapshot } from 'firebase/firestore'
-import { createApp, effectScope, ref, watch } from 'vue'
+import { createApp, effectScope, isReactive, ref, shallowRef, watch } from 'vue'
 import { afterEach, beforeEach, expect, it, vi } from 'vitest'
-import { useCollectionMap, useSSRInitialState, VueFire } from '../../src'
+import {
+  useCollectionMap,
+  usePendingPromises,
+  useSSRInitialState,
+  VueFire,
+} from '../../src'
 import { firebaseApp, firestore } from '../utils'
 import { mockWarn } from '../vitest-mock-warn'
 
@@ -78,6 +83,71 @@ it.each([true, false])(
     expect(seen).toHaveLength(1)
   }
 )
+
+it.each([true, false])(
+  'keeps IDs and reactive rows in a custom target (shallow: %s)',
+  async (shallow) => {
+    const target = shallow ? shallowRef({}) : ref({})
+    const data = app.runWithContext(
+      () =>
+        scope.run(() =>
+          useCollectionMap(collection(firestore, 'ids-' + shallow), { target })
+        )!
+    )
+    emit(['added', 'hasOwnProperty', 'present', -1, 0])
+    await data.promise.value
+    expect(data.value.hasOwnProperty).toEqual({ text: 'present' })
+    expect(isReactive(data.value.hasOwnProperty)).toBe(true)
+    emit(['removed', 'hasOwnProperty', 'present', 0, -1])
+    expect(data.value.hasOwnProperty).toBeUndefined()
+  }
+)
+
+it('hydrates reactive documents and restores the default non-enumerable ID', () => {
+  const state = useSSRInitialState(undefined, firebaseApp, app)
+  state.f['hydrated//map'] = { hasOwnProperty: { text: 'server' } }
+  const data = bind('hydrated')
+  const id: string = 'hasOwnProperty'
+  const row = data.value[id]!
+  expect(row.id).toBe('hasOwnProperty')
+  expect(Object.keys(row)).toEqual(['text'])
+  expect(isReactive(row)).toBe(true)
+})
+
+it('respects a custom converter that omits IDs during hydration', () => {
+  const state = useSSRInitialState(undefined, firebaseApp, app)
+  state.f['converted//map'] = { a: { text: 'server' } }
+  const source = collection(firestore, 'converted').withConverter({
+    toFirestore: () => ({}),
+    fromFirestore: (snapshot) => ({ text: snapshot.data().text }),
+  })
+  const data = app.runWithContext(
+    () => scope.run(() => useCollectionMap(source))!
+  )
+  expect(data.value.a).not.toHaveProperty('id')
+})
+
+it('does not hydrate another binding with a removed document', async () => {
+  const data = bind('removed')
+  emit(['added', 'a', 'first', -1, 0])
+  await data.promise.value
+  emit(['removed', 'a', 'first', 0, -1])
+  emit(['added', 'b', 'second', -1, 0])
+  const sibling = bind('removed')
+  expect(sibling.value).toEqual({ b: { text: 'second' } })
+  sibling.stop()
+  data.stop()
+  expect(bind('removed').value).toEqual({ b: { text: 'second' } })
+})
+
+it('collects the current map after a document is removed', async () => {
+  const data = bind('collected')
+  emit(['added', 'a', 'first', -1, 0])
+  await data.promise.value
+  emit(['removed', 'a', 'first', 0, -1])
+  const entries = await usePendingPromises(firebaseApp, app)
+  expect(new Map(entries).get('collected//map')).toEqual({})
+})
 
 it('keeps the last document of a repeated ID', async () => {
   const data = bind('duplicates')

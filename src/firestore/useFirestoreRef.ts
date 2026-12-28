@@ -9,6 +9,7 @@ import type {
   FirestoreDataConverter,
 } from 'firebase/firestore'
 import {
+  reactive,
   ref,
   toRaw,
   shallowRef,
@@ -42,6 +43,7 @@ import { getInitialValue, getInitialValueTarget } from '../ssr/initialState'
 import { createReadScopeResolver } from '../ssr/scope'
 import { addPendingPromise, denyLiveRead } from '../ssr/plugin'
 import { pendingConfirmation } from './denied'
+import { firestoreDefaultConverter } from './utils'
 import {
   bindCollection,
   bindDocument,
@@ -121,11 +123,24 @@ export function _useFirestoreRef(
   const hasInitialValue =
     initialValue !== NO_INITIAL_VALUE &&
     (isSSR || !initialSourceValue || !pendingConfirmation(initialSourceValue))
-  if (hasInitialValue) {
-    // JSON and structuredClone() give the hydrated map a prototype again
-    data.value = toMap
-      ? Object.assign(Object.create(null), initialValue)
-      : initialValue
+  if (hasInitialValue && toMap) {
+    // Serialization can restore the prototype and drops non-enumerable IDs.
+    const map: Record<string, unknown> = Object.create(null)
+    const converter = toRaw(initialSourceValue)?.converter ?? options.converter
+    for (const [id, row] of Object.entries(initialValue ?? {})) {
+      if (row && typeof row === 'object') {
+        const document =
+          converter === firestoreDefaultConverter && !('id' in row)
+            ? Object.defineProperty({ ...row }, 'id', { value: id })
+            : row
+        map[id] = reactive(document)
+      } else {
+        map[id] = row
+      }
+    }
+    data.value = Object.preventExtensions(map)
+  } else if (hasInitialValue) {
+    data.value = initialValue
   }
 
   // if no initial value is found (ssr), we should set pending to true
@@ -143,6 +158,7 @@ export function _useFirestoreRef(
     let docRefValue = toRaw(toValue(docOrCollectionRef))
     const scope = docRefValue ? getScope() : undefined
     const register = options.once || !promise.value
+    const liveMap = toMap && register && !options.once ? {} : undefined
     if (options.once) removePendingPromise()
     error.value = undefined
 
@@ -198,7 +214,8 @@ export function _useFirestoreRef(
         ops,
         resolve,
         onError,
-        options
+        options,
+        liveMap
       )
       unbind = (reset) => {
         unsubscribe(reset)
@@ -236,7 +253,8 @@ export function _useFirestoreRef(
                 ? isDocumentRef(other) && refEqual(source, other)
                 : (isCollectionRef(other) || isFirestoreQuery(other)) &&
                   queryEqual(source, other)
-          : undefined
+          : undefined,
+        liveMap
       )
     }
 

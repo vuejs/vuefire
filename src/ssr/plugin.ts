@@ -28,6 +28,7 @@ interface PendingRead {
   order: number
   state: KeyReadState
   value?: unknown
+  latestMap?: object
   version?: number
 }
 
@@ -87,15 +88,21 @@ type DataSource =
 type RemovePendingRead = (reason?: 'denied' | 'latest') => boolean | void
 type MatchesSSRSource = (other: DataSource) => boolean
 
+/** @internal */
+export interface LiveMapRead {
+  update?: (map: object) => void
+}
+
 export function addPendingPromise(
   promise: Promise<unknown>,
   dataSource: DataSource,
   ssrKey?: string | null,
   app = useFirebaseApp(),
   scope?: App | FirebaseApp,
-  matchesSSRSource?: MatchesSSRSource
+  matchesSSRSource?: MatchesSSRSource,
+  liveMap?: LiveMapRead
 ): RemovePendingRead {
-  const { remove, record } = registerPendingRead(
+  const { remove, record, read } = registerPendingRead(
     promise,
     dataSource,
     ssrKey,
@@ -103,7 +110,21 @@ export function addPendingPromise(
     scope,
     matchesSSRSource
   )
-  promise.then(record).catch(noop)
+  if (liveMap && read) {
+    // Maps are replaced, unlike arrays. Update both the fallback read and
+    // its cache entry, unless a newer binding already owns that entry.
+    liveMap.update = (map) => {
+      read.latestMap = map
+      if (!('value' in read) || isInvalidated(read)) return
+      if (read.initialState[read.key] === read.value) {
+        read.initialState[read.key] = map
+      }
+      read.value = map
+    }
+    promise.then((value) => record(read.latestMap ?? value)).catch(noop)
+  } else {
+    promise.then(record).catch(noop)
+  }
   return remove
 }
 
@@ -284,7 +305,7 @@ function registerPendingRead(
       pendingPromises.delete(id)
     return true
   }
-  return { remove, record }
+  return { remove, record, read }
 }
 
 async function resolvePendingRead(reads: PendingRead[]) {
@@ -338,6 +359,7 @@ export function usePendingPromises(app?: FirebaseApp, vueApp?: App) {
           // A sibling denial can arrive while another key is still pending.
           // Resolve fallbacks only when the whole collection is ready.
           if (isInvalidated(read)) value = null
+          else if (read.latestMap) value = read.latestMap
           else if (
             read.storage &&
             (value === STORAGE_FALLBACK ||

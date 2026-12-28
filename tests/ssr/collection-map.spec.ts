@@ -79,6 +79,7 @@ it.each([
         b: { text: 'first' },
       })
       expect(Object.getPrototypeOf(map.value)).toBeNull()
+      expect(map.value.b).toHaveProperty('id', 'b')
     }
     expect(hydrated.list.value).toEqual([{ text: 'second' }, { text: 'first' }])
     expect(hydrated.sortedList.value).toEqual([
