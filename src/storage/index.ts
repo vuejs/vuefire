@@ -496,6 +496,7 @@ export function useStorageFile(
     pending: urlPending,
     error: urlError,
     refresh: refreshUrl,
+    promise: urlPromise,
     firebaseApp,
     getScope,
     cancelDeleted: cancelUrl,
@@ -506,6 +507,7 @@ export function useStorageFile(
     error: metadataError,
     update: updateMetadata,
     refresh: refreshMetadata,
+    promise: metadataPromise,
     onUpload: onMetadataUpload,
     cancelDeleted: cancelMetadata,
   } = bindFileMetadata(storageRef, trackRead)
@@ -521,6 +523,7 @@ export function useStorageFile(
 
   // unsubscribe from the task
   let unsub = noop
+  let isUploadCurrent = () => false
   // Switching files detaches the visible task but does not stop its upload.
   const pendingUploads = new Map<string, Set<UploadTask>>()
   let disposed = false
@@ -576,14 +579,19 @@ export function useStorageFile(
       unsub = newTask.on('state_changed', (newSnapshot) => {
         if (isCurrent()) snapshot.value = newSnapshot
       })
+      isUploadCurrent = isCurrent
       setUploadTask(newTask)
 
       return newTask
         .then((finalSnapshot) => {
           if (!isCurrent()) return
+          // Requests started once the metadata is published are up to date.
+          const urlRequest = urlPromise.value
+          const metadataRequest = metadataPromise.value
           metadata.value = finalSnapshot.metadata
-          if (isCurrent()) onMetadataUpload('success')
-          if (isCurrent()) refreshUrl()
+          if (isCurrent() && metadataPromise.value === metadataRequest)
+            onMetadataUpload('success')
+          if (isCurrent() && urlPromise.value === urlRequest) refreshUrl()
         })
         .catch((err) => {
           if (isCurrent()) uploadError.value = err
@@ -667,9 +675,12 @@ export function useStorageFile(
   if (isRef(storageRef) || typeof storageRef === 'function') {
     watch(storageRef, (storageSource) => {
       // The URL and metadata composables already refresh on source changes.
+      // A synchronous watcher can then upload to the new file before this runs.
+      if (isUploadCurrent()) return
       unsub()
       if (!storageSource && uploadTask.value) cancelUpload(uploadTask.value)
       uploadTask.value = null
+      if (uploadTask.value) return
       snapshot.value = null
       uploadError.value = null
     })
