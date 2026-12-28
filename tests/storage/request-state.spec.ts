@@ -576,6 +576,59 @@ describe('useStorageFile() request state', () => {
     await binding.deleteObject()
     await expect(refresh).resolves.toEqual(['new', { name: 'new' }])
   })
+
+  it.each([
+    { field: 'url', to: 'the same file', target: source },
+    { field: 'url', to: 'another file', target: next },
+    { field: 'metadata', to: 'another file', target: next },
+    { field: 'snapshot', to: 'another file', target: next },
+  ] as const)(
+    'keeps an upload to $to started synchronously when deletion clears $field',
+    async ({ field, target }) => {
+      getUrl.mockResolvedValue('old')
+      getInfo.mockResolvedValue({ name: 'old' })
+      vi.mocked(deleteObject).mockResolvedValueOnce(undefined)
+      let selected = source
+      const { binding, collect } = setup(() => useStorageFile(() => selected))
+      await collect()
+      mockUpload({ name: 'old' })
+      await binding.upload(new Uint8Array([1]))
+      await vi.waitFor(() => expect(binding.url.value).toBe('old'))
+      mockUpload({ name: 'new' }, new Promise(() => {}))
+      watch(
+        binding[field],
+        () => {
+          selected = target
+          void binding.upload(new Uint8Array([2]))
+        },
+        { flush: 'sync', once: true }
+      )
+      await binding.deleteObject()
+      expect(upload).toHaveBeenCalledTimes(2)
+      expect(binding.uploadTask.value).toBeTruthy()
+      expect(binding.snapshot.value?.metadata.name).toBe('new')
+      expect(binding.uploadError.value).toBeNull()
+    }
+  )
+
+  it('keeps an upload to another file started before the deletion ends', async () => {
+    getUrl.mockResolvedValue('old')
+    getInfo.mockResolvedValue({ name: 'old' })
+    const deletion = deferred<void>()
+    vi.mocked(deleteObject).mockReturnValueOnce(deletion.promise)
+    let selected = source
+    const { binding, collect } = setup(() => useStorageFile(() => selected))
+    await collect()
+    const deleting = binding.deleteObject()
+    selected = next
+    mockUpload({ name: 'new' }, new Promise(() => {}))
+    void binding.upload(new Uint8Array([1]))
+    selected = source
+    deletion.resolve()
+    await deleting
+    expect(binding.uploadTask.value).toBeTruthy()
+    expect(binding.snapshot.value?.metadata.name).toBe('new')
+  })
 })
 
 // The browser cannot tell why the server read failed, so apps should show
