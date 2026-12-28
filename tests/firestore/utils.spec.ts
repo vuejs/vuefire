@@ -246,12 +246,17 @@ describe('Firestore and Database utils', () => {
   it('checks both the nested array position and the document path before reusing data', () => {
     const next = doc()
     const previous = { name: 'Ada' }
+    const [, bound] = extractRefs(
+      { first: docRef, second: next },
+      {},
+      globalFirestoreOptions
+    )
     const [data, refs] = extractRefs(
       { items: [{ owner: next }, { owner: docRef }, { owner: next }] },
       {
-        'items.0.owner': { path: docRef.path, data: () => previous },
-        'items.1.owner': { path: docRef.path, data: () => previous },
-        'items.2.owner': { path: next.path, data: () => null },
+        'items.0.owner': { ref: bound.first, data: () => previous },
+        'items.1.owner': { ref: bound.first, data: () => previous },
+        'items.2.owner': { ref: bound.second, data: () => null },
       },
       globalFirestoreOptions
     )

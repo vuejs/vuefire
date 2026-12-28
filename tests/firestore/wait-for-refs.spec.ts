@@ -2,6 +2,7 @@ import {
   collection,
   doc,
   getDoc,
+  getFirestore,
   onSnapshot,
   type CollectionReference,
   type DocumentReference,
@@ -46,6 +47,8 @@ vi.mock('vue-demi', async (original) => {
 })
 
 interface Listener {
+  ref: DocumentReference | CollectionReference
+  unsubscribed: boolean
   next: (snapshot: unknown) => void
   fail: (error: Error) => void
 }
@@ -78,9 +81,10 @@ describe('Firestore documents with waitForRefs', () => {
       next: Listener['next'],
       fail: Listener['fail']
     ) => {
-      const listener = { next, fail }
+      const listener = { ref, next, fail, unsubscribed: false }
       listeners.set(ref.path, listener)
       return () => {
+        listener.unsubscribed = true
         // a newer listener of the same path must stay
         if (listeners.get(ref.path) === listener) listeners.delete(ref.path)
       }
@@ -217,6 +221,51 @@ describe('Firestore documents with waitForRefs', () => {
       expect(seen).toEqual([{ a: a.path }])
       emit(a, { name: 'a' })
       expect(seen).toEqual([{ a: a.path }, { a: { name: 'a' } }])
+    }
+  )
+
+  it.each([
+    { change: 'database', waitForRefs: false },
+    { change: 'database', waitForRefs: true },
+    { change: 'converter', waitForRefs: false },
+    { change: 'converter', waitForRefs: true },
+  ])(
+    'replaces a nested listener when only the $change changes (waitForRefs: $waitForRefs)',
+    ({ change, waitForRefs }) => {
+      const { data } = bind({ waitForRefs })
+      const replacement =
+        change === 'database'
+          ? doc(getFirestore(firebaseApp, 'archive'), a.path)
+          : a.withConverter({
+              ...globalFirestoreOptions.converter,
+              fromFirestore: () => ({ name: 'archive' }),
+            })
+      emit(source, { archive: false, a })
+      emit(a, { name: 'primary' })
+      const first = listeners.get(a.path)!
+      const primary = { archive: false, a: { name: 'primary' } }
+
+      emit(source, {
+        archive: false,
+        a: a.withConverter(globalFirestoreOptions.converter),
+      })
+      expect(listeners.get(a.path)).toBe(first)
+      expect(data.value).toEqual(primary)
+
+      emit(source, { archive: true, a: replacement })
+      expect(first.unsubscribed).toBe(true)
+      const current = listeners.get(a.path)!
+      expect(current.ref.firestore).toBe(replacement.firestore)
+      expect(current.ref.converter).toBe(
+        replacement.converter ?? globalFirestoreOptions.converter
+      )
+      expect(data.value).toEqual(
+        waitForRefs ? primary : { archive: true, a: a.path }
+      )
+
+      current.next(snapshot({ name: 'archive' }))
+      first.next(snapshot({ name: 'late' }))
+      expect(data.value).toEqual({ archive: true, a: { name: 'archive' } })
     }
   )
 
