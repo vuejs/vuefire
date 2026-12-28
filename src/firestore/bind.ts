@@ -375,9 +375,24 @@ function hasWaitingParent({ parent }: DocumentSubscriptions): boolean {
 // non-enumerable properties such as the document id.
 function copyRefPath(data: unknown, [key, ...rest]: string[]): unknown {
   if (!isObject(data)) return data
+  // Vue 2.7 accessors and the observer still belong to the visible object.
+  const descriptors = Object.getOwnPropertyDescriptors(data)
+  for (const name of Object.keys(descriptors)) {
+    const descriptor = descriptors[name]
+    if (name === '__ob__' && !descriptor.enumerable) {
+      delete descriptors[name]
+    } else if (descriptor.enumerable && !('value' in descriptor)) {
+      descriptors[name] = {
+        value: data[name],
+        enumerable: true,
+        writable: true,
+        configurable: true,
+      }
+    }
+  }
   const copy: Record<string, unknown> = Object.defineProperties(
     Array.isArray(data) ? [] : {},
-    Object.getOwnPropertyDescriptors(data)
+    descriptors
   )
   if (rest.length && Object.prototype.hasOwnProperty.call(data, key)) {
     copy[key] = copyRefPath(data[key], rest)

@@ -12,6 +12,7 @@ import {
   isReactive,
   nextTick,
   shallowRef,
+  toRaw,
   watch,
 } from 'vue'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
@@ -216,6 +217,38 @@ describe('Firestore documents with waitForRefs', () => {
     expect(data.value).toMatchObject({
       a: { id: a.id, list: [{ name: 'latest' }] },
     })
+  })
+
+  it('isolates Vue 2 reactive accessors while a sibling is loading', () => {
+    const data = setup().run(() =>
+      useDocument<{ a: { c: unknown } }>(source, { waitForRefs: true })
+    )
+    emit(source, { a })
+    emit(a, Object.defineProperty({ c }, 'id', { value: a.id }))
+    emit(c, { name: 'old' })
+
+    // Vue 2.7 observes properties in place, so toRaw() still exposes accessors.
+    const shown = toRaw(data.value!.a)
+    let value = shown.c
+    Object.defineProperty(shown, 'c', {
+      get: () => value,
+      set: (next) => (value = next),
+    })
+    Object.defineProperty(shown, '__ob__', { value: {} })
+
+    emit(source, { a, b })
+    emit(c, { name: 'new' })
+    expect(data.value?.a.c).toEqual({ name: 'old' })
+    emit(b, null)
+    expect(data.value?.a.c).toEqual({ name: 'new' })
+    expect(data.value?.a).not.toHaveProperty('__ob__')
+    expect(Object.getOwnPropertyDescriptor(data.value?.a, 'id')).toMatchObject({
+      value: a.id,
+      enumerable: false,
+    })
+    emit(c, { name: 'latest' })
+    expect(data.value?.a.c).toEqual({ name: 'latest' })
+    expect(shown.c).toEqual({ name: 'old' })
   })
 
   it('hides denied data inside a shared reference while its ancestor waits', () => {
