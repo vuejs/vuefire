@@ -377,6 +377,23 @@ describe('useStorageFile() request state', () => {
     }
   )
 
+  it('preserves a failed metadata update throughout an upload', async () => {
+    getUrl.mockResolvedValue('uploaded')
+    getInfo.mockResolvedValueOnce({ name: 'old' })
+    updated.mockRejectedValueOnce(denied)
+    const { binding, collect } = setup(() => useStorageFile(source))
+    await collect()
+    await expect(
+      binding.updateMetadata({ contentType: 'text/plain' })
+    ).rejects.toBe(denied)
+
+    mockUpload({ name: 'new' })
+    const uploading = binding.upload(new Uint8Array([1]))
+    expect(binding.metadataError.value).toBe(denied)
+    await uploading
+    expect(binding.metadataError.value).toBe(denied)
+  })
+
   it('preserves a newer update error when an upload finishes', async () => {
     getUrl.mockResolvedValue('uploaded')
     getInfo.mockResolvedValueOnce({ name: 'old' })

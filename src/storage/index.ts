@@ -450,10 +450,10 @@ function bindFileMetadata(
     error: state.error,
     update,
     refresh: () => refresh(),
-    onUpload() {
+    onUpload(phase: 'start' | 'success') {
       // An upload supersedes reads of the old file, but not an update error.
       if (!latestIsRead) return
-      if (activePending) refresh()
+      if (phase === 'success' && activePending) refresh()
       else state.error.value = undefined
     },
     promise,
@@ -568,7 +568,7 @@ export function useStorageFile(
     url.value = null
     metadata.value = null
     urlError.value = undefined
-    metadataError.value = undefined
+    onMetadataUpload('start')
     unsub()
 
     if (storageSource) {
@@ -588,7 +588,7 @@ export function useStorageFile(
         .then((finalSnapshot) => {
           if (uploadTask.value !== newTask) return
           metadata.value = finalSnapshot.metadata
-          onMetadataUpload()
+          onMetadataUpload('success')
           // get the new download URL
           refreshUrl()
         })
