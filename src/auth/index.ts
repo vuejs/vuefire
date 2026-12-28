@@ -9,7 +9,7 @@ import {
   indexedDBLocalPersistence,
   Auth,
 } from 'firebase/auth'
-import { type App, ref, inject } from 'vue-demi'
+import { type App, inject } from 'vue-demi'
 import { getGlobalScope } from '../globals'
 import { isClient, _Nullable } from '../shared'
 import { clearInitialState } from '../ssr/plugin'
@@ -19,6 +19,7 @@ import {
   authFirebaseAppMap,
   authUserMap,
   configureAuthTenant,
+  createAuthUserRef,
   setupOnAuthStateChanged,
 } from './user'
 import { type VueFireModule } from '..'
@@ -185,7 +186,7 @@ export function _VueFireAuthInit(
   const acceptedUser = userForTenant(initialUser, tenantId)
   const user = getGlobalScope(firebaseApp, app).run(() => {
     configureAuthTenant(firebaseApp, auth, tenantId)
-    return ref<_Nullable<User>>(acceptedUser)
+    return createAuthUserRef(auth, acceptedUser)
   })!
   if (isClient && acceptedUser !== initialUser) {
     discardInitialPayload(app)

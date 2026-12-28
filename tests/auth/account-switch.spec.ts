@@ -12,7 +12,7 @@ import {
   ref as storageRef,
   type FullMetadata,
 } from 'firebase/storage'
-import { createApp, effectScope, watch } from 'vue'
+import { computed, createApp, effectScope, watch } from 'vue'
 import { afterEach, beforeEach, expect, it, onTestFinished, vi } from 'vitest'
 import {
   VueFire,
@@ -423,7 +423,7 @@ it('clears all apps sharing Auth before the first user watcher runs', async () =
   expect(second.open('url').value.value).toBe('new')
 })
 
-it('detaches reads started while a shared Auth peer still exposes the old user', async () => {
+it('publishes the new user to every shared Auth peer before watchers run', async () => {
   const auth = mockAuth()
   const first = setup(undefined, auth)
   const second = setup(undefined, auth)
@@ -435,27 +435,65 @@ it('detaches reads started while a shared Auth peer still exposes the old user',
   })
   auth.signIn(alice)
 
+  const firstUser = useCurrentUser(undefined, first.app)
+  const secondUser = useCurrentUser(undefined, second.app)
+  const aliasUser = useCurrentUser(firebaseApp.name)
+  const peerUid = computed(() => secondUser.value?.uid)
+  const aliasUid = computed(() => aliasUser.value?.uid)
+  expect([peerUid.value, aliasUid.value]).toEqual([alice.uid, alice.uid])
+
   let respond!: () => void
   const wait = new Promise<void>((resolve) => (respond = resolve))
-  let interim!: ReturnType<typeof usePendingPromises>
-  const stop = watch(
-    useCurrentUser(undefined, first.app),
+  let pending!: ReturnType<typeof usePendingPromises>
+  const observed: Record<string, (string | undefined)[]> = {}
+  const observe = (name: string) => {
+    observed[name] = [firstUser.value?.uid, peerUid.value, aliasUid.value]
+  }
+  const stopFirst = watch(
+    firstUser,
     () => {
-      if (useCurrentUser(firebaseApp.name).value?.uid !== alice.uid) return
-      bindings.url.load(wait)
+      observe('first')
+      vi.mocked(getDownloadURL).mockReturnValueOnce(wait.then(() => 'new'))
       second.open('url')
-      interim = usePendingPromises(firebaseApp, second.app)
+      pending = usePendingPromises(firebaseApp, second.app)
     },
     { flush: 'sync' }
   )
+  const stopSecond = watch(secondUser, () => observe('second'), {
+    flush: 'sync',
+  })
   auth.signIn(bob)
-  stop()
-  expect(useCurrentUser(firebaseApp.name).value?.uid).toBe(bob.uid)
+  stopFirst()
+  stopSecond()
+  expect(observed).toEqual({
+    first: [bob.uid, bob.uid, bob.uid],
+    second: [bob.uid, bob.uid, bob.uid],
+  })
 
   respond()
-  await expect(interim).resolves.toEqual([[file.toString(), null]])
-  await flush()
-  expect(second.open('url').value.value).toBeUndefined()
+  await expect(pending).resolves.toEqual([[file.toString(), 'new']])
+  expect(second.open('url').value.value).toBe('new')
+})
+
+it('keeps initial users independent and stops updating a ref on unmount', () => {
+  const auth = mockAuth()
+  const first = setup(alice, auth)
+  const second = setup(bob, auth)
+  first.app.mount(document.createElement('div'))
+  second.app.mount(document.createElement('div'))
+  onTestFinished(() => first.app.unmount())
+  const firstUser = useCurrentUser(undefined, first.app)
+  const secondUser = useCurrentUser(undefined, second.app)
+  expect(firstUser.value).toEqual(alice)
+  expect(secondUser.value).toEqual(bob)
+
+  auth.signIn(alice)
+  expect(secondUser.value).toEqual(alice)
+  second.app.unmount()
+  auth.signIn(bob)
+  expect(firstUser.value).toEqual(bob)
+  expect(secondUser.value).toEqual(alice)
+  expect(useCurrentUser(firebaseApp.name)).toBe(firstUser)
 })
 
 it('clears named Firestore databases and keeps the cache usable', async () => {

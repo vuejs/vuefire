@@ -8,7 +8,19 @@ import {
   type AuthCredential,
   type Auth,
 } from 'firebase/auth'
-import { type App, computed, onScopeDispose, Ref, toRaw } from 'vue-demi'
+import {
+  type App,
+  computed,
+  customRef,
+  onScopeDispose,
+  reactive,
+  ref,
+  Ref,
+  type ShallowRef,
+  shallowRef,
+  toRaw,
+  triggerRef,
+} from 'vue-demi'
 import { useFirebaseApp, _getCurrentVueApp } from '../app'
 import { getGlobalScope } from '../globals'
 import { isClient, type _Nullable } from '../shared'
@@ -54,7 +66,12 @@ const authBindings = new WeakMap<
     count: number
     account?: AccountIdentity
     listeners: Set<AuthListener>
+    update: ShallowRef<undefined>
   }
+>()
+const stageUser = new WeakMap<
+  Ref<_Nullable<User>>,
+  (next: _Nullable<User>) => boolean
 >()
 
 export function configureAuthTenant(
@@ -82,6 +99,7 @@ export function configureAuthTenant(
     previousTenantId: auth.tenantId,
     count: 0,
     listeners: new Set<AuthListener>(),
+    update: shallowRef(),
   }
   if (tenantId !== undefined && auth.tenantId !== tenantId) {
     auth.tenantId = tenantId
@@ -99,6 +117,42 @@ export function configureAuthTenant(
       auth.tenantId = binding.previousTenantId
     }
   })
+}
+
+export function createAuthUserRef(auth: Auth, initialUser: _Nullable<User>) {
+  const binding = isClient && authBindings.get(toRaw(auth))
+  if (!binding) return ref<_Nullable<User>>(initialUser)
+
+  let update: ShallowRef<undefined> | undefined = binding.update
+  let value = initialUser && reactive(initialUser)
+  let notify!: () => void
+  function stage(next: _Nullable<User>) {
+    const reactiveUser = next && reactive(next)
+    if (value === reactiveUser) return false
+    value = reactiveUser
+    return true
+  }
+  const user = customRef<_Nullable<User>>((track, trigger) => {
+    notify = trigger
+    return {
+      get() {
+        track()
+        // All peer values are staged before notifying this shared dependency.
+        void update?.value
+        return value
+      },
+      set(next) {
+        if (stage(next)) trigger()
+      },
+    }
+  })
+  stageUser.set(user, stage)
+  onScopeDispose(() => {
+    update = undefined
+    stageUser.delete(user)
+    notify()
+  })
+  return user
 }
 
 function _resolveAuthKey(
@@ -317,24 +371,16 @@ export function setupOnAuthStateChanged(
         // The account's scopes are cleared before any watcher can run.
         peer.account = nextAccount
       }
-      // An earlier watcher can use this app while its user still points to the old account.
-      if (
-        accountChanged(accountIdentity(user.value), accountIdentity(nextUser))
-      ) {
-        scopes.add(app)
-        if (firebaseApp && authUserMap.get(firebaseApp) === user) {
-          scopes.add(firebaseApp)
-        }
-      }
       for (const scope of scopes) clearInitialState(scope)
-    }
-    user.value = nextUser
-    listener.loaded = true
-    _setInitialUser(app, user)
-    // Only the client registers a FirebaseApp alias for context-free callers.
-    // An older listener must not replace a more recent app's user.
-    if (firebaseApp && authUserMap.get(firebaseApp) === user) {
-      _setInitialUser(firebaseApp, user)
+      let updated = false
+      for (const peer of binding.listeners) {
+        if (stageUser.get(peer.user)?.(nextUser)) updated = true
+      }
+      publishAuthUser(listener)
+      if (updated) triggerRef(binding.update)
+    } else {
+      user.value = nextUser
+      publishAuthUser(listener)
     }
   })
 
@@ -357,6 +403,16 @@ export function setupOnAuthStateChanged(
       }
     })
   })
+}
+
+function publishAuthUser(listener: AuthListener) {
+  const { app, firebaseApp, user } = listener
+  listener.loaded = true
+  _setInitialUser(app, user)
+  // An older listener must not replace a more recent app's alias.
+  if (firebaseApp && authUserMap.get(firebaseApp) === user) {
+    _setInitialUser(firebaseApp, user)
+  }
 }
 
 /**
