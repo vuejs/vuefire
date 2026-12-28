@@ -183,6 +183,33 @@ describe('Firestore nested reference lifecycle', () => {
     }
   })
 
+  it.each([true, false])(
+    'ignores the rest of a snapshot once a converter stops the binding (wait: %s)',
+    async (wait) => {
+      const { promise, stop, target } = bindMessages({ wait })
+      emitCollection([])
+      await promise
+
+      const stopping = messageChange('added', {}, { id: 'message-2' })
+      stopping.doc.data = () => {
+        stop(true)
+        return { sender: documentReference('agents/a2') }
+      }
+      emitCollection([
+        messageChange('added', { sender: documentReference('agents/a1') }),
+        stopping,
+        messageChange(
+          'added',
+          { sender: documentReference('agents/a3') },
+          { id: 'message-3' }
+        ),
+      ])
+
+      expect(target.value).toEqual([])
+      expect([...snapshots.documents.values()].flat()).toEqual([])
+    }
+  )
+
   it('counts repeated snapshots only once while other references are pending', async () => {
     const { promise, stop, resolvedWith } = bindMessages()
     const members = Array.from({ length: 100 }, (_, i) =>

@@ -1,6 +1,6 @@
-import { collection, onSnapshot } from 'firebase/firestore'
+import { collection, doc, getDocs, onSnapshot } from 'firebase/firestore'
 import { createApp, effectScope, isReactive, ref, shallowRef, watch } from 'vue'
-import { afterEach, beforeEach, expect, it, vi } from 'vitest'
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import {
   useCollectionMap,
   usePendingPromises,
@@ -12,6 +12,7 @@ import { mockWarn } from '../vitest-mock-warn'
 
 vi.mock('firebase/firestore', async (load) => ({
   ...(await load<typeof import('firebase/firestore')>()),
+  getDocs: vi.fn(),
   onSnapshot: vi.fn(),
 }))
 
@@ -19,19 +20,22 @@ mockWarn()
 
 let next: (snapshot: unknown) => void
 let fail: (error: Error) => void
+const listeners = new Map<string, typeof next>()
 const app = createApp({}).use(VueFire, { firebaseApp })
 let scope: ReturnType<typeof effectScope>
 
 beforeEach(() => {
   scope = effectScope()
+  listeners.clear()
   vi.mocked(onSnapshot).mockImplementation(((
-    _source: unknown,
+    source: { path: string },
     onNext: typeof next,
     onError: typeof fail
   ) => {
     next = onNext
     fail = onError
-    return () => {}
+    listeners.set(source.path, onNext)
+    return () => listeners.delete(source.path)
   }) as unknown as typeof onSnapshot)
 })
 afterEach(() => {
@@ -59,7 +63,14 @@ function emit(...changes: Change[]) {
   })
 }
 
-const bind = (path: string, options?: { wait?: boolean }) =>
+const added = (id: string, newIndex: number, data: () => object) => ({
+  type: 'added',
+  oldIndex: -1,
+  newIndex,
+  doc: { id, data },
+})
+
+const bind = (path: string, options?: { wait?: boolean; once?: boolean }) =>
   app.runWithContext(
     () =>
       scope.run(() => useCollectionMap(collection(firestore, path), options))!
@@ -219,6 +230,104 @@ it.each([true, false])(
     expect(new Map(await pending).get(path + '//map')).toBe(data.value)
   }
 )
+
+describe.each([true, false])('stopped by a converter (wait: %s)', (wait) => {
+  it.each([true, false])(
+    'does not publish the running snapshot (first: %s)',
+    async (first) => {
+      const path = `stopped-${wait}-${first}`
+      const data = bind(path, { wait })
+      if (!first) {
+        emit()
+        await data.promise.value
+      }
+      const team = doc(firestore, 'teams/one')
+      const offset = first ? 0 : 1
+      if (!first) emit(['added', 'old', 'old', -1, 0])
+      const seen: unknown[] = []
+      watch(data, (map) => seen.push(map), { flush: 'sync' })
+      const read = vi.fn(() => ({ team }))
+
+      listeners.get(path)!({
+        metadata: { fromCache: false },
+        docChanges: () => [
+          added('a', offset, () => ({ team })),
+          added('b', offset + 1, () => {
+            data.stop(() => 'reset')
+            return { team: doc(firestore, 'teams/two') }
+          }),
+          added('c', offset + 2, read),
+        ],
+      })
+
+      expect(data.value).toBe('reset')
+      expect(seen).toEqual(['reset'])
+      expect(read).not.toHaveBeenCalled()
+      expect([...listeners.keys()]).toEqual([])
+      const state = useSSRInitialState(undefined, firebaseApp, app)
+      expect(Object.keys(state.f[path + '//map'] ?? {})).not.toContain('a')
+    }
+  )
+
+  it('does not publish a one time read', async () => {
+    vi.mocked(getDocs).mockResolvedValueOnce({
+      docChanges: () => [
+        added('a', 0, () => {
+          data.stop(true)
+          return { text: 'private' }
+        }),
+      ],
+    } as never)
+    const data = bind('stopped-once-' + wait, { wait, once: true })
+    await expect(data.promise.value).resolves.toEqual({})
+    expect(data.value).toEqual({})
+  })
+
+  it('keeps the rows when a nested converter stops it', async () => {
+    const path = 'stopped-nested-' + wait
+    const author = doc(firestore, 'users/ada')
+    const data = bind(path, { wait })
+    listeners.get(path)!({
+      metadata: { fromCache: false },
+      docChanges: () => [added('a', 0, () => ({ author }))],
+    })
+    const emitAuthor = listeners.get(author.path)!
+    emitAuthor({ exists: () => true, data: () => ({ name: 'Ada' }) })
+    await data.promise.value
+
+    emitAuthor({
+      exists: () => true,
+      data: () => {
+        data.stop()
+        return { name: 'stale', team: doc(firestore, 'teams/one') }
+      },
+    })
+
+    expect(data.value).toEqual({ a: { author: { name: 'Ada' } } })
+    expect([...listeners.keys()]).toEqual([])
+  })
+
+  it('does not bind new nested refs once a watcher stops it', async () => {
+    const path = 'stopped-watcher-' + wait
+    const author = doc(firestore, 'users/ada')
+    const data = bind(path, { wait })
+    listeners.get(path)!({
+      metadata: { fromCache: false },
+      docChanges: () => [added('a', 0, () => ({ author }))],
+    })
+    const emitAuthor = listeners.get(author.path)!
+    emitAuthor({ exists: () => true, data: () => ({ name: 'Ada' }) })
+    await data.promise.value
+    watch(data, () => data.stop(), { deep: true, flush: 'sync' })
+
+    emitAuthor({
+      exists: () => true,
+      data: () => ({ team: doc(firestore, 'teams/one') }),
+    })
+
+    expect([...listeners.keys()]).toEqual([])
+  })
+})
 
 it('keeps the last document of a repeated ID', async () => {
   const data = bind('duplicates')
