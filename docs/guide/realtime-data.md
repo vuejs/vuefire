@@ -84,6 +84,38 @@ For SSR, deploy the server and browser bundles together. When a page uses a name
 For manual SSR, filter the default database with `Object.keys(state.f)` before serialization. If older clients can still load the page, pass `state.databases ? { ...state, f: {} } : state` to `devalue` after filtering. This keeps the legacy cache empty. The Nuxt module on `main` handles this step for you.
 <!-- end -->
 
+<!-- next -->
+### Look up documents by ID
+
+On `main` (unreleased, planned for VueFire 3.5), `useCollectionMap()` binds a Firestore collection or query as an object keyed by document ID. Use it when your code looks documents up by their ID.
+
+```vue
+<script setup>
+import { collection } from 'firebase/firestore'
+import { useCollectionMap, useFirestore } from 'vuefire'
+
+const todos = useCollectionMap(collection(useFirestore(), 'todos'))
+</script>
+
+<template>
+  <p v-if="todos.first">{{ todos.first.text }}</p>
+  <ul>
+    <li v-for="(todo, id) in todos" :key="id">{{ todo.text }}</li>
+  </ul>
+</template>
+```
+
+It takes the same options as `useCollection()` and returns the same `pending`, `error`, `promise` and `stop` properties, with `promise` resolving to the object. VueFire creates a new object when documents are added, changed or removed. If the collection's converter throws, the binding sets `error` and stops updating.
+
+A missing ID is `undefined`, so check that a document exists before reading its fields. The object has no prototype. An ID such as `constructor` never finds a built-in member, and methods such as `todos.hasOwnProperty()` don't exist. Use `id in todos` to check for a document.
+
+JavaScript lists array-index keys such as `42` first in numeric order. Other IDs, including `01`, follow the query order. Use `useCollection()` when order matters.
+
+A collection group query can return several documents with the same ID. The object keeps only the last one in query order, and VueFire warns about it in development. Use `useCollection()` to keep all of them.
+
+With SSR, give queries an `ssrKey` as with `useCollection()`. Both composables can bind the same source on one page. In the results of `usePendingPromises()`, the keys of these objects end in `//map`. Leave the `//map` suffix out of custom `ssrKey` values to avoid collisions. If you supply a `target`, use `shallowRef()` so Vue keeps IDs such as `__v_raw` intact.
+<!-- end -->
+
 ### Switch subscriptions
 
 Pass a getter, a computed ref or a `shallowRef` when the source can change. Return `null` while no source is available. For example, [enable Authentication](./auth.md) and listen to the signed-in user's contacts.
@@ -166,6 +198,70 @@ const someTodo = useDocument(doc(collection(db, 'todos'), 'someId'), {
 
 </FirebaseExample>
 
+## Subcollections (Firestore only)
+
+Reading a document doesn't read its subcollections. To list every ticket with its comments, bind `tickets` in the parent and give each ticket a child component that binds its own `comments` subcollection.
+
+```vue
+<!-- TicketList.vue -->
+<script setup>
+import { collection } from 'firebase/firestore'
+import { useCollection, useFirestore } from 'vuefire'
+import TicketComments from './TicketComments.vue'
+
+const db = useFirestore()
+const tickets = useCollection(collection(db, 'tickets'))
+</script>
+
+<template>
+  <ul>
+    <li v-for="ticket in tickets" :key="ticket.id">
+      {{ ticket.title }}
+      <TicketComments :ticket-id="ticket.id" />
+    </li>
+  </ul>
+</template>
+```
+
+```vue
+<!-- TicketComments.vue -->
+<script setup>
+import { collection } from 'firebase/firestore'
+import { useCollection, useFirestore } from 'vuefire'
+
+const props = defineProps({ ticketId: { type: String, required: true } })
+
+const db = useFirestore()
+const comments = useCollection(() =>
+  collection(db, 'tickets', props.ticketId, 'comments')
+)
+</script>
+
+<template>
+  <ul>
+    <li v-for="comment in comments" :key="comment.id">{{ comment.text }}</li>
+  </ul>
+</template>
+```
+
+Each child opens its own listener and stops it when it is unmounted. With many tickets, render `TicketComments` only where the comments are visible, for example behind a `v-if`.
+
+For manual [SSR](./ssr.md), preserve the non-enumerable `id` when serializing and restoring the payload. `TicketComments` requires `ticket.id` during hydration. `nuxt-vuefire` preserves it automatically.
+
+If you need all comments at once, one [collection group query](https://firebase.google.com/docs/firestore/query-data/queries#collection-group-query) reads every collection named `comments`:
+
+```js
+import { collectionGroup } from 'firebase/firestore'
+import { useCollection, useFirestore } from 'vuefire'
+
+const db = useFirestore()
+const allComments = useCollection(collectionGroup(db, 'comments'), {
+  ssrKey: 'all-comments',
+})
+```
+
+The results don't include the ticket ID. Store it in each comment, or keep the [document's `ref`](#Document-s-ref-Firestore-only-) and read `comment.ref?.parent.parent?.id`. Your security rules must allow the query with a `match /{path=**}/comments/{commentId}` block, and filtering or ordering it needs a collection group index. Only treat the parent ID as a ticket ID for paths matching `tickets/{ticketId}/comments/{commentId}`. A root comment has no parent document.
+
 ## VueFire additions
 
 VueFire adds a few properties to the data snapshot to make it easier to work with.
@@ -199,6 +295,60 @@ doc(collection(db, 'users'), 'jORwjIykFn1NmkdzTkhU').id // 'jORwjIykFn1NmkdzTkhU
 </FirebaseExample>
 
 This behavior can be customized through the [`serialize`/`converter` option](./global-options.md#Custom-serialize-converter). Note that in both cases, **you must keep the `id` property for VueFire to correctly work**.
+
+### Document's `ref` (Firestore only)
+
+To update or delete a document, its `id` is usually enough:
+
+```js
+updateDoc(doc(db, 'todos', todo.id), { done: true })
+```
+
+If the code doesn't know the collection, for example with collection group results, add the reference in a converter:
+
+```ts
+import {
+  collection,
+  type DocumentReference,
+  type FirestoreDataConverter,
+  updateDoc,
+} from 'firebase/firestore'
+import { markRaw } from 'vue'
+import { useCollection, useFirestore } from 'vuefire'
+
+interface Todo {
+  text: string
+  done: boolean
+  readonly id: string
+  readonly ref?: DocumentReference
+}
+
+const converter: FirestoreDataConverter<Todo> = {
+  toFirestore: (todo) => todo,
+  fromFirestore(snapshot, options) {
+    // non-enumerable, like the `id` VueFire adds by default
+    return Object.defineProperties(snapshot.data(options), {
+      id: { value: snapshot.id },
+      ref: { value: markRaw(snapshot.ref) },
+    }) as Todo
+  },
+}
+
+const source = collection(useFirestore(), 'todos').withConverter(converter)
+const todos = useCollection(source)
+
+async function complete(todo: Todo) {
+  if (!todo.ref) return false
+  await updateDoc(todo.ref, { done: true })
+  return true
+}
+```
+
+- Keep `markRaw()`. Without it, reading `todo.ref` from a binding throws a `TypeError`.
+- Keep the property non-enumerable. VueFire treats an enumerable reference as a [nested reference](#References-Firestore-only-), and a write would store it in the document. A spread such as `{ ...todo }` omits `ref`.
+- If your documents already have a `ref` field, choose a different name.
+- `withConverter()` applies to the documents of that source. Nested references without their own converter use the [global converter](./global-options.md#Custom-serialize-converter), so set `globalFirestoreOptions.converter` to give them a `ref` too.
+- With [SSR](./ssr.md), `ref` exists on the server but isn't serialized. After hydration, `todo.ref` stays `undefined` until the client receives the data, even though `pending` is `false`. Check `todo.ref` in the event handler and ask the user to retry if `complete()` returns `false`. Keep `ref` out of the rendered template.
 
 ### GeoPoints (Firestore only)
 
@@ -339,7 +489,17 @@ Type annotations only help at compile time. Use `withConverter()` to check field
 
 ### Firestore `.withConverter()`
 
-Avoid throwing from a live collection's converter. An exception can interrupt the initial snapshot and leave the binding pending, including during server rendering.
+<!-- stable -->
+
+In VueFire 3.4 (stable), an exception in a live collection's converter can interrupt the initial snapshot and leave the binding pending.
+
+<!-- end -->
+
+<!-- next -->
+
+Avoid throwing from a live collection's converter. On `main` (unreleased, planned for VueFire 3.5), an exception sets `error` and stops the binding, so one invalid document ends the updates of the whole collection.
+
+<!-- end -->
 
 This example displays `Untitled todo` for missing or invalid text and treats only the boolean `true` as complete. These defaults apply to the displayed data. They don't change the stored document.
 

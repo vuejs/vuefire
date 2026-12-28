@@ -100,10 +100,16 @@ Nuxt のペイロードに `Timestamp`、`GeoPoint`、`Bytes` などの Firestor
 | サービス | 利用できる関数 |
 | --- | --- |
 | Firebase アプリ | `useFirebaseApp()` |
-| Firestore | `useFirestore()`、`useCollection()`、`useDocument()` |
+| Firestore | `useFirestore()`、`useCollection()`、`useDocument()`、`useCollectionMap()`（未リリース、Nuxt VueFire 1.4 と VueFire 3.5 で提供予定） |
 | Realtime Database | `useDatabase()`、`useDatabaseList()`、`useDatabaseObject()` |
 | Cloud Storage | `useFirebaseStorage()`、`useStorageFile()`、`useStorageFileUrl()`、`useStorageFileMetadata()` |
 | Authentication（有効な場合） | `useFirebaseAuth()`、`useCurrentUser()`、`getCurrentUser()` |
+
+<!-- next -->
+
+`main`（未リリース、VueFire 3.5 で提供予定）では、`useStorageList()` も利用できます。
+
+<!-- end -->
 
 明示的にインポートする場合、Nuxt のラッパーは `#imports` から使います。ユーザーヘルパーは現在の Nuxt アプリを使って、SSR 中に正しいリクエストを特定します。
 

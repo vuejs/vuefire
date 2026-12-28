@@ -84,6 +84,38 @@ const archivedTodos = useCollection(collection(archive, 'todos'), {
 手动实现 SSR 时，可以在序列化之前使用 `Object.keys(state.f)` 筛选默认数据库中的数据。如果旧版客户端仍可能加载该页面，请在筛选后将 `state.databases ? { ...state, f: {} } : state` 传给 `devalue`，以便将旧版客户端的缓存留空。`main` 分支上的 Nuxt 模块会自动完成这一步。
 <!-- end -->
 
+<!-- next -->
+### 按 ID 查找文档 %{#Look-up-documents-by-ID}%
+
+在 `main` 分支上（尚未发布，计划在 VueFire 3.5 中提供），`useCollectionMap()` 可以将 Firestore 集合或查询绑定为以文档 ID 为键的对象。当代码需要按 ID 查找文档时，可以使用它。
+
+```vue
+<script setup>
+import { collection } from 'firebase/firestore'
+import { useCollectionMap, useFirestore } from 'vuefire'
+
+const todos = useCollectionMap(collection(useFirestore(), 'todos'))
+</script>
+
+<template>
+  <p v-if="todos.first">{{ todos.first.text }}</p>
+  <ul>
+    <li v-for="(todo, id) in todos" :key="id">{{ todo.text }}</li>
+  </ul>
+</template>
+```
+
+它接受与 `useCollection()` 相同的选项，也提供相同的 `pending`、`error`、`promise` 和 `stop` 属性，其中 `promise` 解析为这个对象。当文档被添加、修改或删除时，VueFire 会创建一个新对象。如果集合的转换器抛出异常，绑定会设置 `error` 并停止更新。
+
+不存在的 ID 对应 `undefined`，因此读取字段前请先确认文档存在。这个对象没有原型。`constructor` 这样的 ID 不会访问到内置成员，`todos.hasOwnProperty()` 这样的方法也不存在。可以用 `id in todos` 检查某个文档是否存在。
+
+JavaScript 会先按数值顺序列出 `42` 这样的数组索引。包括 `01` 在内的其他 ID 按查询顺序排列。如果顺序很重要，请使用 `useCollection()`。
+
+集合组查询可能返回多个 ID 相同的文档。对象只保留查询顺序中的最后一个，VueFire 会在开发环境中发出警告。如果需要保留全部文档，请使用 `useCollection()`。
+
+使用 SSR 时，和 `useCollection()` 一样，请为查询指定 `ssrKey`。两个组合式函数可以在同一页面上绑定同一个数据源。在 `usePendingPromises()` 的结果中，这些对象的键以 `//map` 结尾。 为避免冲突，自定义 `ssrKey` 时请勿以 `//map` 结尾。如果指定了 `target`，请使用 `shallowRef()`，以便 Vue 保留 `__v_raw` 这样的 ID。
+<!-- end -->
+
 ### 切换订阅 %{#Switch-subscriptions}%
 
 当数据源可能变化时，请传入一个 getter、一个计算属性 ref 或一个 `shallowRef`。在没有可用数据源时返回 `null`。例如，[启用身份验证](./auth.md)并监听已登录用户的联系人。
@@ -166,6 +198,70 @@ const someTodo = useDocument(doc(collection(db, 'todos'), 'someId'), {
 
 </FirebaseExample>
 
+## 子集合（仅限 Firestore） %{#Subcollections-Firestore-only-}%
+
+读取文档时并不会读取它的子集合。要显示每个工单及其评论，请在父组件中绑定 `tickets`，并为每个工单使用一个子组件，由它绑定自己的 `comments` 子集合。
+
+```vue
+<!-- TicketList.vue -->
+<script setup>
+import { collection } from 'firebase/firestore'
+import { useCollection, useFirestore } from 'vuefire'
+import TicketComments from './TicketComments.vue'
+
+const db = useFirestore()
+const tickets = useCollection(collection(db, 'tickets'))
+</script>
+
+<template>
+  <ul>
+    <li v-for="ticket in tickets" :key="ticket.id">
+      {{ ticket.title }}
+      <TicketComments :ticket-id="ticket.id" />
+    </li>
+  </ul>
+</template>
+```
+
+```vue
+<!-- TicketComments.vue -->
+<script setup>
+import { collection } from 'firebase/firestore'
+import { useCollection, useFirestore } from 'vuefire'
+
+const props = defineProps({ ticketId: { type: String, required: true } })
+
+const db = useFirestore()
+const comments = useCollection(() =>
+  collection(db, 'tickets', props.ticketId, 'comments')
+)
+</script>
+
+<template>
+  <ul>
+    <li v-for="comment in comments" :key="comment.id">{{ comment.text }}</li>
+  </ul>
+</template>
+```
+
+每个子组件都会打开自己的监听器，并在卸载时停止它。如果工单很多，请只在需要显示评论的地方渲染 `TicketComments`，例如用 `v-if` 控制。
+
+手动配置 [SSR](./ssr.md) 时，请在序列化和还原数据时保留不可枚举的 `id`。`TicketComments` 在水合时需要 `ticket.id`。`nuxt-vuefire` 会自动保留它。
+
+如果需要一次获取所有评论，可以用一个[集合组查询](https://firebase.google.com/docs/firestore/query-data/queries#collection-group-query)读取所有名为 `comments` 的集合：
+
+```js
+import { collectionGroup } from 'firebase/firestore'
+import { useCollection, useFirestore } from 'vuefire'
+
+const db = useFirestore()
+const allComments = useCollection(collectionGroup(db, 'comments'), {
+  ssrKey: 'all-comments',
+})
+```
+
+查询结果不包含工单 ID。请在每条评论中存储它，或者保留[文档的 `ref`](#Document-s-ref-Firestore-only-) 并读取 `comment.ref?.parent.parent?.id`。安全规则必须用 `match /{path=**}/comments/{commentId}` 代码块允许这个查询；如果要过滤或排序，还需要集合组索引。只有路径符合 `tickets/{ticketId}/comments/{commentId}` 时，才能将父文档 ID 当作工单 ID。根集合中的评论没有父文档。
+
 ## VueFire 的扩展 %{#VueFire-additions}%
 
 VueFire 会在数据快照上添加一些属性，让它更易于使用。
@@ -199,6 +295,60 @@ doc(collection(db, 'users'), 'jORwjIykFn1NmkdzTkhU').id // 'jORwjIykFn1NmkdzTkhU
 </FirebaseExample>
 
 这一行为可以通过 [`serialize`/`converter` 选项](./global-options.md#Custom-serialize-converter)自定义。注意，无论哪种情况，**你都必须保留 `id` 属性，VueFire 才能正常工作**。
+
+### 文档的 `ref`（仅限 Firestore） %{#Document-s-ref-Firestore-only-}%
+
+要更新或删除文档，通常只需要它的 `id`：
+
+```js
+updateDoc(doc(db, 'todos', todo.id), { done: true })
+```
+
+如果代码不知道文档属于哪个集合，例如处理集合组查询的结果时，可以在转换器中添加引用：
+
+```ts
+import {
+  collection,
+  type DocumentReference,
+  type FirestoreDataConverter,
+  updateDoc,
+} from 'firebase/firestore'
+import { markRaw } from 'vue'
+import { useCollection, useFirestore } from 'vuefire'
+
+interface Todo {
+  text: string
+  done: boolean
+  readonly id: string
+  readonly ref?: DocumentReference
+}
+
+const converter: FirestoreDataConverter<Todo> = {
+  toFirestore: (todo) => todo,
+  fromFirestore(snapshot, options) {
+    // 不可枚举，与 VueFire 默认添加的 `id` 一样
+    return Object.defineProperties(snapshot.data(options), {
+      id: { value: snapshot.id },
+      ref: { value: markRaw(snapshot.ref) },
+    }) as Todo
+  },
+}
+
+const source = collection(useFirestore(), 'todos').withConverter(converter)
+const todos = useCollection(source)
+
+async function complete(todo: Todo) {
+  if (!todo.ref) return false
+  await updateDoc(todo.ref, { done: true })
+  return true
+}
+```
+
+- 保留 `markRaw()`。否则，从绑定中读取 `todo.ref` 会抛出 `TypeError`。
+- 让该属性保持不可枚举。VueFire 会把可枚举的引用当作[嵌套引用](#References-Firestore-only-)处理，写入时还会把它存进文档。`{ ...todo }` 这样的展开写法会省略 `ref`。
+- 如果你的文档已经有 `ref` 字段，请换一个名称。
+- `withConverter()` 只作用于该数据源的文档。没有自己的转换器的嵌套引用会使用[全局转换器](./global-options.md#Custom-serialize-converter)，因此要让它们也带有 `ref`，请设置 `globalFirestoreOptions.converter`。
+- 使用 [SSR](./ssr.md) 时，服务器上有 `ref`，但它不会被序列化。水合之后，即使 `pending` 为 `false`，`todo.ref` 在客户端收到数据之前仍是 `undefined`。请在事件处理函数中检查 `todo.ref`，如果 `complete()` 返回 `false`，请提示用户重试。不要在渲染的模板中使用 `ref`。
 
 ### GeoPoint（仅限 Firestore） %{#GeoPoints-Firestore-only-}%
 
@@ -339,7 +489,17 @@ const settings = useDocument<Settings>(
 
 ### Firestore `.withConverter()` %{#Firestore-withConverter-}%
 
-避免在实时集合的转换器中抛出异常。异常可能会中断初始快照，使绑定一直处于 pending 状态，在服务端渲染期间也是如此。
+<!-- stable -->
+
+在 VueFire 3.4（稳定版）中，实时集合的转换器抛出的异常可能会中断初始快照，使绑定一直处于 `pending` 状态。
+
+<!-- end -->
+
+<!-- next -->
+
+避免在实时集合的转换器中抛出异常。在 `main` 分支上（尚未发布，计划在 VueFire 3.5 中提供），异常会设置 `error` 并停止绑定，因此只要有一个无效文档，整个集合就会停止更新。
+
+<!-- end -->
 
 下面的示例会在文本缺失或无效时显示 `Untitled todo`，并且只把布尔值 `true` 视为已完成。这些默认值只作用于显示的数据，不会修改存储的文档。
 

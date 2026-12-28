@@ -100,10 +100,16 @@ Dans une application Nuxt où les imports automatiques sont activés, utilisez c
 | Service | Fonctions disponibles |
 | --- | --- |
 | Application Firebase | `useFirebaseApp()` |
-| Firestore | `useFirestore()`, `useCollection()`, `useDocument()` |
+| Firestore | `useFirestore()`, `useCollection()`, `useDocument()`, `useCollectionMap()` (pas encore publié, prévu pour Nuxt VueFire 1.4 et VueFire 3.5) |
 | Realtime Database | `useDatabase()`, `useDatabaseList()`, `useDatabaseObject()` |
 | Cloud Storage | `useFirebaseStorage()`, `useStorageFile()`, `useStorageFileUrl()`, `useStorageFileMetadata()` |
 | Authentification, si elle est activée | `useFirebaseAuth()`, `useCurrentUser()`, `getCurrentUser()` |
+
+<!-- next -->
+
+Sur `main` (fonctionnalité prévue pour VueFire 3.5, pas encore publiée), `useStorageList()` est également disponible.
+
+<!-- end -->
 
 Pour des imports explicites, utilisez `#imports` pour les wrappers Nuxt. Les helpers utilisateur s’appuient sur l’application Nuxt courante pour retrouver la bonne requête pendant le SSR.
 

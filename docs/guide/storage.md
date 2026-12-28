@@ -113,6 +113,81 @@ onMounted(() => checkBanner(promise.value))
 </template>
 ```
 
+<!-- next -->
+
+On `main` (unreleased, planned for VueFire 3.5), `pending` and `error` describe the latest request. A new request clears the previous error. The promise still resolves to `null` when a read fails.
+
+```vue
+<script setup>
+import { onMounted, ref } from 'vue'
+import { useFirebaseStorage, useStorageFileUrl } from 'vuefire'
+import { ref as storageRef } from 'firebase/storage'
+
+const banner = storageRef(useFirebaseStorage(), 'images/banner.jpg')
+const { url, pending, error, refresh } = useStorageFileUrl(banner)
+const mounted = ref(false)
+onMounted(() => {
+  mounted.value = true
+})
+</script>
+
+<template>
+  <img v-if="url" :src="url" alt="Project banner" />
+  <p v-if="mounted && pending">Loading banner…</p>
+  <p v-else-if="mounted && error" role="alert">
+    {{ error.code === 'storage/object-not-found' ? 'No banner yet.' : 'Could not load the banner.' }}
+  </p>
+  <button type="button" :disabled="mounted && pending" @click="refresh()">Refresh banner</button>
+</template>
+```
+
+`useStorageFileMetadata()` returns the same values and also covers `update()`, which rejects when Firebase refuses the change. With `useStorageFile()`, use `urlPending`, `urlError`, `metadataPending` and `metadataError`. `uploadError` still describes the upload.
+
+With SSR, the server does not send `error` to the browser. After a failed read the browser can start with `pending` set to `true`, or without a URL or an error. Show loading and error messages after mounting to avoid a hydration mismatch.
+
+<!-- end -->
+
+<!-- next -->
+
+## Listing files
+
+On `main` (unreleased, planned for VueFire 3.5), `useStorageList()` lists the files and folders directly inside a folder. `items` contains the files and `prefixes` the folders, both as Storage references. The [Storage Security Rules](https://firebase.google.com/docs/storage/security) must allow `list` for the folder.
+
+```vue
+<script setup>
+import { onMounted, ref } from 'vue'
+import { ref as storageRef } from 'firebase/storage'
+import { useFirebaseStorage, useStorageList } from 'vuefire'
+
+const photos = storageRef(useFirebaseStorage(), 'photos')
+const { items, prefixes, hasMore, pending, error, loadMore, refresh } = useStorageList(photos, {
+  maxResults: 20,
+})
+const mounted = ref(false)
+onMounted(() => {
+  mounted.value = true
+})
+</script>
+
+<template>
+  <ul>
+    <li v-for="folder in prefixes" :key="'folder:' + folder.fullPath">{{ folder.name }}/</li>
+    <li v-for="file in items" :key="'file:' + file.fullPath">{{ file.name }}</li>
+  </ul>
+  <p v-if="mounted && error" role="alert">Could not load the list.</p>
+  <button v-if="hasMore" type="button" :disabled="mounted && pending" @click="loadMore()">Load more</button>
+  <button type="button" :disabled="mounted && pending" @click="refresh()">Reload</button>
+</template>
+```
+
+`maxResults` sets the page size, from 1 to 1000. Without it, a page has up to 1000 entries. `loadMore()` adds the next page and `hasMore` tells you whether there is one. If a later page fails, the loaded files stay visible and `loadMore()` tries again. If the first page fails, call `refresh()`. If Firebase denies access, the list is cleared.
+
+The list does not update by itself. Call `refresh()` after uploading or deleting a file. It starts again at the first page. To show images, pass each file to a child component that calls `useStorageFileUrl()`.
+
+With SSR, the server renders the first page and the browser loads it again during hydration. As with single files, show loading and error messages after mounting.
+
+<!-- end -->
+
 ## Deleting a file
 
 **In VueFire 3.4**, the binding includes a deletion helper. Call `deleteObject()` on the same binding you use to upload and display the file. Wait for any active upload to finish first. While deletion is pending, the binding rejects uploads and additional deletes for the same file. Await `deleteObject()` before uploading a replacement.

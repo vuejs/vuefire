@@ -9,6 +9,7 @@ import type {
   FirestoreDataConverter,
 } from 'firebase/firestore'
 import {
+  reactive,
   ref,
   toRaw,
   shallowRef,
@@ -42,12 +43,14 @@ import { getInitialValue, getInitialValueTarget } from '../ssr/initialState'
 import { createReadScopeResolver } from '../ssr/scope'
 import { addPendingPromise, denyLiveRead } from '../ssr/plugin'
 import { pendingConfirmation } from './denied'
+import { firestoreDefaultConverter } from './utils'
 import {
   bindCollection,
   bindDocument,
   firestoreOptionsDefaults,
   isAccessDenied,
   FirestoreRefOptions,
+  _FirestoreRefOptionsWithDefaults,
 } from './bind'
 
 export interface _UseFirestoreRefOptions<TData = unknown>
@@ -61,7 +64,7 @@ export interface _UseFirestoreRefOptions<TData = unknown>
 const NO_INITIAL_VALUE = Symbol()
 
 /**
- * Internal version of `useDocument()` and `useCollection()`.
+ * Internal version of `useDocument()`, `useCollection()` and `useCollectionMap()`.
  *
  * @internal
  */
@@ -71,13 +74,16 @@ export function _useFirestoreRef(
       DocumentReference<unknown> | Query<unknown> | CollectionReference<unknown>
     >
   >,
-  localOptions?: _UseFirestoreRefOptions,
+  localOptions?: _UseFirestoreRefOptions &
+    Pick<_FirestoreRefOptionsWithDefaults, 'toMap'>,
   firebaseApp: FirebaseApp = useFirebaseApp(),
   vueApp = _getCurrentVueApp()
 ): _RefFirestore<unknown> {
   let unbind: UnbindWithReset = noop
+  let stopped = false
   const options = Object.assign({}, firestoreOptionsDefaults, localOptions)
   const initialSourceValue = toValue(docOrCollectionRef)
+  const { toMap } = options
   const data = options.target || ref<unknown | null>()
 
   // dev only warning
@@ -98,10 +104,18 @@ export function _useFirestoreRef(
     options.once = true
   }
 
+  // A map needs its own SSR entry: useCollection() stores an array under the
+  // same path or key. Firestore paths cannot contain `//`.
+  function getSSRKey(source: unknown) {
+    if (!toMap) return options.ssrKey
+    const key = options.ssrKey || (source as { path?: string } | null)?.path
+    return key && `${key}//map`
+  }
+
   // set the initial value from SSR even if the ref comes from outside
   const initialValue = getInitialValue(
     initialSourceValue,
-    options.ssrKey,
+    getSSRKey(initialSourceValue),
     NO_INITIAL_VALUE,
     firebaseApp,
     initialSourceValue ? getScope() : undefined
@@ -110,7 +124,23 @@ export function _useFirestoreRef(
   const hasInitialValue =
     initialValue !== NO_INITIAL_VALUE &&
     (isSSR || !initialSourceValue || !pendingConfirmation(initialSourceValue))
-  if (hasInitialValue) {
+  if (hasInitialValue && toMap) {
+    // Serialization can restore the prototype and drops non-enumerable IDs.
+    const map: Record<string, unknown> = Object.create(null)
+    const converter = toRaw(initialSourceValue)?.converter ?? options.converter
+    for (const [id, row] of Object.entries(initialValue ?? {})) {
+      if (row && typeof row === 'object') {
+        const document =
+          converter === firestoreDefaultConverter && !('id' in row)
+            ? Object.defineProperty({ ...row }, 'id', { value: id })
+            : row
+        map[id] = reactive(document)
+      } else {
+        map[id] = row
+      }
+    }
+    data.value = Object.preventExtensions(map)
+  } else if (hasInitialValue) {
     data.value = initialValue
   }
 
@@ -129,6 +159,7 @@ export function _useFirestoreRef(
     let docRefValue = toRaw(toValue(docOrCollectionRef))
     const scope = docRefValue ? getScope() : undefined
     const register = options.once || !promise.value
+    const liveMap = toMap && register && !options.once ? {} : undefined
     if (options.once) removePendingPromise()
     error.value = undefined
 
@@ -140,7 +171,7 @@ export function _useFirestoreRef(
       if (!docRefValue) {
         unbind = noop
         pending.value = false
-        return resolve(null)
+        return resolve(toMap ? toMap([], []) : null)
       }
 
       pending.value = shouldStartAsPending
@@ -163,7 +194,7 @@ export function _useFirestoreRef(
           // would restore an earlier read. Discard those first.
           const target = getInitialValueTarget(
             docRefValue,
-            options.ssrKey,
+            getSSRKey(docRefValue),
             firebaseApp,
             scope
           )
@@ -184,13 +215,20 @@ export function _useFirestoreRef(
         ops,
         resolve,
         onError,
-        options
+        options,
+        liveMap
       )
       unbind = (reset) => {
         unsubscribe(reset)
         // The SDK read continues, but its callbacks are now ignored. Release
         // callers awaiting the old promise without publishing stale data.
-        if (options.once) resolve(isDocument ? null : [])
+        if (options.once) {
+          resolve(isDocument ? null : toMap ? toMap([], []) : [])
+        } else if (stopped && !isDocument) {
+          // Let a snapshot already publishing finish before settling a cancelled read.
+          const value = reset === true ? data.value : toMap ? toMap([], []) : []
+          queueMicrotask(() => resolve(value))
+        }
       }
     })
       .catch((reason) => {
@@ -211,7 +249,7 @@ export function _useFirestoreRef(
       removePendingPromise = addPendingPromise(
         newPromise,
         source,
-        options.ssrKey,
+        getSSRKey(source),
         firebaseApp,
         scope,
         process.env.NODE_ENV !== 'production' && isSSR
@@ -220,7 +258,8 @@ export function _useFirestoreRef(
                 ? isDocumentRef(other) && refEqual(source, other)
                 : (isCollectionRef(other) || isFirestoreQuery(other)) &&
                   queryEqual(source, other)
-          : undefined
+          : undefined,
+        liveMap
       )
     }
 
@@ -248,6 +287,7 @@ export function _useFirestoreRef(
   function stop(reset: ResetOption = options.reset) {
     stopWatcher()
     removePendingPromise()
+    stopped = true
     unbind(reset)
     pending.value = false
   }

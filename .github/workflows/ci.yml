@@ -68,3 +68,53 @@ jobs:
 
       - name: Size check
         run: pnpm run size
+
+  nuxt3:
+    runs-on: ubuntu-latest
+    env:
+      # Outside the lockfile, so bump it by hand.
+      NUXT_VERSION: 3.21.11
+
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: pnpm/action-setup@73e46992e05b19abd31f2f3c20e0e7370d762115 # v6.1.1
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
+        with:
+          node-version: '24'
+          cache: 'pnpm'
+
+      - name: Setup Java 21
+        uses: actions/setup-java@d1374f8ac74474200d16ef8ecee22c7ae7a51880 # v6.3.0
+        with:
+          distribution: 'temurin'
+          java-version: '21'
+
+      - name: Install
+        run: pnpm install --frozen-lockfile
+
+      # Built on the locked Nuxt 4, like the published packages.
+      - name: Build
+        run: pnpm run build
+
+      - name: Nuxt module build
+        working-directory: ./packages/nuxt
+        run: pnpm run build
+
+      # A second lockfile would go stale with every dependency update, so only these
+      # three are pinned. Whatever else Nuxt 3 needs resolves at run time.
+      - name: Switch to Nuxt 3
+        run: pnpm --filter nuxt-vuefire add "nuxt@$NUXT_VERSION" "@nuxt/kit@$NUXT_VERSION" "@nuxt/schema@$NUXT_VERSION"
+
+      - name: Check the Nuxt version under test
+        working-directory: ./packages/nuxt/tests/fixtures/basic
+        run: |
+          for package in nuxt @nuxt/kit @nuxt/schema; do
+            version=$(node -p "require('$package/package.json').version")
+            echo "$package $version"
+            test "$version" = "$NUXT_VERSION"
+          done
+
+      - name: Test the Nuxt module with Firebase emulators
+        run: pnpm exec firebase emulators:exec --project demo-vuefire --only auth,firestore,database,storage 'pnpm exec vitest run --project nuxt-vuefire'

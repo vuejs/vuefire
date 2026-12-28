@@ -1,4 +1,4 @@
-import { ref } from 'vue'
+import { ref, watch } from 'vue'
 import { beforeEach, describe, expect, it, vi } from 'vitest'
 import { bindCollection } from '../../src/firestore/bind'
 import { ops } from '../../src/firestore/useFirestoreRef'
@@ -182,6 +182,56 @@ describe('Firestore nested reference lifecycle', () => {
       stop()
     }
   })
+
+  it.each([true, false])(
+    'rejects and stops the binding when a converter throws (wait: %s)',
+    async (wait) => {
+      const { promise, target } = bindMessages({ wait })
+      const error = new Error('Invalid message')
+      const invalid = messageChange('added', {}, { newIndex: 1 })
+      invalid.doc.data = () => {
+        throw error
+      }
+
+      emitCollection([
+        messageChange('added', { sender: documentReference('agents/a1') }),
+        invalid,
+        messageChange('added', { text: 'last' }, { newIndex: 2 }),
+      ])
+
+      await expect(promise).rejects.toBe(error)
+      expect(target.value).toEqual(wait ? [] : [{ sender: 'agents/a1' }])
+      expect(snapshots.collections).toEqual([])
+      expect([...snapshots.documents.values()].flat()).toEqual([])
+    }
+  )
+
+  it.each([true, false])(
+    'ignores the rest of a snapshot once a converter stops the binding (wait: %s)',
+    async (wait) => {
+      const { promise, stop, target } = bindMessages({ wait })
+      emitCollection([])
+      await promise
+
+      const stopping = messageChange('added', {}, { id: 'message-2' })
+      stopping.doc.data = () => {
+        stop(true)
+        return { sender: documentReference('agents/a2') }
+      }
+      emitCollection([
+        messageChange('added', { sender: documentReference('agents/a1') }),
+        stopping,
+        messageChange(
+          'added',
+          { sender: documentReference('agents/a3') },
+          { id: 'message-3' }
+        ),
+      ])
+
+      expect(target.value).toEqual([])
+      expect([...snapshots.documents.values()].flat()).toEqual([])
+    }
+  )
 
   it('counts repeated snapshots only once while other references are pending', async () => {
     const { promise, stop, resolvedWith } = bindMessages()
@@ -506,6 +556,30 @@ describe('Firestore nested reference lifecycle', () => {
       createdBy: { name: 'Alice updated' },
     })
     stop()
+  })
+
+  it('keeps the restored data when a watcher stops the binding', async () => {
+    const { promise, stop, target } = bindMessages()
+
+    emitCollection([
+      messageChange('added', { sender: documentReference('agents/a1') }),
+    ])
+    emitDocument('agents/a1', {
+      name: 'Ada',
+      createdBy: documentReference('members/m1'),
+    })
+    emitDocument('members/m1', { name: 'Alice' })
+    await promise
+
+    const message = target.value[0] as { sender: unknown }
+    message.sender = 'agents/a1'
+    watch(target, () => stop(), { deep: true, flush: 'sync' })
+    emitDocument('members/m1', { name: 'Alice updated' })
+
+    expect(message.sender).toEqual({
+      name: 'Ada',
+      createdBy: { name: 'Alice' },
+    })
   })
 
   describe('siblings shifted while pending', () => {

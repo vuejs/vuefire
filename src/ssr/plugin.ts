@@ -10,6 +10,7 @@ import type { App } from 'vue-demi'
 import { useFirebaseApp } from '../app'
 import { getSSRScope } from './scope'
 import { isStorageReference, noop } from '../shared'
+import type { StorageListState } from '../storage/list'
 import { getInitialValueTarget } from './initialState'
 
 interface KeyReadState {
@@ -28,6 +29,7 @@ interface PendingRead {
   order: number
   state: KeyReadState
   value?: unknown
+  latestMap?: object
   version?: number
 }
 
@@ -87,15 +89,21 @@ type DataSource =
 type RemovePendingRead = (reason?: 'denied' | 'latest') => boolean | void
 type MatchesSSRSource = (other: DataSource) => boolean
 
+/** @internal */
+export interface LiveMapRead {
+  update?: (map: object) => void
+}
+
 export function addPendingPromise(
   promise: Promise<unknown>,
   dataSource: DataSource,
   ssrKey?: string | null,
   app = useFirebaseApp(),
   scope?: App | FirebaseApp,
-  matchesSSRSource?: MatchesSSRSource
+  matchesSSRSource?: MatchesSSRSource,
+  liveMap?: LiveMapRead
 ): RemovePendingRead {
-  const { remove, record } = registerPendingRead(
+  const { remove, record, read } = registerPendingRead(
     promise,
     dataSource,
     ssrKey,
@@ -103,7 +111,21 @@ export function addPendingPromise(
     scope,
     matchesSSRSource
   )
-  promise.then(record).catch(noop)
+  if (liveMap && read) {
+    // Maps are replaced, unlike arrays. Update both the fallback read and
+    // its cache entry, unless a newer binding already owns that entry.
+    liveMap.update = (map) => {
+      read.latestMap = map
+      if (!('value' in read) || isInvalidated(read)) return
+      if (read.initialState[read.key] === read.value) {
+        read.initialState[read.key] = map
+      }
+      read.value = map
+    }
+    promise.then((value) => record(read.latestMap ?? value)).catch(noop)
+  } else {
+    promise.then(record).catch(noop)
+  }
   return remove
 }
 
@@ -113,7 +135,8 @@ export function createStorageRead(
   source: StorageReference,
   ssrKey: string | undefined,
   app: FirebaseApp,
-  scope?: App | FirebaseApp
+  scope?: App | FirebaseApp,
+  isContinuation = false
 ) {
   let resolve!: (value: unknown) => void
   const promise = new Promise<unknown>((r) => {
@@ -124,14 +147,16 @@ export function createStorageRead(
     source,
     ssrKey,
     app,
-    scope
+    scope,
+    undefined,
+    isContinuation
   )
   return {
     remove,
     cancel() {
       resolve(null)
     },
-    finish(value: string | FullMetadata | null) {
+    finish(value: string | FullMetadata | StorageListState | null) {
       const result = value ?? STORAGE_FALLBACK
       record(result)
       resolve(result)
@@ -145,7 +170,8 @@ function registerPendingRead(
   ssrKey: string | null | undefined,
   app: FirebaseApp,
   scopeKey = getSSRScope(app),
-  matchesSSRSource?: MatchesSSRSource
+  matchesSSRSource?: MatchesSSRSource,
+  isContinuation = false
 ) {
   // Client callers can also consume registered reads with usePendingPromises().
   const registration = getInitialValueTarget(dataSource, ssrKey, app, scopeKey)
@@ -192,8 +218,11 @@ function registerPendingRead(
     }
     read.source = dataSource
   }
-  reads.push(read)
-  pendingPromises.set(id, reads)
+  // A later page is never cached, but its denial is ordered like any read.
+  if (!isContinuation) {
+    reads.push(read)
+    pendingPromises.set(id, reads)
+  }
 
   // Keep earlier reads as fallbacks until the newest active read succeeds.
   function publishLatest() {
@@ -284,7 +313,7 @@ function registerPendingRead(
       pendingPromises.delete(id)
     return true
   }
-  return { remove, record }
+  return { remove, record, read }
 }
 
 async function resolvePendingRead(reads: PendingRead[]) {
@@ -323,7 +352,8 @@ async function resolvePendingRead(reads: PendingRead[]) {
  * @param app - the firebase app
  * @param vueApp - optional Vue app instance to isolate pending reads per request
  * @returns Pairs of keys and resolved values. Firestore keys are the supplied
- * `ssrKey` or the source path. When building a Map from the pairs, use a unique
+ * `ssrKey` or the source path, followed by `//map` for `useCollectionMap()`.
+ * When building a Map from the pairs, use a unique
  * `ssrKey` for each binding, including matching paths in different databases.
  */
 export function usePendingPromises(app?: FirebaseApp, vueApp?: App) {
@@ -337,6 +367,7 @@ export function usePendingPromises(app?: FirebaseApp, vueApp?: App) {
           // A sibling denial can arrive while another key is still pending.
           // Resolve fallbacks only when the whole collection is ready.
           if (isInvalidated(read)) value = null
+          else if (read.latestMap) value = read.latestMap
           else if (
             read.storage &&
             (value === STORAGE_FALLBACK ||

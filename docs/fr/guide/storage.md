@@ -113,6 +113,81 @@ onMounted(() => checkBanner(promise.value))
 </template>
 ```
 
+<!-- next -->
+
+Sur `main` (fonctionnalité prévue pour VueFire 3.5, pas encore publiée), `pending` et `error` décrivent la requête la plus récente. Une nouvelle requête efface l’erreur précédente. La promesse donne toujours `null` lorsqu’une lecture échoue.
+
+```vue
+<script setup>
+import { onMounted, ref } from 'vue'
+import { useFirebaseStorage, useStorageFileUrl } from 'vuefire'
+import { ref as storageRef } from 'firebase/storage'
+
+const banner = storageRef(useFirebaseStorage(), 'images/banner.jpg')
+const { url, pending, error, refresh } = useStorageFileUrl(banner)
+const mounted = ref(false)
+onMounted(() => {
+  mounted.value = true
+})
+</script>
+
+<template>
+  <img v-if="url" :src="url" alt="Project banner" />
+  <p v-if="mounted && pending">Loading banner…</p>
+  <p v-else-if="mounted && error" role="alert">
+    {{ error.code === 'storage/object-not-found' ? 'No banner yet.' : 'Could not load the banner.' }}
+  </p>
+  <button type="button" :disabled="mounted && pending" @click="refresh()">Refresh banner</button>
+</template>
+```
+
+`useStorageFileMetadata()` renvoie les mêmes valeurs et couvre aussi `update()`, dont la promesse est rejetée si Firebase refuse la modification. Avec `useStorageFile()`, utilisez `urlPending`, `urlError`, `metadataPending` et `metadataError`. `uploadError` décrit toujours l’envoi.
+
+Avec le SSR, le serveur ne transmet pas `error` au navigateur. Après l’échec d’une lecture, `pending` peut valoir `true` au départ dans le navigateur, ou l’URL et l’erreur peuvent toutes deux être absentes. Affichez les messages de chargement et d’erreur après le montage pour éviter un écart d’hydratation.
+
+<!-- end -->
+
+<!-- next -->
+
+## Lister les fichiers %{#Listing-files}%
+
+Sur `main` (fonctionnalité prévue pour VueFire 3.5, pas encore publiée), `useStorageList()` liste les fichiers et les dossiers situés directement dans un dossier. `items` contient les fichiers et `prefixes` les dossiers, sous forme de références Storage. Les [règles de sécurité Storage](https://firebase.google.com/docs/storage/security) doivent autoriser `list` pour ce dossier.
+
+```vue
+<script setup>
+import { onMounted, ref } from 'vue'
+import { ref as storageRef } from 'firebase/storage'
+import { useFirebaseStorage, useStorageList } from 'vuefire'
+
+const photos = storageRef(useFirebaseStorage(), 'photos')
+const { items, prefixes, hasMore, pending, error, loadMore, refresh } = useStorageList(photos, {
+  maxResults: 20,
+})
+const mounted = ref(false)
+onMounted(() => {
+  mounted.value = true
+})
+</script>
+
+<template>
+  <ul>
+    <li v-for="folder in prefixes" :key="'folder:' + folder.fullPath">{{ folder.name }}/</li>
+    <li v-for="file in items" :key="'file:' + file.fullPath">{{ file.name }}</li>
+  </ul>
+  <p v-if="mounted && error" role="alert">Impossible de charger la liste.</p>
+  <button v-if="hasMore" type="button" :disabled="mounted && pending" @click="loadMore()">Afficher plus</button>
+  <button type="button" :disabled="mounted && pending" @click="refresh()">Recharger</button>
+</template>
+```
+
+`maxResults` définit la taille d’une page, de 1 à 1000. Sans cette option, une page contient jusqu’à 1000 entrées. `loadMore()` ajoute la page suivante et `hasMore` indique s’il y en a une. Si une page suivante échoue, les fichiers déjà chargés restent visibles et `loadMore()` réessaie. Si la première page échoue, appelez `refresh()`. Si Firebase refuse l’accès, la liste est vidée.
+
+La liste ne se met pas à jour toute seule. Appelez `refresh()` après avoir téléversé ou supprimé un fichier. La liste recommence alors à la première page. Pour afficher des images, passez chaque fichier à un composant enfant qui appelle `useStorageFileUrl()`.
+
+Avec le SSR, le serveur effectue le rendu de la première page et le navigateur la recharge pendant l’hydratation. Comme pour les fichiers individuels, affichez les messages de chargement et d’erreur après le montage.
+
+<!-- end -->
+
 ## Supprimer un fichier %{#Deleting-a-file}%
 
 **Avec VueFire 3.4**, la liaison fournit une méthode de suppression. Appelez `deleteObject()` sur la liaison utilisée pour importer et afficher le fichier. Attendez la fin de tout envoi en cours. Pendant la suppression, la liaison refuse tout nouvel envoi ou toute autre demande de suppression pour ce fichier. Attendez que `deleteObject()` se termine avant d’envoyer un fichier de remplacement.

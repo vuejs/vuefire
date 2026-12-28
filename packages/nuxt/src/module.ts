@@ -359,6 +359,7 @@ export default defineNuxtModule<VueFireNuxtModuleOptions>({
       { from: 'vuefire', name: 'useFirestore' },
       { from: 'vuefire', name: 'useDocument' },
       { from: 'vuefire', name: 'useCollection' },
+      { from: 'vuefire', name: 'useCollectionMap' },
 
       // database
       { from: 'vuefire', name: 'useDatabase' },
@@ -370,6 +371,7 @@ export default defineNuxtModule<VueFireNuxtModuleOptions>({
       { from: 'vuefire', name: 'useStorageFile' },
       { from: 'vuefire', name: 'useStorageFileUrl' },
       { from: 'vuefire', name: 'useStorageFileMetadata' },
+      { from: 'vuefire', name: 'useStorageList' },
     ])
 
     const nitro = (nuxt.options.nitro ??= {}) as NitroConfig
@@ -472,25 +474,71 @@ function renderVueFirePluginTemplate(ssr: boolean, databaseId?: string) {
     : ''
   const ssrBlock = ssr
     ? `
+  // Nuxt's payload reducers interpret IDs like __v_isReactive as Vue flags.
+  // Transport those maps as entries without changing the live cache.
+  function transformMaps(state, transform) {
+    function transformCache(cache, database) {
+      let result = cache
+      for (const key of Object.keys(cache || {})) {
+        if (!key.endsWith('//map')) continue
+        const value = transform(cache[key], JSON.stringify([database, key]))
+        if (value === cache[key]) continue
+        if (result === cache) result = { ...cache }
+        result[key] = value
+      }
+      return result
+    }
+    if (state.databases) {
+      const databases = Object.fromEntries(
+        Object.entries(state.databases).map(([id, cache]) => [id, transformCache(cache, id)])
+      )
+      return { ...state, databases }
+    }
+    const f = transformCache(state.f)
+    return f === state.f ? state : { ...state, f }
+  }
+
   if (import.meta.server) {
     // collect the initial state scoped to this Vue app / request
     nuxtApp.payload.vuefire = useSSRInitialState(undefined, firebaseApp, nuxtApp.vueApp)
     // Let all app:rendered hooks filter the live default cache first.
     nuxtApp.hooks.afterEach(({ name }) => {
       if (name !== 'app:rendered') return
-      const state = nuxtApp.payload.vuefire
-      if (state?.databases) {
+      let state = nuxtApp.payload.vuefire
+      if (!state) return
+      if (state.databases) {
         // A legacy filter can remove all Firestore data by deleting f.
         // Keep an empty slot for older clients without restoring the data.
         const payload = { ...state, f: {} }
         // A shallow copy also omits the alias. Check the currently registered store.
         const current = useSSRInitialState(undefined, firebaseApp, nuxtApp.vueApp)
         if (!Object.prototype.hasOwnProperty.call(current, 'f')) delete payload.databases
-        nuxtApp.payload.vuefire = payload
+        state = payload
       }
+      // A document's custom ssrKey can also end in //map, and its converter
+      // can return a native Map. Record only the keys we actually encode.
+      const encoded = new Set()
+      const payload = transformMaps(state, (value, key) => {
+        if (!value?.[Symbol.for('vuefire:collection-map')] ||
+            !Object.keys(value).some((id) => id.startsWith('__'))) return value
+        encoded.add(key)
+        return new Map(Object.entries(value))
+      })
+      if (encoded.size) payload.collectionMapKeys = encoded
+      nuxtApp.payload.vuefire = payload
     })
   } else if (nuxtApp.payload?.vuefire) {
     // hydrate the plugin state from nuxtApp.payload.vuefire
+    const state = nuxtApp.payload.vuefire
+    const encoded = state.collectionMapKeys
+    if (encoded instanceof Set) {
+      delete state.collectionMapKeys
+      nuxtApp.payload.vuefire = transformMaps(state, (value, key) =>
+        encoded.has(key) && value instanceof Map
+          ? Object.preventExtensions(Object.assign(Object.create(null), Object.fromEntries(value)))
+          : value
+      )
+    }
     useSSRInitialState(nuxtApp.payload.vuefire, firebaseApp, nuxtApp.vueApp)
   }`
     : ''

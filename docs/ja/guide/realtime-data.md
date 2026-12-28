@@ -84,6 +84,38 @@ SSR を使う場合は、サーバー用とブラウザー用のバンドルを�
 SSR を手動で実装する場合は、シリアライズする前に `Object.keys(state.f)` でデフォルトのデータベースのデータを絞り込めます。古いクライアントでもページを読み込む可能性がある場合は、絞り込み後に `state.databases ? { ...state, f: {} } : state` を `devalue` に渡してください。これで古いクライアント用のキャッシュが空になります。`main` の Nuxt モジュールではこの処理が自動的に行われます。
 <!-- end -->
 
+<!-- next -->
+### ID でドキュメントを参照する %{#Look-up-documents-by-ID}%
+
+`main`（未リリース、VueFire 3.5 で提供予定）では、`useCollectionMap()` を使うと、Firestore のコレクションやクエリを、ドキュメント ID をキーとするオブジェクトとしてバインドできます。ID でドキュメントを参照する場合に使ってください。
+
+```vue
+<script setup>
+import { collection } from 'firebase/firestore'
+import { useCollectionMap, useFirestore } from 'vuefire'
+
+const todos = useCollectionMap(collection(useFirestore(), 'todos'))
+</script>
+
+<template>
+  <p v-if="todos.first">{{ todos.first.text }}</p>
+  <ul>
+    <li v-for="(todo, id) in todos" :key="id">{{ todo.text }}</li>
+  </ul>
+</template>
+```
+
+オプションは `useCollection()` と同じで、`pending`、`error`、`promise`、`stop` も同じように使えます。`promise` はこのオブジェクトで解決されます。ドキュメントが追加、変更、削除されると、VueFire は新しいオブジェクトを作成します。コレクションのコンバーターが例外を投げると、バインディングは `error` を設定し、更新を停止します。
+
+存在しない ID の値は `undefined` になるため、フィールドを読み取る前にドキュメントがあるか確認してください。このオブジェクトにはプロトタイプがありません。`constructor` のような ID が組み込みのメンバーを指すことはなく、`todos.hasOwnProperty()` のようなメソッドもありません。ドキュメントの有無は `id in todos` で確認できます。
+
+JavaScript は `42` のような配列インデックスを先頭に数値順で並べます。`01` など、それ以外の ID はクエリの順序に従います。順序が重要な場合は `useCollection()` を使ってください。
+
+コレクショングループのクエリでは、同じ ID のドキュメントが複数返ることがあります。オブジェクトにはクエリの順序で最後のものだけが残り、開発中は VueFire が警告を表示します。すべて残すには `useCollection()` を使ってください。
+
+SSR では、`useCollection()` と同じように、クエリに `ssrKey` を指定してください。1 つのページで、両方のコンポーザブルが同じソースをバインドできます。`usePendingPromises()` の結果では、このオブジェクトのキーは末尾が `//map` になります。 キーの衝突を防ぐため、独自の `ssrKey` の末尾には `//map` を付けないでください。`target` を指定する場合は、`__v_raw` などの ID を Vue がそのまま扱えるように `shallowRef()` を使ってください。
+<!-- end -->
+
 ### 購読の切り替え %{#Switch-subscriptions}%
 
 ソースが変わる可能性がある場合は、ゲッター、computed ref、または `shallowRef` を渡します。ソースがまだない間は `null` を返してください。たとえば、[Authentication を有効にして](./auth.md)、サインイン中のユーザーの連絡先を監視できます。
@@ -166,6 +198,70 @@ const someTodo = useDocument(doc(collection(db, 'todos'), 'someId'), {
 
 </FirebaseExample>
 
+## サブコレクション（Firestore のみ） %{#Subcollections-Firestore-only-}%
+
+ドキュメントを読み取っても、そのサブコレクションは読み込まれません。すべてのチケットをコメント付きで表示するには、親コンポーネントで `tickets` をバインドし、チケットごとに、自分の `comments` サブコレクションをバインドする子コンポーネントを用意します。
+
+```vue
+<!-- TicketList.vue -->
+<script setup>
+import { collection } from 'firebase/firestore'
+import { useCollection, useFirestore } from 'vuefire'
+import TicketComments from './TicketComments.vue'
+
+const db = useFirestore()
+const tickets = useCollection(collection(db, 'tickets'))
+</script>
+
+<template>
+  <ul>
+    <li v-for="ticket in tickets" :key="ticket.id">
+      {{ ticket.title }}
+      <TicketComments :ticket-id="ticket.id" />
+    </li>
+  </ul>
+</template>
+```
+
+```vue
+<!-- TicketComments.vue -->
+<script setup>
+import { collection } from 'firebase/firestore'
+import { useCollection, useFirestore } from 'vuefire'
+
+const props = defineProps({ ticketId: { type: String, required: true } })
+
+const db = useFirestore()
+const comments = useCollection(() =>
+  collection(db, 'tickets', props.ticketId, 'comments')
+)
+</script>
+
+<template>
+  <ul>
+    <li v-for="comment in comments" :key="comment.id">{{ comment.text }}</li>
+  </ul>
+</template>
+```
+
+子コンポーネントはそれぞれ独自のリスナーを開き、アンマウントされると停止します。チケットが多い場合は、`v-if` などを使って、コメントを表示する箇所だけで `TicketComments` をレンダリングしてください。
+
+手動で [SSR](./ssr.md) を行う場合は、データのシリアライズと復元の際に列挙不可の `id` を保持してください。`TicketComments` はハイドレーション時に `ticket.id` を必要とします。`nuxt-vuefire` は自動で保持します。
+
+すべてのコメントを一度に取得したい場合は、[コレクショングループクエリ](https://firebase.google.com/docs/firestore/query-data/queries#collection-group-query)で、`comments` という名前のすべてのコレクションを読み取れます。
+
+```js
+import { collectionGroup } from 'firebase/firestore'
+import { useCollection, useFirestore } from 'vuefire'
+
+const db = useFirestore()
+const allComments = useCollection(collectionGroup(db, 'comments'), {
+  ssrKey: 'all-comments',
+})
+```
+
+結果にはチケット ID が含まれません。各コメントに保存するか、[ドキュメントの `ref`](#Document-s-ref-Firestore-only-) を保持して `comment.ref?.parent.parent?.id` を読み取ってください。セキュリティルールでは `match /{path=**}/comments/{commentId}` ブロックでこのクエリを許可する必要があります。絞り込みや並べ替えには、コレクショングループのインデックスが必要です。親の ID をチケット ID として扱えるのは、パスが `tickets/{ticketId}/comments/{commentId}` の場合です。ルートのコメントには親ドキュメントがありません。
+
 ## VueFire による追加機能 %{#VueFire-additions}%
 
 VueFire は、扱いやすくするためにデータのスナップショットにいくつかのプロパティを追加します。
@@ -199,6 +295,60 @@ doc(collection(db, 'users'), 'jORwjIykFn1NmkdzTkhU').id // 'jORwjIykFn1NmkdzTkhU
 </FirebaseExample>
 
 この挙動は [`serialize`/`converter` オプション](./global-options.md#Custom-serialize-converter)でカスタマイズできます。どちらの場合も、**VueFire が正しく動作するには `id` プロパティを残しておく必要があります**。
+
+### ドキュメントの `ref`（Firestore のみ） %{#Document-s-ref-Firestore-only-}%
+
+ドキュメントの更新や削除は、たいてい `id` があれば十分です。
+
+```js
+updateDoc(doc(db, 'todos', todo.id), { done: true })
+```
+
+コレクショングループの結果のように、コードがコレクションを知らない場合は、コンバーターで参照を追加します。
+
+```ts
+import {
+  collection,
+  type DocumentReference,
+  type FirestoreDataConverter,
+  updateDoc,
+} from 'firebase/firestore'
+import { markRaw } from 'vue'
+import { useCollection, useFirestore } from 'vuefire'
+
+interface Todo {
+  text: string
+  done: boolean
+  readonly id: string
+  readonly ref?: DocumentReference
+}
+
+const converter: FirestoreDataConverter<Todo> = {
+  toFirestore: (todo) => todo,
+  fromFirestore(snapshot, options) {
+    // VueFire がデフォルトで追加する `id` と同じく列挙不可にする
+    return Object.defineProperties(snapshot.data(options), {
+      id: { value: snapshot.id },
+      ref: { value: markRaw(snapshot.ref) },
+    }) as Todo
+  },
+}
+
+const source = collection(useFirestore(), 'todos').withConverter(converter)
+const todos = useCollection(source)
+
+async function complete(todo: Todo) {
+  if (!todo.ref) return false
+  await updateDoc(todo.ref, { done: true })
+  return true
+}
+```
+
+- `markRaw()` は外さないでください。これがないと、バインディングから `todo.ref` を読み取ると `TypeError` になります。
+- プロパティは列挙不可のままにしてください。VueFire は列挙可能な参照を[ネストされた参照](#References-Firestore-only-)として扱い、書き込みを行うとドキュメントに保存されます。`{ ...todo }` のようなスプレッド構文では `ref` は省略されます。
+- ドキュメントにすでに `ref` フィールドがある場合は、別の名前を選んでください。
+- `withConverter()` はそのソースのドキュメントに適用されます。独自のコンバーターを持たないネストされた参照には[グローバルコンバーター](./global-options.md#Custom-serialize-converter)が使われるため、それらにも `ref` を付けるには `globalFirestoreOptions.converter` を設定してください。
+- [SSR](./ssr.md) では、`ref` はサーバー上にはありますが、シリアライズされません。ハイドレーション後、`pending` が `false` でも、クライアントがデータを受け取るまで `todo.ref` は `undefined` のままです。イベントハンドラーで `todo.ref` を確認し、`complete()` が `false` を返した場合は再試行を促してください。テンプレートでは `ref` を使わないでください。
 
 ### GeoPoint（Firestore のみ） %{#GeoPoints-Firestore-only-}%
 
@@ -339,7 +489,17 @@ const settings = useDocument<Settings>(
 
 ### Firestore の `.withConverter()` %{#Firestore-withConverter-}%
 
-リアルタイムに監視するコレクションのコンバーターでは、例外を投げないようにしてください。例外が発生すると初回のスナップショットが中断され、サーバーレンダリング中も含めてバインディングが保留状態のままになることがあります。
+<!-- stable -->
+
+VueFire 3.4（安定版）では、リアルタイムに監視するコレクションのコンバーターで例外が発生すると、初回のスナップショットが中断され、バインディングが保留状態のままになることがあります。
+
+<!-- end -->
+
+<!-- next -->
+
+リアルタイムに監視するコレクションのコンバーターでは、例外を投げないようにしてください。`main`（未リリース、VueFire 3.5 で提供予定）では、例外が発生すると `error` が設定されてバインディングが停止するため、無効なドキュメントが 1 件あるだけでコレクション全体の更新が止まります。
+
+<!-- end -->
 
 この例では、テキストがない、または無効な場合は `Untitled todo` を表示し、真偽値の `true` だけを完了として扱います。これらのデフォルト値は表示されるデータにのみ適用され、保存されているドキュメントは変更しません。
 
