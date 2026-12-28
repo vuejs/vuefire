@@ -564,6 +564,86 @@ describe('Firestore documents with waitForRefs', () => {
     expect(data.value).toEqual({ a: a.path, d: null })
   })
 
+  const custom = () => ({ stopped: true })
+  describe.each([
+    ['a custom reset', custom, { stopped: true }],
+    ['reset', true, null],
+  ])('stopped with %s by a watcher of the error', (_, reset, expected) => {
+    it.each([false, true])(
+      'keeps the reset when a waiting parent discards a subtree (Vue 2: %s)',
+      (isVue2) => {
+        vue2.enabled = isVue2
+        const { data, seen } = bind()
+        emit(source, { a })
+        emit(a, { name: 'a' })
+        emit(source, { a, b })
+        emit(a, { c })
+        watch(data.error, () => data.stop(reset), { flush: 'sync' })
+        failConversion(a)
+        expect(data.value).toEqual(expected)
+        expect(seen).toEqual([{ a: { name: 'a' } }, expected])
+        expect(listeners.size).toBe(0)
+      }
+    )
+
+    it('keeps the reset when nested parents wait', () => {
+      const { data } = bind({ waitForRefs: true, maxRefDepth: 3 })
+      const d = doc(list, 'd')
+      emit(source, { a })
+      emit(a, { c })
+      emit(c, { name: 'c' })
+      emit(source, { a, b })
+      emit(a, { c, b: doc(list, 'e') })
+      emit(c, { d })
+      watch(data.error, () => data.stop(reset), { flush: 'sync' })
+      fail(c, unavailable)
+      expect(data.value).toEqual(expected)
+    })
+
+    it('keeps the reset when only the discarded subtree waits', () => {
+      const { data } = bind()
+      emit(source, { a })
+      emit(a, { name: 'a' })
+      emit(a, { c })
+      watch(data.error, () => data.stop(reset), { flush: 'sync' })
+      fail(a, unavailable)
+      expect(data.value).toEqual(expected)
+    })
+  })
+
+  it('hides discarded data if a watcher of the error stops without a reset', () => {
+    const { data } = bind()
+    emit(source, { a })
+    emit(a, { name: 'a' })
+    emit(source, { a, b })
+    emit(a, { c })
+    watch(data.error, () => data.stop(), { flush: 'sync' })
+    failConversion(a)
+    expect(data.value).toBeNull()
+  })
+
+  it('hides a discarded subtree if a watcher of the error stops without a reset', () => {
+    const { data } = bind({ waitForRefs: true, maxRefDepth: 3 })
+    emit(source, { title: 't', a })
+    emit(a, { c })
+    emit(c, { name: 'c' })
+    emit(a, { c, b })
+    emit(c, { d: doc(list, 'd') })
+    watch(data.error, () => data.stop(), { flush: 'sync' })
+    fail(c, unavailable)
+    expect(data.value).toEqual({ title: 't', a: null })
+  })
+
+  it('clears a custom reset if a reference on screen is denied while waiting', () => {
+    const { data } = bind()
+    emit(source, { a })
+    emit(a, { name: 'secret' })
+    emit(source, { a, b })
+    watch(data.error, () => data.stop(custom), { flush: 'sync' })
+    fail(a)
+    expect(data.value).toBeNull()
+  })
+
   it('keeps listening below a shown reference if no update was pending', () => {
     const { data } = bind()
     emit(source, { a })

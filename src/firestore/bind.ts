@@ -214,14 +214,22 @@ function stageDocument(
       // visible document even if a staged parent still holds only a path.
       const previousPath =
         discardedPath && resolvePath(path) + discardedPath.slice('value'.length)
-      // A synchronous watcher can stop the binding during reject().
+      const previous = walkGet(target, resolvePath(path))
       const hide =
         subs.pending &&
         (isAccessDenied(error) ||
           (previousPath && isObject(walkGet(target, previousPath))))
       if (subs.parent) reject(error, previousPath)
       else reject(error)
-      if (hide) ops.set(target, resolvePath(path), null)
+      // A synchronous watcher can stop the binding during reject(). Keep its
+      // reset, but never leave denied or discarded data behind.
+      if (
+        hide &&
+        (isAccessDenied(error) ||
+          walkGet(target, resolvePath(path)) === previous)
+      ) {
+        ops.set(target, resolvePath(path), null)
+      }
     },
   ]
 }
