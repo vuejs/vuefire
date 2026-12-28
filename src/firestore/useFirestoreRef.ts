@@ -194,12 +194,6 @@ export function _useFirestoreRef(
         )
       }
 
-      let established = false
-      function onReady(value: unknown) {
-        established = !options.once
-        resolve(value)
-      }
-
       // A live subscription can lose access after the initial promise resolved.
       function onError(reason: FirestoreError) {
         reject(reason)
@@ -214,10 +208,7 @@ export function _useFirestoreRef(
           )
           // A root snapshot can establish the watch before its references load.
           const sameAccount = scope && states === getReadStates(scope)
-          if (
-            target &&
-            (sameAccount || established || liveRead?.root === 'denied')
-          ) {
+          if (target && (sameAccount || liveRead?.root === 'denied')) {
             if (register && sameAccount) removePendingPromise('denied')
             else denyLiveRead(target.id, firebaseApp, scope, sameAccount)
             delete target.initialState[target.key]
@@ -232,7 +223,7 @@ export function _useFirestoreRef(
         data,
         docRefValue,
         ops,
-        onReady,
+        resolve,
         onError,
         options,
         liveRead

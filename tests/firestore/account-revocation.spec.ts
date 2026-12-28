@@ -113,10 +113,12 @@ it.each(['established', 'unestablished', 'once', 'pending'] as const)(
 it.each([
   ['document', 'root'],
   ['document', 'nested'],
+  ['document', 'nested after load'],
   ['collection', 'root'],
   ['collection', 'nested'],
+  ['collection', 'nested after load'],
 ] as const)(
-  'handles a live %s %s denial while the first nested read is pending',
+  'handles a live %s denial across account changes (%s)',
   async (kind, failure) => {
     const { listeners, app, scope, bind } = setup()
     const list = collection(firestore, `linked-${kind}-${failure}`)
@@ -142,6 +144,10 @@ it.each([
       listeners[0].next(rootSnapshot({ link: doc(list, 'linked') }))
       expect(listeners).toHaveLength(2)
       expect(previous.pending.value).toBe(true)
+      if (failure === 'nested after load') {
+        listeners[1].next(snapshot('previous'))
+        await previous.promise.value
+      }
 
       clearInitialState(app)
       const current = open()
@@ -156,7 +162,9 @@ it.each([
       const cache = useSSRInitialState(undefined, firebaseApp, app).f
       expect(cache[source.path]).toEqual(value)
       listeners[failure === 'root' ? 0 : 1].fail(denied)
-      await expect(previous.promise.value).rejects.toBe(denied)
+      if (failure !== 'nested after load')
+        await expect(previous.promise.value).rejects.toBe(denied)
+      expect(previous.error.value).toBe(denied)
       expect(cache[source.path]).toEqual(failure === 'root' ? undefined : value)
 
       listeners.at(-1)!.next(snapshot('sibling'))
