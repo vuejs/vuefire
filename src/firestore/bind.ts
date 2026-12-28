@@ -215,20 +215,26 @@ function stageDocument(
       const previousPath =
         discardedPath && resolvePath(path) + discardedPath.slice('value'.length)
       const previous = walkGet(target, resolvePath(path))
+      const denied = isAccessDenied(error)
       const hide =
         subs.pending &&
-        (isAccessDenied(error) ||
-          (previousPath && isObject(walkGet(target, previousPath))))
-      if (subs.parent) reject(error, previousPath)
+        (denied || (previousPath && isObject(walkGet(target, previousPath))))
+      if (subs.parent)
+        reject(error, hide && denied ? resolvePath(path) : previousPath)
       else reject(error)
       // A synchronous watcher can stop the binding during reject(). Keep its
       // reset, but never leave denied or discarded data behind.
-      if (
-        hide &&
-        (isAccessDenied(error) ||
-          walkGet(target, resolvePath(path)) === previous)
+      if (hide) {
+        if (denied || walkGet(target, resolvePath(path)) === previous)
+          ops.set(target, resolvePath(path), null)
+      } else if (
+        denied &&
+        previousPath &&
+        // Stopped with a reset that the later staged writes can't reach.
+        !Object.keys(subs.byKey).length &&
+        isObject(walkGet(target, previousPath))
       ) {
-        ops.set(target, resolvePath(path), null)
+        ops.set(target, previousPath, null)
       }
     },
   ]
@@ -344,7 +350,7 @@ function subscribeToDocument(
     if (!active) return
     if (isAccessDenied(error)) {
       unsubscribeAll(subs)
-      reject(error)
+      reject(error, resolvePath(path))
       // like a ref that isn't bound, the parent document is still readable
       ops.set(target, resolvePath(path), ref.path)
       // Keep the rejected promise, but release this slot so a waiting

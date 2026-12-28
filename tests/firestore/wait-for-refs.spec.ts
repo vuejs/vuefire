@@ -644,6 +644,80 @@ describe('Firestore documents with waitForRefs', () => {
     expect(data.value).toBeNull()
   })
 
+  describe('a custom reset that copies the document after a denial', () => {
+    const secret = { name: 'secret' }
+    function stopWith(
+      data: ReturnType<typeof bind>['data'],
+      reset: () => unknown
+    ) {
+      watch(data.error, () => data.stop(reset), { flush: 'sync' })
+    }
+
+    it.each([false, true])(
+      'hides a nested document that waits (Vue 2: %s)',
+      (isVue2) => {
+        vue2.enabled = isVue2
+        const { data } = bind({ waitForRefs: true, maxRefDepth: 3 })
+        emit(source, { a })
+        emit(a, { c })
+        emit(c, secret)
+        emit(a, { c, b })
+        stopWith(data, () => ({ ...data.value, stopped: true }))
+        fail(c)
+        expect(data.value).toEqual({ a: null, stopped: true })
+      }
+    )
+
+    it('hides the outermost of two waiting levels', () => {
+      const { data } = bind({ waitForRefs: true, maxRefDepth: 3 })
+      const d = doc(list, 'd')
+      emit(source, { title: 't', a })
+      emit(a, { list: [c] })
+      emit(c, { d })
+      emit(d, secret)
+      emit(a, { moved: c, b })
+      emit(c, { d })
+      emit(d, secret)
+      emit(c, { d, e: doc(list, 'e') })
+      stopWith(data, () => ({ ...data.value, stopped: true }))
+      fail(d)
+      expect(data.value).toEqual({ title: 't', a: null, stopped: true })
+    })
+
+    it('hides a reference while nothing waits', () => {
+      const { data } = bind()
+      emit(source, { a })
+      emit(a, { list: [c, 'kept'] })
+      emit(c, secret)
+      stopWith(data, () => JSON.parse(JSON.stringify(data.value)))
+      fail(c)
+      expect(data.value).toEqual({ a: { list: [null, 'kept'] } })
+    })
+
+    it('hides only the reference if the watcher stops without a reset', () => {
+      const { data } = bind()
+      emit(source, { title: 't', a })
+      emit(a, secret)
+      watch(data.error, () => data.stop(), { flush: 'sync' })
+      fail(a)
+      expect(data.value).toEqual({ title: 't', a: a.path })
+    })
+
+    it.each([{ stopped: true }, { a: 'none' }, 'stopped', null])(
+      'keeps the reset %o without the denied path',
+      (value) => {
+        const { data } = bind({ waitForRefs: true, maxRefDepth: 3 })
+        emit(source, { a })
+        emit(a, { c })
+        emit(c, secret)
+        emit(a, { c, b })
+        stopWith(data, () => value)
+        fail(c)
+        expect(data.value).toEqual(value)
+      }
+    )
+  })
+
   it('keeps listening below a shown reference if no update was pending', () => {
     const { data } = bind()
     emit(source, { a })
