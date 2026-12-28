@@ -185,6 +185,19 @@ it('collects the current map after a document is removed', async () => {
   expect(new Map(entries).get('collected//map')).toEqual({})
 })
 
+it('collects the latest map when two snapshots arrive before the first read settles', async () => {
+  const data = bind('consecutive')
+  const pending = usePendingPromises(firebaseApp, app)
+  emit(['added', 'a', 'first', -1, 0])
+  emit(['modified', 'a', 'second', 0, 0])
+
+  await expect(data.promise.value).resolves.toEqual({ a: { text: 'first' } })
+  const entries = new Map(await pending)
+  expect(entries.get('consecutive//map')).toEqual({ a: { text: 'second' } })
+  const state = useSSRInitialState(undefined, firebaseApp, app)
+  expect(state.f['consecutive//map']).toBe(data.value)
+})
+
 it.each([true, false])(
   'collects the reset map when a watcher stops the first publication (wait: %s)',
   async (wait) => {
