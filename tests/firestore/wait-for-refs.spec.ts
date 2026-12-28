@@ -418,6 +418,53 @@ describe('Firestore documents with waitForRefs', () => {
     }
   })
 
+  it.each([
+    ['a listener error', () => fail(a, unavailable)],
+    ['a conversion error', () => failConversion(a)],
+  ])('withdraws a shown subtree discarded after %s', (_, act) => {
+    const { data } = bind()
+    emit(source, { a })
+    emit(a, { c })
+    emit(c, { name: 'secret' })
+    emit(a, { c, b })
+    const late = listeners.get(b.path)!
+    expect(data.value).toEqual({ a: { c: { name: 'secret' } } })
+
+    act()
+    expect(data.value).toEqual({ a: a.path })
+    expect(data.error.value).toBe(unavailable)
+    expect(listeners.has(c.path)).toBe(false)
+    expect(listeners.has(b.path)).toBe(false)
+    late.next(snapshot({ name: 'late' }))
+    emit(source, { title: 'next', a })
+    expect(data.value).toEqual({ title: 'next', a: a.path })
+  })
+
+  it('hides a waiting parent when a shown subtree is discarded', () => {
+    const { data } = bind()
+    const d = doc(list, 'd')
+    emit(source, { a })
+    emit(a, { c })
+    emit(c, { name: 'secret' })
+    emit(source, { a, d })
+    emit(a, { c, b })
+    fail(a, unavailable)
+    expect(data.value).toBeNull()
+    emit(d, null)
+    expect(data.value).toEqual({ a: a.path, d: null })
+  })
+
+  it('keeps listening below a shown reference if no update was pending', () => {
+    const { data } = bind()
+    emit(source, { a })
+    emit(a, { c })
+    emit(c, { name: 'secret' })
+    fail(a, unavailable)
+    expect(data.value).toEqual({ a: { c: { name: 'secret' } } })
+    fail(c)
+    expect(data.value).toEqual({ a: { c: c.path } })
+  })
+
   it('still shows the document if a deeper reference fails to load', () => {
     const { seen } = bind()
     emit(source, { a })

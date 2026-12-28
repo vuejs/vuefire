@@ -183,6 +183,8 @@ export function isAccessDenied(error: unknown) {
   )
 }
 
+type RejectReference = (error: unknown, discard?: boolean) => void
+
 // Writes to the returned ref become visible once the returned resolve copies it
 // over. From then on both share the same object, so later changes of a reference
 // show up right away.
@@ -192,8 +194,8 @@ function stageDocument(
   path: _PathSource,
   ops: OperationsType,
   resolve: _ResolveRejectFn,
-  reject: _ResolveRejectFn
-): [Ref<any>, string, _ResolveRejectFn, _ResolveRejectFn] {
+  reject: RejectReference
+): [Ref<any>, string, _ResolveRejectFn, RejectReference] {
   const staged = (subs.staged ??= ref())
   return [
     staged,
@@ -202,12 +204,12 @@ function stageDocument(
       ops.set(target, resolvePath(path), toRaw(staged.value))
       resolve(resolvePath(path))
     },
-    (error) => {
-      // While the next version is held back, the value on screen can still
-      // contain the document that was just denied. Read `pending` first:
-      // reject() can stop the binding.
-      const hide = subs.pending && isAccessDenied(error)
-      reject(error)
+    (error, discard) => {
+      // The previous version may still show denied data or a discarded
+      // subtree. Read `pending` first because reject() can stop the binding.
+      const hide = subs.pending && (discard || isAccessDenied(error))
+      if (subs.parent) reject(error, discard)
+      else reject(error)
       if (hide) ops.set(target, resolvePath(path), null)
     },
   ]
@@ -222,7 +224,7 @@ function updateDataFromDocumentSnapshot<T>(
   ops: OperationsType,
   depth: number,
   resolve: _ResolveRejectFn,
-  reject: _ResolveRejectFn
+  reject: RejectReference
 ) {
   let dataTarget: Ref<any> = target
   if (options.waitForRefs) {
@@ -261,7 +263,7 @@ interface SubscribeToDocumentParameter {
   path: _PathSource
   depth: number
   resolve: () => void
-  reject: _ResolveRejectFn
+  reject: RejectReference
   ops: OperationsType
   ref: DocumentReference
 }
@@ -283,8 +285,14 @@ function subscribeToDocument(
   let active = true
   function failReference(error: unknown) {
     // A late child must not publish a version we failed to read or convert.
-    if (options.waitForRefs && subs.pending) unsubscribeAll(subs)
-    reject(error)
+    if (options.waitForRefs && subs.pending) {
+      unsubscribeAll(subs)
+      // A previously published subtree is no longer monitored for denials.
+      reject(error, isObject(walkGet(target, resolvePath(path))))
+      ops.set(target, resolvePath(path), ref.path)
+    } else {
+      reject(error)
+    }
     if (options.waitForRefs && active) resolve()
   }
 
@@ -386,7 +394,7 @@ function subscribeToRefs(
   ops: OperationsType,
   depth: number,
   resolve: _ResolveRejectFn,
-  reject: _ResolveRejectFn
+  reject: RejectReference
 ) {
   const refKeys = Object.keys(refs)
   for (const key in subs.byKey) {
