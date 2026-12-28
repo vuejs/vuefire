@@ -61,17 +61,40 @@ type TrackRead = (
 
 /**
  * Retrieves a reactive download URL of a `StorageReference`. Updates automatically if the `StorageReference` changes.
+ * `pending` and `error` describe the latest request. The promise resolves to `null` when a request fails.
  *
  * @param storageRef - StorageReference
  */
 export function useStorageFileUrl(
   storageRef: MaybeRefOrGetter<_Nullable<StorageReference>>
 ) {
-  const { url, refresh, promise } = bindFileUrl(storageRef)
-  return { url, refresh, promise }
+  const { url, pending, error, refresh, promise } = bindFileUrl(storageRef)
+  return { url, pending, error, refresh, promise }
 }
 
 type StorageRead = ReturnType<typeof createStorageRead>
+
+const NO_INITIAL_VALUE = Symbol()
+
+/** Loading and error state of the latest request of a binding. */
+function createRequestState() {
+  const pending = ref(false)
+  const error = shallowRef<StorageError>()
+  return {
+    pending,
+    error,
+    // A synchronous watcher can stop the binding, which must end on `false`.
+    start(isPending: boolean) {
+      pending.value = isPending
+      error.value = undefined
+    },
+    // A synchronous watcher can start another request between the two writes.
+    settle(isCurrent: () => boolean, reason?: unknown) {
+      if (isCurrent()) error.value = reason as StorageError | undefined
+      if (isCurrent()) pending.value = false
+    },
+  }
+}
 
 function bindFileUrl(
   storageRef: MaybeRefOrGetter<_Nullable<StorageReference>>,
@@ -83,16 +106,18 @@ function bindFileUrl(
   let scope = initialSourceValue ? getScope() : undefined
   let readKey: string | undefined
   const url = ref<string | null>()
-  url.value = getInitialValue(
+  const initialValue = getInitialValue(
     initialSourceValue,
     undefined,
-    url.value,
+    NO_INITIAL_VALUE,
     firebaseApp,
     scope
-  ) as string
+  )
+  const hasInitialValue = initialValue !== NO_INITIAL_VALUE
+  if (hasInitialValue) url.value = initialValue as string
+  const state = createRequestState()
   const promise = shallowRef<Promise<string | null>>(Promise.resolve(null))
   let disposed = false
-  // TODO: pending and error states?
   let removePendingPromise: StorageRead['remove'] = noop
   let activePending: StorageRead | undefined
 
@@ -148,38 +173,46 @@ function bindFileUrl(
     if (action !== 'missing' || url.value !== undefined) url.value = null
   }
 
-  function refresh() {
+  function refresh(isPending = true) {
     const storageSource = toValue(storageRef)
     if (storageSource) {
+      const isCurrent = () => !disposed && promise.value === request
       const request = getDownloadURL(storageSource)
         .then((downloadUrl) => {
-          if (disposed || promise.value !== request) return null
-          return (url.value = downloadUrl)
+          if (!isCurrent()) return null
+          url.value = downloadUrl
+          state.settle(isCurrent)
+          return downloadUrl
         })
         .catch((error) => {
-          if (disposed || promise.value !== request) return null
+          if (!isCurrent()) return null
           const reason = getReadInvalidation(error)
           if (reason) clear(storageSource, reason)
+          state.settle(isCurrent, error)
           return null
         })
+      state.start(isPending && !disposed)
       promise.value = request
       registerRequest(storageSource, request)
     } else {
       releasePending()
+      state.start(false)
       promise.value = Promise.resolve((url.value = null))
     }
     return promise.value
   }
 
-  refresh()
+  // The server already rendered a hydrated value without a loading state.
+  refresh(!hasInitialValue)
   if (isRef(storageRef) || typeof storageRef === 'function') {
-    watch(storageRef, refresh)
+    watch(storageRef, () => refresh())
   }
 
   if (getCurrentScope()) {
     onScopeDispose(() => {
       disposed = true
       releasePending()
+      state.pending.value = false
     })
   }
   if (getCurrentInstance()) {
@@ -188,7 +221,9 @@ function bindFileUrl(
 
   return {
     url,
-    refresh,
+    pending: state.pending,
+    error: state.error,
+    refresh: () => refresh(),
     promise,
     firebaseApp,
     getScope,
@@ -196,6 +231,7 @@ function bindFileUrl(
       if (!current && key !== readKey) return false
       promise.value = Promise.resolve(null)
       releasePending()
+      state.start(false)
       return true
     },
   }
@@ -203,15 +239,17 @@ function bindFileUrl(
 
 /**
  * Returns a reactive version of the metadata of a `StorageReference`. Updates automatically if the `StorageReference`
- * changes.
+ * changes. `pending` and `error` describe the latest request, including updates. `refresh()` resolves to `null` when a
+ * read fails, `update()` rejects.
  *
  * @param storageRef - StorageReference
  */
 export function useStorageFileMetadata(
   storageRef: MaybeRefOrGetter<_Nullable<StorageReference>>
 ) {
-  const { metadata, update, refresh, promise } = bindFileMetadata(storageRef)
-  return { metadata, update, refresh, promise }
+  const { metadata, pending, error, update, refresh, promise } =
+    bindFileMetadata(storageRef)
+  return { metadata, pending, error, update, refresh, promise }
 }
 
 function bindFileMetadata(
@@ -228,15 +266,16 @@ function bindFileMetadata(
   const ssrKey = initialSourceValue
     ? 'm ' + initialSourceValue.toString()
     : undefined
-  if (initialSourceValue) {
-    metadata.value = getInitialValue(
-      initialSourceValue,
-      ssrKey,
-      metadata.value,
-      firebaseApp,
-      scope
-    ) as FullMetadata
-  }
+  const initialValue = getInitialValue(
+    initialSourceValue,
+    ssrKey,
+    NO_INITIAL_VALUE,
+    firebaseApp,
+    scope
+  )
+  const hasInitialValue = initialValue !== NO_INITIAL_VALUE
+  if (hasInitialValue) metadata.value = initialValue as FullMetadata
+  const state = createRequestState()
   const promise = shallowRef<Promise<FullMetadata | null>>(
     Promise.resolve(null)
   )
@@ -321,28 +360,34 @@ function bindFileMetadata(
       metadata.value = null
   }
 
-  function refresh() {
+  function refresh(isPending = true) {
     const storageSource = toValue(storageRef)
     if (storageSource) {
+      const isCurrent = () => !disposed && promise.value === request
       const request = getMetadata(storageSource)
         .then((data) => {
-          if (disposed || promise.value !== request) return null
-          return (metadata.value = data)
+          if (!isCurrent()) return null
+          metadata.value = data
+          state.settle(isCurrent)
+          return data
         })
         .catch((error) => {
-          if (disposed || promise.value !== request) return null
+          if (!isCurrent()) return null
           const reason = getReadInvalidation(error)
           if (reason) {
             // Clearing the value can synchronously stop this binding, which
             // would restore an earlier read. Discard those first.
             clear(storageSource, reason)
           }
+          state.settle(isCurrent, error)
           return null
         })
+      state.start(isPending && !disposed)
       promise.value = request
       registerRequest(storageSource, request)
     } else {
       releasePending()
+      state.start(false)
       promise.value = Promise.resolve((metadata.value = null))
     }
     return promise.value
@@ -351,12 +396,23 @@ function bindFileMetadata(
   function update(newMetadata: SettableMetadata) {
     const storageSource = toValue(storageRef)
     if (storageSource) {
-      const request = updateMetadata(storageSource, newMetadata).then(
+      const isCurrent = () => !disposed && promise.value === request
+      const request: Promise<FullMetadata | null> = updateMetadata(
+        storageSource,
+        newMetadata
+      ).then(
         (newData) => {
-          if (disposed || promise.value !== request) return null
-          return (metadata.value = newData)
+          if (!isCurrent()) return null
+          metadata.value = newData
+          state.settle(isCurrent)
+          return newData
+        },
+        (error) => {
+          state.settle(isCurrent, error)
+          return Promise.reject(error)
         }
       )
+      state.start(!disposed)
       promise.value = request
       registerRequest(storageSource, request, true)
     } else if (process.env.NODE_ENV !== 'production') {
@@ -365,15 +421,17 @@ function bindFileMetadata(
     return promise.value
   }
 
-  refresh()
+  // The server already rendered a hydrated value without a loading state.
+  refresh(!hasInitialValue)
   if (isRef(storageRef) || typeof storageRef === 'function') {
-    watch(storageRef, refresh)
+    watch(storageRef, () => refresh())
   }
 
   if (getCurrentScope()) {
     onScopeDispose(() => {
       disposed = true
       releasePending()
+      state.pending.value = false
     })
   }
   if (getCurrentInstance()) {
@@ -382,13 +440,16 @@ function bindFileMetadata(
 
   return {
     metadata,
+    pending: state.pending,
+    error: state.error,
     update,
-    refresh,
+    refresh: () => refresh(),
     promise,
     cancelDeleted(key: string, current: boolean) {
       if (!current && key !== readKey) return false
       promise.value = Promise.resolve(null)
       releasePending()
+      state.start(false)
       return true
     },
   }
@@ -438,6 +499,8 @@ export function useStorageFile(
   }
   const {
     url,
+    pending: urlPending,
+    error: urlError,
     refresh: refreshUrl,
     firebaseApp,
     getScope,
@@ -445,6 +508,8 @@ export function useStorageFile(
   } = bindFileUrl(storageRef, trackRead)
   const {
     metadata,
+    pending: metadataPending,
+    error: metadataError,
     update: updateMetadata,
     refresh: refreshMetadata,
     cancelDeleted: cancelMetadata,
@@ -489,6 +554,8 @@ export function useStorageFile(
     uploadTask.value = null
     url.value = null
     metadata.value = null
+    urlError.value = undefined
+    metadataError.value = undefined
     unsub()
 
     if (storageSource) {
@@ -508,6 +575,7 @@ export function useStorageFile(
         .then((finalSnapshot) => {
           if (uploadTask.value !== newTask) return
           metadata.value = finalSnapshot.metadata
+          metadataError.value = undefined
           // get the new download URL
           refreshUrl()
         })
@@ -608,7 +676,11 @@ export function useStorageFile(
 
   return {
     url,
+    urlPending,
+    urlError,
     metadata,
+    metadataPending,
+    metadataError,
     snapshot,
 
     uploadTask,

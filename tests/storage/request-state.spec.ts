@@ -1,0 +1,303 @@
+import {
+  deleteObject,
+  getDownloadURL,
+  getMetadata,
+  ref as storageRef,
+  updateMetadata,
+  uploadBytesResumable,
+} from 'firebase/storage'
+import { createApp, effectScope, nextTick, shallowRef, watch } from 'vue'
+import { afterEach, describe, expect, it, vi } from 'vitest'
+import {
+  VueFire,
+  usePendingPromises,
+  useSSRInitialState,
+  useStorageFile,
+  useStorageFileMetadata,
+  useStorageFileUrl,
+} from '../../src'
+import { firebaseApp, storage } from '../utils'
+
+vi.mock('firebase/storage', async (importOriginal) => ({
+  ...(await importOriginal<typeof import('firebase/storage')>()),
+  deleteObject: vi.fn(),
+  getDownloadURL: vi.fn(),
+  getMetadata: vi.fn(),
+  updateMetadata: vi.fn(),
+  uploadBytesResumable: vi.fn(),
+}))
+
+const source = storageRef(storage, 'state/profile.png')
+const next = storageRef(storage, 'state/next.png')
+const getUrl = vi.mocked(getDownloadURL)
+const getInfo = vi.mocked(getMetadata) as ReturnType<typeof vi.fn>
+const updated = vi.mocked(updateMetadata) as ReturnType<typeof vi.fn>
+const upload = vi.mocked(uploadBytesResumable) as ReturnType<typeof vi.fn>
+
+const missing = Object.assign(new Error('missing'), {
+  code: 'storage/object-not-found',
+})
+const denied = Object.assign(new Error('denied'), {
+  code: 'storage/unauthorized',
+})
+const offline = Object.assign(new Error('offline'), {
+  code: 'storage/retry-limit-exceeded',
+})
+
+const scopes: Array<{ stop: () => void }> = []
+afterEach(() => {
+  scopes.splice(0).forEach((scope) => scope.stop())
+  vi.resetAllMocks()
+})
+
+function setup<T>(use: () => T, initial?: Record<string, unknown>) {
+  const app = createApp({}).use(VueFire, { firebaseApp })
+  const state = useSSRInitialState(
+    initial && { f: {}, r: {}, u: {}, s: initial as Record<string, string> },
+    firebaseApp,
+    app
+  ).s
+  const scope = effectScope()
+  scopes.push(scope)
+  return {
+    scope,
+    state,
+    binding: app.runWithContext(() => scope.run(use)!),
+    collect: () => usePendingPromises(firebaseApp, app),
+  }
+}
+
+function deferred<T>() {
+  let resolve!: (value: T) => void
+  let reject!: (reason: unknown) => void
+  const promise = new Promise<T>((res, rej) => {
+    resolve = res
+    reject = rej
+  })
+  return { promise, resolve, reject }
+}
+
+describe.each([
+  {
+    name: 'useStorageFileUrl()',
+    use: useStorageFileUrl,
+    read: getUrl as ReturnType<typeof vi.fn>,
+    prefix: '',
+  },
+  {
+    name: 'useStorageFileMetadata()',
+    use: useStorageFileMetadata,
+    read: getInfo,
+    prefix: 'm ',
+  },
+])('$name request state', ({ use, read, prefix }) => {
+  it('is pending until the first request succeeds', async () => {
+    read.mockResolvedValueOnce('first')
+    const { binding } = setup(() => use(source))
+    expect(binding.pending.value).toBe(true)
+    expect(binding.error.value).toBeUndefined()
+    await binding.promise.value
+    expect(binding.pending.value).toBe(false)
+    expect(binding.error.value).toBeUndefined()
+  })
+
+  it.each([missing, denied, offline])(
+    'exposes a failed request ($code) and still resolves to null',
+    async (reason) => {
+      read.mockRejectedValueOnce(reason)
+      const { binding } = setup(() => use(source))
+      await expect(binding.promise.value).resolves.toBeNull()
+      expect(binding.pending.value).toBe(false)
+      expect(binding.error.value).toBe(reason)
+    }
+  )
+
+  it('clears the error when retrying', async () => {
+    read.mockRejectedValueOnce(offline).mockResolvedValueOnce('second')
+    const { binding } = setup(() => use(source))
+    await binding.promise.value
+    const retry = binding.refresh()
+    expect(binding.pending.value).toBe(true)
+    expect(binding.error.value).toBeUndefined()
+    await retry
+    expect(binding.pending.value).toBe(false)
+  })
+
+  it('ignores a superseded failure', async () => {
+    const first = deferred<never>()
+    const second = deferred<string>()
+    read.mockReturnValueOnce(first.promise).mockReturnValueOnce(second.promise)
+    const selected = shallowRef(source)
+    const { binding } = setup(() => use(selected))
+    const superseded = binding.promise.value
+    selected.value = next
+    await nextTick()
+    first.reject(offline)
+    await superseded
+    expect(binding.pending.value).toBe(true)
+    expect(binding.error.value).toBeUndefined()
+    second.resolve('second')
+    await binding.promise.value
+    expect(binding.pending.value).toBe(false)
+  })
+
+  it('is idle without a file', async () => {
+    const selected = shallowRef<typeof source | null>(null)
+    const { binding } = setup(() => use(selected))
+    expect(binding.pending.value).toBe(false)
+    read.mockReturnValueOnce(new Promise(() => {}))
+    selected.value = source
+    await nextTick()
+    expect(binding.pending.value).toBe(true)
+    selected.value = null
+    await nextTick()
+    expect(binding.pending.value).toBe(false)
+  })
+
+  it('does not report a hydrated file as pending', async () => {
+    const reads = [deferred<string>(), deferred<string>()]
+    read
+      .mockReturnValueOnce(reads[0]!.promise)
+      .mockReturnValueOnce(reads[1]!.promise)
+    const { binding } = setup(() => use(source), {
+      [prefix + source.toString()]: 'hydrated',
+    })
+    expect(binding.pending.value).toBe(false)
+    reads[0]!.resolve('first')
+    await binding.promise.value
+    void binding.refresh()
+    expect(binding.pending.value).toBe(true)
+  })
+
+  it('stops pending after disposal', async () => {
+    read.mockReturnValue(new Promise(() => {}))
+    const { binding, scope } = setup(() => use(source))
+    scope.stop()
+    expect(binding.pending.value).toBe(false)
+    void binding.refresh()
+    expect(binding.pending.value).toBe(false)
+  })
+
+  it('stays idle when a watcher stops the binding as a retry starts', async () => {
+    read
+      .mockRejectedValueOnce(offline)
+      .mockReturnValueOnce(new Promise(() => {}))
+    const { binding, scope } = setup(() => use(source))
+    await binding.promise.value
+    watch(binding.error, () => scope.stop(), { flush: 'sync' })
+    void binding.refresh()
+    expect(binding.pending.value).toBe(false)
+  })
+
+  it('keeps the state of a request started by a synchronous watcher', async () => {
+    read
+      .mockRejectedValueOnce(offline)
+      .mockReturnValueOnce(new Promise(() => {}))
+    const { binding } = setup(() => use(source))
+    const stop = watch(
+      binding.error,
+      () => {
+        stop()
+        void binding.refresh()
+      },
+      { flush: 'sync' }
+    )
+    await binding.promise.value
+    await nextTick()
+    expect(binding.error.value).toBeUndefined()
+    expect(binding.pending.value).toBe(true)
+  })
+})
+
+describe('useStorageFileMetadata() updates', () => {
+  it('covers updates and keeps rejecting them', async () => {
+    getInfo.mockResolvedValueOnce({ name: 'first' })
+    const { binding } = setup(() => useStorageFileMetadata(source))
+    await binding.promise.value
+    updated.mockRejectedValueOnce(denied)
+    const update = binding.update({ contentType: 'text/plain' })
+    expect(binding.pending.value).toBe(true)
+    await expect(update).rejects.toBe(denied)
+    expect(binding.pending.value).toBe(false)
+    expect(binding.error.value).toBe(denied)
+    expect(binding.metadata.value).toEqual({ name: 'first' })
+
+    updated.mockResolvedValueOnce({ name: 'second' })
+    await binding.update({ contentType: 'text/plain' })
+    expect(binding.error.value).toBeUndefined()
+    expect(binding.pending.value).toBe(false)
+  })
+})
+
+describe('useStorageFile() request state', () => {
+  it('reports the URL and the metadata separately', async () => {
+    const info = deferred<object>()
+    getUrl.mockRejectedValueOnce(missing)
+    getInfo.mockReturnValueOnce(info.promise)
+    const { binding } = setup(() => useStorageFile(source))
+    expect(binding.urlPending.value).toBe(true)
+    await vi.waitFor(() => expect(binding.urlPending.value).toBe(false))
+    expect(binding.urlError.value).toBe(missing)
+    expect(binding.metadataPending.value).toBe(true)
+    expect(binding.metadataError.value).toBeUndefined()
+    info.resolve({ name: 'first' })
+    await vi.waitFor(() => expect(binding.metadataPending.value).toBe(false))
+  })
+
+  it('clears earlier errors when uploading a missing file', async () => {
+    getUrl.mockRejectedValueOnce(missing).mockResolvedValueOnce('uploaded')
+    getInfo.mockRejectedValueOnce(missing)
+    const { binding } = setup(() => useStorageFile(source))
+    await vi.waitFor(() => expect(binding.metadataError.value).toBe(missing))
+    const snapshot = { metadata: { name: 'new' }, state: 'success' }
+    upload.mockReturnValueOnce(
+      Object.assign(Promise.resolve(snapshot), {
+        snapshot,
+        on: () => () => {},
+        cancel: () => true,
+      })
+    )
+    const task = binding.upload(new Uint8Array([1]))
+    expect(binding.urlError.value).toBeUndefined()
+    expect(binding.metadataError.value).toBeUndefined()
+    await task
+    await vi.waitFor(() => expect(binding.url.value).toBe('uploaded'))
+    expect(binding.urlPending.value).toBe(false)
+    expect(binding.metadata.value).toEqual({ name: 'new' })
+  })
+
+  it('is idle after deleting a file whose requests are still running', async () => {
+    getUrl.mockReturnValueOnce(new Promise(() => {}))
+    getInfo.mockReturnValueOnce(new Promise(() => {}))
+    vi.mocked(deleteObject).mockResolvedValueOnce(undefined)
+    const { binding } = setup(() => useStorageFile(source))
+    await binding.deleteObject()
+    expect(binding.urlPending.value).toBe(false)
+    expect(binding.metadataPending.value).toBe(false)
+  })
+})
+
+// The browser cannot tell why the server read failed, so apps should show
+// errors after mounting.
+it.each([
+  { reason: missing, state: {}, pending: true },
+  { reason: denied, state: {}, pending: true },
+  { reason: offline, state: { [source.toString()]: null }, pending: false },
+])(
+  'hydrates without the error of a failed server read ($reason.code)',
+  async ({ reason, state, pending }) => {
+    getUrl
+      .mockRejectedValueOnce(reason)
+      .mockReturnValueOnce(new Promise(() => {}))
+    const server = setup(() => useStorageFileUrl(source))
+    await server.collect()
+    expect(server.binding.error.value).toBe(reason)
+    expect(server.state).toEqual(state)
+
+    const { binding } = setup(() => useStorageFileUrl(source), {
+      ...server.state,
+    })
+    expect(binding.pending.value).toBe(pending)
+    expect(binding.error.value).toBeUndefined()
+  }
+)

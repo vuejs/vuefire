@@ -113,6 +113,35 @@ onMounted(() => checkBanner(promise.value))
 </template>
 ```
 
+<!-- next -->
+
+En `main` (aún sin publicar, previsto para VueFire 3.5), `pending` y `error` describen la solicitud más reciente. Una solicitud nueva borra el error anterior. La promesa sigue resolviéndose con `null` cuando falla una lectura.
+
+```vue
+<script setup>
+import { useFirebaseStorage, useStorageFileUrl } from 'vuefire'
+import { ref as storageRef } from 'firebase/storage'
+
+const banner = storageRef(useFirebaseStorage(), 'images/banner.jpg')
+const { url, pending, error, refresh } = useStorageFileUrl(banner)
+</script>
+
+<template>
+  <img v-if="url" :src="url" alt="Project banner" />
+  <p v-if="pending">Loading banner…</p>
+  <p v-else-if="error" role="alert">
+    {{ error.code === 'storage/object-not-found' ? 'No banner yet.' : 'Could not load the banner.' }}
+  </p>
+  <button type="button" :disabled="pending" @click="refresh()">Refresh banner</button>
+</template>
+```
+
+`useStorageFileMetadata()` devuelve los mismos valores y también abarca `update()`, cuya promesa se rechaza si Firebase no acepta el cambio. Con `useStorageFile()`, usa `urlPending`, `urlError`, `metadataPending` y `metadataError`. `uploadError` sigue describiendo la subida.
+
+Con SSR, el servidor no envía `error` al navegador. Tras una lectura fallida, `pending` puede empezar en `true` en el navegador, o pueden faltar tanto la URL como el error. Muestra los mensajes de carga y de error después del montaje para evitar diferencias en la hidratación.
+
+<!-- end -->
+
 ## Eliminar un archivo %{#Deleting-a-file}%
 
 **En VueFire 3.4**, la vinculación incluye un método de eliminación. Llama a `deleteObject()` en la misma vinculación que usas para subir y mostrar el archivo. Espera a que termine cualquier subida en curso. Durante la eliminación, la vinculación rechaza nuevas subidas y solicitudes de eliminación del mismo archivo. Espera a que termine `deleteObject()` antes de subir un archivo de reemplazo.

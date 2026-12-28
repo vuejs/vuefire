@@ -113,6 +113,35 @@ onMounted(() => checkBanner(promise.value))
 </template>
 ```
 
+<!-- next -->
+
+On `main` (unreleased, planned for VueFire 3.5), `pending` and `error` describe the latest request. A new request clears the previous error. The promise still resolves to `null` when a read fails.
+
+```vue
+<script setup>
+import { useFirebaseStorage, useStorageFileUrl } from 'vuefire'
+import { ref as storageRef } from 'firebase/storage'
+
+const banner = storageRef(useFirebaseStorage(), 'images/banner.jpg')
+const { url, pending, error, refresh } = useStorageFileUrl(banner)
+</script>
+
+<template>
+  <img v-if="url" :src="url" alt="Project banner" />
+  <p v-if="pending">Loading banner…</p>
+  <p v-else-if="error" role="alert">
+    {{ error.code === 'storage/object-not-found' ? 'No banner yet.' : 'Could not load the banner.' }}
+  </p>
+  <button type="button" :disabled="pending" @click="refresh()">Refresh banner</button>
+</template>
+```
+
+`useStorageFileMetadata()` returns the same values and also covers `update()`, which rejects when Firebase refuses the change. With `useStorageFile()`, use `urlPending`, `urlError`, `metadataPending` and `metadataError`. `uploadError` still describes the upload.
+
+With SSR, the server does not send `error` to the browser. After a failed read the browser can start with `pending` set to `true`, or without a URL or an error. Show loading and error messages after mounting to avoid a hydration mismatch.
+
+<!-- end -->
+
 ## Deleting a file
 
 **In VueFire 3.4**, the binding includes a deletion helper. Call `deleteObject()` on the same binding you use to upload and display the file. Wait for any active upload to finish first. While deletion is pending, the binding rejects uploads and additional deletes for the same file. Await `deleteObject()` before uploading a replacement.

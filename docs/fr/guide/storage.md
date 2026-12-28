@@ -113,6 +113,35 @@ onMounted(() => checkBanner(promise.value))
 </template>
 ```
 
+<!-- next -->
+
+Sur `main` (fonctionnalité prévue pour VueFire 3.5, pas encore publiée), `pending` et `error` décrivent la requête la plus récente. Une nouvelle requête efface l’erreur précédente. La promesse donne toujours `null` lorsqu’une lecture échoue.
+
+```vue
+<script setup>
+import { useFirebaseStorage, useStorageFileUrl } from 'vuefire'
+import { ref as storageRef } from 'firebase/storage'
+
+const banner = storageRef(useFirebaseStorage(), 'images/banner.jpg')
+const { url, pending, error, refresh } = useStorageFileUrl(banner)
+</script>
+
+<template>
+  <img v-if="url" :src="url" alt="Project banner" />
+  <p v-if="pending">Loading banner…</p>
+  <p v-else-if="error" role="alert">
+    {{ error.code === 'storage/object-not-found' ? 'No banner yet.' : 'Could not load the banner.' }}
+  </p>
+  <button type="button" :disabled="pending" @click="refresh()">Refresh banner</button>
+</template>
+```
+
+`useStorageFileMetadata()` renvoie les mêmes valeurs et couvre aussi `update()`, dont la promesse est rejetée si Firebase refuse la modification. Avec `useStorageFile()`, utilisez `urlPending`, `urlError`, `metadataPending` et `metadataError`. `uploadError` décrit toujours l’envoi.
+
+Avec le SSR, le serveur ne transmet pas `error` au navigateur. Après l’échec d’une lecture, `pending` peut valoir `true` au départ dans le navigateur, ou l’URL et l’erreur peuvent toutes deux être absentes. Affichez les messages de chargement et d’erreur après le montage pour éviter un écart d’hydratation.
+
+<!-- end -->
+
 ## Supprimer un fichier %{#Deleting-a-file}%
 
 **Avec VueFire 3.4**, la liaison fournit une méthode de suppression. Appelez `deleteObject()` sur la liaison utilisée pour importer et afficher le fichier. Attendez la fin de tout envoi en cours. Pendant la suppression, la liaison refuse tout nouvel envoi ou toute autre demande de suppression pour ce fichier. Attendez que `deleteObject()` se termine avant d’envoyer un fichier de remplacement.
