@@ -1,7 +1,8 @@
-import { doc, getDoc, onSnapshot } from 'firebase/firestore'
+import { collection, doc, getDoc, onSnapshot } from 'firebase/firestore'
 import { createApp, effectScope } from 'vue'
 import { expect, it, vi } from 'vitest'
 import {
+  useCollection,
   useDocument,
   usePendingPromises,
   useSSRInitialState,
@@ -23,28 +24,32 @@ const snapshot = (label: string) => ({
   data: () => ({ label }),
 })
 
+function setup() {
+  const listeners: Array<{
+    next: (snapshot: unknown) => void
+    fail: (error: Error) => void
+  }> = []
+  vi.mocked(onSnapshot).mockImplementation(((
+    _source: unknown,
+    next: (snapshot: unknown) => void,
+    fail: (error: Error) => void
+  ) => {
+    listeners.push({ next, fail })
+    return () => {}
+  }) as unknown as typeof onSnapshot)
+
+  const app = createApp({}).use(VueFire, { firebaseApp })
+  const scope = effectScope()
+  const bind = <T>(read: () => T) => app.runWithContext(() => scope.run(read)!)
+  return { listeners, app, scope, bind }
+}
+
 it.each(['established', 'unestablished', 'once', 'pending'] as const)(
   'handles a denial from a previous account read (%s)',
   async (mode) => {
-    const listeners: Array<{
-      next: (snapshot: unknown) => void
-      fail: (error: Error) => void
-    }> = []
-    vi.mocked(onSnapshot).mockImplementation(((
-      _source: unknown,
-      next: (snapshot: unknown) => void,
-      fail: (error: Error) => void
-    ) => {
-      listeners.push({ next, fail })
-      return () => {}
-    }) as unknown as typeof onSnapshot)
-
-    const app = createApp({}).use(VueFire, { firebaseApp })
-    const scope = effectScope()
+    const { listeners, app, scope, bind } = setup()
     const source = doc(firestore, 'profile/' + mode)
     const other = doc(firestore, 'profile/other')
-    const bind = (source: typeof other, once = false) =>
-      app.runWithContext(() => scope.run(() => useDocument(source, { once }))!)
     try {
       let denyPrevious!: (error: Error) => void
       if (mode === 'once') {
@@ -52,7 +57,9 @@ it.each(['established', 'unestablished', 'once', 'pending'] as const)(
           new Promise((_, reject) => (denyPrevious = reject))
         )
       }
-      const previous = bind(source, mode === 'once')
+      const previous = bind(() =>
+        useDocument(source, { once: mode === 'once' })
+      )
       if (mode !== 'once') denyPrevious = listeners[0].fail
       if (mode === 'established' || mode === 'pending') {
         listeners[0].next(snapshot('previous'))
@@ -60,9 +67,9 @@ it.each(['established', 'unestablished', 'once', 'pending'] as const)(
       }
 
       clearInitialState(app)
-      const current = bind(source)
+      const current = bind(() => useDocument(source))
       const currentListener = listeners.at(-1)!
-      const sibling = bind(other)
+      const sibling = bind(() => useDocument(other))
       const pending = usePendingPromises(firebaseApp, app)
       if (mode === 'pending') {
         denyPrevious(denied)
@@ -95,6 +102,67 @@ it.each(['established', 'unestablished', 'once', 'pending'] as const)(
       await sibling.promise.value
       await expect(pending).resolves.toEqual([
         [source.path, expected],
+        [other.path, { label: 'sibling' }],
+      ])
+    } finally {
+      scope.stop()
+    }
+  }
+)
+
+it.each([
+  ['document', 'root'],
+  ['document', 'nested'],
+  ['collection', 'root'],
+  ['collection', 'nested'],
+] as const)(
+  'handles a live %s %s denial while the first nested read is pending',
+  async (kind, failure) => {
+    const { listeners, app, scope, bind } = setup()
+    const list = collection(firestore, `linked-${kind}-${failure}`)
+    const source = kind === 'document' ? doc(list, 'profile') : list
+    const open = () =>
+      bind(() =>
+        source.type === 'document'
+          ? useDocument(source, { waitForRefs: true })
+          : useCollection(source)
+      )
+    const rootSnapshot = (data: object) => {
+      const row = { ...snapshot(''), id: 'profile', data: () => data }
+      return kind === 'document'
+        ? row
+        : {
+            metadata: row.metadata,
+            docChanges: () => [{ type: 'added', newIndex: 0, doc: row }],
+          }
+    }
+    const other = doc(firestore, 'profile/other')
+    try {
+      const previous = open()
+      listeners[0].next(rootSnapshot({ link: doc(list, 'linked') }))
+      expect(listeners).toHaveLength(2)
+      expect(previous.pending.value).toBe(true)
+
+      clearInitialState(app)
+      const current = open()
+      const readCurrent = listeners.at(-1)!.next
+      const sibling = bind(() => useDocument(other))
+      const pending = usePendingPromises(firebaseApp, app)
+      const data = { label: 'current' }
+      const value = kind === 'document' ? data : [data]
+      readCurrent(rootSnapshot(data))
+      await current.promise.value
+
+      const cache = useSSRInitialState(undefined, firebaseApp, app).f
+      expect(cache[source.path]).toEqual(value)
+      listeners[failure === 'root' ? 0 : 1].fail(denied)
+      await expect(previous.promise.value).rejects.toBe(denied)
+      expect(cache[source.path]).toEqual(failure === 'root' ? undefined : value)
+
+      listeners.at(-1)!.next(snapshot('sibling'))
+      await sibling.promise.value
+      await expect(pending).resolves.toEqual([
+        [source.path, failure === 'root' ? null : value],
         [other.path, { label: 'sibling' }],
       ])
     } finally {

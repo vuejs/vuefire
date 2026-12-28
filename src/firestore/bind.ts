@@ -1,6 +1,6 @@
 import { extractRefs, firestoreDefaultConverter } from './utils'
 import { denySource, pendingConfirmation } from './denied'
-import type { LiveMapRead } from '../ssr/plugin'
+import type { FirestoreLiveRead } from '../ssr/plugin'
 import {
   splitPath,
   walkGet,
@@ -590,7 +590,7 @@ export function bindCollection<T = unknown>(
   reject: _ResolveRejectFn,
   extraOptions?: FirestoreRefOptions &
     Pick<_FirestoreRefOptionsWithDefaults, 'toMap'>,
-  liveMap?: LiveMapRead
+  liveRead?: FirestoreLiveRead
 ) {
   // fill default values. Collections are published by `wait`, not `waitForRefs`
   const options = Object.assign({}, DEFAULT_OPTIONS, extraOptions, {
@@ -617,7 +617,7 @@ export function bindCollection<T = unknown>(
     const map = toMap!(arraySubs, toValue(arrayRef))
     // Only later snapshots should override the initial promise for collectors.
     const initial = !!pendingRows
-    if (!initial) liveMap?.update?.(map)
+    if (!initial) liveRead?.update?.(map)
     ops.set(target, key, map)
     // A synchronous watcher stopped the binding before the initial resolve.
     if (!wait && initial && !pendingRows) resolve(toValue(target))
@@ -739,6 +739,7 @@ export function bindCollection<T = unknown>(
   // callback to get all the data at once and know when it's ready
   function onSnapshotCallback(snapshot: QuerySnapshot<T>) {
     if (confirm && snapshot.metadata.fromCache) return
+    if (active && liveRead) liveRead.root = 'received'
 
     // A snapshot can remove a pending row and add its replacement in the same batch.
     processingChanges = true
@@ -775,6 +776,7 @@ export function bindCollection<T = unknown>(
 
   function onError(error: unknown) {
     if (isAccessDenied(error)) {
+      if (active && liveRead?.root === 'received') liveRead.root = 'denied'
       if (!options.isSSR) denySource(collection)
       arraySubs.forEach((row) => unsubscribeAll(row.subs))
       pendingRows = undefined
@@ -828,7 +830,8 @@ export function bindDocument<T>(
   ops: OperationsType,
   resolve: _ResolveRejectFn,
   reject: _ResolveRejectFn,
-  extraOptions?: FirestoreRefOptions
+  extraOptions?: FirestoreRefOptions,
+  liveRead?: FirestoreLiveRead
 ) {
   const options = Object.assign({}, DEFAULT_OPTIONS, extraOptions) // fill default values
   const key = 'value'
@@ -846,6 +849,7 @@ export function bindDocument<T>(
       confirm()
       confirm = undefined
     }
+    if (subs.active && liveRead) liveRead.root = 'received'
     if (snapshot.exists()) {
       updateDataFromDocumentSnapshot(
         options,
@@ -868,6 +872,7 @@ export function bindDocument<T>(
 
   function onError(error: unknown) {
     if (isAccessDenied(error)) {
+      if (subs.active && liveRead?.root === 'received') liveRead.root = 'denied'
       if (!options.isSSR) denySource(document)
       unsubscribeAll(subs)
       reject(error)

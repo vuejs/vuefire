@@ -124,7 +124,8 @@ type RemovePendingRead = (reason?: 'denied' | 'latest') => boolean | void
 type MatchesSSRSource = (other: DataSource) => boolean
 
 /** @internal */
-export interface LiveMapRead {
+export interface FirestoreLiveRead {
+  root?: 'received' | 'denied'
   update?: (map: object) => void
 }
 
@@ -135,7 +136,7 @@ export function addPendingPromise(
   app = useFirebaseApp(),
   scope?: App | FirebaseApp,
   matchesSSRSource?: MatchesSSRSource,
-  liveMap?: LiveMapRead
+  liveMap?: FirestoreLiveRead
 ): RemovePendingRead {
   const { remove, record, read } = registerPendingRead(
     promise,
