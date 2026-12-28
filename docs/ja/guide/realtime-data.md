@@ -166,6 +166,70 @@ const someTodo = useDocument(doc(collection(db, 'todos'), 'someId'), {
 
 </FirebaseExample>
 
+## サブコレクション（Firestore のみ） %{#Subcollections-Firestore-only-}%
+
+ドキュメントを読み取っても、そのサブコレクションは読み込まれません。すべてのチケットをコメント付きで表示するには、親コンポーネントで `tickets` をバインドし、チケットごとに、自分の `comments` サブコレクションをバインドする子コンポーネントを用意します。
+
+```vue
+<!-- TicketList.vue -->
+<script setup>
+import { collection } from 'firebase/firestore'
+import { useCollection, useFirestore } from 'vuefire'
+import TicketComments from './TicketComments.vue'
+
+const db = useFirestore()
+const tickets = useCollection(collection(db, 'tickets'))
+</script>
+
+<template>
+  <ul>
+    <li v-for="ticket in tickets" :key="ticket.id">
+      {{ ticket.title }}
+      <TicketComments :ticket-id="ticket.id" />
+    </li>
+  </ul>
+</template>
+```
+
+```vue
+<!-- TicketComments.vue -->
+<script setup>
+import { collection } from 'firebase/firestore'
+import { useCollection, useFirestore } from 'vuefire'
+
+const props = defineProps({ ticketId: { type: String, required: true } })
+
+const db = useFirestore()
+const comments = useCollection(() =>
+  collection(db, 'tickets', props.ticketId, 'comments')
+)
+</script>
+
+<template>
+  <ul>
+    <li v-for="comment in comments" :key="comment.id">{{ comment.text }}</li>
+  </ul>
+</template>
+```
+
+子コンポーネントはそれぞれ独自のリスナーを開き、アンマウントされると停止します。チケットが多い場合は、`v-if` などを使って、コメントを表示する箇所だけで `TicketComments` をレンダリングしてください。
+
+手動の [SSR](./ssr.md) 構成では、シリアライズした状態から列挙不可の `id` が失われます。そのためハイドレーション中は `ticket.id` がなく、`TicketComments` がエラーを投げます。`nuxt-vuefire` は `id` を保持します。
+
+すべてのコメントを一度に取得したい場合は、[コレクショングループクエリ](https://firebase.google.com/docs/firestore/query-data/queries#collection-group-query)で、`comments` という名前のすべてのコレクションを読み取れます。
+
+```js
+import { collectionGroup } from 'firebase/firestore'
+import { useCollection, useFirestore } from 'vuefire'
+
+const db = useFirestore()
+const allComments = useCollection(collectionGroup(db, 'comments'), {
+  ssrKey: 'all-comments',
+})
+```
+
+結果にはチケット ID が含まれません。各コメントに保存するか、[ドキュメントの `ref`](#Document-s-ref-Firestore-only-) を保持して `comment.ref.parent.parent.id` を読み取ってください。セキュリティルールでは `match /{path=**}/comments/{commentId}` ブロックでこのクエリを許可する必要があります。絞り込みや並べ替えには、コレクショングループのインデックスが必要です。
+
 ## VueFire による追加機能 %{#VueFire-additions}%
 
 VueFire は、扱いやすくするためにデータのスナップショットにいくつかのプロパティを追加します。

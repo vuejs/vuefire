@@ -166,6 +166,70 @@ const someTodo = useDocument(doc(collection(db, 'todos'), 'someId'), {
 
 </FirebaseExample>
 
+## 子集合（仅限 Firestore） %{#Subcollections-Firestore-only-}%
+
+读取文档时并不会读取它的子集合。要显示每个工单及其评论，请在父组件中绑定 `tickets`，并为每个工单使用一个子组件，由它绑定自己的 `comments` 子集合。
+
+```vue
+<!-- TicketList.vue -->
+<script setup>
+import { collection } from 'firebase/firestore'
+import { useCollection, useFirestore } from 'vuefire'
+import TicketComments from './TicketComments.vue'
+
+const db = useFirestore()
+const tickets = useCollection(collection(db, 'tickets'))
+</script>
+
+<template>
+  <ul>
+    <li v-for="ticket in tickets" :key="ticket.id">
+      {{ ticket.title }}
+      <TicketComments :ticket-id="ticket.id" />
+    </li>
+  </ul>
+</template>
+```
+
+```vue
+<!-- TicketComments.vue -->
+<script setup>
+import { collection } from 'firebase/firestore'
+import { useCollection, useFirestore } from 'vuefire'
+
+const props = defineProps({ ticketId: { type: String, required: true } })
+
+const db = useFirestore()
+const comments = useCollection(() =>
+  collection(db, 'tickets', props.ticketId, 'comments')
+)
+</script>
+
+<template>
+  <ul>
+    <li v-for="comment in comments" :key="comment.id">{{ comment.text }}</li>
+  </ul>
+</template>
+```
+
+每个子组件都会打开自己的监听器，并在卸载时停止它。如果工单很多，请只在需要显示评论的地方渲染 `TicketComments`，例如用 `v-if` 控制。
+
+在手动配置的 [SSR](./ssr.md) 中，序列化后的状态会丢失不可枚举的 `id`。因此水合期间没有 `ticket.id`，`TicketComments` 会抛出错误。`nuxt-vuefire` 会保留 `id`。
+
+如果需要一次获取所有评论，可以用一个[集合组查询](https://firebase.google.com/docs/firestore/query-data/queries#collection-group-query)读取所有名为 `comments` 的集合：
+
+```js
+import { collectionGroup } from 'firebase/firestore'
+import { useCollection, useFirestore } from 'vuefire'
+
+const db = useFirestore()
+const allComments = useCollection(collectionGroup(db, 'comments'), {
+  ssrKey: 'all-comments',
+})
+```
+
+查询结果不包含工单 ID。请在每条评论中存储它，或者保留[文档的 `ref`](#Document-s-ref-Firestore-only-) 并读取 `comment.ref.parent.parent.id`。安全规则必须用 `match /{path=**}/comments/{commentId}` 代码块允许这个查询；如果要过滤或排序，还需要集合组索引。
+
 ## VueFire 的扩展 %{#VueFire-additions}%
 
 VueFire 会在数据快照上添加一些属性，让它更易于使用。

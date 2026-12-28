@@ -166,6 +166,70 @@ const someTodo = useDocument(doc(collection(db, 'todos'), 'someId'), {
 
 </FirebaseExample>
 
+## Subcollections (Firestore only)
+
+Reading a document doesn't read its subcollections. To list every ticket with its comments, bind `tickets` in the parent and give each ticket a child component that binds its own `comments` subcollection.
+
+```vue
+<!-- TicketList.vue -->
+<script setup>
+import { collection } from 'firebase/firestore'
+import { useCollection, useFirestore } from 'vuefire'
+import TicketComments from './TicketComments.vue'
+
+const db = useFirestore()
+const tickets = useCollection(collection(db, 'tickets'))
+</script>
+
+<template>
+  <ul>
+    <li v-for="ticket in tickets" :key="ticket.id">
+      {{ ticket.title }}
+      <TicketComments :ticket-id="ticket.id" />
+    </li>
+  </ul>
+</template>
+```
+
+```vue
+<!-- TicketComments.vue -->
+<script setup>
+import { collection } from 'firebase/firestore'
+import { useCollection, useFirestore } from 'vuefire'
+
+const props = defineProps({ ticketId: { type: String, required: true } })
+
+const db = useFirestore()
+const comments = useCollection(() =>
+  collection(db, 'tickets', props.ticketId, 'comments')
+)
+</script>
+
+<template>
+  <ul>
+    <li v-for="comment in comments" :key="comment.id">{{ comment.text }}</li>
+  </ul>
+</template>
+```
+
+Each child opens its own listener and stops it when it is unmounted. With many tickets, render `TicketComments` only where the comments are visible, for example behind a `v-if`.
+
+With a manual [SSR](./ssr.md) setup, the serialized state drops the non-enumerable `id`, so `ticket.id` is missing during hydration and `TicketComments` throws. `nuxt-vuefire` keeps the `id`.
+
+If you need all comments at once, one [collection group query](https://firebase.google.com/docs/firestore/query-data/queries#collection-group-query) reads every collection named `comments`:
+
+```js
+import { collectionGroup } from 'firebase/firestore'
+import { useCollection, useFirestore } from 'vuefire'
+
+const db = useFirestore()
+const allComments = useCollection(collectionGroup(db, 'comments'), {
+  ssrKey: 'all-comments',
+})
+```
+
+The results don't include the ticket ID. Store it in each comment, or keep the [document's `ref`](#Document-s-ref-Firestore-only-) and read `comment.ref.parent.parent.id`. Your security rules must allow the query with a `match /{path=**}/comments/{commentId}` block, and filtering or ordering it needs a collection group index.
+
 ## VueFire additions
 
 VueFire adds a few properties to the data snapshot to make it easier to work with.
