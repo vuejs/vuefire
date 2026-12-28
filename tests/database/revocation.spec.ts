@@ -12,11 +12,48 @@ import {
   useSSRInitialState,
 } from '../../src'
 import { database, firebaseApp } from '../utils'
+import { clearInitialState } from '../../src/ssr/plugin'
 
 vi.mock('firebase/database', async (importOriginal) => ({
   ...(await importOriginal<typeof import('firebase/database')>()),
   onValue: vi.fn(),
 }))
+
+it('evicts new data on revocation of a live listener that survived an account change', async () => {
+  const source = databaseRef(database, 'shared')
+  const app = createApp({}).use(VueFire, { firebaseApp })
+  const state = useSSRInitialState(undefined, firebaseApp, app)
+  const scope = effectScope()
+  const open = () =>
+    app.runWithContext(() => scope.run(() => useDatabaseObject(source))!)
+  let revoke!: () => void
+  vi.mocked(onValue)
+    .mockImplementationOnce((_source, next, cancel) => {
+      if (typeof cancel !== 'function') throw new Error('Missing cancel')
+      revoke = () => cancel(new Error('Permission denied'))
+      next({ exists: () => true, val: () => 'first' } as DataSnapshot)
+      return vi.fn()
+    })
+    .mockImplementationOnce((_source, next) => {
+      next({ exists: () => true, val: () => 'second' } as DataSnapshot)
+      return vi.fn()
+    })
+  try {
+    const live = open()
+    await live.promise.value
+    clearInitialState(app)
+    const current = open()
+    await current.promise.value
+    current.stop()
+    expect(state.r[source.toString()]).toMatchObject({ $value: 'second' })
+    revoke()
+    expect(live.value).toBeNull()
+    expect(state.r[source.toString()]).toBeUndefined()
+    await expect(usePendingPromises(firebaseApp, app)).resolves.toEqual([])
+  } finally {
+    scope.stop()
+  }
+})
 
 it('keeps a late denial in the cache of the failed installation', async () => {
   const source = databaseRef(database, 'failed-install')

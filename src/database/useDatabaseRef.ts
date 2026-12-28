@@ -128,6 +128,11 @@ export function _useDatabaseRef(
       shouldStartAsPending = true
 
       let active = true
+      let established = false
+      function onReady(value: unknown) {
+        established = !options.once
+        resolve(value)
+      }
       // A live subscription can lose access after the initial promise resolved.
       function onError(reason: unknown) {
         reject(reason)
@@ -140,8 +145,11 @@ export function _useDatabaseRef(
           firebaseApp,
           scope
         )
-        if (target && scope && states === getReadStates(scope)) {
-          if (register) removePendingPromise('denied')
+        // A surviving subscription can lose access in the new account.
+        // An unfinished first read still belongs to the account that started it.
+        const sameAccount = scope && states === getReadStates(scope)
+        if (target && (sameAccount || established)) {
+          if (register && sameAccount) removePendingPromise('denied')
           else denyLiveRead(target.id, firebaseApp, scope)
           delete target.initialState[target.key]
         }
@@ -159,11 +167,11 @@ export function _useDatabaseRef(
         ? bindAsArray(
             data as Ref<any>,
             referenceValue,
-            resolve,
+            onReady,
             onError,
             options
           )
-        : bindAsObject(data, referenceValue, resolve, onError, options)
+        : bindAsObject(data, referenceValue, onReady, onError, options)
       unbind = (reset) => {
         active = false
         unsubscribe(reset)
