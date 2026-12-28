@@ -135,8 +135,7 @@ export { DEFAULT_OPTIONS as firestoreOptionsDefaults }
 interface FirestoreSubscription {
   child?: DocumentSubscriptions
   unsub: () => void
-  // Firestore unique key eg: items/12
-  path: string
+  ref: DocumentReference
   data: () => unknown
   resolved: boolean
 }
@@ -501,9 +500,9 @@ function subscribeToRefs(
     // while the document is still pending
     const docPath = () => `${resolvePath(path)}.${refKey}`
 
-    // unsubscribe if bound to a different ref
+    // extractRefs keeps the bound reference for equivalent documents.
     if (sub) {
-      if (sub.path === ref.path) return
+      if (sub.ref === ref) return
       unsubscribe(subs, refKey)
     }
 
@@ -511,7 +510,7 @@ function subscribeToRefs(
     subs.pending++
     const entry: FirestoreSubscription = (subs.byKey[refKey] = {
       data: () => cachedData ?? walkGet(target, docPath()),
-      path: ref.path,
+      ref,
       resolved: false,
       unsub: noop,
     })

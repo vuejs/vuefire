@@ -5,8 +5,10 @@ import {
   DocumentData,
   GeoPoint,
   FirestoreDataConverter,
+  refEqual,
   Timestamp,
 } from 'firebase/firestore'
+import { toRaw } from 'vue-demi'
 import { isDocumentRef, isPOJO, isUnsafeKey, toPathKey } from '../shared'
 import { serializeFirestoreValue, parseFirestoreValue } from './ssr'
 import { VueFirestoreDocumentData } from '.'
@@ -32,7 +34,10 @@ export const firestoreDefaultConverter: FirestoreDataConverter<VueFirestoreDocum
     },
   }
 
-type Subscriptions = Record<string, { path: string; data: () => unknown }>
+type Subscriptions = Record<
+  string,
+  { ref: DocumentReference; data: () => unknown }
+>
 type ExtractedRefs = Record<string, DocumentReference>
 
 export function extractRefs(
@@ -83,19 +88,23 @@ export function extractRefs(
         // a stored map can have the same `type`, but never a function
         typeof ref.withConverter === 'function'
       ) {
-        // key for the subscription
+        const raw = toRaw(ref)
+        const source = raw.converter
+          ? raw
+          : raw.withConverter(
+              options.converter as FirestoreDataConverter<DocumentData>
+            )
         const refSubKey = path + toPathKey(key)
-        // A nested array can change documents at the same index. Preserve
-        // resolved values (including null) only for the same document.
         const sub = Object.prototype.hasOwnProperty.call(subs, refSubKey)
           ? subs[refSubKey]
           : undefined
-        data[key] = sub?.path === ref.path ? sub.data() : ref.path
-        refs[refSubKey] = ref.converter
-          ? ref
-          : ref.withConverter(
-              options.converter as FirestoreDataConverter<DocumentData>
-            )
+        if (sub && refEqual(sub.ref, source)) {
+          data[key] = sub.data()
+          refs[refSubKey] = sub.ref
+        } else {
+          data[key] = source.path
+          refs[refSubKey] = source
+        }
       } else if (Array.isArray(ref)) {
         data[key] = Array(ref.length)
         recursiveExtract(ref, path + toPathKey(key) + '.', [data[key], refs])

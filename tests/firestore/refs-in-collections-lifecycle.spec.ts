@@ -1,7 +1,9 @@
+import { doc } from 'firebase/firestore'
 import { ref, watch } from 'vue'
 import { beforeEach, describe, expect, it, vi } from 'vitest'
 import { bindCollection } from '../../src/firestore/bind'
 import { ops } from '../../src/firestore/useFirestoreRef'
+import { firestore } from '../utils'
 
 const snapshots = vi.hoisted(() => {
   type Listener = (snapshot: unknown) => void
@@ -12,13 +14,9 @@ const snapshots = vi.hoisted(() => {
   }
 })
 
-vi.mock('firebase/firestore', () => {
-  class Timestamp {}
-  class GeoPoint {}
-
+vi.mock('firebase/firestore', async (load) => {
   return {
-    Timestamp,
-    GeoPoint,
+    ...(await load<typeof import('firebase/firestore')>()),
     getDoc: vi.fn(),
     getDocs: vi.fn(),
     onSnapshot: (
@@ -44,14 +42,7 @@ vi.mock('firebase/firestore', () => {
 })
 
 function documentReference(path: string) {
-  return {
-    type: 'document',
-    path,
-    converter: null,
-    withConverter(converter: unknown) {
-      return { ...this, converter }
-    },
-  }
+  return doc(firestore, path)
 }
 
 const collectionReference = {
