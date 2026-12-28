@@ -95,11 +95,10 @@ export function useStorageList(
     items.value = page?.items ?? []
   }
 
-  function releaseRead(reason?: 'denied') {
-    const removed = read?.remove(reason)
+  function releaseRead() {
+    read?.remove()
     read?.cancel()
     read = undefined
-    return removed
   }
 
   function start(source: StorageReference, isPending: boolean, token?: string) {
@@ -128,6 +127,8 @@ export function useStorageList(
       }
     }
     const ownRead = isFirstPage ? read : undefined
+    const requestRead =
+      ownRead ?? createStorageRead(source, key, firebaseApp, scope, true)
 
     // A watcher can ask for the next page as soon as this one arrives.
     const settle = () => {
@@ -158,7 +159,8 @@ export function useStorageList(
         if (isAccessDenied(error)) {
           // Discard earlier SSR reads before a synchronous watcher can stop
           // this binding and restore them.
-          const removed = releaseRead('denied')
+          const removed = requestRead.remove('denied')
+          releaseRead()
           const target = getInitialValueTarget(source, key, firebaseApp, scope)
           if (target && removed !== false) {
             delete target.initialState[target.key]

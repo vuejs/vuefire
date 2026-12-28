@@ -65,18 +65,19 @@ function setup(
 ) {
   const app = createApp({}).use(VueFire, { firebaseApp })
   const state = useSSRInitialState(
-    initial && { f: {}, r: {}, u: {}, s: initial as Record<string, string> },
+    initial && { f: {}, r: {}, u: {}, s: initial },
     firebaseApp,
     app
-  ).s as Record<string, unknown>
+  ).s
   const scope = effectScope()
   scopes.push(scope)
+  const bind = (from = source) =>
+    app.runWithContext(() => scope.run(() => useStorageList(from, options)))!
   return {
     scope,
     state,
-    binding: app.runWithContext(() =>
-      scope.run(() => useStorageList(source, options))
-    )!,
+    bind,
+    binding: bind(),
     collect: () => usePendingPromises(firebaseApp, app),
   }
 }
@@ -346,6 +347,84 @@ describe('useStorageList()', () => {
     expect(binding.prefixes.value).toEqual([])
     expect(binding.hasMore.value).toBe(false)
     expect(state).toEqual({})
+  })
+
+  it('discards newer first pages of sibling lists when a later page is denied', async () => {
+    const older = deferred<object>()
+    listed
+      .mockResolvedValueOnce(page(['photos/a'], 'second'))
+      .mockRejectedValueOnce(denied)
+      .mockResolvedValueOnce(page(['photos/b'], 'second'))
+      .mockReturnValueOnce(older.promise)
+      .mockRejectedValueOnce(denied)
+    const { binding, bind, state, collect } = setup(folder)
+    await binding.promise.value
+    const sibling = bind()
+    await sibling.promise.value
+    await sibling.refresh()
+    expect(Object.values(state)).toEqual([
+      { items: ['photos/b'], prefixes: [], nextPageToken: 'second' },
+    ])
+
+    const slow = bind()
+    await binding.loadMore()
+    expect(binding.items.value).toEqual([])
+    expect(state).toEqual({})
+    older.resolve(page(['photos/c']))
+    await slow.promise.value
+    expect(state).toEqual({})
+    await expect(collect()).resolves.toEqual([])
+  })
+
+  it('keeps a list loaded after a newer denial when an older page is denied', async () => {
+    const second = deferred<object>()
+    listed
+      .mockResolvedValueOnce(page(['photos/a'], 'second'))
+      .mockReturnValueOnce(second.promise)
+      .mockRejectedValueOnce(denied)
+      .mockResolvedValueOnce(page(['photos/b']))
+    const { binding, bind, state, collect } = setup(folder)
+    await binding.promise.value
+    const more = binding.loadMore()
+    const sibling = bind()
+    await sibling.promise.value
+    await sibling.refresh()
+
+    second.reject(denied)
+    await more
+    expect(binding.items.value).toEqual([])
+    const current = { items: ['photos/b'], prefixes: [] }
+    expect(Object.values(state)).toEqual([current])
+    await expect(collect()).resolves.toEqual([
+      [`l ${folder.toString()}`, current],
+    ])
+  })
+
+  it('applies a denied page to the app that requested it', async () => {
+    listed
+      .mockResolvedValueOnce(page(['photos/a'], 'second'))
+      .mockResolvedValueOnce(page(['photos/original']))
+      .mockResolvedValueOnce(page(['photos/replacement']))
+      .mockRejectedValueOnce(denied)
+    const original = setup(null)
+    const scope = effectScope()
+    scopes.push(scope)
+    // Created outside a component, so its requests follow the latest app.
+    const binding = scope.run(() => useStorageList(folder))!
+    await binding.promise.value
+    await original.bind(folder).promise.value
+    const replacement = setup(folder)
+    await replacement.binding.promise.value
+
+    await binding.loadMore()
+    expect(binding.items.value).toEqual([])
+    expect(replacement.state).toEqual({})
+    await expect(replacement.collect()).resolves.toEqual([])
+    const kept = { items: ['photos/original'], prefixes: [] }
+    expect(Object.values(original.state)).toEqual([kept])
+    await expect(original.collect()).resolves.toEqual([
+      [`l ${folder.toString()}`, kept],
+    ])
   })
 
   it('never shows the files of the previous folder', async () => {
