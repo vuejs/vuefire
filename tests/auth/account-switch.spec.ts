@@ -214,6 +214,27 @@ it.each([false, true])(
   }
 )
 
+it.each(['url', 'metadata'] as const)(
+  'keeps a new %s after a delayed missing-object response from the old account',
+  async (kind) => {
+    const context = setup(alice)
+    let missing!: () => void
+    const stale = new Promise<never>((_, reject) => {
+      missing = () => reject({ code: 'storage/object-not-found' })
+    })
+    if (kind === 'url') vi.mocked(getDownloadURL).mockReturnValueOnce(stale)
+    else vi.mocked(getMetadata).mockReturnValueOnce(stale)
+    context.open(kind)
+    context.signIn(bob)
+    await loadPrivate(context, kind)
+    missing()
+    await flush()
+    expect(context.open(kind).value.value).toEqual(
+      kind === 'url' ? 'private' : { name: 'private' }
+    )
+  }
+)
+
 it.each(['url', 'document', 'database'] as const)(
   'keeps the new %s cache after a late denial for the old account',
   async (kind) => {

@@ -98,6 +98,7 @@ export function configureAuthTenant(
     tenantId,
     previousTenantId: auth.tenantId,
     count: 0,
+    account: accountIdentity(auth.currentUser),
     listeners: new Set<AuthListener>(),
     update: shallowRef(),
   }
@@ -358,15 +359,22 @@ export function setupOnAuthStateChanged(
     if (binding) {
       // A filtered user can still supply credentials to the Firebase SDK.
       const nextAccount = accountIdentity(userData)
-      const changed = accountChanged(binding.account, nextAccount)
+      const previousAccount = binding.account
+      const changed = accountChanged(previousAccount, nextAccount)
       binding.account = nextAccount
       // Clear all scopes of this Auth before the first user's watcher runs.
       const scopes = new Set<App | FirebaseApp>()
+      const authApp = toRaw(auth.app)
+      if (changed) scopes.add(authApp)
       for (const peer of binding.listeners) {
         if (changed || accountChanged(peer.account, nextAccount)) {
           if (peer.hasInitialUser) discardInitialPayload(peer.app)
           scopes.add(peer.app)
-          if (peer.firebaseApp) scopes.add(peer.firebaseApp)
+          // If the SDK account was unknown, a mismatched render gives us no
+          // assurance about existing fallback reads on the same Firebase app.
+          if (!previousAccount && toRaw(peer.firebaseApp) === authApp) {
+            scopes.add(authApp)
+          }
         }
         // The account's scopes are cleared before any watcher can run.
         peer.account = nextAccount
