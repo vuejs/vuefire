@@ -2,6 +2,7 @@ import { collection, doc, getDocs, onSnapshot } from 'firebase/firestore'
 import { createApp, effectScope, isReactive, ref, shallowRef, watch } from 'vue'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import {
+  useCollection,
   useCollectionMap,
   usePendingPromises,
   useSSRInitialState,
@@ -209,29 +210,81 @@ it('collects the latest map when two snapshots arrive before the first read sett
   expect(state.f['consecutive//map']).toBe(data.value)
 })
 
-it.each([true, false])(
-  'collects the reset map when a watcher stops the first publication (wait: %s)',
-  async (wait) => {
-    const path = 'reset-' + wait
+it.each([
+  [true, true],
+  [false, true],
+  [true, false],
+  [false, false],
+])(
+  'collects the visible map when a watcher stops the first publication (wait: %s, reset: %s)',
+  async (wait, reset) => {
+    const path = 'reset-' + wait + reset
     const data = bind(path, { wait })
     const pending = usePendingPromises(firebaseApp, app)
     watch(
       data,
       (map) => {
-        if (map.a) data.stop(true)
+        if (map.a) data.stop(reset)
       },
       { flush: 'sync' }
     )
 
     emit(['added', 'a', 'private', -1, 0])
 
-    expect(data.value).toEqual({})
+    expect(data.value).toEqual(reset ? {} : { a: { text: 'private' } })
     await expect(data.promise.value).resolves.toBe(data.value)
     expect(new Map(await pending).get(path + '//map')).toBe(data.value)
   }
 )
 
+it('does not collect a prefilled target on cancellation before the first read', async () => {
+  const target = shallowRef({ old: { text: 'private' } })
+  const data = app.runWithContext(
+    () =>
+      scope.run(() =>
+        useCollectionMap(collection(firestore, 'cancel'), { target })
+      )!
+  )
+  const pending = usePendingPromises(firebaseApp, app)
+  data.stop()
+  await expect(data.promise.value).resolves.toEqual({})
+  expect(new Map(await pending).get('cancel//map')).toEqual({})
+  expect(target.value.old.text).toBe('private')
+})
+
 describe.each([true, false])('stopped by a converter (wait: %s)', (wait) => {
+  it.each([true, false])(
+    'settles the first live read and its collector on stop (map: %s)',
+    async (map) => {
+      const path = `stop-first-${wait}-${map}`
+      const source = collection(firestore, path)
+      const data = app.runWithContext(
+        () =>
+          scope.run(() =>
+            map
+              ? useCollectionMap(source, { wait })
+              : useCollection(source, { wait })
+          )!
+      )
+      const first = data.promise.value
+      const pending = usePendingPromises(firebaseApp, app)
+      next({
+        metadata: { fromCache: false },
+        docChanges: () => [
+          added('a', 0, () => {
+            data.stop(true)
+            return { text: 'private' }
+          }),
+        ],
+      })
+      await expect(first).resolves.toEqual(map ? {} : [])
+      expect(new Map(await pending).get(map ? path + '//map' : path)).toBe(
+        data.value
+      )
+      expect(data.value).toEqual(map ? {} : [])
+    }
+  )
+
   it.each([true, false])(
     'does not publish the running snapshot (first: %s)',
     async (first) => {

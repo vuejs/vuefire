@@ -80,6 +80,7 @@ export function _useFirestoreRef(
   vueApp = _getCurrentVueApp()
 ): _RefFirestore<unknown> {
   let unbind: UnbindWithReset = noop
+  let stopped = false
   const options = Object.assign({}, firestoreOptionsDefaults, localOptions)
   const initialSourceValue = toValue(docOrCollectionRef)
   const { toMap } = options
@@ -223,6 +224,10 @@ export function _useFirestoreRef(
         // callers awaiting the old promise without publishing stale data.
         if (options.once) {
           resolve(isDocument ? null : toMap ? toMap([], []) : [])
+        } else if (stopped && !isDocument) {
+          // Let a snapshot already publishing finish before settling a cancelled read.
+          const value = reset === true ? data.value : toMap ? toMap([], []) : []
+          queueMicrotask(() => resolve(value))
         }
       }
     })
@@ -282,6 +287,7 @@ export function _useFirestoreRef(
   function stop(reset: ResetOption = options.reset) {
     stopWatcher()
     removePendingPromise()
+    stopped = true
     unbind(reset)
     pending.value = false
   }
