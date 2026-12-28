@@ -5,10 +5,15 @@ import {
   DocumentData,
   DocumentReference,
 } from 'firebase/firestore'
-import { setupFirestoreRefs, sleep } from '../utils'
-import { defineComponent, toValue, MaybeRefOrGetter } from 'vue'
+import { firebaseApp, firestore, setupFirestoreRefs, sleep } from '../utils'
+import { defineComponent, toValue, watch, MaybeRefOrGetter } from 'vue'
 import { VueFirestoreDocumentData, _RefFirestore } from '../../src/firestore'
-import { UseDocumentOptions, useDocument } from '../../src'
+import {
+  UseDocumentOptions,
+  useDocument,
+  VueFire,
+  VueFireFirestoreOptionsAPI,
+} from '../../src'
 
 describe('Firestore refs in documents', async () => {
   const { collection, addDoc, setDoc, updateDoc, deleteDoc, doc } =
@@ -237,6 +242,91 @@ describe('Firestore refs in documents', async () => {
     expect(data.value).toEqual({
       a: null,
       b: 'other',
+    })
+  })
+
+  describe('with waitForRefs', () => {
+    // every value the document takes, including changes deep inside of it
+    function record(data: { value: unknown }) {
+      const seen: unknown[] = []
+      watch(
+        () => JSON.stringify(data.value),
+        (value) => seen.push(value && JSON.parse(value)),
+        { flush: 'sync' }
+      )
+      return seen
+    }
+
+    it('never shows the path of a reference that is loading', async () => {
+      const docRef = await addDoc(listOfRefs, { a: aRef })
+      const { data, promise } = factory({
+        ref: docRef,
+        options: { waitForRefs: true },
+      })
+      const seen = record(data)
+
+      await promise.value
+      await updateDoc(docRef, { b: bRef })
+      await sleep(50)
+
+      expect(seen).toEqual([
+        { a: { name: 'a' } },
+        { a: { name: 'a' }, b: { name: 'b' } },
+      ])
+    })
+
+    it('shows the document if a reference is denied', async () => {
+      const denied = originalDoc(firestore, 'no/rights')
+      const docRef = await addDoc(listOfRefs, { a: aRef, denied })
+      const { data, promise, error } = factory({
+        ref: docRef,
+        options: { waitForRefs: true },
+      })
+
+      await expect(promise.value).rejects.toMatchObject({
+        code: 'permission-denied',
+      })
+      await sleep(50)
+      expect(error.value?.code).toBe('permission-denied')
+      expect(data.value).toEqual({ a: { name: 'a' }, denied: denied.path })
+    })
+
+    it('waits for the references of a one-time read', async () => {
+      const docRef = await addDoc(listOfRefs, { a: aRef })
+      const { data, promise } = factory({
+        ref: docRef,
+        options: { waitForRefs: true, once: true },
+      })
+      const seen = record(data)
+
+      await promise.value
+      expect(seen).toEqual([{ a: { name: 'a' } }])
+    })
+
+    it('works with $firestoreBind()', async () => {
+      const docRef = await addDoc(listOfRefs, { a: aRef })
+      const { vm } = mount(
+        defineComponent({ template: 'no', data: () => ({ item: null }) }),
+        {
+          global: {
+            plugins: [
+              [
+                VueFire,
+                { firebaseApp, modules: [VueFireFirestoreOptionsAPI()] },
+              ],
+            ],
+          },
+        }
+      )
+      const seen: unknown[] = []
+      vm.$watch(
+        () => JSON.stringify(vm.item),
+        (value: string) => seen.push(JSON.parse(value)),
+        { flush: 'sync' }
+      )
+
+      await vm.$firestoreBind('item', docRef, { waitForRefs: true })
+      expect(seen).toEqual([{ a: { name: 'a' } }])
     })
   })
 })

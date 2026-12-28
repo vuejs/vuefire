@@ -1,0 +1,413 @@
+import {
+  collection,
+  doc,
+  getDoc,
+  onSnapshot,
+  type CollectionReference,
+  type DocumentReference,
+} from 'firebase/firestore'
+import { createApp, effectScope, nextTick, shallowRef, watch } from 'vue'
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
+import {
+  VueFire,
+  globalFirestoreOptions,
+  useCollection,
+  useDocument,
+  useSSRInitialState,
+  type UseDocumentOptions,
+} from '../../src'
+import { firebaseApp, firestore } from '../utils'
+
+vi.mock('firebase/firestore', async (importOriginal) => ({
+  ...(await importOriginal<typeof import('firebase/firestore')>()),
+  getDoc: vi.fn(),
+  onSnapshot: vi.fn(),
+}))
+
+interface Listener {
+  next: (snapshot: unknown) => void
+  fail: (error: Error) => void
+}
+const denied = Object.assign(new Error('Denied'), { code: 'permission-denied' })
+const unavailable = Object.assign(new Error('Offline'), { code: 'unavailable' })
+const listeners = new Map<string, Listener>()
+const snapshot = (data: unknown) => ({
+  exists: () => data !== null,
+  data: () => data,
+})
+
+describe('Firestore documents with waitForRefs', () => {
+  let source: DocumentReference
+  let a: DocumentReference
+  let b: DocumentReference
+  let c: DocumentReference
+  let list: CollectionReference
+  const scopes: ReturnType<typeof effectScope>[] = []
+
+  beforeEach(({ task }) => {
+    // A denial outlives the binding, so each test needs its own paths.
+    list = collection(firestore, 'wait-' + task.id)
+    source = doc(list, 'source')
+    a = doc(list, 'a')
+    b = doc(list, 'b')
+    c = doc(list, 'c')
+    listeners.clear()
+    vi.mocked(onSnapshot).mockImplementation(((
+      ref: DocumentReference | CollectionReference,
+      next: Listener['next'],
+      fail: Listener['fail']
+    ) => {
+      const listener = { next, fail }
+      listeners.set(ref.path, listener)
+      return () => {
+        // a newer listener of the same path must stay
+        if (listeners.get(ref.path) === listener) listeners.delete(ref.path)
+      }
+    }) as unknown as typeof onSnapshot)
+  })
+
+  afterEach(() => {
+    scopes.splice(0).forEach((scope) => scope.stop())
+  })
+
+  const emit = (ref: DocumentReference, data: unknown) =>
+    listeners.get(ref.path)!.next(snapshot(data))
+  const fail = (ref: DocumentReference, error: Error = denied) =>
+    listeners.get(ref.path)!.fail(error)
+
+  function setup() {
+    const app = createApp({}).use(VueFire, { firebaseApp })
+    const scope = effectScope()
+    scopes.push(scope)
+    return {
+      scope,
+      state: useSSRInitialState(undefined, firebaseApp, app),
+      run: <T>(use: () => T): T => app.runWithContext(() => scope.run(use)!),
+    }
+  }
+
+  // every value the ref takes, including changes deep inside of it
+  function record(data: { value: unknown }) {
+    const seen: unknown[] = []
+    watch(
+      () => JSON.stringify(data.value),
+      (value) => seen.push(value === undefined ? value : JSON.parse(value)),
+      { flush: 'sync' }
+    )
+    return seen
+  }
+
+  function bind(options: UseDocumentOptions = { waitForRefs: true }) {
+    const context = setup()
+    const data = context.run(() => useDocument(source, options))
+    const settled = vi.fn()
+    data.promise.value.then(settled, settled)
+    return { ...context, data, settled, seen: record(data) }
+  }
+
+  it('shows the document once every reference has loaded', async () => {
+    const { data, seen, settled } = bind()
+    emit(source, { name: 's', a, list: [b], nested: { c } })
+    emit(a, { name: 'a' })
+    emit(c, { name: 'c' })
+    await nextTick()
+    expect(data.value).toBeUndefined()
+    expect(data.pending.value).toBe(true)
+    expect(settled).not.toHaveBeenCalled()
+
+    emit(b, { name: 'b' })
+    const complete = {
+      name: 's',
+      a: { name: 'a' },
+      list: [{ name: 'b' }],
+      nested: { c: { name: 'c' } },
+    }
+    expect(seen).toEqual([complete])
+    await expect(data.promise.value).resolves.toEqual(complete)
+    expect(data.pending.value).toBe(false)
+  })
+
+  it('waits for references inside of references, down to maxRefDepth', () => {
+    const { seen } = bind()
+    emit(source, { a })
+    emit(a, { b })
+    expect(seen).toEqual([])
+    emit(b, { c })
+    expect(seen).toEqual([{ a: { b: { c: c.path } } }])
+    expect(listeners.has(c.path)).toBe(false)
+  })
+
+  it.each([{}, { waitForRefs: false }, { wait: true }])(
+    'shows paths while loading with the options %o',
+    (options) => {
+      const { seen } = bind(options)
+      emit(source, { a })
+      expect(seen).toEqual([{ a: a.path }])
+      emit(a, { name: 'a' })
+      expect(seen).toEqual([{ a: a.path }, { a: { name: 'a' } }])
+    }
+  )
+
+  it('keeps the previous document until a new reference has loaded', () => {
+    const { data } = bind()
+    emit(source, { name: 'first', a })
+    emit(a, { name: 'a' })
+
+    emit(source, { name: 'second', a, b })
+    expect(data.value).toEqual({ name: 'first', a: { name: 'a' } })
+    // changes to the referenced documents arrive with the next version
+    emit(a, { name: 'a2' })
+    expect(data.value).toEqual({ name: 'first', a: { name: 'a' } })
+    emit(b, { name: 'b' })
+    expect(data.value).toEqual({
+      name: 'second',
+      a: { name: 'a2' },
+      b: { name: 'b' },
+    })
+    emit(b, { name: 'b2' })
+    expect(data.value).toMatchObject({ b: { name: 'b2' } })
+
+    // nothing to load, nothing to wait for
+    emit(source, { name: 'third', b })
+    expect(data.value).toEqual({ name: 'third', b: { name: 'b2' } })
+  })
+
+  it('keeps the previous references when they change places', () => {
+    const { data, seen } = bind()
+    emit(source, { list: [a, b] })
+    emit(a, { name: 'a' })
+    emit(b, { name: 'b' })
+
+    emit(source, { list: [b, a] })
+    emit(b, { name: 'b' })
+    expect(data.value).toEqual({ list: [{ name: 'a' }, { name: 'b' }] })
+    emit(a, { name: 'a' })
+    expect(seen).toEqual([
+      { list: [{ name: 'a' }, { name: 'b' }] },
+      { list: [{ name: 'b' }, { name: 'a' }] },
+    ])
+  })
+
+  it('keeps a referenced document until its own new reference has loaded', () => {
+    const { data } = bind()
+    emit(source, { a })
+    emit(a, { name: 'a' })
+
+    emit(a, { name: 'a2', b })
+    expect(data.value).toEqual({ a: { name: 'a' } })
+    // the parent can change in the meantime
+    emit(source, { title: 't', a })
+    expect(data.value).toEqual({ title: 't', a: { name: 'a' } })
+    emit(b, { name: 'b' })
+    expect(data.value).toEqual({
+      title: 't',
+      a: { name: 'a2', b: { name: 'b' } },
+    })
+  })
+
+  it('does not mix up fields of a referenced document and of its parent', () => {
+    const { data } = bind()
+    emit(source, { a })
+    emit(a, { a: 'first' })
+    emit(a, { a: 'second' })
+    expect(data.value).toEqual({ a: { a: 'second' } })
+  })
+
+  it('waits for the new reference if it changes while loading', () => {
+    const { seen } = bind()
+    emit(source, { ref: a })
+    emit(source, { ref: b })
+    expect(listeners.has(a.path)).toBe(false)
+    expect(seen).toEqual([])
+    emit(b, { name: 'b' })
+    expect(seen).toEqual([{ ref: { name: 'b' } }])
+  })
+
+  it.each([
+    [false, { name: 'a' }],
+    [true, null],
+  ])(
+    'switches to another document with reset %s',
+    async (reset, whileLoading) => {
+      const selected = shallowRef(a)
+      const { run } = setup()
+      const data = run(() =>
+        useDocument(selected, { waitForRefs: true, reset })
+      )
+      emit(a, { name: 'a' })
+
+      selected.value = source
+      await nextTick()
+      emit(source, { b })
+      expect(data.value).toEqual(whileLoading)
+      expect(data.pending.value).toBe(true)
+      emit(b, { name: 'b' })
+      expect(data.value).toEqual({ b: { name: 'b' } })
+    }
+  )
+
+  it('keeps the hydrated document until the references have loaded', () => {
+    const { run, state } = setup()
+    state.f[source.path] = { a: { name: 'server' } }
+    const data = run(() => useDocument(source, { waitForRefs: true }))
+    const seen = record(data)
+    expect(data.pending.value).toBe(false)
+
+    emit(source, { a })
+    expect(seen).toEqual([])
+    emit(a, { name: 'client' })
+    expect(seen).toEqual([{ a: { name: 'client' } }])
+  })
+
+  it('drops the hydrated document if one of its references is denied', async () => {
+    const { run, state } = setup()
+    state.f[source.path] = { a: { name: 'secret' }, b: { name: 'b' } }
+    const data = run(() => useDocument(source, { waitForRefs: true }))
+
+    emit(source, { a, b })
+    fail(a)
+    expect(data.value).toBeNull()
+    emit(b, { name: 'b' })
+    expect(data.value).toEqual({ a: a.path, b: { name: 'b' } })
+    await expect(data.promise.value).rejects.toBe(denied)
+    expect(data.error.value).toBe(denied)
+    expect(state.f).not.toHaveProperty(source.path)
+  })
+
+  it('hides the previous document if a reference on screen is denied while waiting', () => {
+    const { data } = bind()
+    emit(source, { a })
+    emit(a, { name: 'secret' })
+
+    emit(source, { a, b })
+    fail(a)
+    expect(data.value).toBeNull()
+    emit(b, { name: 'b' })
+    expect(data.value).toEqual({ a: a.path, b: { name: 'b' } })
+  })
+
+  it('replaces a shown reference with its path when it gets denied', () => {
+    const { data } = bind()
+    emit(source, { a, b })
+    emit(a, { name: 'a' })
+    emit(b, { name: 'b' })
+
+    fail(a)
+    expect(data.value).toEqual({ a: a.path, b: { name: 'b' } })
+    emit(source, { title: 't', a, b })
+    expect(data.value).toEqual({ title: 't', a: a.path, b: { name: 'b' } })
+  })
+
+  it.each([
+    ['is denied', () => fail(a)],
+    ['fails to load', () => fail(a, unavailable)],
+    [
+      'cannot be converted',
+      () =>
+        listeners.get(a.path)!.next({
+          exists: () => true,
+          data: () => {
+            throw unavailable
+          },
+        }),
+    ],
+  ])('still shows the document if a reference %s', async (_, act) => {
+    const { data, seen } = bind()
+    emit(source, { ref: a })
+    expect(seen).toEqual([])
+    act()
+    expect(data.value).toEqual({ ref: a.path })
+    await expect(data.promise.value).rejects.toBeDefined()
+    expect(data.error.value).toBeDefined()
+    expect(data.pending.value).toBe(false)
+  })
+
+  it('still shows the document if a deeper reference fails to load', () => {
+    const { seen } = bind()
+    emit(source, { a })
+    emit(a, { b })
+    fail(b, unavailable)
+    expect(seen).toEqual([{ a: { b: b.path } }])
+  })
+
+  it('shows null for a missing reference', () => {
+    const { seen } = bind()
+    emit(source, { a })
+    emit(a, null)
+    expect(seen).toEqual([{ a: null }])
+  })
+
+  it('resolves with null if the document is deleted while waiting', async () => {
+    const { data } = bind()
+    emit(source, { a })
+    emit(source, null)
+    expect(data.value).toBeNull()
+    expect(listeners.has(a.path)).toBe(false)
+    await expect(data.promise.value).resolves.toBeNull()
+  })
+
+  it('rejects if access to the document is lost while waiting', async () => {
+    const { data } = bind()
+    emit(source, { a })
+    fail(source)
+    expect(data.value).toBeNull()
+    expect(listeners.has(a.path)).toBe(false)
+    await expect(data.promise.value).rejects.toBe(denied)
+  })
+
+  it.each([
+    [false, { name: 'first' }],
+    [true, null],
+  ])('stops while waiting with reset %s', (reset, expected) => {
+    const { data, scope } = bind({ waitForRefs: true, reset })
+    emit(source, { name: 'first' })
+    emit(source, { name: 'second', a })
+    scope.stop()
+    expect(data.value).toEqual(expected)
+    expect(data.pending.value).toBe(false)
+    expect(listeners.size).toBe(0)
+  })
+
+  it('waits for the references of a one-time read', async () => {
+    let finish!: () => void
+    const loaded = new Promise<void>((resolve) => {
+      finish = resolve
+    })
+    vi.mocked(getDoc).mockImplementation((async (ref: DocumentReference) => {
+      if (ref.path !== source.path) await loaded
+      return snapshot(ref.path === source.path ? { a } : { name: 'a' })
+    }) as unknown as typeof getDoc)
+    const { data, seen } = bind({ waitForRefs: true, once: true })
+    await nextTick()
+    expect(seen).toEqual([])
+    finish()
+    await data.promise.value
+    expect(seen).toEqual([{ a: { name: 'a' } }])
+  })
+
+  it('can be enabled globally', () => {
+    globalFirestoreOptions.waitForRefs = true
+    try {
+      const { seen } = bind({})
+      emit(source, { a })
+      expect(seen).toEqual([])
+      emit(a, { name: 'a' })
+      expect(seen).toEqual([{ a: { name: 'a' } }])
+    } finally {
+      delete globalFirestoreOptions.waitForRefs
+    }
+  })
+
+  it('does not change collections', () => {
+    const { run } = setup()
+    const data = run(() =>
+      useCollection(list, { waitForRefs: true, wait: false })
+    )
+    listeners.get(list.path)!.next({
+      docChanges: () => [{ type: 'added', newIndex: 0, doc: snapshot({ a }) }],
+    })
+    expect(data.value).toEqual([{ a: a.path }])
+    emit(a, { b })
+    expect(data.value).toEqual([{ a: { b: b.path } }])
+  })
+})

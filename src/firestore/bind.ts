@@ -42,6 +42,16 @@ export interface FirestoreRefOptions<TData = unknown>
   maxRefDepth?: number
 
   /**
+   * Show a document only once the references it contains, down to `maxRefDepth`, have loaded, instead of showing their
+   * paths in the meantime. This applies to the first load, a new source and later changes: the ref keeps its previous
+   * value until the new one is complete. A reference that can't be read doesn't hold the document back and stays as its
+   * path. Only used by documents, collections have `wait`.
+   *
+   * @defaultValue `false`
+   */
+  waitForRefs?: boolean
+
+  /**
    * @inheritDoc {SnapshotOptions}
    */
   snapshotOptions?: SnapshotOptions
@@ -114,6 +124,8 @@ interface FirestoreSubscription {
 interface DocumentSubscriptions {
   byKey: Record<string, FirestoreSubscription>
   pending: number
+  // Where the document is assembled with `waitForRefs`
+  staged?: Ref<unknown>
 }
 
 function createSubscriptions(): DocumentSubscriptions {
@@ -167,6 +179,27 @@ export function isAccessDenied(error: unknown) {
   )
 }
 
+// Writes to the returned ref become visible once the returned resolve copies it
+// over. From then on both share the same object, so later changes of a reference
+// show up right away.
+function stageDocument(
+  subs: DocumentSubscriptions,
+  target: Ref<unknown>,
+  path: _PathSource,
+  ops: OperationsType,
+  resolve: _ResolveRejectFn
+): [Ref<any>, string, _ResolveRejectFn] {
+  const staged = (subs.staged ??= ref())
+  return [
+    staged,
+    'value',
+    () => {
+      ops.set(target, resolvePath(path), staged.value)
+      resolve(resolvePath(path))
+    },
+  ]
+}
+
 function updateDataFromDocumentSnapshot<T>(
   options: _FirestoreRefOptionsWithDefaults,
   target: Ref<T>,
@@ -178,16 +211,26 @@ function updateDataFromDocumentSnapshot<T>(
   resolve: _ResolveRejectFn,
   reject: _ResolveRejectFn
 ) {
+  let dataTarget: Ref<any> = target
+  if (options.waitForRefs) {
+    ;[dataTarget, path, resolve] = stageDocument(
+      subs,
+      target,
+      path,
+      ops,
+      resolve
+    )
+  }
   const currentPath = resolvePath(path)
   const [data, refs] = extractRefs(
     snapshot.data(options.snapshotOptions),
     subs.byKey,
     options
   )
-  ops.set(target, currentPath, data)
+  ops.set(dataTarget, currentPath, data)
   subscribeToRefs(
     options,
-    target,
+    dataTarget,
     path,
     subs,
     refs,
@@ -244,6 +287,8 @@ function subscribeToDocument(
       }
     } catch (error) {
       reject(error)
+      // the document waiting for this reference must still show up
+      if (options.waitForRefs && active) resolve()
     }
   }
 
@@ -260,6 +305,7 @@ function subscribeToDocument(
       return
     }
     reject(error)
+    if (options.waitForRefs && active) resolve()
   }
 
   const unbind = options.once
@@ -338,18 +384,20 @@ function subscribeToRefs(
     })
     const entryOps: OperationsType = {
       ...ops,
-      set(target, key, value) {
+      set(writeTarget, key, value) {
+        // a document staged by `waitForRefs` has paths of its own
+        if (writeTarget !== target) return ops.set(writeTarget, key, value)
         const currentDocPath = docPath()
         if (key === currentDocPath) {
           cachedData = value
         } else if (
           cachedData != null &&
           typeof cachedData === 'object' &&
-          typeof walkGet(target, currentDocPath) === 'string'
+          typeof walkGet(writeTarget, currentDocPath) === 'string'
         ) {
-          ops.set(target, currentDocPath, cachedData)
+          ops.set(writeTarget, currentDocPath, cachedData)
         }
-        return ops.set(target, key, value)
+        return ops.set(writeTarget, key, value)
       },
     }
 
@@ -385,7 +433,10 @@ export function bindCollection<T = unknown>(
   reject: _ResolveRejectFn,
   extraOptions?: FirestoreRefOptions
 ) {
-  const options = Object.assign({}, DEFAULT_OPTIONS, extraOptions) // fill default values
+  // fill default values. Collections are published by `wait`, not `waitForRefs`
+  const options = Object.assign({}, DEFAULT_OPTIONS, extraOptions, {
+    waitForRefs: false,
+  })
 
   const { snapshotListenOptions, snapshotOptions, wait, once } = options
   let confirm = !options.isSSR && pendingConfirmation(collection)
@@ -593,6 +644,14 @@ export function bindDocument<T>(
   let stopOnSnapshot = noop
   let confirm = !options.isSSR && pendingConfirmation(document)
 
+  function rejectNested(error: unknown) {
+    // While the next version is held back, the value on screen can still contain
+    // the document that was just denied. Read first: reject() can stop us.
+    const hide = options.waitForRefs && subs.pending && isAccessDenied(error)
+    reject(error)
+    if (hide) ops.set(target, key, null)
+  }
+
   function onSnapshotCallback(snapshot: DocumentSnapshot<T>) {
     if (confirm) {
       if (snapshot.metadata.fromCache) return
@@ -609,7 +668,7 @@ export function bindDocument<T>(
         ops,
         0,
         resolve,
-        reject
+        rejectNested
       )
     } else {
       unsubscribeAll(subs)
