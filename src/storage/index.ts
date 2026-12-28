@@ -672,7 +672,8 @@ export function useStorageFile(
     if (clearMetadata) metadata.value = null
     clearUrl?.()
     clearMetadata?.()
-    if (!current) return
+    // A task still active here belongs to another file or a newer upload.
+    if (!current || uploadTask.value) return
     snapshot.value = null
     uploadError.value = null
   }
