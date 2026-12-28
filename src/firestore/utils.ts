@@ -5,7 +5,6 @@ import {
   DocumentData,
   GeoPoint,
   FirestoreDataConverter,
-  refEqual,
   Timestamp,
 } from 'firebase/firestore'
 import { toRaw } from 'vue-demi'
@@ -98,7 +97,11 @@ export function extractRefs(
         const sub = Object.prototype.hasOwnProperty.call(subs, refSubKey)
           ? subs[refSubKey]
           : undefined
-        if (sub && refEqual(sub.ref, source)) {
+        // An inline converter is new on every read, so it can't tell a change.
+        if (
+          sub?.ref.path === source.path &&
+          sub.ref.firestore === source.firestore
+        ) {
           data[key] = sub.data()
           refs[refSubKey] = sub.ref
         } else {
