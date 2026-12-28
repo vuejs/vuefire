@@ -208,9 +208,13 @@ function stageDocument(
       resolve(resolvePath(path))
     },
     (error, discard) => {
-      // The previous version may still show denied data or a discarded
-      // subtree. Read `pending` first because reject() can stop the binding.
-      const hide = subs.pending && (discard || isAccessDenied(error))
+      // Check each waiting parent's previous value: the staged reference
+      // may still be a path while hydrated data is visible. Read `pending`
+      // before reject() because a synchronous watcher can stop the binding.
+      const hide =
+        subs.pending &&
+        (isAccessDenied(error) ||
+          (discard && isObject(walkGet(target, resolvePath(path)))))
       if (subs.parent) reject(error, discard)
       else reject(error)
       if (hide) ops.set(target, resolvePath(path), null)
@@ -291,7 +295,7 @@ function subscribeToDocument(
     if (options.waitForRefs && subs.pending) {
       unsubscribeAll(subs)
       // A previously published subtree is no longer monitored for denials.
-      reject(error, isObject(walkGet(target, resolvePath(path))))
+      reject(error, true)
       ops.set(target, resolvePath(path), ref.path)
     } else {
       reject(error)

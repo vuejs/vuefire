@@ -473,6 +473,25 @@ describe('Firestore documents with waitForRefs', () => {
     expect(data.value).toEqual({ title: 'next', a: a.path })
   })
 
+  it.each([
+    ['a listener error', () => fail(a, unavailable)],
+    ['a conversion error', () => failConversion(a)],
+  ])('hides a hydrated subtree discarded after %s', async (_, act) => {
+    const { run, state } = setup()
+    state.f[source.path] = { a: { c: { name: 'hydrated' } } }
+    const data = run(() => useDocument(source, { waitForRefs: true }))
+    emit(source, { a, b })
+    emit(a, { c })
+    expect(data.value).toEqual({ a: { c: { name: 'hydrated' } } })
+
+    act()
+    expect(data.value).toBeNull()
+    expect(listeners.has(c.path)).toBe(false)
+    await expect(data.promise.value).rejects.toBe(unavailable)
+    emit(b, null)
+    expect(data.value).toEqual({ a: a.path, b: null })
+  })
+
   it('hides a waiting parent when a shown subtree is discarded', () => {
     const { data } = bind()
     const d = doc(list, 'd')
