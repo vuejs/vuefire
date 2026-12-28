@@ -77,7 +77,7 @@ async function toggleSession() {
 可以把[当前用户作为响应式数据源](./realtime-data.md#Switch-subscriptions)，在账号变化时启动和停止监听器。
 
 <!-- next -->
-在 `main` 分支上（尚未发布，计划在 VueFire 3.5 中提供），退出登录或切换账号时，VueFire 还会丢弃已加载或从服务器收到的数据。这样，新组件就不会再先显示上一个账号的数据。此功能需要 `VueFireAuth()`。使用自定义 SSR 时，还需传入服务器端的用户，例如 `VueFireAuth(serverUser)`。Nuxt 会自动完成这一步。Firestore 自身的缓存不会被清除。仍处于挂载状态的组件会保留当前显示的内容，请将 `user?.uid` 用作它们的 `key`，以便为新账号重新加载数据。
+在 `main` 分支上（尚未发布，计划在 VueFire 3.5 中提供），退出登录或切换账号时，`VueFireAuth()` 还会丢弃 VueFire 保留的数据，因此新组件不会再以这些数据开始。Firestore 自身的缓存不会被清除。在服务器响应之前，新的监听器仍可能从中收到上一个账号的文档。使用自定义 SSR 时，只有客户端将服务器端的用户传给 `VueFireAuth(initialUser)`，为其他账号渲染的数据才会被丢弃。请发送一个包含其 `uid` 的普通对象，因为 `createServerUser()` 的结果无法序列化。Nuxt 会自动完成这一步。仍处于挂载状态的组件会保留当前显示的内容，请将 `user?.uid` 用作它们的 `key`，以便为新账号重新加载数据。
 <!-- end -->
 
 ### 等待用户加载完成 %{#Wait-for-the-user-to-be-loaded}%
