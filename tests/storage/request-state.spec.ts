@@ -189,6 +189,29 @@ describe.each([
     expect(binding.pending.value).toBe(false)
   })
 
+  it('keeps a newer read started synchronously when pending changes', async () => {
+    read
+      .mockResolvedValueOnce('initial')
+      .mockResolvedValueOnce('stale')
+      .mockResolvedValueOnce('latest')
+    const { binding, collect, state } = setup(() => use(source))
+    await binding.promise.value
+    const stop = watch(
+      binding.pending,
+      () => {
+        stop()
+        void binding.refresh()
+      },
+      { flush: 'sync' }
+    )
+    const first = binding.refresh()
+    await expect(first).resolves.toBeNull()
+    await expect(binding.promise.value).resolves.toBe('latest')
+    await collect()
+    expect(state[prefix + source.toString()]).toBe('latest')
+    expect(binding.pending.value).toBe(false)
+  })
+
   it('keeps the state of a request started by a synchronous watcher', async () => {
     read
       .mockRejectedValueOnce(offline)
@@ -210,6 +233,29 @@ describe.each([
 })
 
 describe('useStorageFileMetadata() updates', () => {
+  it('keeps the latest update while the superseded update still rejects', async () => {
+    getInfo.mockResolvedValueOnce({ name: 'first' })
+    updated
+      .mockRejectedValueOnce(denied)
+      .mockResolvedValueOnce({ name: 'latest' })
+    const { binding } = setup(() => useStorageFileMetadata(source))
+    await binding.promise.value
+    const stop = watch(
+      binding.pending,
+      () => {
+        stop()
+        void binding.update({ contentType: 'image/png' })
+      },
+      { flush: 'sync' }
+    )
+    await expect(binding.update({ contentType: 'text/plain' })).rejects.toBe(
+      denied
+    )
+    await expect(binding.promise.value).resolves.toEqual({ name: 'latest' })
+    expect(binding.error.value).toBeUndefined()
+    expect(binding.pending.value).toBe(false)
+  })
+
   it('covers updates and keeps rejecting them', async () => {
     getInfo.mockResolvedValueOnce({ name: 'first' })
     const { binding } = setup(() => useStorageFileMetadata(source))
@@ -331,6 +377,29 @@ describe('useStorageFile() request state', () => {
     }
   )
 
+  it('preserves a newer update error when an upload finishes', async () => {
+    getUrl.mockResolvedValue('uploaded')
+    getInfo.mockResolvedValueOnce({ name: 'old' })
+    const { binding } = setup(() => useStorageFile(source))
+    await vi.waitFor(() => expect(binding.metadataPending.value).toBe(false))
+    const task = deferred<object>()
+    upload.mockReturnValueOnce(
+      Object.assign(task.promise, {
+        on: () => () => {},
+        cancel: () => true,
+      })
+    )
+    const uploading = binding.upload(new Uint8Array([1]))
+    updated.mockRejectedValueOnce(denied)
+    await expect(
+      binding.updateMetadata({ contentType: 'text/plain' })
+    ).rejects.toBe(denied)
+    task.resolve({ metadata: { name: 'new' } })
+    await uploading
+    expect(binding.metadataError.value).toBe(denied)
+    expect(binding.metadataPending.value).toBe(false)
+  })
+
   it('does not read the metadata again after a regular upload', async () => {
     getUrl.mockResolvedValue('uploaded')
     getInfo.mockResolvedValueOnce({ name: 'old' })
@@ -349,6 +418,28 @@ describe('useStorageFile() request state', () => {
     await binding.deleteObject()
     expect(binding.urlPending.value).toBe(false)
     expect(binding.metadataPending.value).toBe(false)
+  })
+
+  it('keeps both reads started synchronously when deletion clears pending', async () => {
+    getUrl
+      .mockReturnValueOnce(new Promise(() => {}))
+      .mockResolvedValueOnce('new')
+    getInfo
+      .mockReturnValueOnce(new Promise(() => {}))
+      .mockResolvedValueOnce({ name: 'new' })
+    vi.mocked(deleteObject).mockResolvedValueOnce(undefined)
+    const { binding } = setup(() => useStorageFile(source))
+    let refresh!: ReturnType<typeof binding.refresh>
+    const stop = watch(
+      binding.urlPending,
+      () => {
+        stop()
+        refresh = binding.refresh()
+      },
+      { flush: 'sync' }
+    )
+    await binding.deleteObject()
+    await expect(refresh).resolves.toEqual(['new', { name: 'new' }])
   })
 })
 

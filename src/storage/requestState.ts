@@ -10,10 +10,10 @@ export function createRequestState() {
   return {
     pending,
     error,
-    // A synchronous watcher can stop the binding, which must end on `false`.
-    start(isPending: boolean) {
-      pending.value = isPending
-      error.value = undefined
+    // Publishing the promise or pending flag can synchronously start another request.
+    start(isCurrent: () => boolean, isPending: boolean) {
+      if (isCurrent()) pending.value = isPending
+      if (isCurrent()) error.value = undefined
     },
     // A synchronous watcher can start another request between the two writes.
     settle(isCurrent: () => boolean, reason?: unknown) {

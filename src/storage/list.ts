@@ -66,11 +66,28 @@ export function useStorageList(
   let disposed = false
   let isLoading = false
   let nextPage: Promise<StorageListPage | null> | undefined
-  let read: ReturnType<typeof createStorageRead> | undefined
+  let read:
+    | (ReturnType<typeof createStorageRead> & {
+        key: string
+        scope: ReturnType<typeof getScope>
+        pending: boolean
+      })
+    | undefined
+
+  function getListKey(source: StorageReference) {
+    // Nuxt may give the installed app a request-specific name on the server.
+    const name = source.storage.app.name
+    const app = name === firebaseApp.name ? '' : JSON.stringify(name)
+    return `l${maxResults ?? ''}${app} ${source.toString()}`
+  }
 
   function show(page?: StorageListPage & { nextPageToken?: string }) {
+    // A synchronous watcher of hasMore or prefixes can switch folders.
+    const current = folder
     nextPageToken.value = page?.nextPageToken
+    if (disposed || folder !== current) return
     prefixes.value = page?.prefixes ?? []
+    if (disposed || folder !== current) return
     items.value = page?.items ?? []
   }
 
@@ -87,23 +104,38 @@ export function useStorageList(
     const response = list(source, { maxResults, pageToken: token })
     const isFirstPage = !token
     const scope = getScope()
-    const key = getListKey(source, maxResults)
-    // Only the first page is part of the SSR state.
-    if (isFirstPage) {
+    const key = getListKey(source)
+    const isNewFolder = !folder || getListKey(folder) !== key
+    // Keep an active SSR collector waiting for a replacement first page.
+    if (
+      isFirstPage &&
+      !disposed &&
+      (!read?.pending ||
+        read.scope !== scope ||
+        read.key !== key ||
+        !read.remove('latest'))
+    ) {
       releaseRead()
-      if (!disposed) read = createStorageRead(source, key, firebaseApp, scope)
+      read = {
+        ...createStorageRead(source, key, firebaseApp, scope),
+        key,
+        scope,
+        pending: true,
+      }
     }
     const ownRead = isFirstPage ? read : undefined
 
     // A watcher can ask for the next page as soon as this one arrives.
     const settle = () => {
       isLoading = false
+      if (ownRead) ownRead.pending = false
       if (!isFirstPage) nextPage = undefined
     }
     const request: Promise<StorageListPage | null> = response.then(
       (page) => {
         if (!isCurrent()) return null
         settle()
+        ownRead?.finish(toState(page))
         show(
           isFirstPage
             ? page
@@ -113,7 +145,6 @@ export function useStorageList(
                 nextPageToken: page.nextPageToken,
               }
         )
-        ownRead?.finish(toState(page))
         state.settle(isCurrent)
         return { items: page.items, prefixes: page.prefixes }
       },
@@ -136,30 +167,26 @@ export function useStorageList(
         return null
       }
     )
+    folder = source
     isLoading = !disposed
-    state.start(isPending && !disposed)
+    if (!isFirstPage) nextPage = request
     promise.value = request
+    if (isNewFolder && folder === source) show()
+    state.start(isCurrent, isPending)
     return request
   }
 
   function load(isPending = true) {
     const source = toValue(storageRef)
     nextPage = undefined
-    if (source) {
-      const isNewFolder = folder?.toString() !== source.toString()
-      const request = start(source, isPending)
-      folder = source
-      // Never show the files of one folder as those of another.
-      if (isNewFolder) show()
-      return request
-    }
+    if (source) return start(source, isPending)
     folder = source
     isLoading = false
     releaseRead()
-    state.start(false)
-    promise.value = Promise.resolve(null)
-    show()
-    return promise.value
+    const request = (promise.value = Promise.resolve(null))
+    if (!folder) show()
+    state.start(() => !disposed && promise.value === request, false)
+    return request
   }
 
   function loadMore() {
@@ -168,11 +195,12 @@ export function useStorageList(
       folder && nextPageToken.value && !disposed
         ? start(folder, true, nextPageToken.value)
         : Promise.resolve(null)
+    if (!isLoading) return loadNextPage()
     const running = promise.value
     // The first page can still change the token of the next one.
-    const request = isLoading
-      ? running.then(() => (promise.value === running ? loadNextPage() : null))
-      : loadNextPage()
+    const request = running.then((page) =>
+      page && promise.value === running ? loadNextPage() : null
+    )
     const release = () => {
       if (nextPage === request) nextPage = undefined
     }
@@ -183,7 +211,7 @@ export function useStorageList(
 
   const initialValue = getInitialValue(
     folder,
-    folder ? getListKey(folder, maxResults) : undefined,
+    folder ? getListKey(folder) : undefined,
     NO_INITIAL_VALUE,
     firebaseApp,
     folder ? getScope() : undefined
@@ -237,11 +265,6 @@ function isAccessDenied(error: unknown) {
 function mergePrefixes(loaded: StorageReference[], added: StorageReference[]) {
   const paths = new Set(loaded.map((prefix) => prefix.fullPath))
   return loaded.concat(added.filter((prefix) => !paths.has(prefix.fullPath)))
-}
-
-// Lists of the same folder with another page size hydrate separately.
-function getListKey(folder: StorageReference, maxResults?: number) {
-  return `l${maxResults ?? ''} ${folder.toString()}`
 }
 
 function toState({

@@ -173,15 +173,16 @@ function bindFileUrl(
           state.settle(isCurrent, error)
           return null
         })
-      state.start(isPending && !disposed)
       promise.value = request
       registerRequest(storageSource, request)
-    } else {
-      releasePending()
-      state.start(false)
-      promise.value = Promise.resolve((url.value = null))
+      state.start(isCurrent, isPending)
+      return request
     }
-    return promise.value
+    releasePending()
+    const request = (promise.value = Promise.resolve(null))
+    url.value = null
+    state.start(() => !disposed && promise.value === request, false)
+    return request
   }
 
   // The server already rendered a hydrated value without a loading state.
@@ -210,11 +211,11 @@ function bindFileUrl(
     firebaseApp,
     getScope,
     cancelDeleted(key: string, current: boolean) {
-      if (!current && key !== readKey) return false
-      promise.value = Promise.resolve(null)
+      if (!current && key !== readKey) return
+      const cancelled = (promise.value = Promise.resolve(null))
       releasePending()
-      state.start(false)
-      return true
+      return () =>
+        state.start(() => !disposed && promise.value === cancelled, false)
     },
   }
 }
@@ -264,7 +265,7 @@ function bindFileMetadata(
   let disposed = false
   let removePendingPromise: StorageRead['remove'] = noop
   let activePending: (StorageRead & { createdByUpdate: boolean }) | undefined
-  let latestRead: Promise<FullMetadata | null> | undefined
+  let latestIsRead = false
 
   function releasePending(reason?: 'denied') {
     const pending = activePending
@@ -365,15 +366,17 @@ function bindFileMetadata(
           state.settle(isCurrent, error)
           return null
         })
-      state.start(isPending && !disposed)
-      promise.value = latestRead = request
+      latestIsRead = true
+      promise.value = request
       registerRequest(storageSource, request)
-    } else {
-      releasePending()
-      state.start(false)
-      promise.value = Promise.resolve((metadata.value = null))
+      state.start(isCurrent, isPending)
+      return request
     }
-    return promise.value
+    releasePending()
+    const request = (promise.value = Promise.resolve(null))
+    metadata.value = null
+    state.start(() => !disposed && promise.value === request, false)
+    return request
   }
 
   function update(newMetadata: SettableMetadata) {
@@ -395,9 +398,11 @@ function bindFileMetadata(
           return Promise.reject(error)
         }
       )
-      state.start(!disposed)
+      latestIsRead = false
       promise.value = request
       registerRequest(storageSource, request, true)
+      state.start(isCurrent, true)
+      return request
     } else if (process.env.NODE_ENV !== 'production') {
       console.warn('[VueFire]: "update()" called with no storage source.')
     }
@@ -427,15 +432,19 @@ function bindFileMetadata(
     error: state.error,
     update,
     refresh: () => refresh(),
-    isReading: () =>
-      activePending !== undefined && promise.value === latestRead,
+    onUpload() {
+      // An upload supersedes reads of the old file, but not an update error.
+      if (!latestIsRead) return
+      if (activePending) refresh()
+      else state.error.value = undefined
+    },
     promise,
     cancelDeleted(key: string, current: boolean) {
-      if (!current && key !== readKey) return false
-      promise.value = Promise.resolve(null)
+      if (!current && key !== readKey) return
+      const cancelled = (promise.value = Promise.resolve(null))
       releasePending()
-      state.start(false)
-      return true
+      return () =>
+        state.start(() => !disposed && promise.value === cancelled, false)
     },
   }
 }
@@ -497,7 +506,7 @@ export function useStorageFile(
     error: metadataError,
     update: updateMetadata,
     refresh: refreshMetadata,
-    isReading: isReadingMetadata,
+    onUpload: onMetadataUpload,
     cancelDeleted: cancelMetadata,
   } = bindFileMetadata(storageRef, trackRead)
 
@@ -561,9 +570,7 @@ export function useStorageFile(
         .then((finalSnapshot) => {
           if (uploadTask.value !== newTask) return
           metadata.value = finalSnapshot.metadata
-          metadataError.value = undefined
-          // An earlier read can still answer for the replaced file.
-          if (isReadingMetadata()) refreshMetadata()
+          onMetadataUpload()
           // get the new download URL
           refreshUrl()
         })
@@ -633,6 +640,8 @@ export function useStorageFile(
     const clearMetadata = cancelMetadata(key, current)
     if (clearUrl) url.value = null
     if (clearMetadata) metadata.value = null
+    clearUrl?.()
+    clearMetadata?.()
     if (!current) return
     snapshot.value = null
     uploadError.value = null

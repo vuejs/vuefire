@@ -24,7 +24,7 @@ it('pages through the files and folders of a folder', async () => {
   )
   await promise.value
   expect(hasMore.value).toBe(true)
-  while (hasMore.value) await loadMore()
+  while (hasMore.value) expect(await loadMore()).not.toBeNull()
   expect(items.value.map((item) => item.name)).toEqual([
     'a.txt',
     'b.txt',

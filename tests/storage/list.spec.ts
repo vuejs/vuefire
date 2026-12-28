@@ -1,4 +1,6 @@
+import { deleteApp, initializeApp } from 'firebase/app'
 import {
+  getStorage,
   list,
   ref as storageRef,
   type StorageReference,
@@ -150,6 +152,28 @@ describe('useStorageList()', () => {
     expect(paths(binding.items)).toEqual(['photos/a', 'photos/b'])
   })
 
+  it('shares the page that triggered a synchronous pending watcher', async () => {
+    listed
+      .mockResolvedValueOnce(page(['photos/a'], 'second'))
+      .mockResolvedValueOnce(page(['photos/b'], 'third'))
+    const { binding } = setup(folder)
+    await binding.promise.value
+    let watching: ReturnType<typeof binding.loadMore> | undefined
+    const stop = watch(
+      binding.pending,
+      () => {
+        stop()
+        watching = binding.loadMore()
+      },
+      { flush: 'sync' }
+    )
+    const more = binding.loadMore()
+    expect(watching).toBe(more)
+    await more
+    expect(paths(binding.items)).toEqual(['photos/a', 'photos/b'])
+    expect(listed).toHaveBeenCalledTimes(2)
+  })
+
   it('waits for the first page before loading more', async () => {
     listed
       .mockResolvedValueOnce(page(['photos/a'], 'second'))
@@ -183,6 +207,64 @@ describe('useStorageList()', () => {
       expect(binding.pending.value).toBe(false)
     }
   )
+
+  it('keeps the refresh started synchronously by a pending watcher', async () => {
+    listed
+      .mockResolvedValueOnce(page(['photos/a']))
+      .mockResolvedValueOnce(page(['photos/old']))
+      .mockResolvedValueOnce(page(['photos/new']))
+    const { binding, collect } = setup(folder)
+    await binding.promise.value
+    const stop = watch(
+      binding.pending,
+      () => {
+        stop()
+        void binding.refresh()
+      },
+      { flush: 'sync' }
+    )
+    await expect(binding.refresh()).resolves.toBeNull()
+    await binding.promise.value
+    expect(paths(binding.items)).toEqual(['photos/new'])
+    await expect(collect()).resolves.toEqual([
+      [`l ${folder.toString()}`, { items: ['photos/new'], prefixes: [] }],
+    ])
+  })
+
+  it('stops publishing a page when a hasMore watcher switches folders', async () => {
+    listed
+      .mockResolvedValueOnce(page(['photos/a'], 'second', ['photos/2025']))
+      .mockReturnValueOnce(new Promise(() => {}))
+    let selected = folder
+    const { binding } = setup(() => selected)
+    const stop = watch(
+      binding.hasMore,
+      () => {
+        stop()
+        selected = other
+        void binding.refresh()
+      },
+      { flush: 'sync' }
+    )
+    await binding.promise.value
+    expect(paths(binding.items)).toEqual([])
+    expect(paths(binding.prefixes)).toEqual([])
+    expect(binding.hasMore.value).toBe(false)
+    expect(binding.pending.value).toBe(true)
+  })
+
+  it('does not follow an old page token after a failed refresh', async () => {
+    listed
+      .mockResolvedValueOnce(page(['photos/a'], 'second'))
+      .mockRejectedValueOnce(offline)
+      .mockResolvedValueOnce(page(['photos/b']))
+    const { binding } = setup(folder)
+    await binding.promise.value
+    void binding.refresh()
+    await expect(binding.loadMore()).resolves.toBeNull()
+    expect(listed).toHaveBeenCalledTimes(2)
+    expect(binding.error.value).toBe(offline)
+  })
 
   it('drops a running page when the list reloads', async () => {
     const second = deferred<object>()
@@ -293,6 +375,42 @@ describe('useStorageList()', () => {
 
 describe('useStorageList() on the server', () => {
   const key = `l2 ${folder.toString()}`
+
+  it('keeps a collector waiting for the replacement first page', async () => {
+    listed
+      .mockReturnValueOnce(new Promise(() => {}))
+      .mockResolvedValueOnce(page(['photos/new']))
+    const { binding, collect } = setup(folder, { maxResults: 2 })
+    const pending = collect()
+    await binding.refresh()
+    await expect(pending).resolves.toEqual([
+      [key, { items: ['photos/new'], prefixes: [] }],
+    ])
+  })
+
+  it('isolates lists for different Firebase apps using the same bucket', async () => {
+    const app = initializeApp(firebaseApp.options, 'other-list-app')
+    try {
+      const samePath = storageRef(getStorage(app), folder.fullPath)
+      listed
+        .mockResolvedValueOnce(page(['photos/a'], 'second'))
+        .mockRejectedValueOnce(offline)
+        .mockReturnValueOnce(new Promise(() => {}))
+      const selected = shallowRef(folder)
+      const { binding, state } = setup(selected)
+      await binding.promise.value
+      const initial = { ...state }
+      selected.value = samePath
+      await nextTick()
+      await binding.promise.value
+      expect(paths(binding.items)).toEqual([])
+      expect(binding.hasMore.value).toBe(false)
+      const client = setup(samePath, undefined, initial)
+      expect(paths(client.binding.items)).toEqual([])
+    } finally {
+      await deleteApp(app)
+    }
+  })
 
   it('hydrates the first page and continues after it', async () => {
     listed.mockResolvedValueOnce(
