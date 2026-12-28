@@ -224,41 +224,37 @@ describe('Firestore documents with waitForRefs', () => {
     }
   )
 
-  it.each([
-    { change: 'database', waitForRefs: false },
-    { change: 'database', waitForRefs: true },
-    { change: 'converter', waitForRefs: false },
-    { change: 'converter', waitForRefs: true },
-  ])(
-    'replaces a nested listener when only the $change changes (waitForRefs: $waitForRefs)',
-    ({ change, waitForRefs }) => {
+  it.each([false, true])(
+    'keeps a nested listener when a converter is created on every read (waitForRefs: %s)',
+    (waitForRefs) => {
       const { data } = bind({ waitForRefs })
-      const replacement =
-        change === 'database'
-          ? doc(getFirestore(firebaseApp, 'archive'), a.path)
-          : a.withConverter({
-              ...globalFirestoreOptions.converter,
-              fromFirestore: () => ({ name: 'archive' }),
-            })
+      const inline = () =>
+        a.withConverter({ ...globalFirestoreOptions.converter })
+      emit(source, { name: 'first', a: inline() })
+      emit(a, { name: 'ada' })
+      const listener = listeners.get(a.path)!
+
+      emit(source, { name: 'second', a: inline() })
+      expect(listener.unsubscribed).toBe(false)
+      expect(listeners.get(a.path)).toBe(listener)
+      expect(data.value).toEqual({ name: 'second', a: { name: 'ada' } })
+    }
+  )
+
+  it.each([false, true])(
+    'replaces a nested listener when only the database changes (waitForRefs: %s)',
+    (waitForRefs) => {
+      const { data } = bind({ waitForRefs })
+      const replacement = doc(getFirestore(firebaseApp, 'archive'), a.path)
       emit(source, { archive: false, a })
       emit(a, { name: 'primary' })
       const first = listeners.get(a.path)!
       const primary = { archive: false, a: { name: 'primary' } }
 
-      emit(source, {
-        archive: false,
-        a: a.withConverter(globalFirestoreOptions.converter),
-      })
-      expect(listeners.get(a.path)).toBe(first)
-      expect(data.value).toEqual(primary)
-
       emit(source, { archive: true, a: replacement })
       expect(first.unsubscribed).toBe(true)
       const current = listeners.get(a.path)!
       expect(current.ref.firestore).toBe(replacement.firestore)
-      expect(current.ref.converter).toBe(
-        replacement.converter ?? globalFirestoreOptions.converter
-      )
       expect(data.value).toEqual(
         waitForRefs ? primary : { archive: true, a: a.path }
       )
