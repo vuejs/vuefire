@@ -78,7 +78,11 @@ export function extractRefs(
       const ref: unknown = doc[key]
       if (ref == null) {
         data[key] = ref
-      } else if (isDocumentRef(ref)) {
+      } else if (
+        isDocumentRef(ref) &&
+        // a stored map can have the same `type`, but never a function
+        typeof ref.withConverter === 'function'
+      ) {
         // key for the subscription
         const refSubKey = path + key
         // A nested array can change documents at the same index. Preserve
