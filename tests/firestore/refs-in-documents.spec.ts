@@ -1,5 +1,5 @@
 import { mount } from '@vue/test-utils'
-import { beforeEach, describe, it, expect, afterEach } from 'vitest'
+import { beforeEach, describe, it, expect, afterEach, vi } from 'vitest'
 import {
   doc as originalDoc,
   DocumentData,
@@ -267,7 +267,9 @@ describe('Firestore refs in documents', async () => {
 
       await promise.value
       await updateDoc(docRef, { b: bRef })
-      await sleep(50)
+      await vi.waitFor(() =>
+        expect(data.value).toMatchObject({ b: { name: 'b' } })
+      )
 
       expect(seen).toEqual([
         { a: { name: 'a' } },
@@ -286,9 +288,10 @@ describe('Firestore refs in documents', async () => {
       await expect(promise.value).rejects.toMatchObject({
         code: 'permission-denied',
       })
-      await sleep(50)
+      await vi.waitFor(() =>
+        expect(data.value).toEqual({ a: { name: 'a' }, denied: denied.path })
+      )
       expect(error.value?.code).toBe('permission-denied')
-      expect(data.value).toEqual({ a: { name: 'a' }, denied: denied.path })
     })
 
     it('waits for the references of a one-time read', async () => {
