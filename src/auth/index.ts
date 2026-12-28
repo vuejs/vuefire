@@ -12,6 +12,8 @@ import {
 import { type App, ref, inject } from 'vue-demi'
 import { getGlobalScope } from '../globals'
 import { isClient, _Nullable } from '../shared'
+import { clearInitialState } from '../ssr/plugin'
+import { discardInitialPayload } from '../ssr/initialState'
 import { assertTenantId, userForTenant } from './tenant'
 import {
   authFirebaseAppMap,
@@ -180,10 +182,16 @@ export function _VueFireAuthInit(
   auth = initializeAuth(firebaseApp, dependencies),
   tenantId?: string
 ) {
+  const acceptedUser = userForTenant(initialUser, tenantId)
   const user = getGlobalScope(firebaseApp, app).run(() => {
     configureAuthTenant(firebaseApp, auth, tenantId)
-    return ref<_Nullable<User>>(userForTenant(initialUser, tenantId))
+    return ref<_Nullable<User>>(acceptedUser)
   })!
+  if (isClient && acceptedUser !== initialUser) {
+    discardInitialPayload(app)
+    clearInitialState(app)
+    clearInitialState(firebaseApp)
+  }
   authUserMap.set(app, user)
   authFirebaseAppMap.set(app, firebaseApp)
   if (isClient) {

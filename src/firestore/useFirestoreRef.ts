@@ -41,7 +41,7 @@ import {
 } from '../shared'
 import { getInitialValue, getInitialValueTarget } from '../ssr/initialState'
 import { createReadScopeResolver } from '../ssr/scope'
-import { addPendingPromise, denyLiveRead } from '../ssr/plugin'
+import { addPendingPromise, denyLiveRead, getReadStates } from '../ssr/plugin'
 import { pendingConfirmation } from './denied'
 import { firestoreDefaultConverter } from './utils'
 import {
@@ -158,6 +158,7 @@ export function _useFirestoreRef(
     // Applying a converter to a proxy would retain the proxied Firestore instance.
     let docRefValue = toRaw(toValue(docOrCollectionRef))
     const scope = docRefValue ? getScope() : undefined
+    const states = scope && getReadStates(scope)
     const register = options.once || !promise.value
     const liveMap = toMap && register && !options.once ? {} : undefined
     if (options.once) removePendingPromise()
@@ -198,7 +199,7 @@ export function _useFirestoreRef(
             firebaseApp,
             scope
           )
-          if (target) {
+          if (target && scope && states === getReadStates(scope)) {
             if (register) removePendingPromise('denied')
             else denyLiveRead(target.id, firebaseApp, scope)
             delete target.initialState[target.key]

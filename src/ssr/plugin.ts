@@ -11,7 +11,10 @@ import { useFirebaseApp } from '../app'
 import { getSSRScope } from './scope'
 import { isStorageReference, noop } from '../shared'
 import type { StorageListState } from '../storage/list'
-import { getInitialValueTarget } from './initialState'
+import {
+  clearInitialState as clearCache,
+  getInitialValueTarget,
+} from './initialState'
 
 interface KeyReadState {
   seq: number
@@ -44,6 +47,7 @@ const appKeyStates = new WeakMap<App | FirebaseApp, Map<string, KeyReadState>>()
 const STORAGE_FALLBACK = Symbol()
 const TAIL_MOVED = Symbol()
 const listWaiters = new WeakMap<PendingRead[], Set<() => void>>()
+const collecting = new WeakMap<App | FirebaseApp, Set<PendingRead[]>>()
 
 function notifyTailMoved(reads: PendingRead[]) {
   const waiters = listWaiters.get(reads)
@@ -61,6 +65,24 @@ function isInvalidated(read: PendingRead) {
 
 export function clearPendingPromises(app: App | FirebaseApp) {
   appPendingPromises.delete(app)
+}
+
+// A late callback must not evict a new account's read of the same key.
+export function getReadStates(scope: App | FirebaseApp) {
+  let states = appKeyStates.get(scope)
+  if (!states) appKeyStates.set(scope, (states = new Map()))
+  return states
+}
+
+export function clearInitialState(scope: App | FirebaseApp) {
+  clearPendingPromises(scope)
+  appKeyStates.delete(scope)
+  for (const reads of collecting.get(scope) ?? []) {
+    reads.length = 0
+    notifyTailMoved(reads)
+  }
+  collecting.delete(scope)
+  clearCache(scope)
 }
 
 // Live bindings register only their initial read. After a source switch,
@@ -188,11 +210,7 @@ function registerPendingRead(
     appPendingPromises.set(scopeKey, new Map())
   }
   const pendingPromises = appPendingPromises.get(scopeKey)!
-  let keyStates = appKeyStates.get(scopeKey)
-  if (!keyStates) {
-    keyStates = new Map()
-    appKeyStates.set(scopeKey, keyStates)
-  }
+  const keyStates = getReadStates(scopeKey)
 
   const { id, key, initialState } = registration
   let state = keyStates.get(id)
@@ -267,6 +285,7 @@ function registerPendingRead(
   }
 
   const remove: RemovePendingRead = (reason) => {
+    if (appKeyStates.get(scopeKey) !== keyStates) return false
     const index = reads.indexOf(read)
     if (reason === 'latest') {
       // A resolved sibling may have trimmed this read while the collector
@@ -316,7 +335,12 @@ function registerPendingRead(
   return { remove, record, read }
 }
 
-async function resolvePendingRead(reads: PendingRead[]) {
+async function resolvePendingRead(
+  reads: PendingRead[],
+  scope: App | FirebaseApp
+) {
+  let active = collecting.get(scope)
+  if (!active) collecting.set(scope, (active = new Set()))
   // A once binding can stop while SSR is already waiting on its promise.
   let read: PendingRead
   let value: unknown
@@ -332,11 +356,13 @@ async function resolvePendingRead(reads: PendingRead[]) {
       listWaiters.set(reads, waiters)
     }
     waiters.add(notify)
+    active.add(reads)
     let result: unknown
     try {
       result = await Promise.race([read.promise, moved])
     } finally {
       waiters.delete(notify)
+      active.delete(reads)
     }
     if (result === TAIL_MOVED && reads.length) continue
     value = result === TAIL_MOVED ? null : result
@@ -358,15 +384,19 @@ async function resolvePendingRead(reads: PendingRead[]) {
  */
 export function usePendingPromises(app?: FirebaseApp, vueApp?: App) {
   const scopeKey = getSSRScope(app, vueApp)
+  const states = appKeyStates.get(scopeKey)
   const pendingPromises = appPendingPromises.get(scopeKey)
   const p = pendingPromises
     ? Promise.all(
-        Array.from(pendingPromises.values(), resolvePendingRead)
+        Array.from(pendingPromises.values(), (reads) =>
+          resolvePendingRead(reads, scopeKey)
+        )
       ).then((results) =>
         results.map(({ read, value }) => {
           // A sibling denial can arrive while another key is still pending.
           // Resolve fallbacks only when the whole collection is ready.
-          if (isInvalidated(read)) value = null
+          if (states !== appKeyStates.get(scopeKey) || isInvalidated(read))
+            value = null
           else if (read.latestMap) value = read.latestMap
           else if (
             read.storage &&

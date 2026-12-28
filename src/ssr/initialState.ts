@@ -169,6 +169,15 @@ export function configureFirestoreSSR(
   })
 }
 
+// Nuxt can install Auth before it supplies the server payload.
+const initialPayloads = new WeakMap<
+  App | FirebaseApp,
+  'discard' | 'installed'
+>()
+export function discardInitialPayload(app: App) {
+  if (!initialPayloads.has(app)) initialPayloads.set(app, 'discard')
+}
+
 /**
  * Allows getting the initial state set during SSR on the client.
  *
@@ -182,7 +191,13 @@ export function useSSRInitialState(
   firebaseApp: FirebaseApp,
   app?: App
 ): SSRStore {
-  return getState(getSSRScope(firebaseApp, app), initialState)
+  const scope = getSSRScope(firebaseApp, app)
+  if (initialState && isClient) {
+    const discard = initialPayloads.get(scope) === 'discard'
+    initialPayloads.set(scope, 'installed')
+    if (discard) return getState(scope)
+  }
+  return getState(scope, initialState)
 }
 
 function getState(key: App | FirebaseApp, initialState?: SSRStore) {

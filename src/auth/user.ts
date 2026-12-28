@@ -12,7 +12,8 @@ import { type App, computed, onScopeDispose, Ref, toRaw } from 'vue-demi'
 import { useFirebaseApp, _getCurrentVueApp } from '../app'
 import { getGlobalScope } from '../globals'
 import { isClient, type _Nullable } from '../shared'
-import { clearInitialState } from '../ssr/initialState'
+import { clearInitialState } from '../ssr/plugin'
+import { discardInitialPayload } from '../ssr/initialState'
 import { userForTenant } from './tenant'
 
 /**
@@ -30,9 +31,15 @@ export const authUserMap = new WeakMap<
  */
 export const authFirebaseAppMap = new WeakMap<App, FirebaseApp>()
 
+type AccountIdentity = Pick<User, 'uid' | 'tenantId'>
+
 interface AuthListener {
+  app: App
+  hasInitialUser: boolean
+  firebaseApp?: FirebaseApp
   user: Ref<_Nullable<User>>
   loaded: boolean
+  account?: AccountIdentity
 }
 
 // Listeners of the mounted Vue apps that share a Firebase app, oldest first. Only filled on the client.
@@ -41,7 +48,13 @@ const authListeners = new WeakMap<FirebaseApp, AuthListener[]>()
 // A supplied Auth can belong to a different Firebase app than the plugin.
 const authBindings = new WeakMap<
   Auth,
-  { tenantId?: string; previousTenantId: string | null; count: number }
+  {
+    tenantId?: string
+    previousTenantId: string | null
+    count: number
+    account?: AccountIdentity
+    listeners: Set<AuthListener>
+  }
 >()
 
 export function configureAuthTenant(
@@ -68,6 +81,7 @@ export function configureAuthTenant(
     tenantId,
     previousTenantId: auth.tenantId,
     count: 0,
+    listeners: new Set<AuthListener>(),
   }
   if (tenantId !== undefined && auth.tenantId !== tenantId) {
     auth.tenantId = tenantId
@@ -251,6 +265,20 @@ export function getCurrentUser(
     : Promise.resolve(userOrPromise.value)
 }
 
+function accountIdentity(user: _Nullable<User>): AccountIdentity | undefined {
+  return user ? { uid: user.uid, tenantId: user.tenantId ?? null } : undefined
+}
+
+function accountChanged(
+  previous: AccountIdentity | undefined,
+  next: AccountIdentity | undefined
+) {
+  return (
+    previous !== undefined &&
+    (previous.uid !== next?.uid || previous.tenantId !== next?.tenantId)
+  )
+}
+
 export function setupOnAuthStateChanged(
   user: Ref<_Nullable<User>>,
   auth: Auth,
@@ -258,16 +286,38 @@ export function setupOnAuthStateChanged(
   tenantId?: string
 ) {
   const firebaseApp = authFirebaseAppMap.get(app)
-  const listener: AuthListener = { user, loaded: false }
+  const listener: AuthListener = {
+    app,
+    hasInitialUser: !!user.value,
+    firebaseApp,
+    user,
+    loaded: false,
+    account: accountIdentity(user.value),
+  }
+  const binding = isClient ? authBindings.get(toRaw(auth)) : undefined
+  binding?.listeners.add(listener)
   // onAuthStateChanged doesn't trigger in all scenarios like when the user goes links an existing account and their
   // data is updated
   // https://github.com/firebase/firebase-js-sdk/issues/4227
   const unsubscribe = onIdTokenChanged(auth, (userData) => {
     const nextUser = userForTenant(userData, tenantId)
-    if (isClient && user.value && user.value.uid !== nextUser?.uid) {
-      // Before a watcher of the user can open the next account's page.
-      clearInitialState(app)
-      if (firebaseApp) clearInitialState(firebaseApp)
+    if (binding) {
+      // A filtered user can still supply credentials to the Firebase SDK.
+      const nextAccount = accountIdentity(userData)
+      const changed = accountChanged(binding.account, nextAccount)
+      binding.account = nextAccount
+      // Clear all scopes of this Auth before the first user's watcher runs.
+      const scopes = new Set<App | FirebaseApp>()
+      for (const peer of binding.listeners) {
+        if (changed || accountChanged(peer.account, nextAccount)) {
+          if (peer.hasInitialUser) discardInitialPayload(peer.app)
+          scopes.add(peer.app)
+          if (peer.firebaseApp) scopes.add(peer.firebaseApp)
+        }
+        // A sibling's SDK callback must not clear reads started by a watcher.
+        peer.account = nextAccount
+      }
+      for (const scope of scopes) clearInitialState(scope)
     }
     user.value = nextUser
     listener.loaded = true
@@ -289,6 +339,7 @@ export function setupOnAuthStateChanged(
   getGlobalScope(auth.app, app).run(() => {
     onScopeDispose(() => {
       unsubscribe()
+      binding?.listeners.delete(listener)
       if (authUserMap.get(app) === user) clearInitialUser(app)
       const index = listeners.indexOf(listener)
       if (index >= 0) listeners.splice(index, 1)

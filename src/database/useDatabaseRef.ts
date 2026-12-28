@@ -27,7 +27,7 @@ import {
 } from '../shared'
 import { getInitialValue, getInitialValueTarget } from '../ssr/initialState'
 import { createReadScopeResolver } from '../ssr/scope'
-import { addPendingPromise, denyLiveRead } from '../ssr/plugin'
+import { addPendingPromise, denyLiveRead, getReadStates } from '../ssr/plugin'
 import {
   bindAsArray,
   bindAsObject,
@@ -109,6 +109,7 @@ export function _useDatabaseRef(
   function bindDatabaseRef() {
     const referenceValue = toValue(reference)
     const scope = referenceValue ? getScope() : undefined
+    const states = scope && getReadStates(scope)
     const register = options.once || !promise.value
     if (options.once) removePendingPromise()
     error.value = undefined
@@ -139,7 +140,7 @@ export function _useDatabaseRef(
           firebaseApp,
           scope
         )
-        if (target) {
+        if (target && scope && states === getReadStates(scope)) {
           if (register) removePendingPromise('denied')
           else denyLiveRead(target.id, firebaseApp, scope)
           delete target.initialState[target.key]
