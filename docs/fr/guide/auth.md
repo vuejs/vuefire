@@ -77,7 +77,7 @@ Pour les redirections, importez `signInWithRedirect` et `getRedirectResult` depu
 Utilisez l’[utilisateur courant comme source réactive](./realtime-data.md#Switch-subscriptions) pour démarrer et arrêter des écouteurs lorsque le compte change.
 
 <!-- next -->
-Sur `main` (fonctionnalité prévue pour VueFire 3.5, pas encore publiée), une déconnexion ou un changement de compte supprime aussi les données que VueFire a chargées ou reçues du serveur. Les nouveaux composants ne démarrent donc plus avec les données du compte précédent. Cela nécessite `VueFireAuth()`. Les composants qui restent montés conservent leur affichage : utilisez `user?.uid` comme `key` pour qu’ils rechargent les données du nouveau compte.
+Sur `main` (fonctionnalité prévue pour VueFire 3.5, pas encore publiée), une déconnexion ou un changement de compte supprime aussi les données que VueFire a chargées ou reçues du serveur. Les nouveaux composants ne démarrent donc plus avec les données du compte précédent. Cela nécessite `VueFireAuth()`. Avec votre propre SSR, transmettez-lui aussi l’utilisateur du serveur, par exemple `VueFireAuth(serverUser)`. Nuxt s’en charge pour vous. Le cache propre à Firestore n’est pas vidé. Les composants qui restent montés conservent leur affichage : utilisez `user?.uid` comme `key` pour qu’ils rechargent les données du nouveau compte.
 <!-- end -->
 
 ### Attendre le chargement de l’utilisateur %{#Wait-for-the-user-to-be-loaded}%
