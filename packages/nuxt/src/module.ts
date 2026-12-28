@@ -473,25 +473,60 @@ function renderVueFirePluginTemplate(ssr: boolean, databaseId?: string) {
     : ''
   const ssrBlock = ssr
     ? `
+  // Nuxt's payload reducers interpret IDs like __v_isReactive as Vue flags.
+  // Transport those maps as entries without changing the live cache.
+  function transformMaps(state, transform) {
+    function transformCache(cache) {
+      let result = cache
+      for (const key of Object.keys(cache || {})) {
+        if (!key.endsWith('//map')) continue
+        const value = transform(cache[key])
+        if (value === cache[key]) continue
+        if (result === cache) result = { ...cache }
+        result[key] = value
+      }
+      return result
+    }
+    if (state.databases) {
+      const databases = Object.fromEntries(
+        Object.entries(state.databases).map(([id, cache]) => [id, transformCache(cache)])
+      )
+      return { ...state, databases }
+    }
+    const f = transformCache(state.f)
+    return f === state.f ? state : { ...state, f }
+  }
+
   if (import.meta.server) {
     // collect the initial state scoped to this Vue app / request
     nuxtApp.payload.vuefire = useSSRInitialState(undefined, firebaseApp, nuxtApp.vueApp)
     // Let all app:rendered hooks filter the live default cache first.
     nuxtApp.hooks.afterEach(({ name }) => {
       if (name !== 'app:rendered') return
-      const state = nuxtApp.payload.vuefire
-      if (state?.databases) {
+      let state = nuxtApp.payload.vuefire
+      if (!state) return
+      if (state.databases) {
         // A legacy filter can remove all Firestore data by deleting f.
         // Keep an empty slot for older clients without restoring the data.
         const payload = { ...state, f: {} }
         // A shallow copy also omits the alias. Check the currently registered store.
         const current = useSSRInitialState(undefined, firebaseApp, nuxtApp.vueApp)
         if (!Object.prototype.hasOwnProperty.call(current, 'f')) delete payload.databases
-        nuxtApp.payload.vuefire = payload
+        state = payload
       }
+      nuxtApp.payload.vuefire = transformMaps(state, (value) =>
+        value && typeof value === 'object' && Object.keys(value).some((id) => id.startsWith('__'))
+          ? new Map(Object.entries(value))
+          : value
+      )
     })
   } else if (nuxtApp.payload?.vuefire) {
     // hydrate the plugin state from nuxtApp.payload.vuefire
+    nuxtApp.payload.vuefire = transformMaps(nuxtApp.payload.vuefire, (value) =>
+      value instanceof Map
+        ? Object.preventExtensions(Object.assign(Object.create(null), Object.fromEntries(value)))
+        : value
+    )
     useSSRInitialState(nuxtApp.payload.vuefire, firebaseApp, nuxtApp.vueApp)
   }`
     : ''

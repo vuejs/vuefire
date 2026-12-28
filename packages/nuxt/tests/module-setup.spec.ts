@@ -9,9 +9,10 @@ import {
   extendViteConfig,
 } from '@nuxt/kit'
 import type { Nuxt, ViteConfig } from '@nuxt/schema'
+import { parse, stringify } from 'devalue'
 import { deleteApp, initializeApp } from 'firebase/app'
 import { createHooks } from 'hookable'
-import { createApp } from 'vue'
+import { createApp, isReactive, reactive, toRaw } from 'vue'
 import { afterEach, describe, expect, it, onTestFinished, vi } from 'vitest'
 import setup from '../src/module'
 
@@ -415,6 +416,86 @@ describe('plugin templates', () => {
       await deleteApp(firebaseApp)
     }
   })
+
+  it.each([false, true])(
+    'round-trips collection map IDs that resemble Vue flags (named database: %s)',
+    async (named) => {
+      await run({})
+      const template = renderTemplate('vuefire-plugin.mjs')()
+      const dir = mkdtempSync(join(import.meta.dirname, 'ssr-'))
+      const firebaseApp = initializeApp(
+        { projectId: 'demo-vuefire' },
+        'nuxt-maps'
+      )
+      onTestFinished(async () => {
+        rmSync(dir, { recursive: true, force: true })
+        await deleteApp(firebaseApp)
+      })
+      async function load(server: boolean) {
+        const path = join(dir, server ? 'server.mjs' : 'client.mjs')
+        writeFileSync(
+          path,
+          template.replace('import.meta.server', String(server))
+        )
+        return (await import(path)).default
+      }
+      const server = await load(true)
+      const hooks = createHooks()
+      const payload = { vuefire: { f: {}, databases: {} } }
+      server({
+        $firebaseApp: firebaseApp,
+        vueApp: createApp({}),
+        payload,
+        hooks,
+      })
+      const docs = Object.assign(Object.create(null), {
+        __v_isReactive: { text: 'flag' },
+        visible: { text: 'keep' },
+      })
+      if (named) docs.__v_raw = { text: 'raw' }
+      Object.preventExtensions(docs)
+      const regular = { a: { text: 'ordinary' } }
+      const cache = {
+        'items//map': docs,
+        'regular//map': regular,
+        'hidden//map': { private: true },
+      }
+      if (named) payload.vuefire.databases = { archive: cache }
+      else payload.vuefire.f = cache
+      hooks.hook('app:rendered', () => {
+        expect(cache['items//map']).toBe(docs)
+        Reflect.deleteProperty(cache, 'hidden//map')
+      })
+      await hooks.callHook('app:rendered')
+      expect(cache['items//map']).toBe(docs)
+      const sent = named
+        ? payload.vuefire.databases
+        : { default: payload.vuefire.f }
+      expect(Object.values(sent)[0]).toHaveProperty('regular//map', regular)
+      // Nuxt's Reactive reducer mistakes these document IDs for proxy internals.
+      const restored = parse(
+        stringify(payload, {
+          Reactive: (data) => isReactive(data) && toRaw(data),
+        }),
+        { Reactive: reactive }
+      )
+      const client = await load(false)
+      client({
+        $firebaseApp: firebaseApp,
+        vueApp: createApp({}),
+        payload: restored,
+      })
+      const hydrated = named
+        ? restored.vuefire.databases.archive
+        : restored.vuefire.f
+      expect(hydrated).not.toHaveProperty('hidden//map')
+      expect(hydrated['regular//map']).toEqual(regular)
+      expect(Object.getPrototypeOf(hydrated['items//map'])).toBeNull()
+      expect(Object.entries(hydrated['items//map'])).toEqual(
+        Object.entries(docs)
+      )
+    }
+  )
 
   it('renders the auth plugin with the default dependencies', async () => {
     await run({ auth: true })
