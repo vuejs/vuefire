@@ -288,7 +288,7 @@ useDocument(doc(db, 'users/1'), { waitForRefs: true })
 - When you switch to another document, or a change adds or replaces a reference, the ref keeps the previous version until the new one is complete. `pending` stays `false` for a change to the same document. Use `reset: true` to clear the ref right away when switching documents.
 - After server rendering, the hydrated data stays on screen until the references have loaded again in the browser.
 
-If the first read or conversion of a reference fails, the document can still load with the reference’s path. A missing document becomes `null`. If a later read or conversion fails, the reference keeps its last value unless access is denied or the referenced document is waiting for its own references. In either case, VueFire replaces the value with its path. A waiting parent that could still show the old data becomes `null` until its new version is ready.
+If the first read or conversion of a reference fails, the document can still load with the reference’s path. A missing document becomes `null`. If a later read or conversion fails, the reference keeps its last value unless access is denied or the referenced document is waiting for its own references. In either case, VueFire replaces the value with its path. A waiting parent can become `null` until its new version is ready, even if the previous version didn’t contain that reference.
 
 As usual, a failure sets `error` and rejects a pending `promise` right away. At that point `pending` becomes `false`, even if other references are still loading.
 
