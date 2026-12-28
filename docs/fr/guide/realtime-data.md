@@ -166,6 +166,70 @@ const someTodo = useDocument(doc(collection(db, 'todos'), 'someId'), {
 
 </FirebaseExample>
 
+## Sous-collections (Firestore uniquement) %{#Subcollections-Firestore-only-}%
+
+La lecture d’un document ne lit pas ses sous-collections. Pour afficher tous les tickets avec leurs commentaires, liez `tickets` dans le composant parent et donnez à chaque ticket un composant enfant qui lie sa propre sous-collection `comments`.
+
+```vue
+<!-- TicketList.vue -->
+<script setup>
+import { collection } from 'firebase/firestore'
+import { useCollection, useFirestore } from 'vuefire'
+import TicketComments from './TicketComments.vue'
+
+const db = useFirestore()
+const tickets = useCollection(collection(db, 'tickets'))
+</script>
+
+<template>
+  <ul>
+    <li v-for="ticket in tickets" :key="ticket.id">
+      {{ ticket.title }}
+      <TicketComments :ticket-id="ticket.id" />
+    </li>
+  </ul>
+</template>
+```
+
+```vue
+<!-- TicketComments.vue -->
+<script setup>
+import { collection } from 'firebase/firestore'
+import { useCollection, useFirestore } from 'vuefire'
+
+const props = defineProps({ ticketId: { type: String, required: true } })
+
+const db = useFirestore()
+const comments = useCollection(() =>
+  collection(db, 'tickets', props.ticketId, 'comments')
+)
+</script>
+
+<template>
+  <ul>
+    <li v-for="comment in comments" :key="comment.id">{{ comment.text }}</li>
+  </ul>
+</template>
+```
+
+Chaque composant enfant ouvre son propre écouteur et l’arrête quand il est démonté. S’il y a beaucoup de tickets, affichez `TicketComments` uniquement là où les commentaires sont visibles, par exemple derrière un `v-if`.
+
+Avec le [SSR](./ssr.md) manuel, conservez la propriété `id` non énumérable lors de la sérialisation et de la restauration des données. `TicketComments` a besoin de `ticket.id` pendant l’hydratation. `nuxt-vuefire` le conserve automatiquement.
+
+Si vous avez besoin de tous les commentaires en même temps, une [requête de groupe de collections](https://firebase.google.com/docs/firestore/query-data/queries#collection-group-query) lit toutes les collections nommées `comments` :
+
+```js
+import { collectionGroup } from 'firebase/firestore'
+import { useCollection, useFirestore } from 'vuefire'
+
+const db = useFirestore()
+const allComments = useCollection(collectionGroup(db, 'comments'), {
+  ssrKey: 'all-comments',
+})
+```
+
+Les résultats ne contiennent pas l’identifiant du ticket. Enregistrez-le dans chaque commentaire, ou conservez la [`ref` du document](#Document-s-ref-Firestore-only-) et lisez `comment.ref?.parent.parent?.id`. Vos Security Rules doivent autoriser la requête avec un bloc `match /{path=**}/comments/{commentId}`, et il faut un index de groupe de collections pour la filtrer ou la trier. Seuls les chemins de la forme `tickets/{ticketId}/comments/{commentId}` garantissent que le parent est un ticket. Un commentaire à la racine n’a pas de document parent.
+
 ## Ajouts de VueFire %{#VueFire-additions}%
 
 VueFire ajoute quelques propriétés au snapshot de données pour le rendre plus pratique à utiliser.
@@ -199,6 +263,60 @@ doc(collection(db, 'users'), 'jORwjIykFn1NmkdzTkhU').id // 'jORwjIykFn1NmkdzTkhU
 </FirebaseExample>
 
 Ce comportement peut être personnalisé avec l’[option `serialize`/`converter`](./global-options.md#Custom-serialize-converter). Notez que dans les deux cas, **vous devez conserver la propriété `id` pour que VueFire fonctionne correctement**.
+
+### La `ref` du document (Firestore uniquement) %{#Document-s-ref-Firestore-only-}%
+
+Pour modifier ou supprimer un document, son `id` suffit généralement :
+
+```js
+updateDoc(doc(db, 'todos', todo.id), { done: true })
+```
+
+Si le code ne connaît pas la collection, par exemple avec les résultats d’un groupe de collections, ajoutez la référence dans un converter :
+
+```ts
+import {
+  collection,
+  type DocumentReference,
+  type FirestoreDataConverter,
+  updateDoc,
+} from 'firebase/firestore'
+import { markRaw } from 'vue'
+import { useCollection, useFirestore } from 'vuefire'
+
+interface Todo {
+  text: string
+  done: boolean
+  readonly id: string
+  readonly ref?: DocumentReference
+}
+
+const converter: FirestoreDataConverter<Todo> = {
+  toFirestore: (todo) => todo,
+  fromFirestore(snapshot, options) {
+    // non énumérable, comme l'`id` que VueFire ajoute par défaut
+    return Object.defineProperties(snapshot.data(options), {
+      id: { value: snapshot.id },
+      ref: { value: markRaw(snapshot.ref) },
+    }) as Todo
+  },
+}
+
+const source = collection(useFirestore(), 'todos').withConverter(converter)
+const todos = useCollection(source)
+
+async function complete(todo: Todo) {
+  if (!todo.ref) return false
+  await updateDoc(todo.ref, { done: true })
+  return true
+}
+```
+
+- Gardez `markRaw()`. Sans lui, la lecture de `todo.ref` depuis une liaison lève une `TypeError`.
+- Laissez la propriété non énumérable. VueFire traite une référence énumérable comme une [référence imbriquée](#References-Firestore-only-), et une écriture l’enregistrerait dans le document. Un spread tel que `{ ...todo }` omet `ref`.
+- Si vos documents ont déjà un champ `ref`, choisissez un autre nom.
+- `withConverter()` s’applique aux documents de cette source. Les références imbriquées sans converter propre utilisent le [converter global](./global-options.md#Custom-serialize-converter). Définissez donc `globalFirestoreOptions.converter` pour qu’ils aient aussi une `ref`.
+- Avec le [SSR](./ssr.md), `ref` existe sur le serveur mais n’est pas sérialisée. Après l’hydratation, `todo.ref` reste `undefined` tant que le client n’a pas reçu les données, même si `pending` vaut `false`. Vérifiez `todo.ref` dans le gestionnaire d’événements et invitez l’utilisateur à réessayer si `complete()` renvoie `false`. Évitez d’utiliser `ref` dans le template affiché.
 
 ### GeoPoints (Firestore uniquement) %{#GeoPoints-Firestore-only-}%
 

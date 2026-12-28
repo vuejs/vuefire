@@ -7,6 +7,7 @@ import {
   DocumentData,
   Query,
   where,
+  writeBatch,
 } from 'firebase/firestore'
 import { expectType, setupFirestoreRefs, tds, firestore } from '../utils'
 import {
@@ -18,6 +19,7 @@ import {
   type Ref,
   type MaybeRefOrGetter,
   defineComponent,
+  markRaw,
 } from 'vue'
 import { _RefFirestore } from '../../src/firestore'
 import {
@@ -229,6 +231,30 @@ describe('Firestore collections', { retry: process.env.CI ? 3 : 1 }, () => {
     expect(wrapper.vm.list).toHaveLength(1)
     expect(data.value[0].id).toBeTypeOf('string')
     expect(data.value[0].id).toEqual(a.id)
+  })
+
+  it('keeps a non enumerable document reference added by a converter', async () => {
+    const source = collection()
+    const { data } = factory({
+      ref: source.withConverter<DocumentData>({
+        toFirestore: (data) => data,
+        fromFirestore: (snapshot) =>
+          Object.defineProperty(snapshot.data(), 'ref', {
+            value: markRaw(snapshot.ref),
+          }),
+      }),
+    })
+
+    const a = await addDoc(source, { name: 'a' })
+    expect(Object.keys(data.value[0])).toEqual(['name'])
+    // a batch rejects a reference that Vue wrapped in a reactive proxy
+    const batch = writeBatch(firestore)
+    batch.update((data.value[0] as DocumentData).ref, { name: 'b' })
+    await batch.commit()
+    await nextTick()
+
+    expect(data.value[0]).toEqual({ name: 'b' })
+    expect((data.value[0] as DocumentData).ref.path).toBe(a.path)
   })
 
   it('unbinds when the component is unbound', async () => {
