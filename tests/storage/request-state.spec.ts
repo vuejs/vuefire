@@ -377,6 +377,29 @@ describe('useStorageFile() request state', () => {
     }
   )
 
+  it('preserves a newer update error when an upload finishes', async () => {
+    getUrl.mockResolvedValue('uploaded')
+    getInfo.mockResolvedValueOnce({ name: 'old' })
+    const { binding } = setup(() => useStorageFile(source))
+    await vi.waitFor(() => expect(binding.metadataPending.value).toBe(false))
+    const task = deferred<object>()
+    upload.mockReturnValueOnce(
+      Object.assign(task.promise, {
+        on: () => () => {},
+        cancel: () => true,
+      })
+    )
+    const uploading = binding.upload(new Uint8Array([1]))
+    updated.mockRejectedValueOnce(denied)
+    await expect(
+      binding.updateMetadata({ contentType: 'text/plain' })
+    ).rejects.toBe(denied)
+    task.resolve({ metadata: { name: 'new' } })
+    await uploading
+    expect(binding.metadataError.value).toBe(denied)
+    expect(binding.metadataPending.value).toBe(false)
+  })
+
   it('does not read the metadata again after a regular upload', async () => {
     getUrl.mockResolvedValue('uploaded')
     getInfo.mockResolvedValueOnce({ name: 'old' })

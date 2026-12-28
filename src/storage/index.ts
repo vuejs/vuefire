@@ -283,7 +283,7 @@ function bindFileMetadata(
   let disposed = false
   let removePendingPromise: StorageRead['remove'] = noop
   let activePending: (StorageRead & { createdByUpdate: boolean }) | undefined
-  let latestRead: Promise<FullMetadata | null> | undefined
+  let latestIsRead = false
 
   function releasePending(reason?: 'denied') {
     const pending = activePending
@@ -384,7 +384,8 @@ function bindFileMetadata(
           state.settle(isCurrent, error)
           return null
         })
-      promise.value = latestRead = request
+      latestIsRead = true
+      promise.value = request
       registerRequest(storageSource, request)
       state.start(isCurrent, isPending)
       return request
@@ -415,6 +416,7 @@ function bindFileMetadata(
           return Promise.reject(error)
         }
       )
+      latestIsRead = false
       promise.value = request
       registerRequest(storageSource, request, true)
       state.start(isCurrent, true)
@@ -448,8 +450,12 @@ function bindFileMetadata(
     error: state.error,
     update,
     refresh: () => refresh(),
-    isReading: () =>
-      activePending !== undefined && promise.value === latestRead,
+    onUpload() {
+      // An upload supersedes reads of the old file, but not an update error.
+      if (!latestIsRead) return
+      if (activePending) refresh()
+      else state.error.value = undefined
+    },
     promise,
     cancelDeleted(key: string, current: boolean) {
       if (!current && key !== readKey) return
@@ -518,7 +524,7 @@ export function useStorageFile(
     error: metadataError,
     update: updateMetadata,
     refresh: refreshMetadata,
-    isReading: isReadingMetadata,
+    onUpload: onMetadataUpload,
     cancelDeleted: cancelMetadata,
   } = bindFileMetadata(storageRef, trackRead)
 
@@ -582,9 +588,7 @@ export function useStorageFile(
         .then((finalSnapshot) => {
           if (uploadTask.value !== newTask) return
           metadata.value = finalSnapshot.metadata
-          metadataError.value = undefined
-          // An earlier read can still answer for the replaced file.
-          if (isReadingMetadata()) refreshMetadata()
+          onMetadataUpload()
           // get the new download URL
           refreshUrl()
         })
