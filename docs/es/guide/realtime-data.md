@@ -105,7 +105,7 @@ const todos = useCollectionMap(collection(useFirestore(), 'todos'))
 </template>
 ```
 
-Acepta las mismas opciones que `useCollection()` y ofrece las mismas propiedades `pending`, `error`, `promise` y `stop`; en este caso, `promise` devuelve el objeto. VueFire crea un objeto nuevo cuando se añaden, cambian o eliminan documentos.
+Acepta las mismas opciones que `useCollection()` y ofrece las mismas propiedades `pending`, `error`, `promise` y `stop`; en este caso, `promise` devuelve el objeto. VueFire crea un objeto nuevo cuando se añaden, cambian o eliminan documentos. Si un converter lanza una excepción, la vinculación establece `error` y deja de actualizarse.
 
 Un ID que no existe devuelve `undefined`, así que comprueba que el documento existe antes de leer sus campos. El objeto no tiene prototipo. Un ID como `constructor` nunca encuentra un miembro integrado, y métodos como `todos.hasOwnProperty()` no existen. Usa `id in todos` para saber si hay un documento.
 
@@ -349,7 +349,17 @@ Las anotaciones de tipo solo ayudan en tiempo de compilación. Usa `withConverte
 
 ### `.withConverter()` de Firestore %{#Firestore-withConverter-}%
 
+<!-- stable -->
+
 Evita lanzar excepciones desde el converter de una colección en vivo. Una excepción puede interrumpir el snapshot inicial y dejar la vinculación en estado pendiente, también durante el renderizado en el servidor.
+
+<!-- end -->
+
+<!-- next -->
+
+Evita lanzar excepciones desde el converter de una colección en vivo. Una excepción establece `error` y detiene la vinculación, así que un solo documento no válido interrumpe las actualizaciones de toda la colección.
+
+<!-- end -->
 
 Este ejemplo muestra `Untitled todo` cuando el texto falta o no es válido, y solo considera completada una tarea cuando el valor es el booleano `true`. Estos valores predeterminados se aplican a los datos mostrados. No modifican el documento almacenado.
 

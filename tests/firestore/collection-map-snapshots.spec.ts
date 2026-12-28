@@ -329,6 +329,76 @@ describe.each([true, false])('stopped by a converter (wait: %s)', (wait) => {
   })
 })
 
+describe.each([true, false])('a throwing converter (wait: %s)', (wait) => {
+  const error = new Error('Invalid document')
+  const throws = () => {
+    throw error
+  }
+
+  function deliver(path: string, ...changes: object[]) {
+    try {
+      listeners.get(path)?.({
+        metadata: { fromCache: false },
+        docChanges: () => changes,
+      })
+    } catch {
+      // the SDK calls back from a timer, so later snapshots still arrive
+    }
+  }
+
+  it.each([
+    ['added', 'new', -1],
+    ['modified', 'a', 0],
+  ])('never shows data under a wrong ID (%s)', async (type, id, oldIndex) => {
+    const path = `throwing-${type}-${wait}`
+    const author = doc(firestore, 'users/ada')
+    const data = bind(path, { wait })
+    deliver(
+      path,
+      added('a', 0, () => ({ author }))
+    )
+    listeners.get(author.path)!({
+      exists: () => true,
+      data: () => ({ name: 'Ada' }),
+    })
+    await data.promise.value
+
+    deliver(
+      path,
+      { type, oldIndex, newIndex: 0, doc: { id, data: throws } },
+      added('b', 1, () => ({ text: 'b' }))
+    )
+    deliver(
+      path,
+      added('c', 2, () => ({ text: 'c' }))
+    )
+    deliver(path, {
+      type: 'modified',
+      oldIndex: 1,
+      newIndex: 1,
+      doc: { id: 'b', data: () => ({ text: 'changed' }) },
+    })
+
+    expect(data.value).toEqual({ a: { author: { name: 'Ada' } } })
+    expect(data.error.value).toBe(error)
+    expect([...listeners.keys()]).toEqual([])
+  })
+
+  it('rejects the first snapshot', async () => {
+    const path = 'throwing-first-' + wait
+    const data = bind(path, { wait })
+    deliver(
+      path,
+      added('a', 0, () => ({ text: 'a' })),
+      added('b', 1, throws)
+    )
+
+    await expect(data.promise.value).rejects.toBe(error)
+    expect(data.pending.value).toBe(false)
+    expect(data.value).toEqual({})
+  })
+})
+
 it('keeps the last document of a repeated ID', async () => {
   const data = bind('duplicates')
   emit(['added', 'same', 'first', -1, 0], ['added', 'same', 'last', -1, 1])

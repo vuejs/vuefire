@@ -105,7 +105,7 @@ const todos = useCollectionMap(collection(useFirestore(), 'todos'))
 </template>
 ```
 
-Es nimmt dieselben Optionen wie `useCollection()` an und hat dieselben Eigenschaften `pending`, `error`, `promise` und `stop`, wobei `promise` das Objekt liefert. Werden Dokumente hinzugefügt, geändert oder entfernt, erzeugt VueFire ein neues Objekt.
+Es nimmt dieselben Optionen wie `useCollection()` an und hat dieselben Eigenschaften `pending`, `error`, `promise` und `stop`, wobei `promise` das Objekt liefert. Werden Dokumente hinzugefügt, geändert oder entfernt, erzeugt VueFire ein neues Objekt. Wirft ein Converter eine Exception, setzt die Bindung `error` und wird nicht mehr aktualisiert.
 
 Eine fehlende ID ergibt `undefined`. Prüfe deshalb, ob ein Dokument vorhanden ist, bevor du seine Felder liest. Das Objekt hat keinen Prototyp. Eine ID wie `constructor` trifft nie auf ein eingebautes Element, und Methoden wie `todos.hasOwnProperty()` gibt es nicht. Mit `id in todos` prüfst du, ob ein Dokument vorhanden ist.
 
@@ -349,7 +349,17 @@ Typannotationen helfen nur zur Kompilierzeit. Verwende `withConverter()`, um Fel
 
 ### Firestore `.withConverter()` %{#Firestore-withConverter-}%
 
+<!-- stable -->
+
 Wirf im Converter einer Live-Collection keine Exceptions. Eine Exception kann den ersten Snapshot unterbrechen und die Bindung im Zustand `pending` hängen lassen, auch beim serverseitigen Rendering.
+
+<!-- end -->
+
+<!-- next -->
+
+Wirf im Converter einer Live-Collection keine Exceptions. Eine Exception setzt `error` und stoppt die Bindung. Ein einziges ungültiges Dokument beendet so die Aktualisierung der ganzen Collection.
+
+<!-- end -->
 
 Dieses Beispiel zeigt `Untitled todo` bei fehlendem oder ungültigem Text an und behandelt nur den Boolean `true` als erledigt. Diese Standardwerte gelten für die angezeigten Daten. Das gespeicherte Dokument ändern sie nicht.
 

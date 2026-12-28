@@ -105,7 +105,7 @@ const todos = useCollectionMap(collection(useFirestore(), 'todos'))
 </template>
 ```
 
-It takes the same options as `useCollection()` and returns the same `pending`, `error`, `promise` and `stop` properties, with `promise` resolving to the object. VueFire creates a new object when documents are added, changed or removed.
+It takes the same options as `useCollection()` and returns the same `pending`, `error`, `promise` and `stop` properties, with `promise` resolving to the object. VueFire creates a new object when documents are added, changed or removed. If a converter throws, the binding sets `error` and stops updating.
 
 A missing ID is `undefined`, so check that a document exists before reading its fields. The object has no prototype. An ID such as `constructor` never finds a built-in member, and methods such as `todos.hasOwnProperty()` don't exist. Use `id in todos` to check for a document.
 
@@ -349,7 +349,17 @@ Type annotations only help at compile time. Use `withConverter()` to check field
 
 ### Firestore `.withConverter()`
 
+<!-- stable -->
+
 Avoid throwing from a live collection's converter. An exception can interrupt the initial snapshot and leave the binding pending, including during server rendering.
+
+<!-- end -->
+
+<!-- next -->
+
+Avoid throwing from a live collection's converter. An exception sets `error` and stops the binding, so one invalid document ends the updates of the whole collection.
+
+<!-- end -->
 
 This example displays `Untitled todo` for missing or invalid text and treats only the boolean `true` as complete. These defaults apply to the displayed data. They don't change the stored document.
 

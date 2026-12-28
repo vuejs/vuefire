@@ -184,6 +184,29 @@ describe('Firestore nested reference lifecycle', () => {
   })
 
   it.each([true, false])(
+    'rejects and stops the binding when a converter throws (wait: %s)',
+    async (wait) => {
+      const { promise, target } = bindMessages({ wait })
+      const error = new Error('Invalid message')
+      const invalid = messageChange('added', {}, { newIndex: 1 })
+      invalid.doc.data = () => {
+        throw error
+      }
+
+      emitCollection([
+        messageChange('added', { sender: documentReference('agents/a1') }),
+        invalid,
+        messageChange('added', { text: 'last' }, { newIndex: 2 }),
+      ])
+
+      await expect(promise).rejects.toBe(error)
+      expect(target.value).toEqual(wait ? [] : [{ sender: 'agents/a1' }])
+      expect(snapshots.collections).toEqual([])
+      expect([...snapshots.documents.values()].flat()).toEqual([])
+    }
+  )
+
+  it.each([true, false])(
     'ignores the rest of a snapshot once a converter stops the binding (wait: %s)',
     async (wait) => {
       const { promise, stop, target } = bindMessages({ wait })

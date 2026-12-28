@@ -576,6 +576,12 @@ export function bindCollection<T = unknown>(
         })
         changed = changes.length > 0
       }
+    } catch (error) {
+      if (!active) throw error
+      // later changes are relative to the ones that were not applied
+      stop()
+      onError(error)
+      return
     } finally {
       processingChanges = false
     }
@@ -614,7 +620,7 @@ export function bindCollection<T = unknown>(
       : onSnapshot(collection, onSnapshotCallback, onError)
   }
 
-  return (reset?: FirestoreRefOptions['reset']) => {
+  function stop(reset?: FirestoreRefOptions['reset']) {
     active = false
     stopOnSnapshot()
     pendingRows = undefined
@@ -624,6 +630,8 @@ export function bindCollection<T = unknown>(
     }
     arraySubs.forEach((row) => stopSubscriptions(row.subs))
   }
+
+  return stop
 }
 
 /**
