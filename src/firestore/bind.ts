@@ -11,7 +11,7 @@ import {
   _ResolveRejectFn,
   toValue,
 } from '../shared'
-import { ref, Ref, toRaw } from 'vue-demi'
+import { isVue2, ref, Ref, shallowRef, toRaw } from 'vue-demi'
 import type {
   CollectionReference,
   DocumentChange,
@@ -199,7 +199,9 @@ function stageDocument(
   resolve: _ResolveRejectFn,
   reject: RejectReference
 ): [Ref<any>, string, _ResolveRejectFn, RejectReference] {
-  const staged = (subs.staged ??= ref())
+  // Vue 2 observes in place, so let the target decide whether to observe.
+  // Vue 3 needs the proxy here for later writes to notify deep watchers.
+  const staged = (subs.staged ??= isVue2 ? shallowRef() : ref())
   return [
     staged,
     'value',

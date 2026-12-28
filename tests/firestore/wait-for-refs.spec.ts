@@ -32,6 +32,19 @@ vi.mock('firebase/firestore', async (importOriginal) => ({
   onSnapshot: vi.fn(),
 }))
 
+const vue2 = vi.hoisted(() => ({ enabled: false }))
+vi.mock('vue-demi', async (original) => {
+  const demi = await original<typeof import('vue-demi')>()
+  return {
+    ...demi,
+    get isVue2() {
+      return vue2.enabled
+    },
+    // Vue 2.7 observes objects in place. toRaw() cannot undo observation.
+    toRaw: (value: unknown) => (vue2.enabled ? value : demi.toRaw(value)),
+  }
+})
+
 interface Listener {
   next: (snapshot: unknown) => void
   fail: (error: Error) => void
@@ -75,6 +88,7 @@ describe('Firestore documents with waitForRefs', () => {
   })
 
   afterEach(() => {
+    vue2.enabled = false
     scopes.splice(0).forEach((scope) => scope.stop())
   })
 
@@ -151,6 +165,19 @@ describe('Firestore documents with waitForRefs', () => {
     emit(source, { a })
     expect(data.value).toEqual({ a: a.path })
     expect(isReactive(data.value)).toBe(false)
+  })
+
+  it('keeps nested data in a Vue 2 shallow target non-reactive', () => {
+    const target = shallowRef()
+    bind({ waitForRefs: true, target })
+    vue2.enabled = true
+    emit(source, { a })
+    emit(a, { name: 'first' })
+    expect(isReactive(target.value)).toBe(false)
+    expect(isReactive(target.value.a)).toBe(false)
+    emit(a, { name: 'second' })
+    expect(target.value.a).toEqual({ name: 'second' })
+    expect(isReactive(target.value.a)).toBe(false)
   })
 
   it('waits for references inside of references, down to maxRefDepth', () => {
