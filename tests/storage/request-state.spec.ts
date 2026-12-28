@@ -2,6 +2,7 @@ import {
   deleteObject,
   getDownloadURL,
   getMetadata,
+  getStorage,
   ref as storageRef,
   updateMetadata,
   uploadBytesResumable,
@@ -276,14 +277,17 @@ describe('useStorageFileMetadata() updates', () => {
 })
 
 describe('useStorageFile() request state', () => {
-  function mockUpload(metadata: object) {
+  function mockUpload(metadata: object, ready = Promise.resolve()) {
     const snapshot = { metadata, state: 'success' }
     upload.mockReturnValueOnce(
-      Object.assign(Promise.resolve(snapshot), {
-        snapshot,
-        on: () => () => {},
-        cancel: () => true,
-      })
+      Object.assign(
+        ready.then(() => snapshot),
+        {
+          snapshot,
+          on: () => () => {},
+          cancel: () => true,
+        }
+      )
     )
   }
 
@@ -423,19 +427,14 @@ describe('useStorageFile() request state', () => {
     getInfo.mockResolvedValueOnce({ name: 'old' })
     const { binding } = setup(() => useStorageFile(source))
     await vi.waitFor(() => expect(binding.metadataPending.value).toBe(false))
-    const task = deferred<object>()
-    upload.mockReturnValueOnce(
-      Object.assign(task.promise, {
-        on: () => () => {},
-        cancel: () => true,
-      })
-    )
+    const task = deferred<void>()
+    mockUpload({ name: 'new' }, task.promise)
     const uploading = binding.upload(new Uint8Array([1]))
     updated.mockRejectedValueOnce(denied)
     await expect(
       binding.updateMetadata({ contentType: 'text/plain' })
     ).rejects.toBe(denied)
-    task.resolve({ metadata: { name: 'new' } })
+    task.resolve()
     await uploading
     expect(binding.metadataError.value).toBe(denied)
     expect(binding.metadataPending.value).toBe(false)
@@ -497,13 +496,43 @@ describe('useStorageFile() request state', () => {
     }
   )
 
+  it('ignores an upload after switching Storage instances at the same path', async () => {
+    const other = getStorage(firebaseApp, 'gs://' + source.bucket)
+    expect(other).not.toBe(storage)
+    let selected = storage
+    getUrl
+      .mockResolvedValueOnce('old')
+      .mockResolvedValueOnce('other')
+      .mockResolvedValue('stale')
+    getInfo
+      .mockResolvedValueOnce({ name: 'old' })
+      .mockResolvedValueOnce({ name: 'other' })
+    const { binding, collect } = setup(() =>
+      useStorageFile(() => storageRef(selected, source.fullPath))
+    )
+    await collect()
+    const task = deferred<void>()
+    mockUpload({ name: 'uploaded' }, task.promise)
+    const uploading = binding.upload(new Uint8Array([1]))
+    selected = other
+    await binding.refresh()
+    task.resolve()
+    await uploading
+    expect(binding.metadata.value?.name).toBe('other')
+    expect(binding.url.value).toBe('other')
+    expect(getUrl).toHaveBeenCalledTimes(2)
+  })
+
   it('does not read the metadata again after a regular upload', async () => {
     getUrl.mockResolvedValue('uploaded')
     getInfo.mockResolvedValueOnce({ name: 'old' })
-    const { binding } = setup(() => useStorageFile(source))
+    const { binding } = setup(() =>
+      useStorageFile(() => storageRef(storage, source.fullPath))
+    )
     await vi.waitFor(() => expect(binding.metadata.value).toBeTruthy())
     mockUpload({ name: 'new' })
     await binding.upload(new Uint8Array([1]))
+    expect(binding.metadata.value?.name).toBe('new')
     expect(getInfo).toHaveBeenCalledTimes(1)
   })
 

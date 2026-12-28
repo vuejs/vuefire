@@ -583,8 +583,14 @@ export function useStorageFile(
       uploads.add(newTask)
       pendingUploads.set(key, uploads)
       // A getter can switch files without notifying the source watcher.
-      const isCurrent = () =>
-        uploadTask.value === newTask && toValue(storageRef)?.toString() === key
+      const isCurrent = () => {
+        if (uploadTask.value !== newTask) return false
+        const currentSource = toValue(storageRef)
+        return (
+          currentSource?.storage === storageSource.storage &&
+          currentSource.toString() === key
+        )
+      }
       unsub = newTask.on('state_changed', (newSnapshot) => {
         if (isCurrent()) snapshot.value = newSnapshot
       })
