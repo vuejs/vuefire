@@ -186,7 +186,7 @@ export function isAccessDenied(error: unknown) {
   )
 }
 
-type RejectReference = (error: unknown, discard?: boolean) => void
+type RejectReference = (error: unknown, discardedPath?: string) => void
 
 // Writes to the returned ref become visible once the returned resolve copies it
 // over. From then on both share the same object, so later changes of a reference
@@ -209,15 +209,17 @@ function stageDocument(
       ops.set(target, resolvePath(path), toRaw(staged.value))
       resolve(resolvePath(path))
     },
-    (error, discard) => {
-      // Check each waiting parent's previous value: the staged reference
-      // may still be a path while hydrated data is visible. Read `pending`
-      // before reject() because a synchronous watcher can stop the binding.
+    (error, discardedPath) => {
+      // Each stage starts at "value". Follow the same field up to the
+      // visible document even if a staged parent still holds only a path.
+      const previousPath =
+        discardedPath && resolvePath(path) + discardedPath.slice('value'.length)
+      // A synchronous watcher can stop the binding during reject().
       const hide =
         subs.pending &&
         (isAccessDenied(error) ||
-          (discard && isObject(walkGet(target, resolvePath(path)))))
-      if (subs.parent) reject(error, discard)
+          (previousPath && isObject(walkGet(target, previousPath))))
+      if (subs.parent) reject(error, previousPath)
       else reject(error)
       if (hide) ops.set(target, resolvePath(path), null)
     },
@@ -297,7 +299,7 @@ function subscribeToDocument(
     if (options.waitForRefs && subs.pending) {
       unsubscribeAll(subs)
       // A previously published subtree is no longer monitored for denials.
-      reject(error, true)
+      reject(error, resolvePath(path))
       ops.set(target, resolvePath(path), ref.path)
     } else {
       reject(error)

@@ -519,6 +519,37 @@ describe('Firestore documents with waitForRefs', () => {
     expect(data.value).toEqual({ a: a.path, b: null })
   })
 
+  it('keeps an unrelated previous document when a new subtree fails', () => {
+    const { data, seen } = bind()
+    emit(source, { title: 'previous' })
+    emit(source, { a, b })
+    emit(a, { c })
+    fail(a, unavailable)
+    expect(data.value).toEqual({ title: 'previous' })
+    emit(b, null)
+    expect(seen).toEqual([{ title: 'previous' }, { a: a.path, b: null }])
+  })
+
+  it.each([true, false])(
+    'checks the discarded path through staged parents (previously present: %s)',
+    async (present) => {
+      const { run, state } = setup()
+      const previous = { a: present ? { items: [{ name: 'old' }] } : {} }
+      state.f[source.path] = previous
+      const data = run(() =>
+        useDocument(source, { waitForRefs: true, maxRefDepth: 3 })
+      )
+      emit(source, { a, b })
+      emit(a, { items: [c] })
+      emit(c, { d: doc(list, 'd') })
+      failConversion(c)
+      expect(data.value).toEqual(present ? null : previous)
+      await expect(data.promise.value).rejects.toBe(unavailable)
+      emit(b, null)
+      expect(data.value).toEqual({ a: { items: [c.path] }, b: null })
+    }
+  )
+
   it('hides a waiting parent when a shown subtree is discarded', () => {
     const { data } = bind()
     const d = doc(list, 'd')
